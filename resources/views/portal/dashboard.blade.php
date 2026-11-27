@@ -248,9 +248,9 @@
                 {{ $planName }} · <span style="color:var(--accent-blue); font-family:monospace;">{{ $subscriber->pppoe_username ?? $subscriber->username }}</span>
             </div>
         </div>
-        <div class="m-status-pill" style="background: {{ $isOnline ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)' }}; color: {{ $isOnline ? '#10b981' : '#ef4444' }};">
-            <span class="pulse-dot {{ $isOnline ? 'online' : 'offline' }}"></span>
-            {{ $isOnline ? 'Online' : 'Offline' }}
+        <div id="heroStatusPill" class="m-status-pill" style="background: {{ $isOnline ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)' }}; color: {{ $isOnline ? '#10b981' : '#ef4444' }};">
+            <span id="heroStatusDot" class="pulse-dot {{ $isOnline ? 'online' : 'offline' }}"></span>
+            <span id="heroStatusText">{{ $isOnline ? 'Online' : 'Offline' }}</span>
         </div>
     </div>
 
@@ -271,7 +271,7 @@
         <div style="font-size:1.2rem; font-weight:800; margin-top:6px; color: {{ strtolower($subscriber->status) === 'active' ? '#10b981' : '#ef4444' }};">
             {{ ucfirst($subscriber->status) }}
         </div>
-        <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">{{ $isOnline ? 'Session Live' : 'Disconnected' }}</div>
+        <div id="kpiSessionStatus" style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">{{ $isOnline ? 'Session Live' : 'Disconnected' }}</div>
     </div>
 
     <div class="m-kpi-card">
@@ -564,6 +564,21 @@ function fetchLiveSpeed() {
 
             setArcProgress('dlArcPath', dlPct);
             setArcProgress('ulArcPath', ulPct);
+
+            if (data.status) {
+                const isUp = String(data.status).toLowerCase() === 'online';
+                const pill = document.getElementById('heroStatusPill');
+                const dot = document.getElementById('heroStatusDot');
+                const stText = document.getElementById('heroStatusText');
+                const kpiSt = document.getElementById('kpiSessionStatus');
+                if (pill) {
+                    pill.style.background = isUp ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)';
+                    pill.style.color = isUp ? '#10b981' : '#ef4444';
+                }
+                if (dot) dot.className = 'pulse-dot ' + (isUp ? 'online' : 'offline');
+                if (stText) stText.textContent = isUp ? 'Online' : 'Offline';
+                if (kpiSt) kpiSt.textContent = isUp ? 'Session Live' : 'Disconnected';
+            }
         })
         .catch(() => {});
 }

@@ -1114,6 +1114,50 @@ class MikrotikService
     }
 
     /**
+     * Check whether a static/public IP host is genuinely reachable via RouterOS ARP + 1-packet ping fallback.
+     */
+    private function isStaticIpOnline(?string $ip): bool
+    {
+        $ip = trim((string) $ip);
+        if ($ip === '') {
+            return false;
+        }
+
+        $arps = $this->client->query(
+            (new Query('/ip/arp/print'))
+                ->where('address', $ip)
+                ->equal('.proplist', 'address,status,complete,dynamic,invalid,disabled')
+        )->read();
+
+        if (empty($arps)) {
+            return false;
+        }
+
+        $arp = $arps[0];
+        $status = strtolower((string) ($arp['status'] ?? ''));
+        $complete = strtolower((string) ($arp['complete'] ?? ''));
+        $disabled = strtolower((string) ($arp['disabled'] ?? 'false'));
+        $invalid = strtolower((string) ($arp['invalid'] ?? 'false'));
+
+        if ($disabled === 'true' || $invalid === 'true' || $status === 'failed' || $complete === 'false') {
+            return false;
+        }
+
+        if (in_array($status, ['reachable', 'delay'], true)) {
+            return true;
+        }
+
+        // For static ("permanent") or "stale" ARP entries, confirm live reachability with 1-packet ping
+        $ping = $this->client->query(
+            (new Query('/ping'))
+                ->equal('address', $ip)
+                ->equal('count', '1')
+        )->read();
+
+        return !empty($ping) && (int) ($ping[0]['received'] ?? 0) > 0;
+    }
+
+    /**
      * Check if a subscriber is currently online
      */
     public function isSubscriberOnline(Subscriber $subscriber): bool
@@ -1130,16 +1174,17 @@ class MikrotikService
                 $query = (new Query('/ppp/active/print'))->where('name', $username);
                 $active = $this->client->query($query)->read();
                 return !empty($active);
-            } else {
-                // For Hotspot, we would query /ip/hotspot/active
-                // For now, if static/hotspot, we can try checking ARP or just return false
-                if ($subscriber->static_ip) {
-                    $query = (new Query('/ip/arp/print'))->where('address', $subscriber->static_ip);
-                    $arp = $this->client->query($query)->read();
-                    return !empty($arp);
+            }
+
+            if ($connType === 'hotspot' && !empty($username)) {
+                $hs = $this->client->query((new Query('/ip/hotspot/active/print'))->where('user', $username))->read();
+                if (!empty($hs)) {
+                    return true;
                 }
             }
-            return false;
+
+            $ip = $subscriber->static_ip ?: $subscriber->public_ip;
+            return $this->isStaticIpOnline($ip);
         } catch (\Exception $e) {
             Log::error("Failed to check online status for {$subscriber->username}: " . $e->getMessage());
             return false;
@@ -1209,7 +1254,6 @@ class MikrotikService
                     $ipMatch = ($staticIp !== '' && str_contains($qTarget, $staticIp))
                         || ($publicIp !== '' && str_contains($qTarget, $publicIp));
                     if ($qName === $queueName || $qName === $username || ($username !== '' && str_contains($qName, $username)) || $ipMatch) {
-                        $isOnline   = true;
                         $foundQueue = true;
 
                         // max-limit = provisioned line speed  (upload/download in bps)
@@ -1229,33 +1273,35 @@ class MikrotikService
                                 $currentDl = round(((float)$rate[1]) / 1000000, 2);
                             }
                         }
+
+                        if ($currentDl > 0 || $currentUl > 0) {
+                            $isOnline = true;
+                        }
                         break;
                     }
                 }
 
-                // --- 2. If no queue matched, check active PPPoE session ---
-                if (!$foundQueue && !empty($username)) {
-                    $active = $this->client->query((new Query('/ppp/active/print'))->where('name', $username))->read();
-                    if (!empty($active)) {
-                        $isOnline = true;
-                        // Session is alive — line speed = plan speed, traffic = 0 (idle)
+                // --- 2. If queue has zero instantaneous traffic, check live session/reachability ---
+                if (!$isOnline) {
+                    $connType = strtolower($subscriber->connection_type ?? 'pppoe');
+                    if ($connType === 'pppoe' && !empty($username)) {
+                        $active = $this->client->query((new Query('/ppp/active/print'))->where('name', $username))->read();
+                        if (!empty($active)) {
+                            $isOnline = true;
+                        }
+                    } elseif ($connType === 'hotspot' && !empty($username)) {
+                        $hs = $this->client->query((new Query('/ip/hotspot/active/print'))->where('user', $username))->read();
+                        if (!empty($hs)) {
+                            $isOnline = true;
+                        }
+                    } else {
+                        $isOnline = $this->isStaticIpOnline($staticIp !== '' ? $staticIp : $publicIp);
                     }
                 }
-
-                // --- 3. Ping (only if static IP, skip to avoid 2-second delay) ---
-                // Ping disabled intentionally: the 3-count ICMP ping to the subscriber's IP
-                // causes a 2000+ ms delay on every page load when the IP is unreachable.
-                // pingMs defaults to 8ms which is a safe local-network estimate.
 
             } catch (\Exception $e) {
                 Log::warning("Mikrotik live speed query error for {$subscriber->username}: " . $e->getMessage());
             }
-        }
-
-        // If the subscriber account is active but we couldn't reach the router,
-        // mark as online with plan-speed line and zero current traffic
-        if (!$isOnline && strtolower($subscriber->status) === 'active') {
-            $isOnline = true;
         }
 
         return [
@@ -1448,10 +1494,17 @@ class MikrotikService
             
             try {
                 $arpQuery = (new Query('/ip/arp/print'))
-                    ->equal('.proplist', 'address,mac-address');
+                    ->where('complete', 'true')
+                    ->equal('.proplist', 'address,mac-address,status,invalid,disabled');
                 $arps = $client->query($arpQuery)->read();
                 foreach ($arps as $arp) {
-                    if (isset($arp['address']) && isset($arp['mac-address'])) {
+                    $arpStatus = strtolower((string) ($arp['status'] ?? ''));
+                    if (
+                        isset($arp['address'], $arp['mac-address'])
+                        && ($arp['disabled'] ?? 'false') !== 'true'
+                        && ($arp['invalid'] ?? 'false') !== 'true'
+                        && $arpStatus !== 'failed'
+                    ) {
                         $online[$arp['address']] = true;
                     }
                 }

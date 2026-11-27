@@ -26,16 +26,6 @@ class PortalDashboardController extends Controller
         $router = \App\Models\MikrotikRouter::find($subscriber->mikrotik_id);
         $isOnline = false;
 
-        // Check real-time online status using MikrotikService
-        if (strtolower($subscriber->status) === 'active' && $subscriber->mikrotik_id) {
-            try {
-                $mikrotikService = app(\App\Services\MikrotikService::class);
-                $isOnline = $mikrotikService->isSubscriberOnline($subscriber);
-            } catch (\Exception $e) {
-                $isOnline = false;
-            }
-        }
-
         // Ensure cumulative legacy counters are migrated and live usage is synced
         \App\Models\SubscriberDataUsage::ensureCounterTrackingReady();
         $this->syncSubscriberLiveUsage($subscriber);
@@ -97,13 +87,11 @@ class PortalDashboardController extends Controller
             'yearly' => $this->getUsageGraphData($subscriber->id, 'yearly'),
         ];
 
-        // Initial Server-Side Live Speed Telemetry Data
+        // Initial Server-Side Live Speed Telemetry Data (also determines true online/offline state)
         try {
             $mikrotikService = app(\App\Services\MikrotikService::class);
             $speedData = $mikrotikService->getSubscriberLiveSpeed($subscriber);
-            if (!$isOnline && (($speedData['current_download'] ?? 0) > 0 || ($speedData['current_upload'] ?? 0) > 0)) {
-                $isOnline = true;
-            }
+            $isOnline = ($speedData['status'] ?? 'offline') === 'online';
         } catch (\Exception $e) {
             $plan  = $subscriber->plan;
             $maxDl = (float)($plan->download_mbps ?? 100);
