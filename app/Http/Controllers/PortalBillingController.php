@@ -225,14 +225,15 @@ class PortalBillingController extends Controller
             $productInfo = 'Internet Plan Renewal';
             $firstName = $subscriber->full_name ?: ($subscriber->username ?: 'Subscriber');
             $email = $subscriber->email ?: 'no-email@absnet.in';
+            $payuAmount = number_format((float)$amount, 2, '.', '');
 
-            $hashString = "{$payuKey}|{$orderId}|{$amount}|{$productInfo}|{$firstName}|{$email}|||||||||||{$payuSalt}";
+            $hashString = "{$payuKey}|{$orderId}|{$payuAmount}|{$productInfo}|{$firstName}|{$email}|||||||||||{$payuSalt}";
             $hash = strtolower(hash('sha512', $hashString));
 
             $surl = route('portal.billing.payu.callback');
             $furl = route('portal.billing.payu.callback');
 
-            return view('portal.billing.payu_checkout', compact('subscriber', 'amount', 'orderId', 'payuUrl', 'payuKey', 'productInfo', 'firstName', 'email', 'phoneDigits', 'hash', 'surl', 'furl'));
+            return view('portal.billing.payu_checkout', compact('subscriber', 'amount', 'payuAmount', 'orderId', 'payuUrl', 'payuKey', 'productInfo', 'firstName', 'email', 'phoneDigits', 'hash', 'surl', 'furl'));
         }
 
         return back()->with('error', 'Unsupported payment gateway selection.');

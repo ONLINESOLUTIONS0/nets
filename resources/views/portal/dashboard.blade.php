@@ -536,7 +536,13 @@ function setArcProgress(pathId, pct) {
 function fetchLiveSpeed() {
     if (!document.getElementById('liveDlSpeedVal')) return;
     fetch("{{ route('portal.live-speed') }}?t=" + Date.now())
-        .then(res => res.json())
+        .then(res => {
+            if (res.status === 401) {
+                window.location.href = "{{ route('portal.login') }}";
+                return null;
+            }
+            return res.ok ? res.json() : null;
+        })
         .then(data => {
             if (!data) return;
             const lineDl = parseFloat(data.download_mbps || {{ $subscriber->plan->download_mbps ?? 50 }});

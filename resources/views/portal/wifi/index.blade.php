@@ -278,20 +278,11 @@ function toggleWiFiSettings(band) {
 }
 
 function toggleBlockHost(btn, mac) {
-    const cleanMac = mac.replace(/:/g, '');
-    const statusTd = document.getElementById('status_' + cleanMac);
-    const blocking = btn.innerText === 'Block';
+    const blocking = btn.innerText.trim() === 'Block';
     if (!confirm((blocking ? 'Block ' : 'Unblock ') + 'MAC Address: ' + mac + '?')) return;
-    btn.innerText = blocking ? 'Unblock' : 'Block';
-    btn.style.background = blocking ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)';
-    btn.style.color = blocking ? '#10b981' : '#ef4444';
-    if (statusTd) {
-        statusTd.innerHTML = blocking
-            ? '<span style="color:#ef4444;font-size:12px;font-weight:700;">Blocked</span>'
-            : '<span style="color:#10b981;font-size:12px;font-weight:700;">Active</span>';
-    }
     document.getElementById('commandInput').value = 'BlockHost';
     document.getElementById('payloadInput').value = JSON.stringify({ mac, action: blocking ? 'block' : 'unblock' });
+    document.getElementById('commandForm').submit();
 }
 </script>
 @endif

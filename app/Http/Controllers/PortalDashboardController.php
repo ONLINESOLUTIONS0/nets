@@ -431,7 +431,7 @@ class PortalDashboardController extends Controller
             $maxUl = (float)($plan->upload_mbps  ?? 100);
             // Fallback: provisioned speed = plan speed, current traffic = 0 (can't reach router)
             $speedData = [
-                'status'           => 'online',
+                'status'           => 'offline',
                 'download_mbps'    => $maxDl,
                 'upload_mbps'      => $maxUl,
                 'current_download' => 0.0,

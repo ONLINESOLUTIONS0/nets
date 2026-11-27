@@ -18,9 +18,9 @@
         </div>
 
         <form id="payu_form" action="{{ $payuUrl }}" method="POST">
-            <input type="hidden" name="key" value="{{ $payuMerchantKey }}" />
+            <input type="hidden" name="key" value="{{ $payuKey ?? $payuMerchantKey ?? '' }}" />
             <input type="hidden" name="txnid" value="{{ $orderId }}" />
-            <input type="hidden" name="amount" value="{{ number_format($amount, 2, '.', '') }}" />
+            <input type="hidden" name="amount" value="{{ $payuAmount ?? number_format($amount, 2, '.', '') }}" />
             <input type="hidden" name="productinfo" value="{{ $productInfo }}" />
             <input type="hidden" name="firstname" value="{{ $firstName }}" />
             <input type="hidden" name="email" value="{{ $email }}" />

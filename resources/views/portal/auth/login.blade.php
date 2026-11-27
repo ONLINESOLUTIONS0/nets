@@ -670,6 +670,8 @@
             const btnSend = document.getElementById('btnSendOtp');
 
             phoneGrp.style.display = 'none';
+            const forgotPhoneEl = document.getElementById('forgotPhoneInput');
+            if (forgotPhoneEl) forgotPhoneEl.required = false;
 
             if (opt === 'email') {
                 iconEl.className = 'fas fa-envelope input-icon';
@@ -686,7 +688,7 @@
                 inputEl.placeholder = 'Enter Portal Username or Subscriber ID';
                 inputEl.type = 'text';
                 phoneGrp.style.display = 'block';
-                document.getElementById('forgotPhoneInput').required = true;
+                if (forgotPhoneEl) forgotPhoneEl.required = true;
                 btnSend.innerHTML = 'Verify Identity <i class="fas fa-user-check"></i>';
             } else {
                 iconEl.className = 'fas fa-mobile-alt input-icon';

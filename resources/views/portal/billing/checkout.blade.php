@@ -12,7 +12,7 @@
             <i class="fas fa-shield-alt"></i>
         </div>
 
-        <h3 style="margin-top:0; margin-bottom:8px; font-size:1.4rem;">{{ $subscriber->plan_name }}</h3>
+        <h3 style="margin-top:0; margin-bottom:8px; font-size:1.4rem;">{{ $subscriber->plan_name ?? ($subscriber->plan->plan_name ?? 'Plan Renewal') }}</h3>
         <div style="font-size:2.5rem; font-weight:800; color:var(--success); margin-bottom:24px;">
             ₹{{ number_format($amount, 2) }}
         </div>

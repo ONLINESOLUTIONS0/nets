@@ -235,17 +235,13 @@ class PortalWifiController extends Controller
     public function testConnectivity(Request $request)
     {
         $subscriber = Auth::guard('subscriber')->user();
-
-        $acsDevice = AcsDevice::where('subscriber_id', $subscriber->id)->first();
-        if (!$acsDevice && $subscriber->acs_device_id) {
-            $acsDevice = AcsDevice::find($subscriber->acs_device_id);
-        }
+        $acsDevice = $this->getSubscriberAcsDevice($subscriber);
 
         if (!$acsDevice) {
-            return back()->withErrors(['error' => 'Router not found.']);
+            return back()->withErrors(['error' => 'Router not found or not linked to your account.']);
         }
 
-        // Mock connectivity test by queueing a diagnostic task
+        // Queue PingDiagnostics task on linked ACS CPE
         DB::table('acs_tasks')->insert([
             'device_id' => $acsDevice->id,
             'command' => 'PingDiagnostics',
@@ -255,15 +251,22 @@ class PortalWifiController extends Controller
             'updated_at' => now(),
         ]);
 
-        // Simulate some processing time and a result
-        sleep(2);
-        
-        $status = $acsDevice->status === 'online' ? 'Connected & Online' : 'Offline / Unreachable';
-        $color = $acsDevice->status === 'online' ? 'success' : 'danger';
+        try {
+            app(\App\Services\GenieAcsService::class)->refreshObject($acsDevice->serial_number, 'InternetGatewayDevice.WANDevice');
+        } catch (\Exception $e) {
+            // Non-fatal: task remains queued for next inform
+        }
+
+        $isOnline = strtolower((string) $acsDevice->status) === 'online';
+        $status = $isOnline ? 'Connected & Online' : 'Offline / Unreachable';
+        $color = $isOnline ? 'success' : 'danger';
+        $msg = $isOnline
+            ? "Router diagnostic test executed. Status: {$status}"
+            : "Diagnostic queued, but router is currently {$status}. Check power or fiber connection.";
 
         return back()->with('test_result', [
             'status' => $status,
-            'message' => "Router diagnostic test executed. Ping to DNS server is responding. Status: {$status}",
+            'message' => $msg,
             'color' => $color
         ]);
     }

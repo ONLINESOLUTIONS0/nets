@@ -988,16 +988,30 @@
 </div>
 
 <script>
-    let activeTicketId = null;
-    let autoPollTimer = null;
-    let isSubmitting = false;
-    let seenMessageIds = new Set();
-    let soundMuted = localStorage.getItem('waSoundMuted') === 'true';
-    let soundStyle = localStorage.getItem('waSoundStyle') || 'wa_bell';
-    let audioCtx = null;
-    let currentTroubleshootCategory = 'wifi';
+    var activeTicketId = null;
+    if (window.__waAutoPollTimer) {
+        clearInterval(window.__waAutoPollTimer);
+        window.__waAutoPollTimer = null;
+    }
+    var autoPollTimer = null;
+    var isSubmitting = false;
+    var seenMessageIds = new Set();
+    var soundMuted = localStorage.getItem('waSoundMuted') === 'true';
+    var soundStyle = localStorage.getItem('waSoundStyle') || 'wa_bell';
+    var audioCtx = window.__waAudioCtx || null;
+    var currentTroubleshootCategory = 'wifi';
 
-    document.addEventListener('DOMContentLoaded', () => {
+    if (!window.__waBeforeNavBound) {
+        window.__waBeforeNavBound = true;
+        document.addEventListener('spa:before-navigate', function () {
+            if (window.__waAutoPollTimer) {
+                clearInterval(window.__waAutoPollTimer);
+                window.__waAutoPollTimer = null;
+            }
+        });
+    }
+
+    function initSupportPage() {
         const soundSelect = document.getElementById('waSoundStyleSelect');
         if (soundSelect) soundSelect.value = soundStyle;
         updateSoundBtnUI();
@@ -1024,7 +1038,25 @@
                 this.style.height = (this.scrollHeight) + 'px';
             });
         }
-    });
+
+        // Handle ?subject=... deep link (e.g. "Request Plan Change" from Plans page)
+        const prefillSubject = new URLSearchParams(window.location.search).get('subject');
+        if (prefillSubject) {
+            const subjInput = document.getElementById('newTicketSubject');
+            const descInput = document.getElementById('newTicketDescription');
+            if (subjInput) subjInput.value = prefillSubject;
+            if (descInput && !descInput.value.trim()) {
+                descInput.value = `Please assist with: ${prefillSubject}`;
+            }
+            openNewTicketModal();
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSupportPage);
+    } else {
+        initSupportPage();
+    }
 
     function switchSidebarTab(tab) {
         const activeSec = document.getElementById('activeChatsSection');
@@ -1350,10 +1382,16 @@
         fetchMessages(id, true);
 
         // Reset & start auto polling for updates every 5 seconds
-        if (autoPollTimer) clearInterval(autoPollTimer);
-        autoPollTimer = setInterval(() => {
+        if (window.__waAutoPollTimer) clearInterval(window.__waAutoPollTimer);
+        window.__waAutoPollTimer = setInterval(() => {
+            if (!document.getElementById('waChatBody')) {
+                clearInterval(window.__waAutoPollTimer);
+                window.__waAutoPollTimer = null;
+                return;
+            }
             if (activeTicketId) fetchMessages(activeTicketId, false);
         }, 5000);
+        autoPollTimer = window.__waAutoPollTimer;
     }
 
     function fetchMessages(id, scrollBottom = false) {
@@ -1364,6 +1402,7 @@
             .then(res => res.json())
             .then(data => {
                 if (spinIcon) spinIcon.classList.remove('fa-spin');
+                if (!document.getElementById('waChatBody') || String(activeTicketId) !== String(id)) return;
 
                 if (data.success) {
                     renderChatHeader(data.ticket);
@@ -1399,12 +1438,15 @@
     }
 
     function renderChatHeader(ticket) {
-        document.getElementById('waHeaderSubject').textContent = ticket.subject;
-        document.getElementById('waHeaderId').textContent = `#${ticket.id}`;
-        
+        const subjEl = document.getElementById('waHeaderSubject');
+        const idEl = document.getElementById('waHeaderId');
         const pill = document.getElementById('waHeaderStatusPill');
-        pill.textContent = ticket.status;
-        pill.className = `wa-badge wa-badge-${ticket.status.toLowerCase()}`;
+        if (subjEl) subjEl.textContent = ticket.subject;
+        if (idEl) idEl.textContent = `#${ticket.id}`;
+        if (pill) {
+            pill.textContent = ticket.status;
+            pill.className = `wa-badge wa-badge-${ticket.status.toLowerCase()}`;
+        }
 
         const isClosed = (ticket.status || '').toLowerCase() === 'closed';
         const footer = document.getElementById('waChatFooter');
@@ -1505,6 +1547,8 @@
 
     function appendSingleMessage(msg) {
         const chatBody = document.getElementById('waChatBody');
+        if (!chatBody) return;
+        seenMessageIds.add(String(msg.id));
         const isOutgoing = !msg.is_staff;
         const bubbleClass = isOutgoing ? 'outgoing' : 'incoming';
 

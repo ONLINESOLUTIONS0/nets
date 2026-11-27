@@ -177,7 +177,8 @@ class PortalAuthController extends Controller
             $masked = '******' . substr($phoneClean, -4);
         }
 
-        $methodLabel = match($option) {
+        $provider = ($option === 'phone_sms') ? 'sms' : $option;
+        $methodLabel = match($provider) {
             'email' => 'Email',
             'whatsapp' => 'WhatsApp',
             default => 'SMS'
@@ -185,26 +186,26 @@ class PortalAuthController extends Controller
 
         // Trigger Real Notification Service Dispatch
         try {
-            $notifSetting = \App\Models\NotificationSetting::where('provider', $option)->first();
+            $notifSetting = \App\Models\NotificationSetting::where('provider', $provider)->first();
             $config = $notifSetting && is_array($notifSetting->config) ? $notifSetting->config : [];
 
-            if ($option === 'email' && !empty($subscriber->email)) {
+            if ($provider === 'email' && !empty($subscriber->email)) {
                 $config['to_email'] = $subscriber->email;
-            } elseif (($option === 'sms' || $option === 'whatsapp') && !empty($subscriber->phone)) {
+            } elseif (($provider === 'sms' || $provider === 'whatsapp') && !empty($subscriber->phone)) {
                 $config['phone_number'] = $subscriber->phone;
             }
 
             $notificationService = app(\App\Services\NotificationService::class);
             
-            if ($option === 'email') {
+            if ($provider === 'email') {
                 $subName = $subscriber->full_name ?? $subscriber->username ?? 'Valued Customer';
                 $notificationService->sendPasswordResetOtp($config, $otp, $subName);
             } else {
                 $otpMessage = "Your password reset verification code is: {$otp}. Valid for 10 minutes. Do not share this code.";
-                $notificationService->sendTest($option, $config, $otpMessage);
+                $notificationService->sendTest($provider, $config, $otpMessage);
             }
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::warning("Real OTP dispatch warning for {$option}: " . $e->getMessage());
+            \Illuminate\Support\Facades\Log::warning("Real OTP dispatch warning for {$provider}: " . $e->getMessage());
         }
 
         return response()->json([
