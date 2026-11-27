@@ -562,21 +562,22 @@
     .wa-fab-btn {
         display: none;
         position: fixed;
-        bottom: calc(75px + env(safe-area-inset-bottom, 0px));
-        right: 18px;
-        width: 54px;
-        height: 54px;
+        bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+        right: 16px;
+        width: 52px;
+        height: 52px;
         border-radius: 50%;
         background: linear-gradient(135deg, #00a884, #128c7e);
         color: #ffffff;
         border: none;
-        box-shadow: 0 8px 24px rgba(0, 168, 132, 0.5);
+        box-shadow: 0 8px 24px rgba(0, 168, 132, 0.45);
         z-index: 999;
         align-items: center;
         justify-content: center;
-        font-size: 1.3rem;
+        font-size: 1.25rem;
         cursor: pointer;
-        transition: transform 0.25s;
+        transition: transform 0.2s;
+        touch-action: manipulation;
     }
     .wa-fab-btn:active {
         transform: scale(0.92);
@@ -585,9 +586,12 @@
     /* Responsive Mobile CSS */
     @media (max-width: 768px) {
         .wa-app-wrapper {
-            height: calc(100dvh - 140px);
-            min-height: 460px;
-            border-radius: 12px;
+            height: calc(100dvh - 172px);
+            min-height: 400px;
+            border-radius: 18px;
+            margin-bottom: 0;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
         }
         .wa-sidebar {
             width: 100%;

@@ -16,7 +16,9 @@
     @php
         $faviconPath = 'favicon.ico';
         try {
-            $faviconPath = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+            $faviconPath = \Illuminate\Support\Facades\Cache::remember('company_logo', 3600, function () {
+                return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+            });
         } catch (\Exception $e) {
             // fallback
         }

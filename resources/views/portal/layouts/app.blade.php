@@ -405,6 +405,8 @@
                 border-radius: 18px;
                 padding: 16px;
                 margin-bottom: 14px;
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
             }
             .user-name { display: none; }
 
@@ -477,6 +479,9 @@
             .toast {
                 width: 100%;
             }
+        }
+        @media (hover: none) {
+            .card:hover, .kpi-card:hover, .m-quick-tile:hover { transform: none !important; }
         }/* ==========================================================================
            CUSTOMER PORTAL REFINED ANIMATION SYSTEM
            ========================================================================== */
