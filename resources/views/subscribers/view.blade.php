@@ -26,12 +26,6 @@
         grid-template-columns: 1fr !important;
         gap: 16px !important;
     }
-    /* Make tables scrollable */
-    table {
-        display: block;
-        width: 100%;
-        overflow-x: auto;
-    }
 }
 @media (max-width: 480px) {
     .glass-card > div:first-child .btn {
@@ -343,64 +337,83 @@
           </div>
       </div>
       
-      <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+      <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-history" style="margin-right:4px;"></i>Session History</h3>
-        <div style="max-height: 250px; overflow-y: auto;">
+        <div style="max-height: 260px; overflow: auto;">
           <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
             <thead>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
-                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Start Time</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">End Time</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Duration</th>
+              <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
+                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Start Time</th>
+                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">End Time</th>
+                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Duration</th>
               </tr>
             </thead>
-            <tbody>
-              @if(isset($sub->sessions) && count($sub->sessions) > 0)
+            <tbody id="sessionHistoryBody">
+              @if(isset($sub->sessions) && $sub->sessions->count() > 0)
                   @foreach($sub->sessions as $sess)
-                  <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-                    <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($sess->start_time)->format('Y-m-d H:i:s') }}</td>
-                    <td style="padding:8px 0;">{{ $sess->end_time ? \Carbon\Carbon::parse($sess->end_time)->format('Y-m-d H:i:s') : 'Active Now' }}</td>
-                    <td style="padding:8px 0;">
-                      @if($sess->end_time)
-                        {{ \Carbon\Carbon::parse($sess->start_time)->diffForHumans(\Carbon\Carbon::parse($sess->end_time), true) }}
-                      @else
-                        {{ \Carbon\Carbon::parse($sess->start_time)->diffForHumans(null, true) }}
-                      @endif
+                  @php
+                      $startC = \Carbon\Carbon::parse($sess->start_time);
+                      $endC = $sess->end_time ? \Carbon\Carbon::parse($sess->end_time) : now();
+                      $secs = max(0, $startC->diffInSeconds($endC));
+                      $d = intdiv($secs, 86400);
+                      $h = intdiv($secs % 86400, 3600);
+                      $m = intdiv($secs % 3600, 60);
+                      $s = $secs % 60;
+                      $durText = ($d > 0 ? "{$d}d " : '') . ($h > 0 || $d > 0 ? "{$h}h " : '') . "{$m}m" . ($d === 0 && $h === 0 ? " {$s}s" : '');
+                  @endphp
+                  <tr style="border-bottom:1px solid var(--border-color);" @if(!$sess->end_time) data-active-session="1" @endif>
+                    <td style="padding:8px 6px; color:var(--text-primary);">{{ $startC->format('Y-m-d H:i:s') }}</td>
+                    <td style="padding:8px 6px;">
+                        @if($sess->end_time)
+                            <span style="color:var(--text-secondary);">{{ \Carbon\Carbon::parse($sess->end_time)->format('Y-m-d H:i:s') }}</span>
+                        @else
+                            <span style="background:rgba(34,197,94,0.14); color:#22c55e; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;">Active Now</span>
+                        @endif
                     </td>
+                    <td style="padding:8px 6px; font-weight:600; color:var(--text-primary);" @if(!$sess->end_time) id="activeSessionDurationCell" @endif>{{ $durText }}</td>
                   </tr>
                   @endforeach
               @else
-                  <tr><td colspan="3" style="padding:16px; text-align:center; color:var(--text-muted);">No session history available</td></tr>
+                  <tr id="emptySessionRow"><td colspan="3" style="padding:16px; text-align:center; color:var(--text-secondary);">No session history available</td></tr>
               @endif
             </tbody>
           </table>
         </div>
       </div>
 
-      <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+      <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-database" style="margin-right:4px;"></i>Data Usage History (Daily)</h3>
-        <div style="max-height: 250px; overflow-y: auto;">
+        <div style="max-height: 260px; overflow: auto;">
           <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
             <thead>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
-                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Downloaded</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Uploaded</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Total Usage</th>
+              <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
+                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Date</th>
+                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Downloaded</th>
+                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Uploaded</th>
+                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Total Usage</th>
               </tr>
             </thead>
-            <tbody>
-              @if(isset($sub->dataUsages) && count($sub->dataUsages) > 0)
+            <tbody id="dailyDataUsageBody">
+              @php
+                  $fmtSubBytes = function($bytes) {
+                      $b = max(0, (float) $bytes);
+                      if ($b >= 1073741824) return number_format($b / 1073741824, 2) . ' GB';
+                      if ($b >= 1048576) return number_format($b / 1048576, 2) . ' MB';
+                      if ($b >= 1024) return number_format($b / 1024, 1) . ' KB';
+                      return (int) $b . ' B';
+                  };
+              @endphp
+              @if(isset($sub->dataUsages) && $sub->dataUsages->count() > 0)
                   @foreach($sub->dataUsages as $usage)
-                  <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-                    <td style="padding:8px 0;">{{ $usage->date }}</td>
-                    <td style="padding:8px 0; color:var(--accent-blue);">{{ number_format($usage->download_bytes / 1073741824, 2) }} GB</td>
-                    <td style="padding:8px 0; color:var(--accent-teal);">{{ number_format($usage->upload_bytes / 1073741824, 2) }} GB</td>
-                    <td style="padding:8px 0; font-weight:600;">{{ number_format($usage->total_bytes / 1073741824, 2) }} GB</td>
+                  <tr style="border-bottom:1px solid var(--border-color);" data-usage-date="{{ $usage->date }}">
+                    <td style="padding:8px 6px; color:var(--text-primary); font-weight:600;">{{ $usage->date }}</td>
+                    <td style="padding:8px 6px; color:var(--accent-blue); font-family:monospace;" class="usage-dl">{{ $fmtSubBytes($usage->download_bytes) }}</td>
+                    <td style="padding:8px 6px; color:#10b981; font-family:monospace;" class="usage-ul">{{ $fmtSubBytes($usage->upload_bytes) }}</td>
+                    <td style="padding:8px 6px; font-weight:700; color:var(--text-primary); font-family:monospace;" class="usage-tot">{{ $fmtSubBytes($usage->total_bytes) }}</td>
                   </tr>
                   @endforeach
               @else
-                  <tr><td colspan="4" style="padding:16px; text-align:center; color:var(--text-muted);">No data usage history available</td></tr>
+                  <tr id="emptyUsageRow"><td colspan="4" style="padding:16px; text-align:center; color:var(--text-secondary);">No data usage history available</td></tr>
               @endif
             </tbody>
           </table>
@@ -676,8 +689,8 @@ async function fetchDataUsage(filter = 'day') {
             ulData.push(ulGB);
             
             html += `
-            <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-                <td style="padding:10px; color:#fff;">${dateLabel}</td>
+            <tr style="border-bottom:1px solid var(--border-color);">
+                <td style="padding:10px; color:var(--text-primary);">${dateLabel}</td>
                 <td style="padding:10px; text-align:right; color:var(--accent-blue); font-family:monospace;">${dlGB} GB</td>
                 <td style="padding:10px; text-align:right; color:var(--accent-purple); font-family:monospace;">${ulGB} GB</td>
                 <td style="padding:10px; text-align:right; color:#22c55e; font-weight:bold; font-family:monospace;">${totalGB} GB</td>
@@ -688,6 +701,10 @@ async function fetchDataUsage(filter = 'day') {
         
         const ctx = document.getElementById('dailyUsageChart').getContext('2d');
         if (dailyChartInstance) dailyChartInstance.destroy();
+
+        const modalStyles = getComputedStyle(document.documentElement);
+        const modalTextCol = modalStyles.getPropertyValue('--text-secondary').trim() || '#94a3b8';
+        const modalGridCol = modalStyles.getPropertyValue('--border-color').trim() || 'rgba(128,128,128,0.12)';
         
         dailyChartInstance = new Chart(ctx, {
             type: 'bar',
@@ -713,20 +730,20 @@ async function fetchDataUsage(filter = 'day') {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: {
-                        labels: { color: 'rgba(255,255,255,0.7)' }
+                        labels: { color: modalTextCol }
                     }
                 },
                 scales: {
                     x: {
                         stacked: true,
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        ticks: { color: 'rgba(255,255,255,0.5)' }
+                        grid: { color: modalGridCol },
+                        ticks: { color: modalTextCol }
                     },
                     y: {
                         stacked: true,
                         beginAtZero: true,
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        ticks: { color: 'rgba(255,255,255,0.5)' }
+                        grid: { color: modalGridCol },
+                        ticks: { color: modalTextCol }
                     }
                 }
             }
@@ -930,11 +947,14 @@ async function submitPayment() {
 }
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const ctx = document.getElementById('trafficChart');
-    if (!ctx) return;
+    if (!ctx || typeof Chart === 'undefined') return;
+
+    const styles = getComputedStyle(document.documentElement);
+    const gridCol = styles.getPropertyValue('--border-color').trim() || 'rgba(128,128,128,0.12)';
+    const textCol = styles.getPropertyValue('--text-secondary').trim() || '#94a3b8';
     
     const trafficChart = new Chart(ctx, {
         type: 'line',
@@ -976,23 +996,30 @@ document.addEventListener('DOMContentLoaded', function() {
                 },
                 y: {
                     beginAtZero: true,
-                    grid: { color: 'rgba(255,255,255,0.05)' },
-                    ticks: { color: 'rgba(255,255,255,0.5)' }
+                    grid: { color: gridCol },
+                    ticks: { color: textCol }
                 }
             }
         }
     });
 
-    const maxDataPoints = 30; // 30 points (approx 1.5 minutes if polling every 3s)
-    let trafficInterval = null;
+    const maxDataPoints = 30;
     let isTrafficPollingPaused = false;
     let isPolling = false;
+
+    const fmtLiveBytes = (bytes) => {
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
+        if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+        if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+        return Math.round(b) + ' B';
+    };
 
     window.switchSpeedGraph = function(type) {
         const tabs = ['Live', 'Daily', 'Weekly', 'Monthly', 'Yearly'];
         tabs.forEach(t => {
             const el = document.getElementById('tabSpeed' + t);
-            if(el) el.style.background = 'rgba(255,255,255,0.1)';
+            if(el) el.style.background = 'rgba(128,128,128,0.18)';
         });
         
         let activeTabId = 'tabSpeed' + type.charAt(0).toUpperCase() + type.slice(1);
@@ -1015,7 +1042,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     async function pollTraffic() {
-        if (isTrafficPollingPaused || isPolling || document.hidden) return;
+        if (isTrafficPollingPaused || isPolling || document.hidden || !document.getElementById('trafficChart')) return;
         isPolling = true;
         try {
             const res = await fetch(`{{ url('/api/subscribers/'.$sub->id.'/traffic') }}`);
@@ -1023,6 +1050,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const statusEl = document.getElementById('trafficStatus');
             const lblDl = document.getElementById('lblDownload');
             const lblUl = document.getElementById('lblUpload');
+            if (!statusEl || !lblDl || !lblUl) return;
 
             if (data.success) {
                 statusEl.textContent = 'Live';
@@ -1034,13 +1062,54 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 lblDl.textContent = `${dlMbps} Mbps`;
                 lblUl.textContent = `${ulMbps} Mbps`;
+
+                // Sync today's row in Data Usage History (Daily)
+                if (data.today_date && ((data.total_download_bytes || 0) > 0 || (data.total_upload_bytes || 0) > 0)) {
+                    const dlB = Number(data.total_download_bytes || 0);
+                    const ulB = Number(data.total_upload_bytes || 0);
+                    const usageBody = document.getElementById('dailyDataUsageBody');
+                    if (usageBody) {
+                        const emptyRow = document.getElementById('emptyUsageRow');
+                        if (emptyRow) emptyRow.remove();
+                        let row = usageBody.querySelector(`tr[data-usage-date="${data.today_date}"]`);
+                        if (!row) {
+                            row = document.createElement('tr');
+                            row.style.borderBottom = '1px solid var(--border-color)';
+                            row.setAttribute('data-usage-date', data.today_date);
+                            row.innerHTML = `<td style="padding:8px 6px; color:var(--text-primary); font-weight:600;">${data.today_date}</td><td style="padding:8px 6px; color:var(--accent-blue); font-family:monospace;" class="usage-dl"></td><td style="padding:8px 6px; color:#10b981; font-family:monospace;" class="usage-ul"></td><td style="padding:8px 6px; font-weight:700; color:var(--text-primary); font-family:monospace;" class="usage-tot"></td>`;
+                            usageBody.prepend(row);
+                        }
+                        row.querySelector('.usage-dl').textContent = fmtLiveBytes(dlB);
+                        row.querySelector('.usage-ul').textContent = fmtLiveBytes(ulB);
+                        row.querySelector('.usage-tot').textContent = fmtLiveBytes(dlB + ulB);
+                    }
+                }
+
+                // Update active session duration / create active row if none existed
+                if (data.session_start) {
+                    const sessBody = document.getElementById('sessionHistoryBody');
+                    if (sessBody) {
+                        const emptySess = document.getElementById('emptySessionRow');
+                        if (emptySess) emptySess.remove();
+                        let activeRow = sessBody.querySelector('tr[data-active-session="1"]');
+                        if (!activeRow) {
+                            activeRow = document.createElement('tr');
+                            activeRow.style.borderBottom = '1px solid var(--border-color)';
+                            activeRow.setAttribute('data-active-session', '1');
+                            activeRow.innerHTML = `<td style="padding:8px 6px; color:var(--text-primary);">${data.session_start}</td><td style="padding:8px 6px;"><span style="background:rgba(34,197,94,0.14); color:#22c55e; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;">Active Now</span></td><td style="padding:8px 6px; font-weight:600; color:var(--text-primary);" id="activeSessionDurationCell">${data.uptime || 'Just now'}</td>`;
+                            sessBody.prepend(activeRow);
+                        } else if (data.uptime) {
+                            const durCell = document.getElementById('activeSessionDurationCell');
+                            if (durCell) durCell.textContent = data.uptime;
+                        }
+                    }
+                }
                 
                 const sessionDetails = document.getElementById('sessionDetails');
                 if (data.uptime) {
                     sessionDetails.style.display = 'flex';
                     document.getElementById('lblSessionUptime').textContent = data.uptime;
                     
-                    // Parse mikrotik uptime string (e.g. "1w2d3h4m5s", "1h20m") to seconds
                     let totalSeconds = 0;
                     const wMatch = data.uptime.match(/(\d+)w/);
                     const dMatch = data.uptime.match(/(\d+)d/);
@@ -1053,7 +1122,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (mMatch) totalSeconds += parseInt(mMatch[1]) * 60;
                     if (sMatch) totalSeconds += parseInt(sMatch[1]);
                     
-                    if (totalSeconds > 0) {
+                    if (data.session_start) {
+                        document.getElementById('lblSessionStart').textContent = data.session_start;
+                    } else if (totalSeconds > 0) {
                         const startTime = new Date(Date.now() - (totalSeconds * 1000));
                         document.getElementById('lblSessionStart').textContent = startTime.toLocaleString();
                     } else {
@@ -1081,7 +1152,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 statusEl.textContent = 'Offline';
                 statusEl.style.color = '#ef4444';
                 statusEl.style.background = 'rgba(239, 68, 68, 0.1)';
-                
                 lblDl.textContent = `0 Mbps`;
                 lblUl.textContent = `0 Mbps`;
             }
@@ -1092,10 +1162,15 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Initial fetch
     pollTraffic();
-    // Poll every 3 seconds
-    setInterval(pollTraffic, 3000);
+    if (window.__subTrafficTimer) clearInterval(window.__subTrafficTimer);
+    window.__subTrafficTimer = setInterval(pollTraffic, 3000);
+    document.addEventListener('spa:before-navigate', () => {
+        if (window.__subTrafficTimer) {
+            clearInterval(window.__subTrafficTimer);
+            window.__subTrafficTimer = null;
+        }
+    }, { once: true });
 });
 </script>
 @endsection

@@ -831,11 +831,54 @@ class SubscriberApiController extends Controller
                 ]);
             }
 
+            // Sync active session & today's usage snapshot into DB cleanly (throttled to avoid hammering DB every 3s)
+            $openSession = \App\Models\SubscriberSession::where('subscriber_id', $sub->id)
+                ->whereNull('end_time')
+                ->latest('start_time')
+                ->first();
+
+            if (!$openSession && (($result['rx'] ?? 0) > 0 || ($result['tx'] ?? 0) > 0 || !empty($result['uptime']))) {
+                $openSession = \App\Models\SubscriberSession::create([
+                    'subscriber_id' => $sub->id,
+                    'start_time' => now(),
+                ]);
+            }
+
+            $dlBytes = (int) ($result['total_download_bytes'] ?? 0);
+            $ulBytes = (int) ($result['total_upload_bytes'] ?? 0);
+            if ($dlBytes > 0 || $ulBytes > 0) {
+                $today = now()->toDateString();
+                $usage = \App\Models\SubscriberDataUsage::firstOrNew([
+                    'subscriber_id' => $sub->id,
+                    'date' => $today,
+                ]);
+                if (!$usage->exists || !$usage->updated_at || $usage->updated_at->diffInSeconds(now()) >= 15) {
+                    $usage->download_bytes = $dlBytes;
+                    $usage->upload_bytes = $ulBytes;
+                    $usage->total_bytes = $dlBytes + $ulBytes;
+                    $usage->save();
+                }
+            }
+
+            $uptime = $result['uptime'] ?? null;
+            if (empty($uptime) && $openSession) {
+                $secs = \Carbon\Carbon::parse($openSession->start_time)->diffInSeconds(now());
+                $d = intdiv($secs, 86400);
+                $h = intdiv($secs % 86400, 3600);
+                $m = intdiv($secs % 3600, 60);
+                $s = $secs % 60;
+                $uptime = ($d > 0 ? "{$d}d" : '') . ($h > 0 ? "{$h}h" : '') . "{$m}m{$s}s";
+            }
+
             return response()->json([
                 'success' => true,
                 'rx' => $result['rx'] ?? 0,
                 'tx' => $result['tx'] ?? 0,
-                'uptime' => $result['uptime'] ?? null,
+                'total_download_bytes' => $dlBytes,
+                'total_upload_bytes' => $ulBytes,
+                'today_date' => now()->toDateString(),
+                'session_start' => $openSession ? \Carbon\Carbon::parse($openSession->start_time)->format('Y-m-d H:i:s') : null,
+                'uptime' => $uptime,
                 'timestamp' => now()->toIso8601String()
             ]);
         } catch (\Exception $e) {

@@ -1486,6 +1486,8 @@ class MikrotikService
                             'success' => true, 
                             'rx' => $clientDownload, 
                             'tx' => $clientUpload,
+                            'total_download_bytes' => (int) ($interfaces[0]['tx-byte'] ?? 0),
+                            'total_upload_bytes' => (int) ($interfaces[0]['rx-byte'] ?? 0),
                             'uptime' => $sessionUptime,
                             'caller_id' => $sessionCallerId
                         ];
@@ -1525,10 +1527,22 @@ class MikrotikService
                                 }
                             }
                             
+                            $totalUploadBytes = 0;
+                            $totalDownloadBytes = 0;
+                            if (!empty($q['bytes'])) {
+                                $byteParts = explode('/', $q['bytes']);
+                                if (count($byteParts) === 2) {
+                                    $totalUploadBytes = (int) $byteParts[0];
+                                    $totalDownloadBytes = (int) $byteParts[1];
+                                }
+                            }
+
                             return [
                                 'success' => true, 
                                 'rx' => $clientDownload, 
                                 'tx' => $clientUpload,
+                                'total_download_bytes' => $totalDownloadBytes,
+                                'total_upload_bytes' => $totalUploadBytes,
                                 'uptime' => $sessionUptime,
                                 'caller_id' => $sessionCallerId
                             ];
