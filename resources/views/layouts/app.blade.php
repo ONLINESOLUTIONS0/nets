@@ -22,7 +22,9 @@
     @php
         $uiThemeDefaults = [];
         try {
-            $uiThemeDefaults = \App\Models\Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
+            $uiThemeDefaults = \Illuminate\Support\Facades\Cache::remember('ui_theme_defaults', 3600, function () {
+                return \App\Models\Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
+            });
         } catch (\Exception $e) {
             $uiThemeDefaults = [];
         }
@@ -73,7 +75,8 @@
             applySavedCustomColors();
         })();
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="{{ asset('js/spa-nav.js') }}?v={{ filemtime(public_path('js/spa-nav.js')) }}" defer></script>
     <style>
         #mobileMenuBtn { display: none; }
         @media (max-width: 900px) {

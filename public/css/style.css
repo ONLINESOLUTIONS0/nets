@@ -256,6 +256,11 @@ header h1 {
     outline: none;
 }
 
+a, button, input, select, textarea, .nav-link, .action-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
 button.primary { 
     background: var(--accent-blue);
     color: #fff; 
@@ -805,6 +810,10 @@ button:active, .btn:active, .action-btn:active {
 }
 
 @media (max-width: 900px) {
+    .noc-card, .fin-card, .card, .glass-card, .nav-sidebar, .top-navbar {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
     .nav-sidebar {
         transform: translateX(-100%);
         width: 265px;

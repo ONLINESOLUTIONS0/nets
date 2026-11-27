@@ -52,6 +52,8 @@ class SettingController extends Controller{
             );
         }
 
+        \Illuminate\Support\Facades\Cache::forget('ui_theme_defaults');
+
         return redirect()->back()->with('success', 'Default UI theme settings saved for all users!');
     }
 

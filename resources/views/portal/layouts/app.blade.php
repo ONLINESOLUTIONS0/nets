@@ -16,13 +16,16 @@
     @php
         $faviconPath = 'favicon.ico';
         try {
-            $faviconPath = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+            $faviconPath = \Illuminate\Support\Facades\Cache::remember('company_logo', 3600, function () {
+                return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+            });
         } catch (\Exception $e) {
             // fallback
         }
     @endphp
     <link rel="icon" href="{{ asset($faviconPath) }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="{{ asset('js/spa-nav.js') }}?v={{ filemtime(public_path('js/spa-nav.js')) }}" defer></script>
     <script>
         (function() {
             const currentTheme = localStorage.getItem('theme') || 'dark';
