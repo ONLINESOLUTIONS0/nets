@@ -42,7 +42,7 @@
     </div>
 @endif
 
-@if($errors->any())
+@if(isset($errors) && $errors->any())
     <div style="background:rgba(239, 68, 68, 0.12); border-left:4px solid #ef4444; color:#ef4444; padding:14px 16px; border-radius:10px; margin-bottom:16px;">
         <i class="fas fa-exclamation-triangle"></i> {{ $errors->first() }}
     </div>
