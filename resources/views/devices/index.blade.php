@@ -30,7 +30,7 @@
 }
 
 .stat-card {
-    background: rgba(30, 41, 59, 0.5);
+    background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px;
     padding: 20px;
@@ -56,7 +56,7 @@
 .stat-card.total .stat-value { color: var(--accent-blue); }
 
 .search-card {
-    background: rgba(30, 41, 59, 0.5);
+    background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px;
     padding: 20px;
@@ -85,7 +85,7 @@
     padding: 10px 14px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
-    background: rgba(15, 23, 42, 0.6);
+    background: var(--card-bg);
     color: #fff;
     font-family: 'Inter', sans-serif;
     font-size: 0.9rem;
@@ -99,7 +99,7 @@
 }
 
 .devices-table {
-    background: rgba(30, 41, 59, 0.5);
+    background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px;
     overflow: hidden;
@@ -112,7 +112,7 @@
 }
 
 .devices-table thead {
-    background: rgba(15, 23, 42, 0.5);
+    background: var(--card-bg);
 }
 
 .devices-table th {
@@ -318,13 +318,13 @@
         <p style="color: var(--text-secondary); margin-top: 4px; font-size: 0.9rem;">Real-time ping, telemetry, and uptime monitoring for Core Routers, Switches, OLTs, APs & Gateways</p>
     </div>
     <div style="display: flex; gap: 12px; align-items: center;">
-        <a href="{{ route('devices.sample') }}" class="btn" style="background: rgba(30, 41, 59, 0.5); color: #38bdf8; padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.85rem;">
+        <a href="{{ route('devices.sample') }}" class="btn" style="background: var(--card-bg); color: #38bdf8; padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.85rem;">
             <i class="fas fa-file-csv"></i> Download Sample CSV
         </a>
-        <a href="{{ route('devices.export') }}" class="btn" style="background: rgba(30, 41, 59, 0.5); color: #fff; padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid var(--border-color); font-size: 0.85rem;">
+        <a href="{{ route('devices.export') }}" class="btn" style="background: var(--card-bg); color: #fff; padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid var(--border-color); font-size: 0.85rem;">
             <i class="fas fa-download"></i> Export CSV
         </a>
-        <button onclick="document.getElementById('importModal').style.display='flex'" class="btn" style="background: rgba(30, 41, 59, 0.5); color: #fff; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; font-size: 0.85rem;">
+        <button onclick="document.getElementById('importModal').style.display='flex'" class="btn" style="background: var(--card-bg); color: #fff; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; font-size: 0.85rem;">
             <i class="fas fa-upload"></i> Import CSV
         </button>
         <a href="{{ route('devices.create') }}" class="btn-add">
@@ -480,7 +480,7 @@
 </div>
 
 <div id="importModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; backdrop-filter: blur(5px);">
-    <div style="background:#1e293b; padding:24px; border-radius:12px; width:400px; max-width:90%; position:relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255,255,255,0.1);">
+    <div style="background:var(--card-bg); padding:24px; border-radius:12px; width:400px; max-width:90%; position:relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255,255,255,0.1);">
         <h3 style="margin-top:0; color:#fff; font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-file-import" style="color: #38bdf8;"></i> Import Devices
         </h3>
@@ -489,7 +489,7 @@
             @csrf
             <div style="margin-bottom:20px;">
                 <label style="color:#cbd5e1; display:block; margin-bottom:8px; font-weight: 500;">Select CSV File</label>
-                <input type="file" name="file" accept=".csv" required style="width:100%; padding:10px; background:rgba(15, 23, 42, 0.6); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#fff;">
+                <input type="file" name="file" accept=".csv" required style="width:100%; padding:10px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#fff;">
             </div>
             <div style="display:flex; gap:12px; justify-content:flex-end;">
                 <button type="button" onclick="document.getElementById('importModal').style.display='none'" class="btn" style="padding:10px 18px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#fff; border-radius:8px; cursor:pointer; font-weight: 500;">Cancel</button>

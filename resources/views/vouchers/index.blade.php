@@ -33,7 +33,7 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 0; overflow: hidden; background: rgba(30, 41, 59, 0.4); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
+<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
     <div style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
         <h3 style="margin: 0; font-size: 16px; font-weight: 600;">Transaction Log</h3>
         <span class="badge" style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600;">{{ $vouchers->total() }} Vouchers</span>
@@ -99,18 +99,18 @@
 
 <!-- Add Modal -->
 <div id="addModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
-  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:700px; max-width:95%; max-height: 90vh; overflow-y: auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:700px; max-width:95%; max-height: 90vh; overflow-y: auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-book" style="color:#22c55e; margin-right:8px;"></i>Create Voucher</h3>
     <form action="{{ route('vouchers.store') }}" method="POST">
         @csrf
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom:16px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Date *</label>
-                <input type="date" name="date" required value="{{ date('Y-m-d') }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <input type="date" name="date" required value="{{ date('Y-m-d') }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
             </div>
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Voucher Type *</label>
-                <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
                     <option value="Journal">Journal Voucher</option>
                     <option value="Payment">Payment</option>
                     <option value="Receipt">Receipt</option>
@@ -122,32 +122,32 @@
         
         <div style="margin-bottom:24px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Narration</label>
-            <input type="text" name="narration" placeholder="Details about this transaction..." style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <input type="text" name="narration" placeholder="Details about this transaction..." style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
         </div>
 
         <h4 style="margin: 0 0 10px 0; color: #fff; font-size: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;">Journal Entries</h4>
         <div id="entries-container">
             <!-- Row 1 -->
             <div class="entry-row" style="display:flex; gap: 10px; margin-bottom: 10px; align-items: center;">
-                <select name="entries[0][chart_of_account_id]" required style="flex:2; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <select name="entries[0][chart_of_account_id]" required style="flex:2; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
                     <option value="">-- Select Account --</option>
                     @foreach($accounts as $acc)
                         <option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }} ({{ $acc->type }})</option>
                     @endforeach
                 </select>
-                <input type="number" name="entries[0][debit]" placeholder="Debit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(239,68,68,0.3); color:#fff; box-sizing:border-box;">
-                <input type="number" name="entries[0][credit]" placeholder="Credit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(34,197,94,0.3); color:#fff; box-sizing:border-box;">
+                <input type="number" name="entries[0][debit]" placeholder="Debit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(239,68,68,0.3); color:#fff; box-sizing:border-box;">
+                <input type="number" name="entries[0][credit]" placeholder="Credit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(34,197,94,0.3); color:#fff; box-sizing:border-box;">
             </div>
             <!-- Row 2 -->
             <div class="entry-row" style="display:flex; gap: 10px; margin-bottom: 10px; align-items: center;">
-                <select name="entries[1][chart_of_account_id]" required style="flex:2; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <select name="entries[1][chart_of_account_id]" required style="flex:2; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
                     <option value="">-- Select Account --</option>
                     @foreach($accounts as $acc)
                         <option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }} ({{ $acc->type }})</option>
                     @endforeach
                 </select>
-                <input type="number" name="entries[1][debit]" placeholder="Debit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(239,68,68,0.3); color:#fff; box-sizing:border-box;">
-                <input type="number" name="entries[1][credit]" placeholder="Credit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(34,197,94,0.3); color:#fff; box-sizing:border-box;">
+                <input type="number" name="entries[1][debit]" placeholder="Debit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(239,68,68,0.3); color:#fff; box-sizing:border-box;">
+                <input type="number" name="entries[1][credit]" placeholder="Credit" value="0" step="0.01" min="0" required onchange="calculateTotals()" style="flex:1; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(34,197,94,0.3); color:#fff; box-sizing:border-box;">
             </div>
         </div>
 

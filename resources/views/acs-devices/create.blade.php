@@ -12,7 +12,7 @@
     </div>
 </div>
 
-<div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 30px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); max-width: 800px;">
+<div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 30px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); max-width: 800px;">
     
     @if ($errors->any())
         <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; padding: 16px; border-radius: 8px; color: #f87171; margin-bottom: 24px;">
@@ -32,11 +32,11 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
             <div>
                 <label style="display: block; margin-bottom: 8px; color: #94a3b8; font-size: 14px; font-weight: 500;">Serial Number *</label>
-                <input type="text" name="serial_number" value="{{ old('serial_number') }}" required style="width: 100%; padding: 12px 16px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
+                <input type="text" name="serial_number" value="{{ old('serial_number') }}" required style="width: 100%; padding: 12px 16px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
             </div>
             <div>
                 <label style="display: block; margin-bottom: 8px; color: #94a3b8; font-size: 14px; font-weight: 500;">MAC Address</label>
-                <input type="text" name="mac_address" value="{{ old('mac_address') }}" placeholder="e.g. 00:1A:2B:3C:4D:5E" style="width: 100%; padding: 12px 16px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
+                <input type="text" name="mac_address" value="{{ old('mac_address') }}" placeholder="e.g. 00:1A:2B:3C:4D:5E" style="width: 100%; padding: 12px 16px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
             </div>
         </div>
 
@@ -45,19 +45,19 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
             <div>
                 <label style="display: block; margin-bottom: 8px; color: #94a3b8; font-size: 14px; font-weight: 500;">Manufacturer</label>
-                <input type="text" name="manufacturer" value="{{ old('manufacturer') }}" style="width: 100%; padding: 12px 16px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
+                <input type="text" name="manufacturer" value="{{ old('manufacturer') }}" style="width: 100%; padding: 12px 16px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
             </div>
             <div>
                 <label style="display: block; margin-bottom: 8px; color: #94a3b8; font-size: 14px; font-weight: 500;">Model Name</label>
-                <input type="text" name="model_name" value="{{ old('model_name') }}" style="width: 100%; padding: 12px 16px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
+                <input type="text" name="model_name" value="{{ old('model_name') }}" style="width: 100%; padding: 12px 16px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
             </div>
             <div>
                 <label style="display: block; margin-bottom: 8px; color: #94a3b8; font-size: 14px; font-weight: 500;">Software Version</label>
-                <input type="text" name="software_version" value="{{ old('software_version') }}" style="width: 100%; padding: 12px 16px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
+                <input type="text" name="software_version" value="{{ old('software_version') }}" style="width: 100%; padding: 12px 16px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
             </div>
             <div>
                 <label style="display: block; margin-bottom: 8px; color: #94a3b8; font-size: 14px; font-weight: 500;">IP Address (Optional)</label>
-                <input type="text" name="ip_address" value="{{ old('ip_address') }}" style="width: 100%; padding: 12px 16px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
+                <input type="text" name="ip_address" value="{{ old('ip_address') }}" style="width: 100%; padding: 12px 16px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; outline: none; transition: border 0.3s;" onfocus="this.style.border='1px solid #6366f1'" onblur="this.style.border='1px solid rgba(255,255,255,0.1)'">
             </div>
         </div>
 

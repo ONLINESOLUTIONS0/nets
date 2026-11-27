@@ -188,7 +188,7 @@ header h1 {
 }
 
 /* Card Design */
-.card {
+.card, .glass-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
@@ -198,10 +198,10 @@ header h1 {
     margin-bottom: 20px;
 }
 
-.card:hover {
+.card:hover, .glass-card:hover {
     background: var(--card-bg-hover);
     box-shadow: var(--shadow-lg);
-    border-color: rgba(255, 255, 255, 0.15);
+    border-color: var(--accent-blue);
 }
 
 .stat-card {
@@ -707,48 +707,73 @@ button:active, .btn:active, .action-btn:active {
     --glass-border: rgba(0, 0, 0, 0.08);
 }
 
-[data-theme="light"] .nav-sidebar h2 {
-    color: #0f172a;
+[data-theme="light"] .nav-sidebar h2,
+[data-theme="material"] .nav-sidebar h2,
+[data-theme="neumorph"] .nav-sidebar h2 {
+    color: var(--text-primary);
 }
 
-[data-theme="light"] .stat-card {
-    background: #ffffff;
+[data-theme="light"] .stat-card,
+[data-theme="material"] .stat-card,
+[data-theme="neumorph"] .stat-card {
+    background: var(--card-bg);
 }
 
-[data-theme="light"] .stat-value {
-    color: #0f172a;
+[data-theme="light"] .stat-value,
+[data-theme="material"] .stat-value,
+[data-theme="neumorph"] .stat-value {
+    color: var(--text-primary);
 }
 
-[data-theme="light"] .table-responsive {
-    background: #ffffff;
+[data-theme="light"] .table-responsive,
+[data-theme="material"] .table-responsive,
+[data-theme="neumorph"] .table-responsive {
+    background: var(--card-bg);
 }
 
-[data-theme="light"] table th {
-    background: #f8fafc;
+[data-theme="light"] table th,
+[data-theme="material"] table th,
+[data-theme="neumorph"] table th {
+    background: var(--bg-color);
 }
 
-[data-theme="light"] table tr:hover {
-    background: #f1f5f9;
+[data-theme="light"] table tr:hover,
+[data-theme="material"] table tr:hover,
+[data-theme="neumorph"] table tr:hover {
+    background: var(--card-bg-hover, rgba(0, 0, 0, 0.03));
 }
 
 [data-theme="light"] .form-group input, 
 [data-theme="light"] .form-group select, 
-[data-theme="light"] .form-group textarea {
-    background: #ffffff;
+[data-theme="light"] .form-group textarea,
+[data-theme="material"] .form-group input, 
+[data-theme="material"] .form-group select, 
+[data-theme="material"] .form-group textarea,
+[data-theme="neumorph"] .form-group input, 
+[data-theme="neumorph"] .form-group select, 
+[data-theme="neumorph"] .form-group textarea {
+    background: var(--card-bg);
+    color: var(--text-primary);
 }
 
-[data-theme="light"] .form-group select option { 
-    background: #ffffff; 
+[data-theme="light"] .form-group select option,
+[data-theme="material"] .form-group select option,
+[data-theme="neumorph"] .form-group select option { 
+    background: var(--card-bg); 
     color: var(--text-primary); 
 }
 
-[data-theme="light"] .modal-content {
-    background: #ffffff;
+[data-theme="light"] .modal-content,
+[data-theme="material"] .modal-content,
+[data-theme="neumorph"] .modal-content {
+    background: var(--card-bg);
 }
 
-[data-theme="light"] .toast {
-    background: #ffffff;
-    color: #0f172a;
+[data-theme="light"] .toast,
+[data-theme="material"] .toast,
+[data-theme="neumorph"] .toast {
+    background: var(--card-bg);
+    color: var(--text-primary);
 }
 
 /* Mobile Sidebar CSS */

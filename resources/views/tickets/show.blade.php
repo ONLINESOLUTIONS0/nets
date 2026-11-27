@@ -75,7 +75,7 @@
             <h3 style="margin:0 0 16px; color:#fff; font-size:1.1rem;"><i class="fas fa-reply" style="color:var(--accent-blue); margin-right:8px;"></i>Add Reply</h3>
             <form action="{{ route('tickets.reply', $ticket->id) }}" method="POST">
                 @csrf
-                <textarea name="comment" required rows="4" style="width:100%; padding:12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.95rem; outline:none; resize:vertical; margin-bottom:16px;" placeholder="Type your reply here..."></textarea>
+                <textarea name="comment" required rows="4" style="width:100%; padding:12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.95rem; outline:none; resize:vertical; margin-bottom:16px;" placeholder="Type your reply here..."></textarea>
                 <div style="display:flex; justify-content:flex-end;">
                     <button type="submit" style="padding:10px 24px; border-radius:8px; border:none; background:var(--accent-blue); color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3); transition:0.2s;"><i class="fas fa-paper-plane" style="margin-right:8px;"></i> Send Reply</button>
                 </div>
@@ -95,7 +95,7 @@
                 
                 <div style="margin-bottom:16px;">
                     <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Status</label>
-                    <select name="status" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none; appearance:none;">
+                    <select name="status" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none; appearance:none;">
                         <option value="Open" {{ $ticket->status == 'Open' ? 'selected' : '' }}>Open</option>
                         <option value="Pending" {{ $ticket->status == 'Pending' ? 'selected' : '' }}>Pending</option>
                         <option value="Resolved" {{ $ticket->status == 'Resolved' ? 'selected' : '' }}>Resolved</option>
@@ -105,7 +105,7 @@
                 
                 <div style="margin-bottom:16px;">
                     <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Priority</label>
-                    <select name="priority" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none; appearance:none;">
+                    <select name="priority" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none; appearance:none;">
                         <option value="Low" {{ $ticket->priority == 'Low' ? 'selected' : '' }}>Low</option>
                         <option value="Medium" {{ $ticket->priority == 'Medium' ? 'selected' : '' }}>Medium</option>
                         <option value="High" {{ $ticket->priority == 'High' ? 'selected' : '' }}>High</option>

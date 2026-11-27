@@ -21,10 +21,10 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05);">
+<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05);">
     <table style="width: 100%; border-collapse: collapse; text-align: left;">
         <thead>
-            <tr style="background: rgba(15, 23, 42, 0.6); color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">
+            <tr style="background: var(--card-bg); color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">
                 <th style="padding: 16px 20px; font-weight: 600;">Vendor / Model</th>
                 <th style="padding: 16px 20px; font-weight: 600;">Version</th>
                 <th style="padding: 16px 20px; font-weight: 600;">File URL</th>
@@ -44,7 +44,7 @@
                 </td>
                 <td style="padding: 16px 20px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <input type="text" readonly value="{{ $fw->url }}" style="background: rgba(15,23,42,0.5); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; padding: 6px 10px; border-radius: 6px; font-size: 11px; width: 200px; font-family: monospace;">
+                        <input type="text" readonly value="{{ $fw->url }}" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; padding: 6px 10px; border-radius: 6px; font-size: 11px; width: 200px; font-family: monospace;">
                         <button onclick="navigator.clipboard.writeText('{{ $fw->url }}'); toast('Copied to clipboard!');" style="background: transparent; border: none; color: #94a3b8; cursor: pointer;" title="Copy URL"><i class="fas fa-copy"></i></button>
                     </div>
                 </td>

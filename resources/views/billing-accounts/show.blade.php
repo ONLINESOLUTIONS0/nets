@@ -9,7 +9,7 @@
         <p style="color: var(--text-secondary); margin-top: 5px; font-family: monospace;">Account ID: #{{ str_pad($account->id, 4, '0', STR_PAD_LEFT) }} | Type: {{ strtoupper($account->type) }}</p>
     </div>
     
-    <div style="background: rgba(30, 41, 59, 0.4); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px; padding: 15px 25px; text-align: right;">
+    <div style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px; padding: 15px 25px; text-align: right;">
         <div style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 4px;">Current Balance</div>
         <div style="font-size: 1.8rem; font-weight: 700; color: {{ $account->balance < 0 ? '#ef4444' : '#22c55e' }}; font-family: monospace;">
             {{ $account->currency }} {{ number_format($account->balance, 2) }}
@@ -17,7 +17,7 @@
     </div>
 </div>
 
-<div class="glass-card" style="padding: 0; overflow: hidden; background: rgba(30, 41, 59, 0.4); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
+<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
     <div style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
         <h3 style="margin: 0; font-size: 16px; font-weight: 600;">Transaction History (Ledger)</h3>
         <span class="badge" style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600;">{{ $account->transactions->count() }} Transactions</span>

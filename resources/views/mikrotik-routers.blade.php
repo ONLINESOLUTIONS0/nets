@@ -42,7 +42,7 @@
     padding: 9px 14px;
     border-radius: 10px;
     border: 1px solid rgba(139, 92, 246, 0.25);
-    background: rgba(15, 23, 42, 0.7);
+    background: var(--card-bg);
     color: #fff;
     font-size: 0.88rem;
     font-family: 'Inter', sans-serif;
@@ -110,7 +110,7 @@
     padding: 16px 24px;
     margin-bottom: 24px;
     border-radius: 16px;
-    background: rgba(30, 41, 59, 0.5);
+    background: var(--card-bg);
     backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
     position: relative;
@@ -196,7 +196,7 @@
 }
 
 .mk-res-card {
-    background: rgba(30, 41, 59, 0.45);
+    background: var(--card-bg);
     backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
     border-radius: 16px;
@@ -284,7 +284,7 @@
     display: flex;
     gap: 4px;
     margin-bottom: 20px;
-    background: rgba(15,23,42,0.5);
+    background: var(--card-bg);
     border-radius: 12px;
     padding: 4px;
     border: 1px solid var(--border-color);
@@ -322,7 +322,7 @@
 
 /* ── Data Tables ── */
 .mk-table-card {
-    background: rgba(30, 41, 59, 0.4);
+    background: var(--card-bg);
     backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
     border-radius: 16px;
@@ -469,7 +469,7 @@
 /* ── Modal overrides for this page ── */
 #manageRoutersModal .modal-content {
     max-width: 850px;
-    background: linear-gradient(180deg, rgba(15,23,42,0.98), rgba(11,15,26,0.99));
+    background: linear-gradient(180deg, var(--card-bg), rgba(11,15,26,0.99));
     border: 1px solid rgba(139, 92, 246, 0.15);
     border-radius: 20px;
     box-shadow: 0 25px 60px rgba(0,0,0,0.5);
@@ -525,7 +525,7 @@
     padding: 10px 14px;
     border-radius: 10px;
     border: 1px solid var(--border-color);
-    background: rgba(15,23,42,0.6);
+    background: var(--card-bg);
     color: #fff;
     font-family: 'Inter', sans-serif;
     font-size: 0.88rem;

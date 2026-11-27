@@ -27,7 +27,7 @@
             <div style="flex: 1; min-width: 250px; text-align: center; display: flex; flex-direction: column; align-items: center; padding: 20px; border: 1px dashed var(--border-color); border-radius: 12px; background: rgba(0,0,0,0.2);">
                 <label style="display: block; color: var(--text-secondary); margin-bottom: 15px; font-weight: 600;">Company Logo</label>
                 
-                <div style="width: 150px; height: 150px; border-radius: 50%; background: #0f172a; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; overflow: hidden; border: 2px solid var(--accent-blue);">
+                <div style="width: 150px; height: 150px; border-radius: 50%; background: var(--card-bg); display: flex; align-items: center; justify-content: center; margin-bottom: 20px; overflow: hidden; border: 2px solid var(--accent-blue);">
                     @if(isset($settings['company_logo']) && $settings['company_logo'])
                         <img src="{{ asset($settings['company_logo']) }}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: cover;">
                     @else

@@ -23,27 +23,27 @@
 
 <!-- Split Ratio Info & Search -->
 <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 24px;">
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 20px; margin-bottom: 0; display: flex; align-items: center; justify-content: space-between;">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 20px; margin-bottom: 0; display: flex; align-items: center; justify-content: space-between;">
         <div>
             <div style="color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase;">Active Split Ratio</div>
             <div style="color: #f1f5f9; font-size: 22px; font-weight: 700; margin-top: 4px;">{{ $onus->count() }} / {{ $port->max_onus }} ONTs</div>
-            <div style="width: 150px; height: 6px; background: rgba(15,23,42,0.6); border-radius: 3px; overflow: hidden; margin-top: 10px;">
+            <div style="width: 150px; height: 6px; background: var(--card-bg); border-radius: 3px; overflow: hidden; margin-top: 10px;">
                 <div style="width: {{ ($onus->count() / $port->max_onus) * 100 }}%; height: 100%; background: linear-gradient(90deg, #38bdf8, #2563eb); border-radius: 3px;"></div>
             </div>
         </div>
     </div>
     
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 20px; display: flex; align-items: center;">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 20px; display: flex; align-items: center;">
         <div style="position: relative; width: 100%;">
             <i class="fas fa-search" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 16px;"></i>
-            <input type="text" id="ontSearch" onkeyup="filterONTs()" placeholder="Search ONTs by Serial Number, MAC, or Subscriber Name..." style="width: 100%; padding: 12px 16px 12px 48px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: #f8fafc; font-family: 'Inter', sans-serif; font-size: 14px;">
+            <input type="text" id="ontSearch" onkeyup="filterONTs()" placeholder="Search ONTs by Serial Number, MAC, or Subscriber Name..." style="width: 100%; padding: 12px 16px 12px 48px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: #f8fafc; font-family: 'Inter', sans-serif; font-size: 14px;">
         </div>
     </div>
 </div>
 
 <!-- Active ONTs Table -->
-<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05);">
-    <div style="padding: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); background: rgba(15, 23, 42, 0.3); display: flex; justify-content: space-between; align-items: center;">
+<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05);">
+    <div style="padding: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); background: var(--card-bg); display: flex; justify-content: space-between; align-items: center;">
         <h3 style="margin: 0; font-size: 16px; font-weight: 600;">Active Authorized ONTs</h3>
         <span style="font-size: 12px; color: #94a3b8;"><i class="fas fa-exclamation-triangle" style="color: #fbbf24;"></i> Real-Time GPON CLI Monitor</span>
     </div>
@@ -51,7 +51,7 @@
     <div style="overflow-x: auto;">
         <table id="ontTable" style="width: 100%; border-collapse: collapse; text-align: left;">
             <thead>
-                <tr style="background: rgba(15, 23, 42, 0.6); color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
+                <tr style="background: var(--card-bg); color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
                     <th style="padding: 16px 20px; font-weight: 600;">ONT ID</th>
                     <th style="padding: 16px 20px; font-weight: 600;">Hardware / Serial</th>
                     <th style="padding: 16px 20px; font-weight: 600;">Subscriber</th>

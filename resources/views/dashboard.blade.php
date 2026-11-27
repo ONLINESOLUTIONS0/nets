@@ -5,7 +5,7 @@
 @section('content')
 <style>
     .noc-card {
-        background: var(--card-bg, rgba(15, 23, 42, 0.65));
+        background: var(--card-bg, var(--card-bg));
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
         border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
@@ -124,7 +124,7 @@
 
     <!-- Health Gauge Widget & Shortcuts -->
     <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-        <div style="display: flex; align-items: center; gap: 12px; background: var(--card-bg, rgba(15, 23, 42, 0.7)); padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));">
+        <div style="display: flex; align-items: center; gap: 12px; background: var(--card-bg, var(--card-bg)); padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));">
             <div style="text-align: right;">
                 <div style="font-size: 0.65rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700;">NOC Health</div>
                 <div id="healthPercent" style="font-size: 1.15rem; font-weight: 800; color: #4ade80;">100%</div>

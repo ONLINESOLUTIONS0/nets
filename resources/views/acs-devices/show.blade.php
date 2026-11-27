@@ -147,7 +147,7 @@
 <div style="display: flex; gap: 24px; align-items: start;">
     
     <!-- Sidebar -->
-    <div style="width: 260px; flex-shrink: 0; background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+    <div style="width: 260px; flex-shrink: 0; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
         <div style="padding: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; gap: 10px; color: #f1f5f9; cursor: pointer;">
             <i class="fas fa-network-wired" style="color: #38bdf8;"></i>
             <span style="font-weight: 600; font-size: 14px;">TR-069</span>
@@ -184,28 +184,28 @@
             <div style="display: flex; flex-direction: column; gap: 24px;">
                 <!-- Health & Status -->
                 <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
-                    <div class="glass-card" style="padding: 16px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(56, 189, 248, 0.1); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-microchip"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">CPU Usage</div>
                             <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['cpu_usage'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(168, 85, 247, 0.1); color: #a855f7; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-memory"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Memory Usage</div>
                             <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['memory_usage'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(34, 197, 94, 0.1); color: #4ade80; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-signal"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Optical Signal</div>
                             <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['optical_signal'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(249, 115, 22, 0.1); color: #f97316; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-clock"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Uptime</div>
@@ -217,7 +217,7 @@
                 <!-- Identity & Network Settings Grid -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
                     
-                    <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden;">
+                    <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden;">
                         <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; gap: 10px;">
                             <i class="fas fa-fingerprint" style="color: #818cf8;"></i>
                             <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;">Hardware Identity</h3>
@@ -233,7 +233,7 @@
                         </div>
                     </div>
 
-                    <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+                    <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
                         <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
                             <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;"><i class="fas fa-history" style="color: #94a3b8; margin-right: 6px;"></i> Connection Log</h3>
                         </div>
@@ -268,7 +268,7 @@
 
         <!-- PANE: WIFI -->
         <div id="pane-wifi" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #60a5fa; margin-right: 8px;"></i> Wi-Fi Settings</h3>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
                     <div>
@@ -278,7 +278,7 @@
                         <input type="hidden" id="wifi_idx_{{$b}}" value="{{ $w['idx'] }}">
                         <div style="margin-top: 12px; margin-bottom: 12px;">
                             <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Enable WLAN</label>
-                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                 <option value="1" {{ $w['enable'] == '1' ? 'selected' : '' }}>Enabled</option>
                                 <option value="0" {{ $w['enable'] == '0' ? 'selected' : '' }}>Disabled</option>
                             </select>
@@ -286,25 +286,25 @@
                         <div id="wifi_settings_{{$b}}" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; transition: opacity 0.3s; opacity: {{ $w['enable'] == '1' ? '1' : '0.4' }}; pointer-events: {{ $w['enable'] == '1' ? 'auto' : 'none' }};">
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Band Mode</label>
-                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="b,g,n" {{ str_contains($w['standard'], 'n') ? 'selected' : '' }}>802.11 b/g/n</option>
                                     <option value="b,g" {{ $w['standard'] == 'b,g' ? 'selected' : '' }}>802.11 b/g</option>
                                 </select>
                             </div>
                             <div style="grid-column: span 2;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">SSID Name</label>
-                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Hidden SSID</label>
-                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="0" {{ $w['hidden'] == '0' ? 'selected' : '' }}>No</option>
                                     <option value="1" {{ $w['hidden'] == '1' ? 'selected' : '' }}>Yes</option>
                                 </select>
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Channel</label>
-                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="0">Auto</option>
                                     @for($ch=1; $ch<=13; $ch++)
                                     <option value="{{$ch}}" {{ $w['channel'] == $ch ? 'selected' : '' }}>{{$ch}}</option>
@@ -313,7 +313,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Radio Power</label>
-                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="100" {{ $w['power'] == '100' ? 'selected' : '' }}>100%</option>
                                     <option value="70" {{ $w['power'] == '70' ? 'selected' : '' }}>70%</option>
                                     <option value="50" {{ $w['power'] == '50' ? 'selected' : '' }}>50%</option>
@@ -323,7 +323,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Authentication</label>
-                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="None" {{ $w['beacon_type'] == 'None' ? 'selected' : '' }}>Open</option>
                                     <option value="11i" {{ $w['beacon_type'] == '11i' ? 'selected' : '' }}>WPA2 Personal</option>
                                     <option value="WPAand11i" {{ $w['beacon_type'] == 'WPAand11i' ? 'selected' : '' }}>WPA/WPA2 Mixed</option>
@@ -331,7 +331,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Cipher Suite</label>
-                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="AESEncryption" {{ $w['wpa_cipher'] == 'AESEncryption' ? 'selected' : '' }}>AES</option>
                                     <option value="TKIPEncryption" {{ $w['wpa_cipher'] == 'TKIPEncryption' ? 'selected' : '' }}>TKIP</option>
                                     <option value="TKIPandAESEncryption" {{ $w['wpa_cipher'] == 'TKIPandAESEncryption' ? 'selected' : '' }}>TKIP+AES</option>
@@ -339,7 +339,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Password</label>
-                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                             </div>
                         </div>
                         @else
@@ -354,7 +354,7 @@
                         <input type="hidden" id="wifi_idx_{{$b}}" value="{{ $w['idx'] }}">
                         <div style="margin-top: 12px; margin-bottom: 12px;">
                             <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Enable WLAN</label>
-                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                 <option value="1" {{ $w['enable'] == '1' ? 'selected' : '' }}>Enabled</option>
                                 <option value="0" {{ $w['enable'] == '0' ? 'selected' : '' }}>Disabled</option>
                             </select>
@@ -362,25 +362,25 @@
                         <div id="wifi_settings_{{$b}}" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; transition: opacity 0.3s; opacity: {{ $w['enable'] == '1' ? '1' : '0.4' }}; pointer-events: {{ $w['enable'] == '1' ? 'auto' : 'none' }};">
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Band Mode</label>
-                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="a,n,ac" {{ str_contains($w['standard'], 'ac') ? 'selected' : '' }}>802.11 a/n/ac</option>
                                     <option value="a,n" {{ str_contains($w['standard'], 'a,n') && !str_contains($w['standard'], 'ac') ? 'selected' : '' }}>802.11 a/n</option>
                                 </select>
                             </div>
                             <div style="grid-column: span 2;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">SSID Name</label>
-                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Hidden SSID</label>
-                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="0" {{ $w['hidden'] == '0' ? 'selected' : '' }}>No</option>
                                     <option value="1" {{ $w['hidden'] == '1' ? 'selected' : '' }}>Yes</option>
                                 </select>
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Channel</label>
-                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="0">Auto</option>
                                     @foreach([36,40,44,48,52,56,60,64,100,104,108,112,116,136,140,149,153,157,161] as $ch)
                                     <option value="{{$ch}}" {{ $w['channel'] == $ch ? 'selected' : '' }}>{{$ch}}</option>
@@ -389,7 +389,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Radio Power</label>
-                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="100" {{ $w['power'] == '100' ? 'selected' : '' }}>100%</option>
                                     <option value="70" {{ $w['power'] == '70' ? 'selected' : '' }}>70%</option>
                                     <option value="50" {{ $w['power'] == '50' ? 'selected' : '' }}>50%</option>
@@ -399,7 +399,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Authentication</label>
-                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="None" {{ $w['beacon_type'] == 'None' ? 'selected' : '' }}>Open</option>
                                     <option value="11i" {{ $w['beacon_type'] == '11i' ? 'selected' : '' }}>WPA2 Personal</option>
                                     <option value="WPAand11i" {{ $w['beacon_type'] == 'WPAand11i' ? 'selected' : '' }}>WPA/WPA2 Mixed</option>
@@ -407,7 +407,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Cipher Suite</label>
-                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                                     <option value="AESEncryption" {{ $w['wpa_cipher'] == 'AESEncryption' ? 'selected' : '' }}>AES</option>
                                     <option value="TKIPEncryption" {{ $w['wpa_cipher'] == 'TKIPEncryption' ? 'selected' : '' }}>TKIP</option>
                                     <option value="TKIPandAESEncryption" {{ $w['wpa_cipher'] == 'TKIPandAESEncryption' ? 'selected' : '' }}>TKIP+AES</option>
@@ -415,7 +415,7 @@
                             </div>
                             <div>
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Password</label>
-                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                             </div>
                         </div>
                         @else
@@ -429,12 +429,12 @@
 
         <!-- PANE: LAN -->
         <div id="pane-lan" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #38bdf8; margin-right: 8px;"></i> LAN Settings</h3>
                 <div style="margin-top: 12px; max-width: 500px;">
                     <div style="margin-bottom: 16px;">
                         <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">LAN IP Address</label>
-                        <input type="text" id="lan_ip_input" value="{{ $extracted['lan_ip'] !== 'N/A' ? $extracted['lan_ip'] : '' }}" placeholder="e.g., 192.168.1.1" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                        <input type="text" id="lan_ip_input" value="{{ $extracted['lan_ip'] !== 'N/A' ? $extracted['lan_ip'] : '' }}" placeholder="e.g., 192.168.1.1" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
                     </div>
                     <button onclick="saveLAN()" class="btn" style="width: 100%; padding: 10px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); color: #38bdf8; border-radius: 8px; cursor: pointer; font-weight: 500;">Update LAN IP</button>
                 </div>
@@ -446,7 +446,7 @@
             <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-globe" style="color: #fb923c; margin-right: 8px;"></i> WAN Connections</h3>
             
             @if(count($extracted['wan_connections']) === 0)
-                <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; padding: 24px; text-align: center; color: #94a3b8;">
+                <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; padding: 24px; text-align: center; color: #94a3b8;">
                     No WAN connections found on this device.
                 </div>
             @else
@@ -454,7 +454,7 @@
                 @if(!$conn['enable'])
                     @continue
                 @endif
-                <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px; margin-bottom: 20px;">
+                <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px; margin-bottom: 20px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px;">
                         <div style="font-weight: 600; color: #f1f5f9; font-size: 16px;">
                             {{ $conn['name'] }}
@@ -470,7 +470,7 @@
                         <!-- Admin Status -->
                         <div style="margin-bottom: 16px;">
                             <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Admin Status</label>
-                            <select id="wan_enable_{{ $index }}" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
+                            <select id="wan_enable_{{ $index }}" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
                                 <option value="1" {{ $conn['enable'] ? 'selected' : '' }}>Enable</option>
                                 <option value="0" {{ !$conn['enable'] ? 'selected' : '' }}>Disable</option>
                             </select>
@@ -479,7 +479,7 @@
                         <!-- Channel Mode -->
                         <div style="margin-bottom: 16px;">
                             <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Channel Mode</label>
-                            <select id="wan_channel_mode_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
+                            <select id="wan_channel_mode_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
                                 <option value="IP_Routed" {{ $conn['channel_mode'] === 'IP_Routed' ? 'selected' : '' }}>Routed</option>
                                 <option value="IP_Bridged" {{ $conn['channel_mode'] === 'IP_Bridged' ? 'selected' : '' }}>Bridged</option>
                             </select>
@@ -489,7 +489,7 @@
                             <!-- IP Connection Type (Static/DHCP/PPPoE) -->
                             <div style="margin-bottom: 16px;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">IP Connection Mode</label>
-                                <select id="wan_conn_type_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; appearance: auto;">
+                                <select id="wan_conn_type_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; appearance: auto;">
                                     <option value="PPPoE" {{ $conn['type'] === 'PPPoE' ? 'selected' : '' }}>PPPoE</option>
                                     <option value="Static" {{ $conn['type'] === 'Static' ? 'selected' : '' }}>Static IP</option>
                                     <option value="DHCP" {{ $conn['type'] === 'DHCP' ? 'selected' : '' }}>Dynamic IP (DHCP)</option>
@@ -500,7 +500,7 @@
                         <!-- VLAN ID -->
                         <div style="margin-bottom: 16px;">
                             <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">VLAN ID <span style="color: #64748b;">(Optional)</span></label>
-                            <input type="number" id="wan_vlan_{{ $index }}" value="{{ $conn['vlan'] }}" placeholder="e.g., 100" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                            <input type="number" id="wan_vlan_{{ $index }}" value="{{ $conn['vlan'] }}" placeholder="e.g., 100" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                         </div>
 
                         <div id="wan_routed_extras_{{ $index }}" style="display: {{ $conn['channel_mode'] === 'IP_Routed' ? 'block' : 'none' }}">
@@ -518,7 +518,7 @@
                         <!-- Service Type -->
                         <div style="margin-bottom: 16px;">
                             <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Service Connection Type</label>
-                            <select id="wan_service_{{ $index }}" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
+                            <select id="wan_service_{{ $index }}" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
                                 <option value="1" {{ $conn['service_type'] == 1 ? 'selected' : '' }}>INTERNET</option>
                                 <option value="2" {{ $conn['service_type'] == 2 ? 'selected' : '' }}>TR069</option>
                                 <option value="3" {{ $conn['service_type'] == 3 ? 'selected' : '' }}>VOIP</option>
@@ -530,11 +530,11 @@
                         <div id="wan_pppoe_fields_{{ $index }}" style="display: {{ $conn['type'] === 'PPPoE' ? 'block' : 'none' }}; border-left: 2px solid #6366f1; padding-left: 16px; margin-bottom: 16px;">
                             <div style="margin-bottom: 12px;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">PPPoE Username</label>
-                                <input type="text" id="wan_pppoe_user_{{ $index }}" value="{{ $conn['user'] ?? '' }}" placeholder="Username" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <input type="text" id="wan_pppoe_user_{{ $index }}" value="{{ $conn['user'] ?? '' }}" placeholder="Username" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                             </div>
                             <div style="margin-bottom: 12px;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">PPPoE Password</label>
-                                <input type="text" id="wan_pppoe_pass_{{ $index }}" value="{{ $conn['pass'] ?? '' }}" placeholder="Leave empty to keep unchanged" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <input type="text" id="wan_pppoe_pass_{{ $index }}" value="{{ $conn['pass'] ?? '' }}" placeholder="Leave empty to keep unchanged" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
                             </div>
                         </div>
 
@@ -542,19 +542,19 @@
                         <div id="wan_static_fields_{{ $index }}" style="display: {{ $conn['type'] === 'Static' ? 'block' : 'none' }}; border-left: 2px solid #10b981; padding-left: 16px; margin-bottom: 16px;">
                             <div style="margin-bottom: 12px;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">IP Address</label>
-                                <input type="text" id="wan_ip_{{ $index }}" value="{{ $conn['type'] === 'Static' ? $conn['ip'] : '' }}" placeholder="e.g., 192.168.100.2" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <input type="text" id="wan_ip_{{ $index }}" value="{{ $conn['type'] === 'Static' ? $conn['ip'] : '' }}" placeholder="e.g., 192.168.100.2" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                             <div style="margin-bottom: 12px;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Subnet Mask</label>
-                                <input type="text" id="wan_subnet_{{ $index }}" value="{{ $conn['subnet'] ?? '' }}" placeholder="e.g., 255.255.255.0" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <input type="text" id="wan_subnet_{{ $index }}" value="{{ $conn['subnet'] ?? '' }}" placeholder="e.g., 255.255.255.0" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                             <div style="margin-bottom: 12px;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Default Gateway</label>
-                                <input type="text" id="wan_gateway_{{ $index }}" value="{{ $conn['gateway'] ?? '' }}" placeholder="e.g., 192.168.100.1" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <input type="text" id="wan_gateway_{{ $index }}" value="{{ $conn['gateway'] ?? '' }}" placeholder="e.g., 192.168.100.1" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                             <div style="margin-bottom: 12px;">
                                 <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">DNS Servers</label>
-                                <input type="text" id="wan_dns_{{ $index }}" value="{{ $conn['dns'] ?? '' }}" placeholder="e.g., 8.8.8.8, 8.8.4.4" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <input type="text" id="wan_dns_{{ $index }}" value="{{ $conn['dns'] ?? '' }}" placeholder="e.g., 8.8.8.8, 8.8.4.4" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                         </div>
 
@@ -581,7 +581,7 @@
 
         <!-- PANE: VOIP -->
         <div id="pane-voip" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-phone-alt" style="color: #a855f7; margin-right: 8px;"></i> VOIP Configuration</h3>
                 <table style="width: 100%; max-width: 500px; border-collapse: collapse;">
                     <tr><td style="padding: 12px 0; color:#94a3b8; font-size: 14px;">SIP Username</td><td style="text-align: right; color:white; font-weight: 500;">{{ $extracted['voip_user'] }}</td></tr>
@@ -593,13 +593,13 @@
 
         <!-- PANE: DHCP SETTINGS -->
         <div id="pane-dhcp" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-server" style="color: #34d399; margin-right: 8px;"></i> DHCP Settings</h3>
                 
                 <div style="margin-top: 12px; max-width: 500px;">
                     <div style="margin-bottom: 16px;">
                         <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">DHCP Server Status</label>
-                        <select id="dhcp_enable" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; appearance: auto;">
+                        <select id="dhcp_enable" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; appearance: auto;">
                             <option value="1" {{ ($extracted['dhcp_enabled'] === '1' || $extracted['dhcp_enabled'] === 'true') ? 'selected' : '' }}>Enabled</option>
                             <option value="0" {{ ($extracted['dhcp_enabled'] !== '1' && $extracted['dhcp_enabled'] !== 'true') ? 'selected' : '' }}>Disabled</option>
                         </select>
@@ -607,12 +607,12 @@
 
                     <div style="margin-bottom: 16px;">
                         <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Min Address</label>
-                        <input type="text" id="dhcp_min" value="{{ $extracted['dhcp_min'] !== 'N/A' ? $extracted['dhcp_min'] : '' }}" placeholder="e.g., 192.168.1.100" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                        <input type="text" id="dhcp_min" value="{{ $extracted['dhcp_min'] !== 'N/A' ? $extracted['dhcp_min'] : '' }}" placeholder="e.g., 192.168.1.100" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
                     </div>
 
                     <div style="margin-bottom: 16px;">
                         <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Max Address</label>
-                        <input type="text" id="dhcp_max" value="{{ $extracted['dhcp_max'] !== 'N/A' ? $extracted['dhcp_max'] : '' }}" placeholder="e.g., 192.168.1.200" style="width: 100%; padding: 10px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                        <input type="text" id="dhcp_max" value="{{ $extracted['dhcp_max'] !== 'N/A' ? $extracted['dhcp_max'] : '' }}" placeholder="e.g., 192.168.1.200" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
                     </div>
 
                     <button onclick="saveDHCP()" class="btn" style="width: 100%; padding: 10px; background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.2); color: #34d399; border-radius: 8px; cursor: pointer; font-weight: 500;">Update DHCP Settings</button>
@@ -622,9 +622,9 @@
 
         <!-- PANE: PING DIAGNOSTIC -->
         <div id="pane-ping" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #60a5fa; margin-right: 8px;"></i> Ping Diagnostic</h3>
-                <div style="background: rgba(15, 23, 42, 0.5); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
                     <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Last Status</div>
                     <div style="color: {{ $extracted['ping_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['ping_status'] }}</div>
                     
@@ -648,9 +648,9 @@
 
         <!-- PANE: TRACE ROUTE DIAGNOSTIC -->
         <div id="pane-traceroute" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-route" style="color: #f43f5e; margin-right: 8px;"></i> Trace Route Diagnostic</h3>
-                <div style="background: rgba(15, 23, 42, 0.5); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
                     <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Last Status</div>
                     <div style="color: {{ $extracted['traceroute_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['traceroute_status'] }}</div>
                 </div>
@@ -660,7 +660,7 @@
 
         <!-- PANE: ASSOCIATED HOSTS -->
         <div id="pane-hosts" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-desktop" style="color: #818cf8; margin-right: 8px;"></i> Associated Hosts</h3>
                 @if(count($extracted['hosts']) > 0)
                 <table style="width: 100%; border-collapse: collapse; text-align: left;">
@@ -703,9 +703,9 @@
 
         <!-- PANE: SPEED TEST -->
         <div id="pane-speedtest" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-tachometer-alt" style="color: #f59e0b; margin-right: 8px;"></i> Speed Test (TR-143)</h3>
-                <div style="background: rgba(15, 23, 42, 0.5); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
                     <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
                     <div style="color: {{ $extracted['speedtest_status'] === 'Completed' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['speedtest_status'] }}</div>
                     
@@ -722,7 +722,7 @@
 
         <!-- PANE: NEIGHBORING WI-FI -->
         <div id="pane-neighboring" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #10b981; margin-right: 8px;"></i> Neighboring Wi-Fi Scan</h3>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                     <div style="color: #94a3b8; font-size: 13px;">Last Scan Status: <strong style="color: white;">{{ $extracted['wifi_scan_status'] }}</strong></div>
@@ -760,7 +760,7 @@
 
         <!-- PANE: PORT MAPPING -->
         <div id="pane-portmapping" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #ec4899; margin-right: 8px;"></i> Port Mapping (Forwarding)</h3>
                 
                 @if(count($extracted['port_mappings']) > 0)
@@ -801,7 +801,7 @@
 
         <!-- PANE: ACTIONS -->
         <div id="pane-actions" class="tab-pane">
-            <div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
                 <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
                     <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;"><i class="fas fa-bolt" style="color: #fbbf24; margin-right: 6px;"></i> Remote Actions</h3>
                 </div>

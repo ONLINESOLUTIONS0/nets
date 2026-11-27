@@ -138,7 +138,7 @@
         </div>
     </div>
 
-    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px;">
+    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-map-pin" style="margin-right:4px;"></i>Address</h3>
         <div style="color:var(--text-primary);">{{ $sub->address ?? '—' }}</div>
         <div style="color:var(--text-secondary); font-size:.85rem; margin-top:8px;">
@@ -148,7 +148,7 @@
         </div>
     </div>
 
-    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-info-circle" style="margin-right:4px;"></i>Details</h3>
         <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px; font-size:.9rem;">
             <div><strong>Plan Name:</strong><div>{{ $sub->plan_name ?? ($sub->package ?? '—') }} <button onclick="openChangePlanModal()" style="margin-left:8px; font-size:.7rem; padding:3px 8px; border-radius:12px; border:1px solid var(--border-color); background:rgba(255,255,255,0.05); color:var(--text-secondary); cursor:pointer; transition: 0.2s;"><i class="fas fa-exchange-alt"></i> Change</button></div></div>
@@ -162,7 +162,7 @@
     </div>
 
     @if($sub->futurePlans && count($sub->futurePlans) > 0)
-    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-calendar-alt" style="margin-right:4px;"></i>Future Plans (Scheduled Renewals)</h3>
         
         <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.9rem;">
@@ -196,17 +196,17 @@
     </div>
     @endif
 
-    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-receipt" style="margin-right:4px;"></i>Recharge History</h3>
         <div style="max-height: 250px; overflow-y: auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
                 <thead>
                     <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Date</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Plan</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Months</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Amount</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Reference</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Plan</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Months</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Amount</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Reference</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -228,19 +228,19 @@
         </div>
     </div>
 
-    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-file-invoice" style="margin-right:4px;"></i>Invoices</h3>
         <div style="max-height: 250px; overflow-y: auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
                 <thead>
                     <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Invoice #</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Issue Date</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Subtotal</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Tax</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Total</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b; text-align:center;">Status</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b; text-align:center;">Actions</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Invoice #</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Issue Date</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Subtotal</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Tax</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Total</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg); text-align:center;">Status</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg); text-align:center;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -275,17 +275,17 @@
         </div>
     </div>
 
-    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>Payment History</h3>
         <div style="max-height: 250px; overflow-y: auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
                 <thead>
                     <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Date</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Amount</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Method</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Receipt #</th>
-                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Notes</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Amount</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Method</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Receipt #</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Notes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -307,7 +307,7 @@
         </div>
     </div>
 
-    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
               <h3 style="margin:0; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-chart-line" style="margin-right:4px;"></i>Speed Graphs</h3>
               <div style="display:flex; gap:8px;">
@@ -343,15 +343,15 @@
           </div>
       </div>
       
-      <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+      <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-history" style="margin-right:4px;"></i>Session History</h3>
         <div style="max-height: 250px; overflow-y: auto;">
           <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
             <thead>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
-                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Start Time</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">End Time</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Duration</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Start Time</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">End Time</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Duration</th>
               </tr>
             </thead>
             <tbody>
@@ -377,16 +377,16 @@
         </div>
       </div>
 
-      <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+      <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-database" style="margin-right:4px;"></i>Data Usage History (Daily)</h3>
         <div style="max-height: 250px; overflow-y: auto;">
           <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
             <thead>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
-                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Date</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Downloaded</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Uploaded</th>
-                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Total Usage</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Downloaded</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Uploaded</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Total Usage</th>
               </tr>
             </thead>
             <tbody>
@@ -411,7 +411,7 @@
 
 <!-- Renew Modal -->
 <div id="renewModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
-  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-sync" style="color:var(--accent-blue); margin-right:8px;"></i>Renew Subscriber</h3>
     <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:20px;">Has the payment been received for this renewal?</p>
     
@@ -425,7 +425,7 @@
 
 <!-- Payment Modal -->
 <div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
-  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-file-invoice-dollar" style="color:#10b981; margin-right:8px;"></i>Record Payment — {{ $sub->full_name }}</h3>
     
     <div style="display:flex; flex-direction:column; gap:16px; margin-top:20px;">
@@ -441,7 +441,7 @@
             </div>
             <div style="display:flex; flex-direction:column; gap:6px;">
                 <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Payment Method *</label>
-                <select id="payMethod" style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem; outline:none;">
+                <select id="payMethod" style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem; outline:none;">
                     <option>Cash</option>
                     <option>Bank Transfer</option>
                     <option>UPI</option>
@@ -473,11 +473,11 @@
 
 <!-- Change Plan Modal -->
 <div id="changePlanModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
-  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Change Plan</h3>
     <div style="margin-bottom:16px;">
         <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Select New Plan</label>
-        <select id="newPlanSelect" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" onchange="updateNewPrice()">
+        <select id="newPlanSelect" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" onchange="updateNewPrice()">
             <option value="">- Select Plan -</option>
             @foreach($plans as $p)
                 <option value="{{ $p->id }}" data-price="{{ $p->monthly_price }}" data-name="{{ $p->plan_name }}">{{ $p->plan_name }} (₹{{ $p->monthly_price }})</option>
@@ -486,7 +486,7 @@
     </div>
     <div style="margin-bottom:24px;">
         <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">New Plan Price (₹)</label>
-        <input type="number" id="newPlanPrice" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" step="0.01" />
+        <input type="number" id="newPlanPrice" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" step="0.01" />
     </div>
     <div style="display:flex; gap:12px;">
         <button onclick="closeChangePlanModal()" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
@@ -497,7 +497,7 @@
 
 <!-- Data Usage Modal -->
 <div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
-  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:800px; max-width:95%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:800px; max-width:95%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
         <h3 style="margin:0; color:#fff; font-size:1.4rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:8px;"></i>Data Usage Analytics</h3>
         <div style="display:flex; gap:8px;">

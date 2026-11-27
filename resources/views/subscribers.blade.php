@@ -94,7 +94,7 @@
 .section-divider { font-size:.7rem; text-transform:uppercase; letter-spacing:.1em; color:var(--accent-blue); font-weight:700; margin:8px 0 2px; grid-column:1/-1; border-bottom:1px solid rgba(56,189,248,.2); padding-bottom:4px; }
 
 /* Modal tabs */
-.modal-tabs { display:flex; gap:4px; margin-bottom:20px; background:rgba(15,23,42,0.5); border-radius:12px; padding:4px; border:1px solid var(--border-color); }
+.modal-tabs { display:flex; gap:4px; margin-bottom:20px; background:var(--card-bg); border-radius:12px; padding:4px; border:1px solid var(--border-color); }
 .modal-tabs button { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:transparent; border:none; color:var(--text-secondary); padding:11px 16px; border-radius:10px; font-weight:600; cursor:pointer; font-size:.82rem; transition:all 0.25s; }
 .modal-tabs button:hover { color:var(--text-primary); background:rgba(255,255,255,0.04); }
 .modal-tabs button.active { background:rgba(56,189,248,0.15); color:var(--accent-blue); border:1px solid rgba(56,189,248,0.25); box-shadow:inset 0 0 10px rgba(56,189,248,0.05); }

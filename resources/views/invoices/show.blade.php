@@ -53,7 +53,7 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 40px; background: rgba(30, 41, 59, 0.4); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
+<div class="glass-card" style="padding: 40px; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
     
     <!-- Top Section: Company and Status -->
     <div style="display: flex; justify-content: space-between; margin-bottom: 40px; border-bottom: 1px solid var(--border-color); padding-bottom: 30px;">
@@ -187,7 +187,7 @@
 
 <!-- Payment Modal -->
 <div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
-  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-money-bill-wave" style="color:#22c55e; margin-right:8px;"></i>Record Payment</h3>
     
     @php
@@ -218,18 +218,18 @@
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom:16px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Date *</label>
-                <input type="date" name="date" required value="{{ date('Y-m-d') }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <input type="date" name="date" required value="{{ date('Y-m-d') }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
             </div>
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Amount *</label>
-                <input type="number" name="amount" required step="0.01" max="{{ $balanceDue }}" value="{{ $balanceDue }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(34,197,94,0.3); color:#fff; box-sizing:border-box;">
+                <input type="number" name="amount" required step="0.01" max="{{ $balanceDue }}" value="{{ $balanceDue }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(34,197,94,0.3); color:#fff; box-sizing:border-box;">
             </div>
         </div>
         
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom:16px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Payment Method *</label>
-                <select name="payment_method" required style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <select name="payment_method" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
                     <option value="Cash">Cash</option>
                     <option value="UPI">UPI</option>
                     <option value="Bank Transfer">Bank Transfer</option>
@@ -239,13 +239,13 @@
             </div>
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Reference #</label>
-                <input type="text" name="reference_number" placeholder="Txn ID, Check #..." style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <input type="text" name="reference_number" placeholder="Txn ID, Check #..." style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
             </div>
         </div>
 
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Deposit Into Account (Accounting) *</label>
-            <select name="deposit_account_id" required style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <select name="deposit_account_id" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
                 <option value="">-- Select Bank/Cash Account --</option>
                 @foreach($depositAccounts ?? [] as $acc)
                     <option value="{{ $acc->id }}">{{ $acc->name }} (Balance: Rs {{ number_format($acc->current_balance, 2) }})</option>

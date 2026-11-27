@@ -23,7 +23,7 @@
 </div>
 @endif
 
-<div style="background:#1e293b; border:1px solid rgba(255,255,255,0.05); border-radius:12px; overflow:hidden;">
+<div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; overflow:hidden;">
     <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
             <tr style="background:rgba(255,255,255,0.02); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">

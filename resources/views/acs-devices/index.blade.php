@@ -30,15 +30,15 @@
 </div>
 @endif
 
-<div class="glass-card" style="background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+<div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
     <div style="padding: 20px 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div style="display: flex; align-items: center; gap: 12px;">
             <h3 style="margin: 0; font-size: 16px; font-weight: 600; color: #f1f5f9;">All Devices</h3>
             <span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #818cf8; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 700;">{{ $items->total() }} Records</span>
         </div>
         <form action="{{ route('acs-devices.index') }}" method="GET" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search serial, MAC, IP, customer..." style="padding: 8px 12px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; font-size: 13px; min-width: 220px;">
-            <select name="status" style="padding: 8px 12px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; font-size: 13px;">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search serial, MAC, IP, customer..." style="padding: 8px 12px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; font-size: 13px; min-width: 220px;">
+            <select name="status" style="padding: 8px 12px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; font-size: 13px;">
                 <option value="">All Status</option>
                 <option value="online" {{ request('status') === 'online' ? 'selected' : '' }}>Online</option>
                 <option value="offline" {{ request('status') === 'offline' ? 'selected' : '' }}>Offline</option>

@@ -88,7 +88,7 @@
 
 <!-- Add Ticket Modal -->
 <div id="addTicketModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
-  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:500px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:500px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
         <h3 style="margin:0; color:#fff; font-size:1.4rem;"><i class="fas fa-ticket-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Create New Ticket</h3>
         <button onclick="document.getElementById('addTicketModal').style.display='none'" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.2rem;"><i class="fas fa-times"></i></button>
@@ -98,7 +98,7 @@
         @csrf
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Subscriber</label>
-            <select name="subscriber_id" id="subscriberSelect" required style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;">
+            <select name="subscriber_id" id="subscriberSelect" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;">
                 <option value="">Select Subscriber...</option>
                 @foreach($subscribers as $s)
                     <option value="{{ $s->id }}">{{ $s->full_name }} ({{ $s->pppoe_username ?? 'No PPPoE' }})</option>
@@ -108,12 +108,12 @@
         
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Subject</label>
-            <input type="text" name="subject" required style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" placeholder="Brief issue description">
+            <input type="text" name="subject" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" placeholder="Brief issue description">
         </div>
         
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Priority</label>
-            <select name="priority" required style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;">
+            <select name="priority" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;">
                 <option value="Low">Low</option>
                 <option value="Medium" selected>Medium</option>
                 <option value="High">High</option>
@@ -122,7 +122,7 @@
         
         <div style="margin-bottom:20px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Description</label>
-            <textarea name="description" required rows="4" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none; resize:vertical;" placeholder="Detailed issue description..."></textarea>
+            <textarea name="description" required rows="4" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none; resize:vertical;" placeholder="Detailed issue description..."></textarea>
         </div>
         
         <div style="display:flex; justify-content:flex-end; gap:12px;">
@@ -137,14 +137,14 @@
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
 <style>
 .ts-control {
-    background: rgba(15,23,42,0.8) !important;
+    background: var(--card-bg) !important;
     border: 1px solid rgba(255,255,255,0.15) !important;
     color: #fff !important;
     border-radius: 8px !important;
     padding: 10px 12px !important;
 }
 .ts-dropdown {
-    background: #1e293b !important;
+    background: var(--card-bg) !important;
     border: 1px solid rgba(255,255,255,0.15) !important;
     color: #fff !important;
     border-radius: 8px !important;

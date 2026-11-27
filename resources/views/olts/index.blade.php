@@ -37,30 +37,30 @@
 
 <!-- Fleet NOC Summary Cards -->
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px;">
-    <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
+    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
         <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Total OLT Fleet</div>
         <div style="font-size: 1.8rem; font-weight: 800; color: #38bdf8; margin-top: 4px;">{{ $items->total() }}</div>
     </div>
-    <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
+    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
         <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Online OLTs</div>
         <div style="font-size: 1.8rem; font-weight: 800; color: #4ade80; margin-top: 4px;">{{ $onlineOltsCount ?? 0 }}</div>
     </div>
-    <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
+    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
         <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Active Fleet ONUs</div>
         <div style="font-size: 1.8rem; font-weight: 800; color: #f1f5f9; margin-top: 4px;">{{ $totalFleetOnus ?? 0 }}</div>
     </div>
-    <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
+    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
         <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Pending Auth ONUs</div>
         <div style="font-size: 1.8rem; font-weight: 800; color: #fbbf24; margin-top: 4px;">{{ $totalPendingOnus ?? 0 }}</div>
     </div>
-    <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
+    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
         <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Total GPON Ports</div>
         <div style="font-size: 1.8rem; font-weight: 800; color: #c084fc; margin-top: 4px;">{{ $totalPonPorts ?? 0 }}</div>
     </div>
 </div>
 
-<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05);">
-    <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.4);">
+<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05);">
+    <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; justify-content: space-between; align-items: center; background: var(--card-bg);">
         <h3 style="margin: 0; font-size: 0.95rem; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-server" style="color: #38bdf8;"></i> Registered OLT Network Devices
         </h3>
@@ -72,7 +72,7 @@
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem;">
             <thead>
-                <tr style="background: rgba(15, 23, 42, 0.6); color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em;">
+                <tr style="background: var(--card-bg); color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em;">
                     <th style="padding: 14px 20px; font-weight: 600;">OLT Name & ID</th>
                     <th style="padding: 14px 20px; font-weight: 600;">IP & Port</th>
                     <th style="padding: 14px 20px; font-weight: 600;">Hardware / Vendor</th>

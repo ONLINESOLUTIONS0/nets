@@ -18,7 +18,7 @@
     @csrf
     
     <!-- Cashfree Gateway -->
-    <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
+    <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
         <div style="padding:16px 20px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:12px;">
                 <div style="width:40px; height:40px; background:white; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:4px;">
@@ -46,17 +46,17 @@
         <div style="padding:24px; display:grid; grid-template-columns:1fr 1fr; gap:20px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">App ID</label>
-                <input type="text" name="cashfree_app_id" value="{{ $settings['cashfree_app_id'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Cashfree App ID">
+                <input type="text" name="cashfree_app_id" value="{{ $settings['cashfree_app_id'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Cashfree App ID">
             </div>
             
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Secret Key</label>
-                <input type="password" name="cashfree_secret_key" value="{{ $settings['cashfree_secret_key'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Cashfree Secret Key">
+                <input type="password" name="cashfree_secret_key" value="{{ $settings['cashfree_secret_key'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Cashfree Secret Key">
             </div>
             
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Environment</label>
-                <select name="cashfree_environment" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;">
+                <select name="cashfree_environment" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;">
                     <option value="test" {{ (isset($settings['cashfree_environment']) && $settings['cashfree_environment'] == 'test') ? 'selected' : '' }}>Test (Sandbox)</option>
                     <option value="production" {{ (isset($settings['cashfree_environment']) && $settings['cashfree_environment'] == 'production') ? 'selected' : '' }}>Production (Live)</option>
                 </select>
@@ -67,14 +67,14 @@
                     Callback Base URL
                     <span style="color:var(--text-muted); font-weight:400;"> — must be HTTPS for production (e.g. https://yourdomain.com)</span>
                 </label>
-                <input type="text" name="cashfree_callback_url" value="{{ $settings['cashfree_callback_url'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="https://yourdomain.com">
+                <input type="text" name="cashfree_callback_url" value="{{ $settings['cashfree_callback_url'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="https://yourdomain.com">
                 <div style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">Leave blank to use the app's default URL. Required for Cashfree production mode.</div>
             </div>
         </div>
     </div>
     
     <!-- PayU Gateway -->
-    <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
+    <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
         <div style="padding:16px 20px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:12px;">
                 <div style="width:40px; height:40px; background:#a3cc39; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:4px;">
@@ -101,17 +101,17 @@
         <div style="padding:24px; display:grid; grid-template-columns:1fr 1fr; gap:20px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Merchant Key</label>
-                <input type="text" name="payu_merchant_key" value="{{ $settings['payu_merchant_key'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter PayU Merchant Key">
+                <input type="text" name="payu_merchant_key" value="{{ $settings['payu_merchant_key'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter PayU Merchant Key">
             </div>
             
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Merchant Salt</label>
-                <input type="password" name="payu_merchant_salt" value="{{ $settings['payu_merchant_salt'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter PayU Merchant Salt">
+                <input type="password" name="payu_merchant_salt" value="{{ $settings['payu_merchant_salt'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter PayU Merchant Salt">
             </div>
             
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Environment</label>
-                <select name="payu_environment" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;">
+                <select name="payu_environment" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;">
                     <option value="test" {{ (isset($settings['payu_environment']) && $settings['payu_environment'] == 'test') ? 'selected' : '' }}>Test (Sandbox)</option>
                     <option value="production" {{ (isset($settings['payu_environment']) && $settings['payu_environment'] == 'production') ? 'selected' : '' }}>Production (Live)</option>
                 </select>
@@ -120,7 +120,7 @@
     </div>
 
     <!-- Razorpay Gateway -->
-    <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
+    <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
         <div style="padding:16px 20px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:12px;">
                 <div style="width:40px; height:40px; background:#fff; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:4px;">
@@ -147,12 +147,12 @@
         <div style="padding:24px; display:grid; grid-template-columns:1fr 1fr; gap:20px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Key ID</label>
-                <input type="text" name="razorpay_key_id" value="{{ $settings['razorpay_key_id'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Razorpay Key ID">
+                <input type="text" name="razorpay_key_id" value="{{ $settings['razorpay_key_id'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Razorpay Key ID">
             </div>
             
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Key Secret</label>
-                <input type="password" name="razorpay_key_secret" value="{{ $settings['razorpay_key_secret'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Razorpay Key Secret">
+                <input type="password" name="razorpay_key_secret" value="{{ $settings['razorpay_key_secret'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Razorpay Key Secret">
             </div>
         </div>
     </div>

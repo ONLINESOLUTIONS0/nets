@@ -21,7 +21,7 @@
 
 <div style="display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px;">
     <!-- Forgot Password Recovery Options -->
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
         <h3 style="margin: 0 0 12px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-key" style="color: #38bdf8; font-size: 1.4rem;"></i> Customer Portal "Forgot Password?" Recovery Options
         </h3>
@@ -38,7 +38,7 @@
         <form action="{{ route('settings.notifications.forgot-options.store') }}" method="POST">
             @csrf
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px;">
-                <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[sms]" value="1" {{ $optSms == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #38bdf8;">
                         <i class="fas fa-comment-alt" style="color: #38bdf8; margin-right: 8px;"></i> SMS OTP
@@ -46,7 +46,7 @@
                     <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; margin-left: 28px;">Send OTP code via SMS</div>
                 </div>
 
-                <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[email]" value="1" {{ $optEmail == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #818cf8;">
                         <i class="fas fa-envelope" style="color: #818cf8; margin-right: 8px;"></i> Email OTP
@@ -54,7 +54,7 @@
                     <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; margin-left: 28px;">Send OTP code via Email</div>
                 </div>
 
-                <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[whatsapp]" value="1" {{ $optWhatsapp == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #25d366;">
                         <i class="fab fa-whatsapp" style="color: #25d366; margin-right: 8px;"></i> WhatsApp OTP
@@ -62,7 +62,7 @@
                     <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; margin-left: 28px;">Send OTP code via WhatsApp</div>
                 </div>
 
-                <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[account_id]" value="1" {{ $optAccount == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #f59e0b;">
                         <i class="fas fa-id-card" style="color: #f59e0b; margin-right: 8px;"></i> Account ID
@@ -78,7 +78,7 @@
     </div>
 
     <!-- Event Routing Settings -->
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-route" style="color: #a855f7; font-size: 1.5rem;"></i> Event Routing Rules
         </h3>
@@ -101,7 +101,7 @@
             
             <div style="display: grid; grid-template-columns: 1fr; gap: 20px;">
                 @foreach($events as $eventKey => $event)
-                    <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 16px;">
+                    <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 16px;">
                         <h4 style="margin: 0 0 16px 0; color: #fff; display: flex; align-items: center; gap: 8px;"><i class="fas {{ $event['icon'] }}" style="color: var(--accent-blue);"></i> {{ $event['name'] }}</h4>
                         
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
@@ -116,7 +116,7 @@
                                         <input type="checkbox" name="routing[{{ $eventKey }}][{{ $channelKey }}][enabled]" value="1" {{ $isEnabled ? 'checked' : '' }} style="margin-right: 8px; width: 16px; height: 16px; cursor: pointer;">
                                         <span style="color: #fff; font-weight: 500; font-size: 0.9rem;">{{ $channelName }}</span>
                                     </label>
-                                    <input type="text" name="routing[{{ $eventKey }}][{{ $channelKey }}][target]" value="{{ $routingSettings[$targetKey] ?? '' }}" placeholder="Override Target (Optional)" style="width: 100%; padding: 6px 10px; font-size: 0.8rem; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff;">
+                                    <input type="text" name="routing[{{ $eventKey }}][{{ $channelKey }}][target]" value="{{ $routingSettings[$targetKey] ?? '' }}" placeholder="Override Target (Optional)" style="width: 100%; padding: 6px 10px; font-size: 0.8rem; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff;">
                                 </div>
                             @endforeach
                         </div>
@@ -136,7 +136,7 @@
 <div style="display: grid; grid-template-columns: 1fr; gap: 24px;">
 
     <!-- Telegram Settings -->
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fab fa-telegram" style="color: #38bdf8; font-size: 1.5rem;"></i> Telegram Configuration
         </h3>
@@ -155,12 +155,12 @@
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Bot Token</label>
-                <input type="text" name="bot_token" value="{{ optional($telegram)->config['bot_token'] ?? '' }}" placeholder="123456789:ABCdefGHIjklmNOPqrsTUVwxyz..." style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;" required>
+                <input type="text" name="bot_token" value="{{ optional($telegram)->config['bot_token'] ?? '' }}" placeholder="123456789:ABCdefGHIjklmNOPqrsTUVwxyz..." style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;" required>
             </div>
 
             <div style="margin-bottom: 24px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Chat ID</label>
-                <input type="text" name="chat_id" value="{{ optional($telegram)->config['chat_id'] ?? '' }}" placeholder="-100123456789" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;" required>
+                <input type="text" name="chat_id" value="{{ optional($telegram)->config['chat_id'] ?? '' }}" placeholder="-100123456789" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;" required>
             </div>
 
             <div style="display: flex; gap: 10px;">
@@ -175,7 +175,7 @@
     </div>
 
     <!-- WhatsApp Settings -->
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fab fa-whatsapp" style="color: #22c55e; font-size: 1.5rem;"></i> WhatsApp Configuration
         </h3>
@@ -194,18 +194,18 @@
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">API Token / Instance ID</label>
-                <input type="text" name="api_token" value="{{ optional($whatsapp)->config['api_token'] ?? '' }}" placeholder="e.g. token_xyz123 or Instance ID" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                <input type="text" name="api_token" value="{{ optional($whatsapp)->config['api_token'] ?? '' }}" placeholder="e.g. token_xyz123 or Instance ID" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
             </div>
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Gateway API URL (Optional for HTTP Gateway)</label>
-                <input type="text" name="gateway_url" value="{{ optional($whatsapp)->config['gateway_url'] ?? '' }}" placeholder="https://api.provider.com/send?phone={phone}&text={message}&token={token}" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                <input type="text" name="gateway_url" value="{{ optional($whatsapp)->config['gateway_url'] ?? '' }}" placeholder="https://api.provider.com/send?phone={phone}&text={message}&token={token}" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
                 <small style="color: var(--text-secondary); font-size: 0.75rem; margin-top: 4px; display: block;">Placeholders available: <code>{phone}</code>, <code>{message}</code>, <code>{token}</code>. Leave blank to log simulated messages.</small>
             </div>
 
             <div style="margin-bottom: 24px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Destination / Test Number</label>
-                <input type="text" name="phone_number" value="{{ optional($whatsapp)->config['phone_number'] ?? '' }}" placeholder="+919876543210" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                <input type="text" name="phone_number" value="{{ optional($whatsapp)->config['phone_number'] ?? '' }}" placeholder="+919876543210" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
             </div>
 
             <div style="display: flex; gap: 10px;">
@@ -220,7 +220,7 @@
     </div>
 
     <!-- SMS Settings -->
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-sms" style="color: #f59e0b; font-size: 1.5rem;"></i> SMS Configuration
         </h3>
@@ -239,12 +239,12 @@
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Gateway URL / API Key</label>
-                <input type="text" name="api_key" value="{{ optional($sms)->config['api_key'] ?? '' }}" placeholder="Enter SMS Gateway API Key or URL" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;" required>
+                <input type="text" name="api_key" value="{{ optional($sms)->config['api_key'] ?? '' }}" placeholder="Enter SMS Gateway API Key or URL" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;" required>
             </div>
 
             <div style="margin-bottom: 24px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Destination Number</label>
-                <input type="text" name="phone_number" value="{{ optional($sms)->config['phone_number'] ?? '' }}" placeholder="+1234567890" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;" required>
+                <input type="text" name="phone_number" value="{{ optional($sms)->config['phone_number'] ?? '' }}" placeholder="+1234567890" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;" required>
             </div>
 
             <div style="display: flex; gap: 10px;">
@@ -259,7 +259,7 @@
     </div>
 
     <!-- Email Settings -->
-    <div class="glass-card" style="background: rgba(30, 41, 59, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-envelope" style="color: #ef4444; font-size: 1.5rem;"></i> Email Configuration
         </h3>
@@ -279,29 +279,29 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
                 <div>
                     <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">SMTP Host</label>
-                    <input type="text" name="smtp_host" value="{{ optional($email)->config['smtp_host'] ?? '' }}" placeholder="smtp.mailtrap.io" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                    <input type="text" name="smtp_host" value="{{ optional($email)->config['smtp_host'] ?? '' }}" placeholder="smtp.mailtrap.io" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
                 </div>
                 <div>
                     <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">SMTP Port</label>
-                    <input type="number" name="smtp_port" value="{{ optional($email)->config['smtp_port'] ?? '587' }}" placeholder="587" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                    <input type="number" name="smtp_port" value="{{ optional($email)->config['smtp_port'] ?? '587' }}" placeholder="587" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
                 </div>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
                 <div>
                     <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">SMTP Username</label>
-                    <input type="text" name="smtp_username" value="{{ optional($email)->config['smtp_username'] ?? '' }}" placeholder="username" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                    <input type="text" name="smtp_username" value="{{ optional($email)->config['smtp_username'] ?? '' }}" placeholder="username" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
                 </div>
                 <div>
                     <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">SMTP Password</label>
-                    <input type="password" name="smtp_password" value="{{ optional($email)->config['smtp_password'] ?? '' }}" placeholder="••••••••" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                    <input type="password" name="smtp_password" value="{{ optional($email)->config['smtp_password'] ?? '' }}" placeholder="••••••••" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
                 </div>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
                 <div>
                     <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Encryption</label>
-                    <select name="smtp_encryption" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                    <select name="smtp_encryption" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
                         <option value="" {{ (optional($email)->config['smtp_encryption'] ?? '') == '' ? 'selected' : '' }}>None</option>
                         <option value="tls" {{ (optional($email)->config['smtp_encryption'] ?? '') == 'tls' ? 'selected' : '' }}>TLS</option>
                         <option value="ssl" {{ (optional($email)->config['smtp_encryption'] ?? '') == 'ssl' ? 'selected' : '' }}>SSL</option>
@@ -309,13 +309,13 @@
                 </div>
                 <div>
                     <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">From Address</label>
-                    <input type="email" name="from_address" value="{{ optional($email)->config['from_address'] ?? 'noreply@absnet.in' }}" placeholder="noreply@absnet.in" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;">
+                    <input type="email" name="from_address" value="{{ optional($email)->config['from_address'] ?? 'noreply@absnet.in' }}" placeholder="noreply@absnet.in" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;">
                 </div>
             </div>
 
             <div style="margin-bottom: 24px;">
                 <label style="display: block; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; font-weight: 500;">Destination Email Address (For Alerts)</label>
-                <input type="email" name="to_email" value="{{ optional($email)->config['to_email'] ?? '' }}" placeholder="admin@example.com" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(15, 23, 42, 0.6); color: #fff; font-family: monospace;" required>
+                <input type="email" name="to_email" value="{{ optional($email)->config['to_email'] ?? '' }}" placeholder="admin@example.com" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: var(--card-bg); color: #fff; font-family: monospace;" required>
             </div>
 
             <div style="display: flex; gap: 10px;">

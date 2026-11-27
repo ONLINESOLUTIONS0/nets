@@ -15,7 +15,7 @@
     </div>
 </div>
 
-<div class="glass-card" style="max-width: 600px; margin: 0 auto; background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 30px;">
+<div class="glass-card" style="max-width: 600px; margin: 0 auto; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 30px;">
     
     @if ($errors->any())
         <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; padding: 16px; border-radius: 8px; color: #ef4444; margin-bottom: 20px;">
@@ -33,17 +33,17 @@
         
         <div style="display: flex; flex-direction: column; gap: 8px;">
             <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">OLT Name / Location Alias</label>
-            <input type="text" name="name" value="{{ $olt->name }}" required style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
+            <input type="text" name="name" value="{{ $olt->name }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
             <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">IP Address</label>
-            <input type="text" name="ip_address" value="{{ $olt->ip_address }}" required style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
+            <input type="text" name="ip_address" value="{{ $olt->ip_address }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
             <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Vendor</label>
-            <select name="vendor" required style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
+            <select name="vendor" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
                 <option value="Huawei" {{ $olt->vendor == 'Huawei' ? 'selected' : '' }}>Huawei</option>
                 <option value="ZTE" {{ $olt->vendor == 'ZTE' ? 'selected' : '' }}>ZTE</option>
                 <option value="Nokia" {{ $olt->vendor == 'Nokia' ? 'selected' : '' }}>Nokia</option>
@@ -55,12 +55,12 @@
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
             <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Hardware Model</label>
-            <input type="text" name="hardware_model" value="{{ $olt->hardware_model }}" style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
+            <input type="text" name="hardware_model" value="{{ $olt->hardware_model }}" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
             <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SNMP Read Community</label>
-            <input type="text" name="snmp_read_community" value="{{ $olt->snmp_read_community }}" required style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
+            <input type="text" name="snmp_read_community" value="{{ $olt->snmp_read_community }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
         </div>
 
         <div style="border-top: 1px solid rgba(255,255,255,0.05); margin: 10px 0; padding-top: 15px;">
@@ -70,17 +70,17 @@
         <div style="display: flex; gap: 15px;">
             <div style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
                 <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SSH Username</label>
-                <input type="text" name="username" value="{{ $olt->username }}" placeholder="e.g. admin" style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc;">
+                <input type="text" name="username" value="{{ $olt->username }}" placeholder="e.g. admin" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc;">
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; width: 120px;">
                 <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SSH Port</label>
-                <input type="number" name="port" value="{{ $olt->port ?? 22 }}" required style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
+                <input type="number" name="port" value="{{ $olt->port ?? 22 }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
             </div>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
             <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SSH Password (Leave blank to keep current)</label>
-            <input type="password" name="password" placeholder="••••••••" style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc;">
+            <input type="password" name="password" placeholder="••••••••" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc;">
         </div>
 
         <div style="margin-top: 10px;">

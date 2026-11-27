@@ -11,17 +11,17 @@
 .stat-dot.g{background:#22c55e;box-shadow:0 0 6px #22c55e;}
 .stat-dot.r{background:#ef4444;}
 .stats-row{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:22px;}
-.sc{background:rgba(30,41,59,.7);border:1px solid rgba(255,255,255,.05);border-radius:12px;padding:16px;}
+.sc{background:var(--card-bg);border:1px solid rgba(255,255,255,.05);border-radius:12px;padding:16px;}
 .sc .val{font-size:22px;font-weight:700;color:#f1f5f9;margin:6px 0 2px;}
 .sc .lbl{font-size:10px;color:#64748b;text-transform:uppercase;font-weight:600;}
 .sig-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden;}
 .sig-fill{height:100%;border-radius:3px;}
-.tab-strip{display:flex;gap:4px;margin-bottom:20px;background:rgba(15,23,42,.5);padding:6px;border-radius:12px;flex-wrap:wrap;}
+.tab-strip{display:flex;gap:4px;margin-bottom:20px;background:var(--card-bg);padding:6px;border-radius:12px;flex-wrap:wrap;}
 .tab-btn{border:none;padding:9px 15px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;color:#64748b;background:transparent;white-space:nowrap;}
 .tab-btn.active{background:rgba(56,189,248,.15);color:#38bdf8;}
 .tab-btn:hover:not(.active){color:#94a3b8;background:rgba(255,255,255,.04);}
 .mgr-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;}
-.mgr-table th{padding:12px 16px;font-size:10px;text-transform:uppercase;color:#64748b;font-weight:600;background:rgba(15,23,42,.4);}
+.mgr-table th{padding:12px 16px;font-size:10px;text-transform:uppercase;color:#64748b;font-weight:600;background:var(--card-bg);}
 .mgr-table td{padding:11px 16px;border-bottom:1px solid rgba(255,255,255,.04);color:#cbd5e1;vertical-align:middle;}
 .mgr-table tr:last-child td{border-bottom:none;}
 .mgr-table tr:hover td{background:rgba(255,255,255,.02);}
@@ -39,7 +39,7 @@
 .ab.rd{background:rgba(239,68,68,.1);color:#f87171;border-color:rgba(239,68,68,.25);}
 .ab.gr{background:rgba(148,163,184,.08);color:#94a3b8;border-color:rgba(148,163,184,.15);}
 .ab:hover{filter:brightness(1.3);transform:translateY(-1px);}
-.gc{background:rgba(30,41,59,.7);border:1px solid rgba(255,255,255,.05);border-radius:12px;}
+.gc{background:var(--card-bg);border:1px solid rgba(255,255,255,.05);border-radius:12px;}
 .alarm-row{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.04);}
 .alarm-row:last-child{border-bottom:none;}
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(8,14,28,.85);z-index:2000;justify-content:center;align-items:center;backdrop-filter:blur(6px);}
@@ -47,7 +47,7 @@
 .modal{background:rgba(18,28,48,.98);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.6);width:460px;max-width:95vw;}
 .modal h3{margin:0 0 18px;font-size:16px;color:#f1f5f9;}
 .modal label{display:block;font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:5px;text-transform:uppercase;}
-.modal select,.modal input{width:100%;background:rgba(15,23,42,.7);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:10px 13px;color:#f1f5f9;font-size:13px;margin-bottom:13px;box-sizing:border-box;}
+.modal select,.modal input{width:100%;background:var(--card-bg);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:10px 13px;color:#f1f5f9;font-size:13px;margin-bottom:13px;box-sizing:border-box;}
 .mc{float:right;background:transparent;border:none;color:#64748b;font-size:18px;cursor:pointer;}
 .mc:hover{color:#f1f5f9;}
 #cli-screen{flex:1;padding:14px;font-family:monospace;font-size:12px;color:#34d399;overflow-y:auto;white-space:pre-wrap;background:#06090f;min-height:280px;}
@@ -97,7 +97,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
 @endphp
 
 {{-- Live info bar - populated by AJAX --}}
-<div id="live-info-bar" style="background:rgba(15,23,42,.5);border:1px solid rgba(255,255,255,.05);border-radius:8px;padding:9px 16px;margin-bottom:14px;display:flex;gap:20px;font-size:12px;flex-wrap:wrap;align-items:center;">
+<div id="live-info-bar" style="background:var(--card-bg);border:1px solid rgba(255,255,255,.05);border-radius:8px;padding:9px 16px;margin-bottom:14px;display:flex;gap:20px;font-size:12px;flex-wrap:wrap;align-items:center;">
     <span style="color:#64748b;font-size:11px;"><i class="fas fa-circle-notch spin" style="margin-right:5px;color:#38bdf8;"></i>Connecting to OLT via SSH…</span>
 </div>
 
@@ -193,7 +193,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
             <div class="gc" style="padding:16px;">
                 <div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:600;margin-bottom:10px;">Uplink Ports</div>
                 @foreach($gePorts as $ge)
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:9px 12px;background:rgba(15,23,42,.4);border-radius:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:9px 12px;background:var(--card-bg);border-radius:8px;">
                     <div><div style="font-size:13px;font-weight:600;color:#f1f5f9;">{{ $ge->name }}</div><div style="font-size:10px;color:#64748b;">{{ $ge->speed }} • {{ ucfirst($ge->type) }}</div></div>
                     <span class="pill g"><span class="stat-dot g"></span>UP</span>
                 </div>
@@ -245,7 +245,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
             </div>
             
             <!-- SFP Optics Block -->
-            <div style="background:rgba(15,23,42,.5);border-radius:6px;padding:8px 10px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <div style="background:var(--card-bg);border-radius:6px;padding:8px 10px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
                 <div style="display:flex;justify-content:space-between;"><span style="font-size:10px;color:#64748b;">Tx Power</span><span style="font-size:11px;font-family:monospace;color:#f1f5f9;font-weight:600;">{{ $port->tx_power ?? 'N/A' }}</span></div>
                 <div style="display:flex;justify-content:space-between;"><span style="font-size:10px;color:#64748b;">Temp</span><span style="font-size:11px;font-family:monospace;color:#f59e0b;font-weight:600;">{{ $port->temperature ?? 'N/A' }}</span></div>
                 <div style="display:flex;justify-content:space-between;"><span style="font-size:10px;color:#64748b;">Voltage</span><span style="font-size:11px;font-family:monospace;color:#f1f5f9;font-weight:600;">{{ $port->voltage ?? 'N/A' }}</span></div>
@@ -270,14 +270,14 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
         <div style="position:relative;flex:1;min-width:200px;">
             <i class="fas fa-search" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#64748b;font-size:12px;"></i>
             <input type="text" id="onuSearch" oninput="filterOnus()" placeholder="Search serial number, subscriber, MAC, PON port…"
-                style="width:100%;background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 12px 9px 34px;color:#f1f5f9;font-size:13px;box-sizing:border-box;">
+                style="width:100%;background:var(--card-bg);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 12px 9px 34px;color:#f1f5f9;font-size:13px;box-sizing:border-box;">
         </div>
-        <select id="onuStatusFilter" onchange="filterOnus()" style="background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 13px;color:#f1f5f9;font-size:13px;">
+        <select id="onuStatusFilter" onchange="filterOnus()" style="background:var(--card-bg);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 13px;color:#f1f5f9;font-size:13px;">
             <option value="">All Statuses</option>
             <option value="authorized">Authorized</option>
             <option value="unauthorized">Pending</option>
         </select>
-        <select id="onuPortFilter" onchange="filterOnus()" style="background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 13px;color:#f1f5f9;font-size:13px;">
+        <select id="onuPortFilter" onchange="filterOnus()" style="background:var(--card-bg);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 13px;color:#f1f5f9;font-size:13px;">
             <option value="">All Ports</option>
             @foreach($ports as $port)<option value="{{ strtolower($port->name) }}">{{ $port->name }}</option>@endforeach
         </select>
@@ -376,7 +376,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
                     <td><span style="font-family:monospace;color:#fbbf24;">{{ $onu->signal_strength }}</span></td>
                     <td>
                         <form action="{{ route('olts.authorize-onu',[$olt->id,$onu->id]) }}" method="POST" style="display:flex;gap:8px;align-items:center;">@csrf
-                            <select name="subscriber_id" required style="background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.1);color:#f1f5f9;padding:7px 12px;border-radius:7px;font-size:12px;">
+                            <select name="subscriber_id" required style="background:var(--card-bg);border:1px solid rgba(255,255,255,.1);color:#f1f5f9;padding:7px 12px;border-radius:7px;font-size:12px;">
                                 <option value="">— Select Subscriber —</option>
                                 @foreach($subscribers as $sub)<option value="{{ $sub->id }}" {{ $preselectSubId == $sub->id ? 'selected' : '' }}>{{ $sub->full_name }}</option>@endforeach
                             </select>
@@ -399,7 +399,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
         <div class="gc" style="padding:16px;">
             <div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:600;margin-bottom:10px;"><i class="fas fa-bolt" style="color:#fbbf24;margin-right:5px;"></i>Power Supply Units</div>
             @foreach([['PSU-1','-48.2'],['PSU-2','-47.9']] as [$n,$v])
-            <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,.4);border-radius:8px;padding:10px 13px;margin-bottom:7px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;background:var(--card-bg);border-radius:8px;padding:10px 13px;margin-bottom:7px;">
                 <div><div style="font-size:13px;font-weight:600;color:#f1f5f9;">{{ $n }}</div><div style="font-size:10px;font-family:monospace;color:#64748b;">{{ $v }} VDC</div></div>
                 <span class="pill g"><span class="stat-dot g pulse"></span>OK</span>
             </div>
@@ -408,7 +408,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
         <div class="gc" style="padding:16px;">
             <div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:600;margin-bottom:10px;"><i class="fas fa-fan" style="color:#38bdf8;margin-right:5px;"></i>Fan Trays</div>
             @foreach([['Fan-1','4200'],['Fan-2','4150']] as [$fn,$rpm])
-            <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,.4);border-radius:8px;padding:10px 13px;margin-bottom:7px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;background:var(--card-bg);border-radius:8px;padding:10px 13px;margin-bottom:7px;">
                 <div style="display:flex;align-items:center;gap:9px;"><i class="fas fa-fan spin" style="color:#38bdf8;"></i><div><div style="font-size:13px;font-weight:600;color:#f1f5f9;">{{ $fn }}</div><div style="font-size:10px;font-family:monospace;color:#64748b;">{{ $rpm }} RPM</div></div></div>
                 <span class="pill g">OK</span>
             </div>
@@ -427,7 +427,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
             @foreach($cards as $card)
             @php $isNt = in_array(strtoupper($card->slot_number), ['NT', 'CFNT', 'CONTROL']); @endphp
             <div onclick="manageCard({{ $card->id }},'{{ $card->slot_number }}','{{ $card->card_type }}','{{ $card->status }}','{{ $card->serial_number }}','{{ $card->temperature }}')"
-                 style="flex:1;min-width:120px;border-radius:7px;border:2px {{ $isNt ? 'solid rgba(245,158,11,.6)' : ($card->status=='active'?'solid rgba(56,189,248,.35)':'dashed rgba(255,255,255,.06)') }};background:{{ $isNt ? 'linear-gradient(160deg,rgba(40,28,10,.95),rgba(15,23,42,.95))' : ($card->status=='active'?'linear-gradient(160deg,rgba(30,41,59,.95),rgba(15,23,42,.95))':'rgba(15,23,42,.5)') }};padding:13px 10px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all .2s;"
+                 style="flex:1;min-width:120px;border-radius:7px;border:2px {{ $isNt ? 'solid rgba(245,158,11,.6)' : ($card->status=='active'?'solid rgba(56,189,248,.35)':'dashed rgba(255,255,255,.06)') }};background:{{ $isNt ? 'linear-gradient(160deg,rgba(40,28,10,.95),var(--card-bg))' : ($card->status=='active'?'linear-gradient(160deg,var(--card-bg),var(--card-bg))':'var(--card-bg)') }};padding:13px 10px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all .2s;"
                  onmouseover="this.style.borderColor='#38bdf8';this.style.transform='translateY(-3px)'"
                  onmouseout="this.style.borderColor='{{ $isNt ? 'rgba(245,158,11,.6)' : ($card->status=='active'?'rgba(56,189,248,.35)':'rgba(255,255,255,.06)') }}';this.style.transform='translateY(0)'">
                 <div>
@@ -485,14 +485,14 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
                 <div style="display:flex;flex-direction:column;gap:7px;">
                     @foreach(['10M','25M','50M','100M','200M','500M','1G'] as $bw)
                     @php $cnt = $discoveredOnus->where('status','authorized')->where('bandwidth_profile',$bw)->count(); @endphp
-                    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 11px;background:rgba(15,23,42,.4);border-radius:7px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 11px;background:var(--card-bg);border-radius:7px;">
                         <span style="font-family:monospace;font-weight:600;color:#f1f5f9;font-size:13px;">{{ $bw }}</span>
                         <span style="font-size:12px;color:#64748b;margin:0 10px;">{{ $cnt }} ONUs</span>
                         <div class="sig-bar" style="width:70px;"><div class="sig-fill" style="width:{{ $cnt>0?min(100,$cnt*12):0 }}%;background:#a855f7;"></div></div>
                     </div>
                     @endforeach
                     @if($discoveredOnus->where('status','authorized')->whereNull('bandwidth_profile')->count() > 0)
-                    <div style="margin-top:8px;padding:7px 11px;background:rgba(15,23,42,.2);border-radius:7px;border:1px dashed rgba(100,116,139,.3);">
+                    <div style="margin-top:8px;padding:7px 11px;background:var(--card-bg);border-radius:7px;border:1px dashed rgba(100,116,139,.3);">
                         <span style="font-size:11px;color:#64748b;"><i class="fas fa-info-circle" style="margin-right:5px;"></i>{{ $discoveredOnus->where('status','authorized')->whereNull('bandwidth_profile')->count() }} ONTs have no profile assigned yet. Use the port view to configure.</span>
                     </div>
                     @endif
@@ -501,12 +501,12 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
             <div class="gc" style="padding:18px;">
                 <h4 style="margin:0 0 10px;font-size:13px;font-weight:700;color:#f1f5f9;">Quick Bulk Operations</h4>
                 <p style="color:#64748b;font-size:12px;margin:0 0 12px;">Change VLAN for all ONUs on a port.</p>
-                <select id="bulkPort" style="width:100%;background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px;color:#f1f5f9;font-size:13px;margin-bottom:9px;">
+                <select id="bulkPort" style="width:100%;background:var(--card-bg);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px;color:#f1f5f9;font-size:13px;margin-bottom:9px;">
                     <option value="">— Select PON Port —</option>
                     @foreach($ports as $port)<option>{{ $port->name }}</option>@endforeach
                 </select>
                 <input type="number" id="bulkVlan" min="1" max="4094" placeholder="New VLAN ID (1–4094)"
-                    style="width:100%;background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px;color:#f1f5f9;font-size:13px;box-sizing:border-box;margin-bottom:9px;">
+                    style="width:100%;background:var(--card-bg);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:9px;color:#f1f5f9;font-size:13px;box-sizing:border-box;margin-bottom:9px;">
                 <button class="ab bl" onclick="alert('Bulk CLI: configure vlan id '+document.getElementById('bulkVlan').value+' on '+document.getElementById('bulkPort').value);" style="width:100%;padding:10px;"><i class="fas fa-exchange-alt"></i> Apply Bulk VLAN</button>
             </div>
         </div>
@@ -666,7 +666,7 @@ $pendingOnus=$discoveredOnus->where('status','unauthorized')->count();
             </form>
         </div>
         <div id="cardMgrSection" style="display:none;flex-direction:column;gap:10px;">
-            <div style="background:rgba(15,23,42,.5);border-radius:8px;padding:13px;font-family:monospace;font-size:12px;color:#94a3b8;display:flex;flex-direction:column;gap:5px;">
+            <div style="background:var(--card-bg);border-radius:8px;padding:13px;font-family:monospace;font-size:12px;color:#94a3b8;display:flex;flex-direction:column;gap:5px;">
                 <div>Type: <span id="cm-type" style="color:#38bdf8;font-weight:700;"></span></div>
                 <div>S/N: <span id="cm-serial"></span></div>
                 <div>Temp: <span id="cm-temp"></span></div>

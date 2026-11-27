@@ -3,7 +3,7 @@
 @section('title', 'Cron Jobs Settings')
 
 @section('content')
-<div class="card" style="max-width: 1050px; margin: 0 auto; background: rgba(30, 41, 59, 0.5); backdrop-filter: blur(10px); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px;">
+<div class="card" style="max-width: 1050px; margin: 0 auto; background: var(--card-bg); backdrop-filter: blur(10px); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px;">
     
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 24px; flex-wrap: wrap; gap: 10px;">
         <div>
@@ -92,7 +92,7 @@
                                 <div style="font-size: 0.78rem; color: var(--accent-blue); margin-top: 3px; font-family: monospace;">php artisan {{ $job['id'] }}</div>
                             </td>
                             <td style="padding: 16px 12px;">
-                                <select name="{{ $keySafe }}_frequency" class="form-control" style="width: 100%; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); color: #fff; padding: 8px 12px; border-radius: 6px;">
+                                <select name="{{ $keySafe }}_frequency" class="form-control" style="width: 100%; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; padding: 8px 12px; border-radius: 6px;">
                                     @foreach($frequencies as $key => $label)
                                         <option value="{{ $key }}" {{ $currentFreq == $key ? 'selected' : '' }}>{{ $label }}</option>
                                     @endforeach
@@ -133,7 +133,7 @@
         $curlCronCmd = "* * * * * curl -s \"{$webCronUrl}\" > /dev/null 2>&1";
     @endphp
 
-    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; margin-top: 10px;">
+    <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; margin-top: 10px;">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
             <div>
                 <h3 style="margin: 0; font-size: 1.1rem; color: #fff; display: flex; align-items: center; gap: 8px;">
@@ -154,7 +154,7 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px;">
             
             <!-- Option 1: Linux VPS / Standard Crontab -->
-            <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                         <span style="font-weight: 600; color: #fff; font-size: 0.88rem;"><i class="fab fa-linux" style="color: #4ade80; margin-right: 6px;"></i> Linux VPS / SSH Crontab</span>
@@ -171,7 +171,7 @@
             </div>
 
             <!-- Option 2: cPanel / Direct Command Cron -->
-            <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                         <span style="font-weight: 600; color: #fff; font-size: 0.88rem;"><i class="fas fa-cog" style="color: #f97316; margin-right: 6px;"></i> cPanel / Direct Path Cron</span>
@@ -188,7 +188,7 @@
             </div>
 
             <!-- Option 3: Web Cron / HTTP Trigger (Curl) -->
-            <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                         <span style="font-weight: 600; color: #fff; font-size: 0.88rem;"><i class="fas fa-globe" style="color: #a855f7; margin-right: 6px;"></i> Web Cron / Curl Trigger</span>

@@ -4,20 +4,21 @@
 @section('content')
 <style>
     .fin-card {
-        background: rgba(15, 23, 42, 0.65);
+        background: var(--card-bg, var(--card-bg));
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 14px;
+        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+        border-radius: var(--radius-lg, 14px);
         padding: 20px;
+        box-shadow: var(--shadow-sm);
         transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
         position: relative;
         overflow: hidden;
     }
     .fin-card:hover {
         transform: translateY(-2px);
-        border-color: rgba(255, 255, 255, 0.18);
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
+        border-color: var(--accent-blue, rgba(255, 255, 255, 0.18));
+        box-shadow: var(--shadow-lg, 0 8px 25px rgba(0, 0, 0, 0.35));
     }
     .fin-card::before {
         content: '';
@@ -64,8 +65,8 @@
         align-items: center;
         gap: 10px;
         padding: 12px 16px;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(128, 128, 128, 0.06);
+        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
         border-radius: 10px;
         color: var(--text-primary, #f8fafc);
         font-weight: 600;
@@ -75,8 +76,8 @@
     }
     .quick-act-btn:hover {
         background: rgba(59, 130, 246, 0.15);
-        border-color: rgba(59, 130, 246, 0.4);
-        color: #60a5fa;
+        border-color: var(--accent-blue, rgba(59, 130, 246, 0.4));
+        color: var(--accent-blue, #60a5fa);
         transform: translateX(3px);
     }
     .fin-table {
@@ -89,37 +90,37 @@
         font-size: 0.75rem;
         text-transform: uppercase;
         color: var(--text-secondary, #94a3b8);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
         font-weight: 700;
         letter-spacing: 0.05em;
     }
     .fin-table td {
         padding: 12px;
         font-size: 0.88rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.04));
         color: var(--text-primary, #e2e8f0);
     }
     .fin-table tr:last-child td {
         border-bottom: none;
     }
     .fin-table tr:hover td {
-        background: rgba(255, 255, 255, 0.02);
+        background: rgba(128, 128, 128, 0.06);
     }
     .filter-btn {
         padding: 8px 14px;
         border-radius: 8px;
         font-size: 0.82rem;
         font-weight: 600;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: var(--card-bg, rgba(255, 255, 255, 0.05));
+        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
         color: var(--text-secondary, #94a3b8);
         text-decoration: none;
         transition: all 0.2s ease;
     }
     .filter-btn:hover, .filter-btn.active {
         background: rgba(59, 130, 246, 0.2);
-        border-color: #3b82f6;
-        color: #60a5fa;
+        border-color: var(--accent-blue, #3b82f6);
+        color: var(--accent-blue, #60a5fa);
     }
 </style>
 
@@ -150,17 +151,17 @@
 </div>
 
 <!-- Custom Date Selector Form (Toggleable) -->
-<form id="customRangeForm" action="{{ route('financial.dashboard') }}" method="GET" style="display: {{ $filter === 'custom' ? 'flex' : 'none' }}; gap: 10px; align-items: center; background: rgba(15, 23, 42, 0.8); padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); margin-bottom: 20px;">
+<form id="customRangeForm" action="{{ route('financial.dashboard') }}" method="GET" style="display: {{ $filter === 'custom' ? 'flex' : 'none' }}; gap: 10px; align-items: center; background: var(--card-bg); padding: 12px 18px; border-radius: 10px; border: 1px solid var(--border-color); margin-bottom: 20px;">
     <input type="hidden" name="filter" value="custom">
     <div style="display: flex; align-items: center; gap: 8px;">
         <span style="font-size: 0.85rem; color: var(--text-secondary);">Start:</span>
-        <input type="date" name="start_date" value="{{ $startDateStr }}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem;">
+        <input type="date" name="start_date" value="{{ $startDateStr }}" style="background: var(--bg-color); border: 1px solid var(--border-color); color: var(--text-primary); padding: 6px 10px; border-radius: 6px; font-size: 0.85rem;">
     </div>
     <div style="display: flex; align-items: center; gap: 8px;">
         <span style="font-size: 0.85rem; color: var(--text-secondary);">End:</span>
-        <input type="date" name="end_date" value="{{ $endDateStr }}" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem;">
+        <input type="date" name="end_date" value="{{ $endDateStr }}" style="background: var(--bg-color); border: 1px solid var(--border-color); color: var(--text-primary); padding: 6px 10px; border-radius: 6px; font-size: 0.85rem;">
     </div>
-    <button type="submit" style="background: #3b82f6; color: #fff; border: none; padding: 6px 16px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">Apply Filter</button>
+    <button type="submit" style="background: var(--accent-blue, #3b82f6); color: #fff; border: none; padding: 6px 16px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">Apply Filter</button>
 </form>
 
 <!-- Primary 6-Card KPI Grid -->
@@ -555,6 +556,11 @@
 <!-- Chart.js Scripts -->
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+    const themeStyles = getComputedStyle(document.documentElement);
+    const chartText = themeStyles.getPropertyValue('--text-secondary').trim() || '#94a3b8';
+    const chartGrid = themeStyles.getPropertyValue('--border-color').trim() || 'rgba(128, 128, 128, 0.12)';
+    const chartCardBg = themeStyles.getPropertyValue('--card-bg').trim() || '#0f172a';
+
     // 1. Monthly Financial Trend Line & Bar Chart
     const trendCtx = document.getElementById('monthlyTrendChart');
     if (trendCtx) {
@@ -610,7 +616,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 plugins: {
                     legend: {
                         labels: {
-                            color: '#94a3b8',
+                            color: chartText,
                             font: { family: 'Inter', size: 12 }
                         }
                     },
@@ -631,13 +637,13 @@ document.addEventListener("DOMContentLoaded", function() {
                 },
                 scales: {
                     x: {
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                        ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } }
+                        grid: { color: chartGrid },
+                        ticks: { color: chartText, font: { family: 'Inter', size: 11 } }
                     },
                     y: {
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        grid: { color: chartGrid },
                         ticks: {
-                            color: '#94a3b8',
+                            color: chartText,
                             font: { family: 'Inter', size: 11 },
                             callback: function(value) { return '₹' + value.toLocaleString('en-IN'); }
                         }
@@ -664,7 +670,7 @@ document.addEventListener("DOMContentLoaded", function() {
                         '#22c55e', '#3b82f6', '#f59e0b', '#a855f7', '#ec4899', '#06b6d4'
                     ],
                     borderWidth: 2,
-                    borderColor: '#0f172a'
+                    borderColor: chartCardBg
                 }]
             },
             options: {
@@ -673,7 +679,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels: { color: '#94a3b8', font: { family: 'Inter', size: 11 } }
+                        labels: { color: chartText, font: { family: 'Inter', size: 11 } }
                     },
                     tooltip: {
                         callbacks: {
