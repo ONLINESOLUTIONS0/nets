@@ -373,6 +373,24 @@ class SubscriberApiController extends Controller
                 }
             }
 
+            // Auto-sync status & expires_at when expiry_date is changed
+            if (array_key_exists('expiry_date', $data) && !empty($data['expiry_date'])) {
+                try {
+                    $expDate = \Carbon\Carbon::parse($data['expiry_date'])->startOfDay();
+                    $data['expires_at'] = $expDate->copy()->endOfDay();
+                    $today = \Carbon\Carbon::today();
+                    $currentStatus = $data['status'] ?? $sub->status;
+
+                    if ($expDate->lt($today) && !in_array($currentStatus, ['Terminated', 'Deactivated', 'Not Activated'])) {
+                        $data['status'] = 'Suspended';
+                    } elseif ($expDate->gte($today) && in_array($sub->status, ['Suspended', 'Expired']) && !$request->filled('status')) {
+                        $data['status'] = 'Active';
+                    }
+                } catch (\Exception $e) {
+                    // Ignore invalid date parse here; validation/DB handles it
+                }
+            }
+
             $sub->update($data);
             $sub->refresh();
             Log::info('Subscriber updated', ['id' => $sub->id, 'pppoe_username' => $sub->pppoe_username, 'conn_type' => $sub->connection_type]);

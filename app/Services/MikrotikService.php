@@ -98,7 +98,9 @@ class MikrotikService
         }
 
         $connType = strtolower(trim($subscriber->connection_type ?? 'pppoe'));
-        $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated']);
+        $isExpiredDate = !empty($subscriber->expiry_date)
+            && \Carbon\Carbon::parse($subscriber->expiry_date)->startOfDay()->lt(\Carbon\Carbon::today());
+        $isDisabled = in_array($subscriber->status, ['Suspended', 'Expired', 'Terminated', 'Deactivated']) || $isExpiredDate;
 
         if ($isDisabled) {
             return $this->suspendSubscriber($subscriber);
