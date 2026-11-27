@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absnet-mobile-v8';
+const CACHE_NAME = 'absnet-mobile-v9';
 const urlsToCache = [
   '/',
   '/portal/dashboard',

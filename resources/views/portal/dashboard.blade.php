@@ -314,8 +314,9 @@
             </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-            <span style="background:rgba(16,185,129,0.14); color:#10b981; font-size:0.68rem; font-weight:700; padding:4px 9px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;">
-                <span class="pulse-dot online" style="width:6px; height:6px;"></span> LIVE
+            <span id="liveMeterBadge" style="background:{{ $isOnline ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)' }}; color:{{ $isOnline ? '#10b981' : '#ef4444' }}; font-size:0.68rem; font-weight:700; padding:4px 9px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;">
+                <span id="liveMeterDot" class="pulse-dot {{ $isOnline ? 'online' : 'offline' }}" style="width:6px; height:6px;"></span>
+                <span id="liveMeterText">{{ $isOnline ? 'LIVE' : 'OFFLINE' }}</span>
             </span>
             <a href="https://fast.com" target="_blank" rel="noopener noreferrer" class="btn" style="padding:6px 10px; font-size:0.74rem; background:rgba(239,68,68,0.14); color:#ef4444; border-radius:10px; text-decoration:none;">
                 <i class="fas fa-bolt"></i> Test
@@ -578,6 +579,15 @@ function fetchLiveSpeed() {
                 if (dot) dot.className = 'pulse-dot ' + (isUp ? 'online' : 'offline');
                 if (stText) stText.textContent = isUp ? 'Online' : 'Offline';
                 if (kpiSt) kpiSt.textContent = isUp ? 'Session Live' : 'Disconnected';
+                const meterBadge = document.getElementById('liveMeterBadge');
+                const meterDot = document.getElementById('liveMeterDot');
+                const meterText = document.getElementById('liveMeterText');
+                if (meterBadge) {
+                    meterBadge.style.background = isUp ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)';
+                    meterBadge.style.color = isUp ? '#10b981' : '#ef4444';
+                }
+                if (meterDot) meterDot.className = 'pulse-dot ' + (isUp ? 'online' : 'offline');
+                if (meterText) meterText.textContent = isUp ? 'LIVE' : 'OFFLINE';
             }
         })
         .catch(() => {});
