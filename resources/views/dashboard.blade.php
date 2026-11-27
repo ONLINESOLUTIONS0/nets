@@ -5,20 +5,36 @@
 @section('content')
 <style>
     .noc-card {
-        background: rgba(15, 23, 42, 0.65);
+        background: var(--card-bg, rgba(15, 23, 42, 0.65));
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 14px;
+        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+        border-radius: var(--radius-lg, 14px);
         padding: 20px;
+        box-shadow: var(--shadow-sm);
         transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
         position: relative;
         overflow: hidden;
     }
     .noc-card:hover {
         transform: translateY(-2px);
-        border-color: rgba(255, 255, 255, 0.18);
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
+        border-color: var(--accent-blue, rgba(255, 255, 255, 0.18));
+        box-shadow: var(--shadow-lg, 0 8px 25px rgba(0, 0, 0, 0.35));
+    }
+    .noc-grid-2-1 {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    .noc-grid-1-1 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    @media (max-width: 1024px) {
+        .noc-grid-2-1, .noc-grid-1-1 { grid-template-columns: 1fr; }
     }
     .noc-card::before {
         content: '';
@@ -65,8 +81,8 @@
         align-items: center;
         gap: 8px;
         padding: 8px 14px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: var(--card-bg, rgba(255, 255, 255, 0.05));
+        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
         border-radius: 8px;
         color: var(--text-primary, #f8fafc);
         font-weight: 600;
@@ -75,9 +91,9 @@
         transition: all 0.2s ease;
     }
     .quick-act-btn:hover {
-        background: rgba(59, 130, 246, 0.2);
-        border-color: #3b82f6;
-        color: #60a5fa;
+        background: rgba(59, 130, 246, 0.16);
+        border-color: var(--accent-blue, #3b82f6);
+        color: var(--accent-blue, #60a5fa);
     }
     .pulse-dot {
         width: 8px;
@@ -108,7 +124,7 @@
 
     <!-- Health Gauge Widget & Shortcuts -->
     <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-        <div style="display: flex; align-items: center; gap: 12px; background: rgba(15, 23, 42, 0.7); padding: 8px 16px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1);">
+        <div style="display: flex; align-items: center; gap: 12px; background: var(--card-bg, rgba(15, 23, 42, 0.7)); padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));">
             <div style="text-align: right;">
                 <div style="font-size: 0.65rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700;">NOC Health</div>
                 <div id="healthPercent" style="font-size: 1.15rem; font-weight: 800; color: #4ade80;">100%</div>
@@ -262,7 +278,7 @@
 </div>
 
 <!-- Center Telemetry & Analytics Charts Grid -->
-<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 25px;">
+<div class="noc-grid-2-1">
     
     <div style="display: flex; flex-direction: column; gap: 20px;">
         <!-- Real-time Latency Telemetry Chart -->
@@ -311,9 +327,9 @@
 
             <div style="display: flex; flex-direction: column; gap: 10px; max-height: 210px; overflow-y: auto;">
                 @forelse($expiringSoon as $expSub)
-                    <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.25); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(128,128,128,0.08); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color);">
                         <div>
-                            <a href="{{ route('subscribers.view', $expSub->id) }}" style="font-weight: 600; font-size: 0.85rem; color: #f8fafc; text-decoration: none;">
+                            <a href="{{ route('subscribers.view', $expSub->id) }}" style="font-weight: 600; font-size: 0.85rem; color: var(--text-primary); text-decoration: none;">
                                 {{ $expSub->full_name ?: $expSub->username }}
                             </a>
                             <div style="font-size: 0.72rem; color: var(--text-secondary);">User: {{ $expSub->username }}</div>
@@ -340,17 +356,17 @@
 </div>
 
 <!-- Recent Feeds & NOC Alert Stream -->
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px;">
+<div class="noc-grid-1-1">
     
     <!-- Business Activity Stream -->
     <div class="noc-card" style="--card-accent: #22c55e;">
-        <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+        <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
             <i class="fas fa-briefcase" style="color: #22c55e; margin-right: 8px;"></i> Business & Collections Feed
         </h3>
 
         <div style="overflow-y: auto; max-height: 240px; display: flex; flex-direction: column; gap: 10px;">
             @foreach($recentPayments as $payment)
-                <div style="background: rgba(0,0,0,0.2); padding: 10px 14px; border-radius: 8px; border-left: 3px solid #22c55e;">
+                <div style="background: rgba(128,128,128,0.08); padding: 10px 14px; border-radius: 8px; border-left: 3px solid #22c55e;">
                     <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
                         <span style="font-weight: 700; color: #4ade80; font-size: 0.85rem;">[Payment] ₹{{ number_format($payment->amount, 2) }}</span>
                         <span style="color: var(--text-secondary); font-size: 0.72rem;">{{ $payment->created_at->diffForHumans() }}</span>
@@ -362,7 +378,7 @@
             @endforeach
 
             @foreach($recentSubscribers as $sub)
-                <div style="background: rgba(0,0,0,0.2); padding: 10px 14px; border-radius: 8px; border-left: 3px solid #3b82f6;">
+                <div style="background: rgba(128,128,128,0.08); padding: 10px 14px; border-radius: 8px; border-left: 3px solid #3b82f6;">
                     <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
                         <span style="font-weight: 700; color: #60a5fa; font-size: 0.85rem;">[New Subscriber]</span>
                         <span style="color: var(--text-secondary); font-size: 0.72rem;">{{ $sub->created_at->diffForHumans() }}</span>
@@ -377,7 +393,7 @@
 
     <!-- NOC Live Alert Stream -->
     <div class="noc-card" style="--card-accent: #0ea5e9;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
             <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0;">
                 <i class="fas fa-satellite-dish" style="color: #0ea5e9; margin-right: 8px;"></i> NOC Live Alerts Stream
             </h3>
@@ -393,7 +409,7 @@
 
 <!-- Active Outages & Incident Command -->
 <div class="noc-card" style="--card-accent: #ef4444; padding: 0;">
-    <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center; background: rgba(239, 68, 68, 0.05);">
+    <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: rgba(239, 68, 68, 0.05);">
         <h3 style="font-size: 1.1rem; margin: 0; color: #f87171; font-weight: 700; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-exclamation-triangle"></i> Incident Command (Network Outages & Alerts)
         </h3>
@@ -404,7 +420,7 @@
     <div style="overflow-x: auto;">
         <table id="outageTable" style="width: 100%; border-collapse: collapse;">
             <thead>
-                <tr style="background: rgba(0,0,0,0.3);">
+                <tr style="background: rgba(128,128,128,0.08);">
                     <th style="padding: 12px 20px; text-align: left; color: var(--text-secondary); font-size: 0.75rem; text-transform: uppercase;">Device Name</th>
                     <th style="padding: 12px 20px; text-align: left; color: var(--text-secondary); font-size: 0.75rem; text-transform: uppercase;">IP Address</th>
                     <th style="padding: 12px 20px; text-align: left; color: var(--text-secondary); font-size: 0.75rem; text-transform: uppercase;">Location</th>
@@ -423,6 +439,11 @@
 document.addEventListener("DOMContentLoaded", function() {
     const initialAnalytics = @json($analyticsData);
     const initialOutages = @json($outagesData);
+    const themeStyles = getComputedStyle(document.documentElement);
+    const chartText = themeStyles.getPropertyValue('--text-secondary').trim() || '#94a3b8';
+    const chartGrid = themeStyles.getPropertyValue('--border-color').trim() || 'rgba(128,128,128,0.12)';
+    const chartAccent = themeStyles.getPropertyValue('--accent-blue').trim() || '#3b82f6';
+    const chartCardBg = themeStyles.getPropertyValue('--card-bg').trim() || '#0f172a';
 
     // 1. Latency Line Chart
     const ctxLat = document.getElementById('latencyChart');
@@ -439,10 +460,10 @@ document.addEventListener("DOMContentLoaded", function() {
                 datasets: [{
                     label: 'Latency (ms)',
                     data: initialAnalytics.latency.map(i => i.avg_latency),
-                    borderColor: '#3b82f6',
+                    borderColor: chartAccent,
                     borderWidth: 2.5,
                     pointRadius: 3,
-                    pointBackgroundColor: '#60a5fa',
+                    pointBackgroundColor: chartAccent,
                     tension: 0.35,
                     fill: true,
                     backgroundColor: gradient
@@ -461,12 +482,12 @@ document.addEventListener("DOMContentLoaded", function() {
                 },
                 scales: { 
                     y: {
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } }
+                        grid: { color: chartGrid },
+                        ticks: { color: chartText, font: { family: 'Inter', size: 11 } }
                     },
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#94a3b8', font: { family: 'Inter', size: 11 } }
+                        ticks: { color: chartText, font: { family: 'Inter', size: 11 } }
                     }
                 }
             }
@@ -494,7 +515,7 @@ document.addEventListener("DOMContentLoaded", function() {
                         label: 'Collections (₹)',
                         data: {!! json_encode($trendRevenue) !!},
                         type: 'line',
-                        borderColor: '#60a5fa',
+                        borderColor: chartAccent,
                         backgroundColor: 'rgba(96, 165, 250, 0.1)',
                         borderWidth: 2.5,
                         pointRadius: 4,
@@ -507,15 +528,15 @@ document.addEventListener("DOMContentLoaded", function() {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { labels: { color: '#94a3b8', font: { family: 'Inter', size: 11 } } }
+                    legend: { labels: { color: chartText, font: { family: 'Inter', size: 11 } } }
                 },
                 scales: {
                     y: {
                         type: 'linear',
                         display: true,
                         position: 'left',
-                        grid: { color: 'rgba(255,255,255,0.05)' },
-                        ticks: { color: '#94a3b8' }
+                        grid: { color: chartGrid },
+                        ticks: { color: chartText }
                     },
                     y1: {
                         type: 'linear',
@@ -523,13 +544,13 @@ document.addEventListener("DOMContentLoaded", function() {
                         position: 'right',
                         grid: { drawOnChartArea: false },
                         ticks: {
-                            color: '#60a5fa',
+                            color: chartAccent,
                             callback: function(val) { return '₹' + val.toLocaleString('en-IN'); }
                         }
                     },
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#94a3b8' }
+                        ticks: { color: chartText }
                     }
                 }
             }
@@ -544,7 +565,7 @@ document.addEventListener("DOMContentLoaded", function() {
             data: {
                 datasets: [{
                     data: [initialAnalytics.uptime_index, 100 - initialAnalytics.uptime_index],
-                    backgroundColor: ['#22c55e', 'rgba(255,255,255,0.08)'],
+                    backgroundColor: ['#22c55e', 'rgba(128,128,128,0.18)'],
                     borderWidth: 0,
                     circumference: 180,
                     rotation: 270,
@@ -567,14 +588,14 @@ document.addEventListener("DOMContentLoaded", function() {
                     data: planData.map(p => p.count),
                     backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'],
                     borderWidth: 2,
-                    borderColor: '#0f172a'
+                    borderColor: chartCardBg
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'right', labels: { color: '#cbd5e1', font: { family: 'Inter', size: 10 } } }
+                    legend: { position: 'right', labels: { color: chartText, font: { family: 'Inter', size: 10 } } }
                 },
                 cutout: '65%'
             }
@@ -600,7 +621,7 @@ function renderNOCFeed(data) {
 
     events.forEach(event => {
         const item = document.createElement('div');
-        item.style.background = 'rgba(0,0,0,0.2)';
+        item.style.background = 'rgba(128,128,128,0.08)';
         item.style.padding = '10px 14px';
         item.style.borderRadius = '8px';
         item.style.borderLeft = `3px solid ${event.status === 'Online' ? '#22c55e' : '#ef4444'}`;
@@ -621,9 +642,9 @@ function renderOutages(devices) {
     
     if (outages.length > 0) {
         tbody.innerHTML = outages.map(dev => `
-            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                <td style="padding: 12px 20px; font-weight: 600; color: #f8fafc;">${dev.name}</td>
-                <td style="padding: 12px 20px; color: #60a5fa; font-family: monospace;">${dev.ip_address}</td>
+            <tr style="border-bottom: 1px solid var(--border-color);">
+                <td style="padding: 12px 20px; font-weight: 600; color: var(--text-primary);">${dev.name}</td>
+                <td style="padding: 12px 20px; color: var(--accent-blue, #60a5fa); font-family: monospace;">${dev.ip_address}</td>
                 <td style="padding: 12px 20px; color: var(--text-secondary);">${dev.location || 'Central NOC'}</td>
                 <td style="padding: 12px 20px; color: #f87171; font-weight: 600;">${dev.last_downtime ? dev.last_downtime : 'Detected Just Now'}</td>
                 <td style="padding: 12px 20px;">
@@ -640,7 +661,7 @@ function renderOutages(devices) {
                     <div style="font-size: 2.2rem; color: #4ade80; margin-bottom: 8px;">
                         <i class="fas fa-check-circle"></i>
                     </div>
-                    <div style="font-size: 1.1rem; font-weight: 700; color: #f8fafc;">All Core Network Nodes Operational</div>
+                    <div style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">All Core Network Nodes Operational</div>
                     <div style="color: var(--text-secondary); font-size: 0.85rem;">Zero critical network outages detected across infrastructure.</div>
                 </td>
             </tr>
