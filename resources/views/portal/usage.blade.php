@@ -2,12 +2,14 @@
 
 @section('content')
 @php
-    function formatBytes($bytes) {
-        if ($bytes == 0) return '0 B';
-        $k = 1024;
-        $sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-        $i = floor(log($bytes) / log($k));
-        return round($bytes / pow($k, $i), 2) . ' ' . $sizes[$i];
+    if (!function_exists('formatBytes')) {
+        function formatBytes($bytes, $precision = 2) {
+            if ($bytes == 0) return '0 B';
+            $k = 1024;
+            $sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            $i = floor(log($bytes) / log($k));
+            return round($bytes / pow($k, $i), $precision) . ' ' . $sizes[$i];
+        }
     }
 @endphp
 

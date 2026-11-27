@@ -673,8 +673,10 @@
             } catch(e) {}
         })();
     </script>
-    @yield('modals')
-    @yield('scripts')
+    <div id="spa-page-extras">
+        @yield('modals')
+        @yield('scripts')
+    </div>
     
     <script>
         document.addEventListener('DOMContentLoaded', () => {

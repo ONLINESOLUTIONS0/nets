@@ -1096,6 +1096,8 @@
         <span class="whatsapp-tooltip">Chat with us on WhatsApp</span>
     </a>
 
-    @stack('scripts')
+    <div id="spa-page-extras">
+        @stack('scripts')
+    </div>
 </body>
 </html>

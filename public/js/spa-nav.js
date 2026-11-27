@@ -126,7 +126,7 @@
 
     function makeScriptReExecutable(code) {
         // Prevent top-level const/let re-declaration SyntaxErrors across SPA swaps while preserving global functions
-        return code.replace(/(^|\n)([ \t]*)(const|let)\s+([A-Za-z_$][\w$]*)\b/g, '$1$2var $4');
+        return code.replace(/(^|\n)([ \t]{0,4})(?:const|let)(\s+)(?=[\[{A-Za-z_$])/g, '$1$2var$3');
     }
 
     async function runContainerScripts(container) {
@@ -224,6 +224,15 @@
         currentMain.style.opacity = '1';
         animateContainer(currentMain, direction);
 
+        // Sync @yield('modals'), @yield('scripts'), and @stack('scripts') container
+        const curExtras = document.getElementById('spa-page-extras');
+        const nextExtras = doc.getElementById('spa-page-extras');
+        if (curExtras && nextExtras) {
+            curExtras.innerHTML = nextExtras.innerHTML;
+        }
+
+        document.body.style.overflow = '';
+
         if (pushState) {
             history.pushState({ spaUrl: url }, '', url);
         }
@@ -236,6 +245,9 @@
         }
 
         await runContainerScripts(currentMain);
+        if (curExtras) {
+            await runContainerScripts(curExtras);
+        }
         document.dispatchEvent(new CustomEvent('spa:navigated', { detail: { url } }));
     }
 
