@@ -354,7 +354,7 @@
                   @php
                       $startC = \Carbon\Carbon::parse($sess->start_time);
                       $endC = $sess->end_time ? \Carbon\Carbon::parse($sess->end_time) : now();
-                      $secs = max(0, $startC->diffInSeconds($endC));
+                      $secs = (int) max(0, round($startC->diffInSeconds($endC)));
                       $d = intdiv($secs, 86400);
                       $h = intdiv($secs % 86400, 3600);
                       $m = intdiv($secs % 3600, 60);

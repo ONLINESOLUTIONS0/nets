@@ -862,7 +862,7 @@ class SubscriberApiController extends Controller
 
             $uptime = $result['uptime'] ?? null;
             if (empty($uptime) && $openSession) {
-                $secs = \Carbon\Carbon::parse($openSession->start_time)->diffInSeconds(now());
+                $secs = (int) max(0, round(\Carbon\Carbon::parse($openSession->start_time)->diffInSeconds(now())));
                 $d = intdiv($secs, 86400);
                 $h = intdiv($secs % 86400, 3600);
                 $m = intdiv($secs % 3600, 60);
