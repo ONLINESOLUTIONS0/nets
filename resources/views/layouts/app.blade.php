@@ -19,24 +19,58 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v={{ filemtime(public_path('css/style.css')) }}">
+    @php
+        $uiThemeDefaults = [];
+        try {
+            $uiThemeDefaults = \App\Models\Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
+        } catch (\Exception $e) {
+            $uiThemeDefaults = [];
+        }
+    @endphp
     <script>
-        (function() {
-            const customAccent = localStorage.getItem('customAccent');
-            if (customAccent) {
-                document.documentElement.style.setProperty('--accent-blue', customAccent);
-                let r = parseInt(customAccent.slice(1, 3), 16),
-                    g = parseInt(customAccent.slice(3, 5), 16),
-                    b = parseInt(customAccent.slice(5, 7), 16);
-                document.documentElement.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
+        const SYSTEM_UI_DEFAULTS = @json($uiThemeDefaults);
+
+        function applySavedCustomColors() {
+            const root = document.documentElement;
+            const hasPersonalTheme = !!localStorage.getItem('theme');
+            const resolveColor = (localKey, dbKey) => {
+                const localVal = localStorage.getItem(localKey);
+                if (localVal) return localVal;
+                if (!hasPersonalTheme && SYSTEM_UI_DEFAULTS && SYSTEM_UI_DEFAULTS[dbKey]) {
+                    return SYSTEM_UI_DEFAULTS[dbKey];
+                }
+                return '';
+            };
+
+            const accent = resolveColor('customAccent', 'custom_accent');
+            if (/^#[0-9a-fA-F]{6}$/.test(accent)) {
+                root.style.setProperty('--accent-blue', accent);
+                const r = parseInt(accent.slice(1, 3), 16),
+                      g = parseInt(accent.slice(3, 5), 16),
+                      b = parseInt(accent.slice(5, 7), 16);
+                root.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
+            } else {
+                root.style.removeProperty('--accent-blue');
+                root.style.removeProperty('--accent-blue-glow');
             }
-            const customTextPrimary = localStorage.getItem('customTextPrimary');
-            if (customTextPrimary) document.documentElement.style.setProperty('--text-primary', customTextPrimary);
-            
-            const customTextSecondary = localStorage.getItem('customTextSecondary');
-            if (customTextSecondary) document.documentElement.style.setProperty('--text-secondary', customTextSecondary);
-            
-            const customBg = localStorage.getItem('customBg');
-            if (customBg) document.documentElement.style.setProperty('--bg-color', customBg);
+
+            const textPrimary = resolveColor('customTextPrimary', 'custom_text_primary');
+            if (/^#[0-9a-fA-F]{6}$/.test(textPrimary)) root.style.setProperty('--text-primary', textPrimary);
+            else root.style.removeProperty('--text-primary');
+
+            const textSecondary = resolveColor('customTextSecondary', 'custom_text_secondary');
+            if (/^#[0-9a-fA-F]{6}$/.test(textSecondary)) root.style.setProperty('--text-secondary', textSecondary);
+            else root.style.removeProperty('--text-secondary');
+
+            const bg = resolveColor('customBg', 'custom_bg');
+            if (/^#[0-9a-fA-F]{6}$/.test(bg)) root.style.setProperty('--bg-color', bg);
+            else root.style.removeProperty('--bg-color');
+        }
+
+        (function() {
+            const currentTheme = localStorage.getItem('theme') || (SYSTEM_UI_DEFAULTS && SYSTEM_UI_DEFAULTS.default_theme) || 'dark';
+            document.documentElement.setAttribute('data-theme', currentTheme);
+            applySavedCustomColors();
         })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -347,33 +381,6 @@
     <!-- Toast Notification System -->
     <div id="toast-container"></div>
     <script>
-        function applySavedCustomColors() {
-            const root = document.documentElement;
-            const accent = localStorage.getItem('customAccent');
-            if (accent) {
-                root.style.setProperty('--accent-blue', accent);
-                const r = parseInt(accent.slice(1, 3), 16), g = parseInt(accent.slice(3, 5), 16), b = parseInt(accent.slice(5, 7), 16);
-                if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
-                    root.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
-                }
-            } else {
-                root.style.removeProperty('--accent-blue');
-                root.style.removeProperty('--accent-blue-glow');
-            }
-
-            const textPrimary = localStorage.getItem('customTextPrimary');
-            if (textPrimary) root.style.setProperty('--text-primary', textPrimary);
-            else root.style.removeProperty('--text-primary');
-
-            const textSecondary = localStorage.getItem('customTextSecondary');
-            if (textSecondary) root.style.setProperty('--text-secondary', textSecondary);
-            else root.style.removeProperty('--text-secondary');
-
-            const bg = localStorage.getItem('customBg');
-            if (bg) root.style.setProperty('--bg-color', bg);
-            else root.style.removeProperty('--bg-color');
-        }
-
         function cssColorToHex(color, fallback) {
             if (!color) return fallback;
             color = color.trim();
@@ -415,16 +422,10 @@
             syncField('bgColorPicker', 'bgColorHex', 'customBg', '--bg-color', '#050505');
         }
 
-        // Theme Toggle Logic (falls back to DB system default when browser has no local override)
-        @php
-            $uiThemeDefaults = \App\Models\Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
-        @endphp
-        const SYSTEM_UI_DEFAULTS = @json($uiThemeDefaults);
-        (function() {
-            const currentTheme = localStorage.getItem('theme') || SYSTEM_UI_DEFAULTS.default_theme || 'dark';
-            document.documentElement.setAttribute('data-theme', currentTheme);
-            applySavedCustomColors();
-        })();
+        // Theme icon & appearance modal sync on load (theme & colors already applied in <head>)
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof updateThemeIcon === 'function') updateThemeIcon();
+        });
 
         function applyPredefinedTheme(themeName) {
             document.documentElement.setAttribute('data-theme', themeName);

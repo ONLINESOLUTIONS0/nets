@@ -18,7 +18,7 @@
         gap: 12px;
     }
     .theme-card {
-        background: rgba(255, 255, 255, 0.03);
+        background: rgba(128, 128, 128, 0.06);
         border: 1px solid var(--border-color);
         border-radius: 12px;
         padding: 14px;
@@ -89,7 +89,7 @@
         padding: 9px 12px;
         border-radius: 8px;
         border: 1px solid var(--border-color);
-        background: rgba(0, 0, 0, 0.2);
+        background: var(--bg-color);
         color: var(--text-primary);
         font-family: monospace;
         font-size: 0.9rem;
@@ -153,7 +153,7 @@
 
 <div class="theme-layout">
     <!-- Left: 22 Predefined Themes -->
-    <div class="glass-card" style="padding: 24px;">
+    <div class="card" style="padding: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
             <h3 style="margin: 0; font-size: 1.05rem;">Predefined Themes ({{ count($themes) }})</h3>
             <div style="display: flex; gap: 8px;">
@@ -183,7 +183,7 @@
 
     <!-- Right: Custom Colors & System Default Form -->
     <div style="display: flex; flex-direction: column; gap: 20px;">
-        <div class="glass-card" style="padding: 24px;">
+        <div class="card" style="padding: 24px;">
             <h3 style="margin: 0 0 16px; font-size: 1.05rem;"><i class="fas fa-sliders-h" style="color: var(--accent-blue); margin-right: 6px;"></i>Custom Colors &amp; Persistence</h3>
 
             <form action="{{ route('settings.ui-themes.update') }}" method="POST" id="uiThemeForm">
@@ -215,23 +215,27 @@
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px;">
-                    <button type="button" class="btn primary" onclick="savePageBrowserColors()">
+                    <button type="button" class="btn primary" onclick="savePageBrowserColors()" style="justify-content: center;">
                         <i class="fas fa-desktop"></i> Save for Me
                     </button>
-                    <button type="button" class="btn secondary" onclick="resetPageColors()">
+                    <button type="button" class="btn secondary" onclick="resetPageColors()" style="justify-content: center;">
                         <i class="fas fa-undo"></i> Reset Colors
                     </button>
                 </div>
 
-                <button type="submit" class="btn secondary" style="width: 100%; margin-top: 10px; border-color: var(--accent-blue); color: var(--accent-blue);">
+                <button type="button" class="btn secondary" onclick="useSystemDefaultTheme()" style="width: 100%; margin-top: 10px; justify-content: center;">
+                    <i class="fas fa-sync-alt"></i> Follow System Default ({{ $settings['default_theme'] ?? 'dark' }})
+                </button>
+
+                <button type="submit" class="btn secondary" style="width: 100%; margin-top: 10px; justify-content: center; border-color: var(--accent-blue); color: var(--accent-blue);">
                     <i class="fas fa-globe"></i> Save as System Default (All Staff)
                 </button>
             </form>
         </div>
 
-        <div class="glass-card" style="padding: 20px;">
+        <div class="card" style="padding: 20px;">
             <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary); margin-bottom: 10px; font-weight: 700;">Live Component Preview</div>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.03);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: rgba(128,128,128,0.06);">
                 <div>
                     <div style="font-weight: 700; font-size: 1rem;">Sample Subscriber</div>
                     <div style="font-size: 0.82rem; color: var(--text-secondary);">50Mbps Unlimited · Active</div>
@@ -279,13 +283,22 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+    const form = document.getElementById('uiThemeForm');
+    if (form) {
+        form.addEventListener('submit', () => {
+            ['theme', 'customAccent', 'customTextPrimary', 'customTextSecondary', 'customBg'].forEach(k => localStorage.removeItem(k));
+        });
+    }
 });
 
 function refreshPageThemeState() {
+    const personalTheme = localStorage.getItem('theme');
     const activeTheme = document.documentElement.getAttribute('data-theme') || 'dark';
     document.getElementById('formDefaultTheme').value = activeTheme;
     const badge = document.getElementById('uiPageThemeBadge');
-    if (badge) badge.textContent = 'Active: ' + activeTheme;
+    if (badge) {
+        badge.textContent = 'Active: ' + activeTheme + (personalTheme ? ' (Personal)' : ' (System Default)');
+    }
 
     document.querySelectorAll('#pageThemeGrid .theme-card').forEach(card => {
         const match = card.getAttribute('data-theme-id') === activeTheme;
@@ -295,20 +308,34 @@ function refreshPageThemeState() {
     });
 
     const styles = getComputedStyle(document.documentElement);
-    const syncPair = (pickerId, hexId, storageKey, cssVar, fallback) => {
+    const syncPair = (pickerId, hexId, storageKey, dbKey, cssVar, fallback) => {
         const picker = document.getElementById(pickerId);
         const hex = document.getElementById(hexId);
         if (!picker || !hex) return;
-        const saved = localStorage.getItem(storageKey);
-        const resolved = saved || (typeof cssColorToHex === 'function' ? cssColorToHex(styles.getPropertyValue(cssVar), fallback) : fallback);
+        const localSaved = localStorage.getItem(storageKey);
+        const sysSaved = (!personalTheme && typeof SYSTEM_UI_DEFAULTS !== 'undefined' && SYSTEM_UI_DEFAULTS[dbKey]) ? SYSTEM_UI_DEFAULTS[dbKey] : '';
+        const effective = localSaved || sysSaved;
+        const resolved = /^#[0-9a-fA-F]{6}$/.test(effective)
+            ? effective
+            : (typeof cssColorToHex === 'function' ? cssColorToHex(styles.getPropertyValue(cssVar), fallback) : fallback);
         picker.value = resolved;
-        if (!hex.value || saved) hex.value = saved || '';
+        hex.value = effective || '';
     };
 
-    syncPair('pageAccentPicker', 'pageAccentHex', 'customAccent', '--accent-blue', '#3b82f6');
-    syncPair('pageTextPicker', 'pageTextHex', 'customTextPrimary', '--text-primary', '#ffffff');
-    syncPair('pageTextSecPicker', 'pageTextSecHex', 'customTextSecondary', '--text-secondary', '#a1a1aa');
-    syncPair('pageBgPicker', 'pageBgHex', 'customBg', '--bg-color', '#050505');
+    syncPair('pageAccentPicker', 'pageAccentHex', 'customAccent', 'custom_accent', '--accent-blue', '#3b82f6');
+    syncPair('pageTextPicker', 'pageTextHex', 'customTextPrimary', 'custom_text_primary', '--text-primary', '#ffffff');
+    syncPair('pageTextSecPicker', 'pageTextSecHex', 'customTextSecondary', 'custom_text_secondary', '--text-secondary', '#a1a1aa');
+    syncPair('pageBgPicker', 'pageBgHex', 'customBg', 'custom_bg', '--bg-color', '#050505');
+}
+
+function useSystemDefaultTheme() {
+    ['theme', 'customAccent', 'customTextPrimary', 'customTextSecondary', 'customBg'].forEach(k => localStorage.removeItem(k));
+    const sysTheme = (typeof SYSTEM_UI_DEFAULTS !== 'undefined' && SYSTEM_UI_DEFAULTS.default_theme) ? SYSTEM_UI_DEFAULTS.default_theme : 'dark';
+    document.documentElement.setAttribute('data-theme', sysTheme);
+    if (typeof applySavedCustomColors === 'function') applySavedCustomColors();
+    if (typeof updateThemeIcon === 'function') updateThemeIcon();
+    refreshPageThemeState();
+    if (typeof toast === 'function') toast('Now following System Default: ' + sysTheme);
 }
 
 function selectPageTheme(themeId) {
