@@ -282,45 +282,75 @@
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
 
-        /* Mobile Application Responsive Design */
+        /* Mobile Application Responsive Design — Modern Native Dock & App Header */
         @media (max-width: 768px) {
+            .portal-ambient-glow { display: none; }
             .nav-links { display: none; }
-            .navbar { padding: 0 10px; height: 60px; justify-content: space-between; overflow: hidden; }
+            .navbar {
+                padding: 0 14px;
+                height: 58px;
+                justify-content: space-between;
+                overflow: hidden;
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+                background: var(--card-bg) !important;
+                border-bottom: 1px solid var(--border-color);
+            }
             .navbar-brand {
-                font-size: 0.82rem !important;
-                max-width: 140px;
+                font-size: 0.95rem !important;
+                font-weight: 800;
+                max-width: 48vw;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 flex-shrink: 1;
+                display: flex;
+                align-items: center;
+                gap: 8px;
             }
-            .navbar-brand i { font-size: 1rem; }
-            .user-menu { gap: 6px !important; flex-shrink: 0; }
-            .user-menu .action-btn:first-child { display: none; }
+            .navbar-brand i {
+                width: 30px;
+                height: 30px;
+                border-radius: 10px;
+                background: rgba(56, 189, 248, 0.14);
+                color: var(--accent-blue);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.9rem;
+                flex-shrink: 0;
+            }
+            .user-menu { gap: 8px !important; flex-shrink: 0; }
+            .user-menu .action-btn { width: 34px !important; height: 34px !important; }
             .user-avatar { width: 32px; height: 32px; font-size: 0.85rem; }
-            .btn-logout { padding: 6px 10px; font-size: 0.8rem; }
+            .btn-logout { padding: 6px 10px; font-size: 0.8rem; border-radius: 10px; }
             .whatsapp-float-btn { display: none !important; }
-            .container { padding: 12px; padding-bottom: calc(85px + env(safe-area-inset-bottom, 0px)) !important; }
+            .container {
+                padding: 14px 12px;
+                padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            .card {
+                border-radius: 18px;
+                padding: 16px;
+                margin-bottom: 14px;
+            }
             .user-name { display: none; }
-            
+
             .mobile-bottom-nav {
                 display: flex;
                 position: fixed;
-                bottom: 0;
-                left: 0;
-                right: 0;
-                height: calc(64px + env(safe-area-inset-bottom, 0px));
-                padding-bottom: env(safe-area-inset-bottom, 0px);
-                background: rgba(15, 23, 42, 0.96);
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-                border-top: 1px solid rgba(255, 255, 255, 0.1);
+                bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+                left: 10px;
+                right: 10px;
+                height: 62px;
+                background: var(--card-bg);
+                border: 1px solid var(--border-color);
+                border-radius: 22px;
                 z-index: 1000;
                 justify-content: space-around;
                 align-items: center;
-                padding-left: 6px;
-                padding-right: 6px;
-                box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.6);
+                padding: 4px 6px;
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
             }
 
             .mobile-nav-item {
@@ -330,54 +360,47 @@
                 justify-content: center;
                 text-decoration: none;
                 color: var(--text-secondary);
-                font-size: 0.70rem;
-                font-weight: 500;
-                gap: 4px;
+                font-size: 0.68rem;
+                font-weight: 600;
+                gap: 3px;
                 flex: 1;
-                height: 100%;
-                transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+                height: 50px;
+                transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease;
                 position: relative;
-                border-radius: 12px;
-                margin: 4px 2px;
-                min-height: 48px;
+                border-radius: 16px;
+                margin: 0 2px;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
             }
 
             .mobile-nav-item i {
-                font-size: 1.25rem;
-                transition: transform 0.25s ease, color 0.25s ease;
+                font-size: 1.15rem;
+                transition: transform 0.16s ease, color 0.16s ease;
             }
 
             .mobile-nav-item:active {
                 transform: scale(0.92);
-                background: rgba(255, 255, 255, 0.05);
             }
 
             .mobile-nav-item.active {
                 color: var(--accent-blue);
                 font-weight: 700;
+                background: rgba(56, 189, 248, 0.14);
             }
 
             .mobile-nav-item.active i {
-                transform: translateY(-2px);
+                transform: translateY(-1px);
                 color: var(--accent-blue);
-                filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.5));
             }
 
             .mobile-nav-item.active::before {
-                content: '';
-                position: absolute;
-                top: 2px;
-                width: 24px;
-                height: 3px;
-                background: var(--accent-blue);
-                border-radius: 4px;
-                box-shadow: 0 0 8px var(--accent-blue);
+                display: none;
             }
 
             #toast-container {
-                bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-                right: 16px;
-                left: 16px;
+                bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+                right: 14px;
+                left: 14px;
             }
             .toast {
                 width: 100%;
@@ -449,7 +472,7 @@
 
         /* Global container entry animation */
         .container {
-            animation: portalPageFadeIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: portalPageFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
         /* Card Micro-Interactions & Hover Elevation */
@@ -612,7 +635,9 @@
     <div class="portal-ambient-glow purple"></div>
 
     @php
-        $companyName = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_name')->value('value') ?? 'ISP Portal';
+        $companyName = \Illuminate\Support\Facades\Cache::remember('company_name', 3600, function () {
+            return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_name')->value('value') ?? 'ISP Portal';
+        });
     @endphp
 
     <!-- PWA Install Banner Prompt -->
@@ -963,9 +988,11 @@
     </script>
     <!-- Floating WhatsApp Chat Button -->
     @php
-        $whatsappNumber = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_phone')->value('value')
-            ?? \Illuminate\Support\Facades\DB::table('settings')->where('key', 'phone')->value('value')
-            ?? '7006706169';
+        $whatsappNumber = \Illuminate\Support\Facades\Cache::remember('company_whatsapp_phone', 3600, function () {
+            return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_phone')->value('value')
+                ?? \Illuminate\Support\Facades\DB::table('settings')->where('key', 'phone')->value('value')
+                ?? '7006706169';
+        });
         $whatsappClean = preg_replace('/[^0-9]/', '', $whatsappNumber);
         if (strlen($whatsappClean) === 10) {
             $whatsappClean = '91' . $whatsappClean;

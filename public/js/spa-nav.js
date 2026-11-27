@@ -117,7 +117,7 @@
 
     function syncNavActiveState(targetUrl) {
         const path = new URL(targetUrl, window.location.origin).pathname;
-        document.querySelectorAll('.nav-sidebar a.nav-link, .mobile-bottom-nav .mobile-nav-item, .desktop-nav-links a').forEach(a => {
+        document.querySelectorAll('.nav-sidebar a.nav-link, .mobile-bottom-nav .mobile-nav-item, .nav-links a, .desktop-nav-links a').forEach(a => {
             try {
                 const aPath = new URL(a.href, window.location.origin).pathname;
                 const isActive = aPath === '/' ? path === '/' : (path === aPath || path.startsWith(aPath + '/'));
