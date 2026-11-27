@@ -386,6 +386,8 @@
                 border-radius: 10px;
                 background: rgba(56, 189, 248, 0.14);
                 color: var(--accent-blue);
+                -webkit-text-fill-color: currentColor;
+                -webkit-background-clip: border-box;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;

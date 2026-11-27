@@ -103,12 +103,13 @@
     function warmMobileTabs() {
         const tabs = Array.from(document.querySelectorAll('.mobile-bottom-nav .mobile-nav-item'));
         if (!tabs.length) return;
-        const schedule = window.requestIdleCallback || (cb => setTimeout(cb, 800));
+        const schedule = window.requestIdleCallback || (cb => setTimeout(cb, 1200));
         schedule(() => {
             tabs.forEach((a, idx) => {
-                if (a.href && a.href !== window.location.href) {
-                    setTimeout(() => prefetchUrl(a.href), idx * 140);
-                }
+                if (!a.href || a.href === window.location.href) return;
+                // Skip heavy external router/ACS pages during initial idle warm-up
+                if (/\/(usage|wifi)(?:$|\?)/i.test(a.href)) return;
+                setTimeout(() => prefetchUrl(a.href), idx * 250);
             });
         });
     }

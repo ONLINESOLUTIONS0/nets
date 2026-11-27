@@ -100,6 +100,9 @@ class PortalDashboardController extends Controller
         try {
             $mikrotikService = app(\App\Services\MikrotikService::class);
             $speedData = $mikrotikService->getSubscriberLiveSpeed($subscriber);
+            if (!$isOnline && (($speedData['current_download'] ?? 0) > 0 || ($speedData['current_upload'] ?? 0) > 0)) {
+                $isOnline = true;
+            }
         } catch (\Exception $e) {
             $plan  = $subscriber->plan;
             $maxDl = (float)($plan->download_mbps ?? 100);

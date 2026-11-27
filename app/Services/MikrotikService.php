@@ -1173,12 +1173,42 @@ class MikrotikService
             try {
                 $queueName = strtolower(trim($subscriber->mikrotik_queue ?? $subscriber->pppoe_username ?? $subscriber->username));
                 $username  = strtolower(trim($subscriber->pppoe_username ?? $subscriber->username));
+                $staticIp  = trim((string) ($subscriber->static_ip ?? ''));
+                $publicIp  = trim((string) ($subscriber->public_ip ?? ''));
+                $candidateNames = array_values(array_unique(array_filter([
+                    trim((string) ($subscriber->mikrotik_queue ?? '')),
+                    trim((string) ($subscriber->pppoe_username ?? '')),
+                    trim((string) ($subscriber->username ?? '')),
+                    $username !== '' ? 'queue_' . $username : '',
+                    $username !== '' ? '<pppoe-' . $username . '>' : '',
+                ])));
 
-                // --- 1. Read all simple queues ---
-                $queues = $this->client->query(new Query('/queue/simple/print'))->read();
+                // --- 1. Fast targeted lookup by exact queue name, then lightweight .proplist scan ---
+                $queues = [];
+                foreach ($candidateNames as $cName) {
+                    $qRes = $this->client->query(
+                        (new Query('/queue/simple/print'))
+                            ->where('name', $cName)
+                            ->equal('.proplist', 'name,max-limit,rate,target')
+                    )->read();
+                    if (!empty($qRes)) {
+                        $queues = $qRes;
+                        break;
+                    }
+                }
+                if (empty($queues)) {
+                    $queues = $this->client->query(
+                        (new Query('/queue/simple/print'))
+                            ->equal('.proplist', 'name,max-limit,rate,target')
+                    )->read();
+                }
+
                 foreach ($queues as $q) {
                     $qName = strtolower(trim($q['name'] ?? ''));
-                    if ($qName === $queueName || $qName === $username || str_contains($qName, $username)) {
+                    $qTarget = (string) ($q['target'] ?? '');
+                    $ipMatch = ($staticIp !== '' && str_contains($qTarget, $staticIp))
+                        || ($publicIp !== '' && str_contains($qTarget, $publicIp));
+                    if ($qName === $queueName || $qName === $username || ($username !== '' && str_contains($qName, $username)) || $ipMatch) {
                         $isOnline   = true;
                         $foundQueue = true;
 
