@@ -118,9 +118,12 @@ body {
 /* Main Content Area */
 .main-content-wrapper {
     flex: 1;
+    min-width: 0;
+    width: 100%;
     margin-left: 250px; /* Sidebar width */
     display: flex;
     flex-direction: column;
+    overflow-x: hidden;
     transition: margin-left var(--transition-smooth);
 }
 
@@ -776,16 +779,113 @@ button:active, .btn:active, .action-btn:active {
     color: var(--text-primary);
 }
 
-/* Mobile Sidebar CSS */
+/* Mobile Sidebar & Responsive Layout */
+#sidebarBackdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    z-index: 99;
+}
+#sidebarBackdrop.open {
+    display: block;
+}
+#mobileSidebarClose {
+    display: none;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
 @media (max-width: 900px) {
     .nav-sidebar {
         transform: translateX(-100%);
+        width: 265px;
+        max-width: 82vw;
+        box-shadow: 6px 0 28px rgba(0, 0, 0, 0.45);
     }
     .nav-sidebar.open {
         transform: translateX(0);
     }
+    #mobileSidebarClose {
+        display: inline-flex;
+    }
     .main-content-wrapper {
         margin-left: 0;
+    }
+    .top-navbar {
+        padding: 0 14px;
+        height: 60px;
+        gap: 8px;
+    }
+    .top-navbar .page-title {
+        font-size: 1.05rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 44vw;
+    }
+    .main-content {
+        padding: 14px;
+    }
+    .card, .glass-card {
+        padding: 16px;
+    }
+    table th, table td {
+        padding: 11px 12px;
+        font-size: 0.85rem;
+    }
+    .modal-content {
+        width: 94%;
+        max-width: 94vw;
+        padding: 18px;
+        margin: 12px;
+    }
+    .header {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 12px;
+    }
+    .main-content [style*="grid-template-columns: 1fr 1fr"],
+    .main-content [style*="grid-template-columns:1fr 1fr"],
+    .main-content [style*="grid-template-columns: 2fr 1fr"],
+    .main-content [style*="grid-template-columns:2fr 1fr"],
+    .main-content [style*="grid-template-columns: 1fr 2fr"],
+    .main-content [style*="grid-template-columns:1fr 2fr"],
+    .main-content [style*="grid-template-columns: 1fr 1fr 1fr"],
+    .main-content [style*="grid-template-columns: repeat(2,"],
+    .main-content [style*="grid-template-columns: repeat(3,"],
+    .main-content [style*="grid-template-columns: repeat(4,"],
+    .main-content [style*="grid-template-columns:repeat(2,"],
+    .main-content [style*="grid-template-columns:repeat(3,"],
+    .main-content [style*="grid-template-columns:repeat(4,"] {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .top-navbar .user-profile {
+        padding: 4px;
+    }
+    .top-navbar .user-profile span {
+        display: none;
+    }
+    .top-navbar .action-btn {
+        width: 34px !important;
+        height: 34px !important;
+    }
+    .header h1, .header h2 {
+        font-size: 1.3rem !important;
+    }
+    #themeButtonsGrid {
+        grid-template-columns: 1fr !important;
     }
 }
 

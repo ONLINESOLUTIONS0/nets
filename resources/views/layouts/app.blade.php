@@ -86,10 +86,16 @@
 </head>
 <body>
     <div class="app-wrapper">
+        <div id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
         <!-- Floating Sidebar -->
         <div class="nav-sidebar">
-            <h2 class="logo-large" style="font-size: 1.8rem; text-align: left; margin: 0; padding-bottom: 5px;">ABS NET</h2>
-            <div style="font-size: 0.75rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; padding: 0 24px 20px;">Network Monitor Pro</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 4px 24px;">
+                <h2 class="logo-large" style="font-size: 1.65rem; text-align: left; margin: 0; padding: 0;">ABS NET</h2>
+                <button id="mobileSidebarClose" type="button" onclick="toggleSidebar(false)" aria-label="Close Menu">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div style="font-size: 0.75rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; padding: 2px 24px 18px;">Network Monitor Pro</div>
             
             <div style="flex: 1; overflow-y: auto;">
                 @if(Auth::check())
@@ -458,12 +464,25 @@
             updateThemeIcon();
         }
 
-        function toggleSidebar() {
+        function toggleSidebar(forceOpen) {
             const sidebar = document.querySelector('.nav-sidebar');
-            if (sidebar) {
-                sidebar.classList.toggle('open');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (!sidebar) return;
+            const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !sidebar.classList.contains('open');
+            sidebar.classList.toggle('open', shouldOpen);
+            if (backdrop) backdrop.classList.toggle('open', shouldOpen);
+            if (window.innerWidth <= 900) {
+                document.body.style.overflow = shouldOpen ? 'hidden' : '';
             }
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.nav-sidebar a.nav-link').forEach(link => {
+                link.addEventListener('click', () => {
+                    if (window.innerWidth <= 900) toggleSidebar(false);
+                });
+            });
+        });
 
         function updateThemeIcon() {
             const root = document.documentElement;
