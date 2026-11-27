@@ -1,35 +1,64 @@
 /**
- * NetMon Pro — Lightweight SPA Navigation & Prefetch Engine
- * Makes Laravel Blade navigation feel instant (React/Turbo-like) on mobile & desktop.
+ * NetMon Pro — Flutter-Grade SPA Engine
+ * - Instant 0ms IndexedStack-style warm cache + Stale-While-Revalidate
+ * - Directional slide transitions matching bottom-tab order
+ * - Pull-to-Refresh gesture for mobile PWA
+ * - Safe inline script re-execution (prevents const/let redeclare crashes)
  */
 (function () {
     if (window.__spaNavInitialized) return;
     window.__spaNavInitialized = true;
 
-    const prefetchCache = new Map(); // url -> { html, ts }
-    const PREFETCH_TTL = 15000;
+    const pageCache = new Map(); // normalizedUrl -> { html, ts }
+    const WARM_TTL = 30000;
+    const REVALIDATE_AFTER = 8000;
     const loadedScripts = new Set(
         Array.from(document.querySelectorAll('script[src]')).map(s => s.src)
     );
+    let lastTabIndex = getTabIndex(window.location.href);
 
-    // Top progress bar
+    // Top slim progress bar
     const bar = document.createElement('div');
     bar.id = 'spa-progress-bar';
-    bar.style.cssText = 'position:fixed;top:0;left:0;height:3px;width:0;background:var(--accent-blue,#3b82f6);z-index:99999;transition:width 0.22s ease,opacity 0.2s ease;opacity:0;pointer-events:none;box-shadow:0 0 8px var(--accent-blue,#3b82f6);';
-    document.addEventListener('DOMContentLoaded', () => document.body.appendChild(bar));
+    bar.style.cssText = 'position:fixed;top:0;left:0;height:2.5px;width:0;background:var(--accent-blue,#38bdf8);z-index:99999;transition:width 0.18s ease,opacity 0.18s ease;opacity:0;pointer-events:none;box-shadow:0 0 8px var(--accent-blue,#38bdf8);';
+
+    // Pull-to-Refresh indicator
+    const ptr = document.createElement('div');
+    ptr.id = 'ptr-indicator';
+    ptr.innerHTML = '<i class="fas fa-sync-alt"></i><span>Pull to refresh</span>';
+    ptr.style.cssText = 'position:fixed;top:12px;left:50%;transform:translate(-50%,-70px);z-index:99998;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--card-bg,#1e293b);border:1px solid var(--border-color,rgba(255,255,255,0.12));color:var(--accent-blue,#38bdf8);font-size:0.78rem;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.3);transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),opacity 0.18s ease;opacity:0;pointer-events:none;';
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.body.appendChild(bar);
+        document.body.appendChild(ptr);
+        warmMobileTabs();
+    });
+
+    function getTabIndex(href) {
+        try {
+            const path = new URL(href, window.location.origin).pathname;
+            const tabs = Array.from(document.querySelectorAll('.mobile-bottom-nav .mobile-nav-item'));
+            return tabs.findIndex(a => {
+                const aPath = new URL(a.href, window.location.origin).pathname;
+                return path === aPath || path.startsWith(aPath + '/');
+            });
+        } catch {
+            return -1;
+        }
+    }
 
     function startProgress() {
         bar.style.opacity = '1';
-        bar.style.width = '35%';
-        setTimeout(() => { if (bar.style.opacity === '1') bar.style.width = '75%'; }, 120);
+        bar.style.width = '40%';
+        setTimeout(() => { if (bar.style.opacity === '1') bar.style.width = '78%'; }, 90);
     }
 
     function finishProgress() {
         bar.style.width = '100%';
         setTimeout(() => {
             bar.style.opacity = '0';
-            setTimeout(() => { bar.style.width = '0'; }, 200);
-        }, 120);
+            setTimeout(() => { bar.style.width = '0'; }, 180);
+        }, 90);
     }
 
     function shouldIntercept(link, event) {
@@ -50,30 +79,43 @@
         return true;
     }
 
-    function prefetchUrl(url) {
-        const now = Date.now();
-        const cached = prefetchCache.get(url);
-        if (cached && (now - cached.ts) < PREFETCH_TTL) return;
-
-        fetch(url, {
+    async function fetchHtml(url) {
+        const res = await fetch(url, {
             method: 'GET',
             credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'SPA-Prefetch' }
-        })
-        .then(res => {
-            const ct = res.headers.get('content-type') || '';
-            if (!res.ok || res.redirected || !ct.includes('text/html')) return null;
-            return res.text();
-        })
-        .then(html => {
-            if (html) prefetchCache.set(url, { html, ts: Date.now() });
-        })
-        .catch(() => {});
+            headers: { 'X-Requested-With': 'SPA-Nav' }
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (!res.ok || !ct.includes('text/html') || (res.redirected && /\/login/i.test(res.url))) {
+            return { redirect: res.url || url, html: null };
+        }
+        const html = await res.text();
+        pageCache.set(url, { html, ts: Date.now() });
+        return { redirect: null, html };
+    }
+
+    function prefetchUrl(url) {
+        const cached = pageCache.get(url);
+        if (cached && (Date.now() - cached.ts) < WARM_TTL) return;
+        fetchHtml(url).catch(() => {});
+    }
+
+    function warmMobileTabs() {
+        const tabs = Array.from(document.querySelectorAll('.mobile-bottom-nav .mobile-nav-item'));
+        if (!tabs.length) return;
+        const schedule = window.requestIdleCallback || (cb => setTimeout(cb, 800));
+        schedule(() => {
+            tabs.forEach((a, idx) => {
+                if (a.href && a.href !== window.location.href) {
+                    setTimeout(() => prefetchUrl(a.href), idx * 140);
+                }
+            });
+        });
     }
 
     async function loadExternalScript(src) {
         if (loadedScripts.has(src)) return;
-        await new Promise((resolve, reject) => {
+        await new Promise((resolve) => {
             const s = document.createElement('script');
             s.src = src;
             s.onload = () => { loadedScripts.add(src); resolve(); };
@@ -82,11 +124,15 @@
         });
     }
 
+    function makeScriptReExecutable(code) {
+        // Prevent top-level const/let re-declaration SyntaxErrors across SPA swaps while preserving global functions
+        return code.replace(/(^|\n)([ \t]*)(const|let)\s+([A-Za-z_$][\w$]*)\b/g, '$1$2var $4');
+    }
+
     async function runContainerScripts(container) {
         const scripts = Array.from(container.querySelectorAll('script'));
         const domReadyCallbacks = [];
 
-        // Temporarily intercept DOMContentLoaded listeners registered by swapped scripts
         const origAddEvent = document.addEventListener.bind(document);
         document.addEventListener = function (type, listener, options) {
             if (type === 'DOMContentLoaded' && typeof listener === 'function') {
@@ -102,7 +148,7 @@
                     await loadExternalScript(oldScript.src);
                 } else if (oldScript.textContent.trim()) {
                     const newScript = document.createElement('script');
-                    newScript.textContent = oldScript.textContent;
+                    newScript.textContent = makeScriptReExecutable(oldScript.textContent);
                     oldScript.parentNode.replaceChild(newScript, oldScript);
                 }
             }
@@ -126,79 +172,109 @@
         });
     }
 
-    async function navigateTo(url, pushState = true) {
+    function animateContainer(el, direction) {
+        el.style.animation = 'none';
+        void el.offsetWidth;
+        if (direction === 'forward') {
+            el.style.animation = 'flutterSlideInLeft 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+        } else if (direction === 'back') {
+            el.style.animation = 'flutterSlideInRight 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+        } else {
+            el.style.animation = 'flutterFadeUp 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+        }
+    }
+
+    async function applyHtml(url, html, pushState, direction) {
         const currentMain = document.querySelector('.main-content, main.container');
         if (!currentMain) {
             window.location.href = url;
             return;
         }
 
-        startProgress();
-        currentMain.style.opacity = '0.65';
-        currentMain.style.transition = 'opacity 0.1s ease';
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const nextMain = doc.querySelector('.main-content, main.container');
+        if (!nextMain) {
+            window.location.href = url;
+            return;
+        }
 
-        try {
-            let html = null;
-            const cached = prefetchCache.get(url);
-            if (cached && (Date.now() - cached.ts) < PREFETCH_TTL) {
-                html = cached.html;
-                prefetchCache.delete(url);
-            } else {
-                const res = await fetch(url, {
-                    method: 'GET',
-                    credentials: 'same-origin',
-                    headers: { 'X-Requested-With': 'SPA-Nav' }
-                });
-                const ct = res.headers.get('content-type') || '';
-                if (!res.ok || !ct.includes('text/html') || (res.redirected && /\/login/i.test(res.url))) {
-                    window.location.href = res.url || url;
-                    return;
-                }
-                html = await res.text();
+        // Clean up active intervals before swap
+        if (window.__portalSpeedTimer) {
+            clearInterval(window.__portalSpeedTimer);
+            window.__portalSpeedTimer = null;
+        }
+        document.dispatchEvent(new CustomEvent('spa:before-navigate', { detail: { url } }));
+
+        document.title = doc.title || document.title;
+        const curTitle = document.querySelector('.top-navbar .page-title');
+        const nextTitle = doc.querySelector('.top-navbar .page-title');
+        if (curTitle && nextTitle) curTitle.innerHTML = nextTitle.innerHTML;
+
+        document.querySelectorAll('style[data-spa-page-style]').forEach(el => el.remove());
+        Array.from(doc.head.querySelectorAll('style')).forEach(st => {
+            if (!st.textContent.includes('#mobileMenuBtn')) {
+                const clone = document.createElement('style');
+                clone.setAttribute('data-spa-page-style', '1');
+                clone.textContent = st.textContent;
+                document.head.appendChild(clone);
             }
+        });
 
-            const doc = new DOMParser().parseFromString(html, 'text/html');
-            const nextMain = doc.querySelector('.main-content, main.container');
-            if (!nextMain) {
-                window.location.href = url;
+        currentMain.innerHTML = nextMain.innerHTML;
+        currentMain.style.opacity = '1';
+        animateContainer(currentMain, direction);
+
+        if (pushState) {
+            history.pushState({ spaUrl: url }, '', url);
+        }
+
+        syncNavActiveState(url);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+
+        if (typeof window.toggleSidebar === 'function' && window.innerWidth <= 900) {
+            window.toggleSidebar(false);
+        }
+
+        await runContainerScripts(currentMain);
+        document.dispatchEvent(new CustomEvent('spa:navigated', { detail: { url } }));
+    }
+
+    async function navigateTo(url, pushState = true, bypassCache = false) {
+        const currentMain = document.querySelector('.main-content, main.container');
+        if (!currentMain) {
+            window.location.href = url;
+            return;
+        }
+
+        const nextIdx = getTabIndex(url);
+        let direction = 'fade';
+        if (lastTabIndex !== -1 && nextIdx !== -1 && nextIdx !== lastTabIndex) {
+            direction = nextIdx > lastTabIndex ? 'forward' : 'back';
+        }
+        lastTabIndex = nextIdx;
+
+        // Instant active state feedback on bottom nav (0ms)
+        syncNavActiveState(url);
+
+        const cached = !bypassCache ? pageCache.get(url) : null;
+        const isWarm = cached && (Date.now() - cached.ts) < WARM_TTL;
+
+        if (isWarm) {
+            await applyHtml(url, cached.html, pushState, direction);
+            if ((Date.now() - cached.ts) > REVALIDATE_AFTER) {
+                fetchHtml(url).catch(() => {});
+            }
+            return;
+        }
+
+        startProgress();
+        try {
+            const { redirect, html } = await fetchHtml(url);
+            if (redirect || !html) {
+                window.location.href = redirect || url;
                 return;
             }
-
-            // Update title & topbar page title
-            document.title = doc.title || document.title;
-            const curTitle = document.querySelector('.top-navbar .page-title');
-            const nextTitle = doc.querySelector('.top-navbar .page-title');
-            if (curTitle && nextTitle) curTitle.innerHTML = nextTitle.innerHTML;
-
-            // Sync page-specific <style> blocks from @yield('head')
-            document.querySelectorAll('style[data-spa-page-style]').forEach(el => el.remove());
-            const nextHeadStyles = Array.from(doc.head.querySelectorAll('style'));
-            nextHeadStyles.forEach(st => {
-                if (!st.textContent.includes('#mobileMenuBtn')) {
-                    const clone = document.createElement('style');
-                    clone.setAttribute('data-spa-page-style', '1');
-                    clone.textContent = st.textContent;
-                    document.head.appendChild(clone);
-                }
-            });
-
-            // Swap main content
-            currentMain.innerHTML = nextMain.innerHTML;
-            currentMain.style.opacity = '1';
-
-            if (pushState) {
-                history.pushState({ spaUrl: url }, '', url);
-            }
-
-            syncNavActiveState(url);
-            window.scrollTo({ top: 0, behavior: 'instant' });
-
-            if (typeof window.toggleSidebar === 'function' && window.innerWidth <= 900) {
-                window.toggleSidebar(false);
-            }
-
-            await runContainerScripts(currentMain);
-            document.dispatchEvent(new CustomEvent('spa:navigated', { detail: { url } }));
+            await applyHtml(url, html, pushState, direction);
             finishProgress();
         } catch (err) {
             console.warn('SPA navigation fallback:', err);
@@ -211,10 +287,11 @@
         const link = e.target.closest('a[href]');
         if (!shouldIntercept(link, e)) return;
         e.preventDefault();
-        navigateTo(link.href, true);
+        if (navigator.vibrate) navigator.vibrate(8);
+        navigateTo(link.href, true, false);
     });
 
-    // Prefetch on touchstart / pointerenter for instant feel
+    // Prefetch on touchstart / pointerenter
     const handlePrefetch = (e) => {
         const link = e.target.closest ? e.target.closest('a[href]') : null;
         if (shouldIntercept(link, null)) prefetchUrl(link.href);
@@ -222,8 +299,54 @@
     document.addEventListener('touchstart', handlePrefetch, { passive: true });
     document.addEventListener('pointerenter', handlePrefetch, { capture: true, passive: true });
 
-    // Handle browser back/forward
+    // Pull-to-Refresh gesture on mobile screens
+    let ptrStartY = 0;
+    let ptrPulling = false;
+    let ptrTriggered = false;
+
+    document.addEventListener('touchstart', (e) => {
+        if (window.scrollY <= 2 && e.touches.length === 1) {
+            ptrStartY = e.touches[0].clientY;
+            ptrPulling = true;
+            ptrTriggered = false;
+        }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+        if (!ptrPulling) return;
+        const dy = e.touches[0].clientY - ptrStartY;
+        if (dy > 16 && window.scrollY <= 2) {
+            const clamped = Math.min(dy * 0.55, 76);
+            ptr.style.opacity = String(Math.min(1, clamped / 55));
+            ptr.style.transform = `translate(-50%, ${clamped - 24}px)`;
+            if (clamped >= 52) {
+                ptrTriggered = true;
+                ptr.querySelector('span').textContent = 'Release to refresh';
+                ptr.querySelector('i').classList.add('fa-spin');
+            } else {
+                ptrTriggered = false;
+                ptr.querySelector('span').textContent = 'Pull to refresh';
+                ptr.querySelector('i').classList.remove('fa-spin');
+            }
+        }
+    }, { passive: true });
+
+    document.addEventListener('touchend', async () => {
+        if (!ptrPulling) return;
+        ptrPulling = false;
+        if (ptrTriggered) {
+            if (navigator.vibrate) navigator.vibrate(14);
+            ptr.querySelector('span').textContent = 'Refreshing...';
+            ptr.style.transform = 'translate(-50%, 16px)';
+            await navigateTo(window.location.href, false, true);
+        }
+        ptr.style.opacity = '0';
+        ptr.style.transform = 'translate(-50%, -70px)';
+        ptr.querySelector('i').classList.remove('fa-spin');
+    }, { passive: true });
+
+    // Browser back/forward
     window.addEventListener('popstate', () => {
-        navigateTo(window.location.href, false);
+        navigateTo(window.location.href, false, false);
     });
 })();

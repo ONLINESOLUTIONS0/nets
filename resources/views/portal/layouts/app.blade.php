@@ -481,16 +481,25 @@
            CUSTOMER PORTAL REFINED ANIMATION SYSTEM
            ========================================================================== */
 
-        /* 1. Page & Section Entry Transitions */
+        /* 1. Flutter-Style Directional Page Transitions */
+        @keyframes flutterSlideInLeft {
+            from { opacity: 0.3; transform: translateX(18px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes flutterSlideInRight {
+            from { opacity: 0.3; transform: translateX(-18px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes flutterFadeUp {
+            from { opacity: 0.4; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
         @keyframes portalPageFadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(18px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        body {
+            overscroll-behavior-y: contain;
         }
 
         @keyframes portalCardScaleIn {

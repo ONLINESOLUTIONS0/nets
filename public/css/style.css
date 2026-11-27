@@ -43,6 +43,20 @@ body {
     min-height: 100vh;
     letter-spacing: -0.015em;
     overflow-x: hidden;
+    overscroll-behavior-y: contain;
+}
+
+@keyframes flutterSlideInLeft {
+    from { opacity: 0.3; transform: translateX(18px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+@keyframes flutterSlideInRight {
+    from { opacity: 0.3; transform: translateX(-18px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+@keyframes flutterFadeUp {
+    from { opacity: 0.4; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 /* Master Layout Wrapper */

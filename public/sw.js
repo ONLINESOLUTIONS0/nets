@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absnet-mobile-v3';
+const CACHE_NAME = 'absnet-mobile-v4';
 const urlsToCache = [
   '/',
   '/portal/dashboard',
@@ -8,6 +8,7 @@ const urlsToCache = [
   '/portal/wifi',
   '/portal/support',
   '/portal/login',
+  '/js/spa-nav.js',
   '/manifest.json'
 ];
 
@@ -37,6 +38,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
+  const url = event.request.url;
+  if (url.includes('/live-speed') || url.includes('/speed-test')) {
+    return;
+  }
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -60,4 +66,3 @@ self.addEventListener('fetch', (event) => {
       })
   );
 });
-
