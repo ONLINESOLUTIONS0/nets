@@ -846,18 +846,15 @@ class SubscriberApiController extends Controller
 
             $dlBytes = (int) ($result['total_download_bytes'] ?? 0);
             $ulBytes = (int) ($result['total_upload_bytes'] ?? 0);
+            $todayUsage = null;
             if ($dlBytes > 0 || $ulBytes > 0) {
-                $today = now()->toDateString();
-                $usage = \App\Models\SubscriberDataUsage::firstOrNew([
-                    'subscriber_id' => $sub->id,
-                    'date' => $today,
-                ]);
-                if (!$usage->exists || !$usage->updated_at || $usage->updated_at->diffInSeconds(now()) >= 15) {
-                    $usage->download_bytes = $dlBytes;
-                    $usage->upload_bytes = $ulBytes;
-                    $usage->total_bytes = $dlBytes + $ulBytes;
-                    $usage->save();
-                }
+                $todayUsage = \App\Models\SubscriberDataUsage::recordRouterCounter(
+                    $sub->id,
+                    now()->toDateString(),
+                    $dlBytes,
+                    $ulBytes,
+                    15
+                );
             }
 
             $uptime = $result['uptime'] ?? null;
@@ -874,8 +871,8 @@ class SubscriberApiController extends Controller
                 'success' => true,
                 'rx' => $result['rx'] ?? 0,
                 'tx' => $result['tx'] ?? 0,
-                'total_download_bytes' => $dlBytes,
-                'total_upload_bytes' => $ulBytes,
+                'total_download_bytes' => $todayUsage ? (int) $todayUsage->download_bytes : $dlBytes,
+                'total_upload_bytes' => $todayUsage ? (int) $todayUsage->upload_bytes : $ulBytes,
                 'today_date' => now()->toDateString(),
                 'session_start' => $openSession ? \Carbon\Carbon::parse($openSession->start_time)->format('Y-m-d H:i:s') : null,
                 'uptime' => $uptime,

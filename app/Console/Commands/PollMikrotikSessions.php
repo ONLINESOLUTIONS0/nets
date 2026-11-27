@@ -128,25 +128,14 @@ class PollMikrotikSessions extends Command
                 }
             }
 
-            // Record Data Usage
+            // Record incremental daily Data Usage from cumulative MikroTik byte counters
             if ($tr && isset($tr['total_download_bytes']) && isset($tr['total_upload_bytes'])) {
-                // To track daily accurately from absolute router bytes, we just store the absolute bytes if it's the first time today,
-                // BUT mikrotik counters represent lifetime bytes. 
-                // A better approach for this simple polling is to update today\'s record.
-                $usage = SubscriberDataUsage::firstOrNew([
-                    'subscriber_id' => $sub->id,
-                    'date' => $today
-                ]);
-                
-                // If it's a new record, just save it. 
-                // Wait, if the router reboots, total bytes drops. 
-                // We should track incremental. Let's do simple replacement for now, or just trust the Mikrotik counters for total bytes today.
-                // Since Mikrotik counters are lifetime, storing them in "daily" isn't exactly correct unless we do diffs.
-                // We'll store the raw counters in the daily record, and the UI can just show the max value as the usage for simplicity for now.
-                $usage->download_bytes = $tr['total_download_bytes'];
-                $usage->upload_bytes = $tr['total_upload_bytes'];
-                $usage->total_bytes = $tr['total_download_bytes'] + $tr['total_upload_bytes'];
-                $usage->save();
+                SubscriberDataUsage::recordRouterCounter(
+                    $sub->id,
+                    $today,
+                    (int) $tr['total_download_bytes'],
+                    (int) $tr['total_upload_bytes']
+                );
             }
         }
         

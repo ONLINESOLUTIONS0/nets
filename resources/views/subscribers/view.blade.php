@@ -673,11 +673,11 @@ async function fetchDataUsage(filter = 'day') {
         data.forEach(item => {
             let dateLabel = item.date;
             if (filter === 'day') {
-                dateLabel = new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                dateLabel = new Date(item.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
             } else if (filter === 'month') {
-                dateLabel = new Date(item.date + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                dateLabel = new Date(item.date + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
             } else {
-                dateLabel = item.date; // Year
+                dateLabel = item.date; // Year or Week
             }
             labels.push(dateLabel);
             
@@ -735,12 +735,12 @@ async function fetchDataUsage(filter = 'day') {
                 },
                 scales: {
                     x: {
-                        stacked: true,
+                        stacked: false,
                         grid: { color: modalGridCol },
                         ticks: { color: modalTextCol }
                     },
                     y: {
-                        stacked: true,
+                        stacked: false,
                         beginAtZero: true,
                         grid: { color: modalGridCol },
                         ticks: { color: modalTextCol }
