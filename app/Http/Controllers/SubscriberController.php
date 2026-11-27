@@ -111,35 +111,57 @@ class SubscriberController extends Controller
     public function speedGraph(Request $request, $id, $type)
     {
         $sub = \App\Models\Subscriber::find($id);
-        if (!$sub || !$sub->mikrotik_id) abort(404);
-        
-        $router = \App\Models\MikrotikRouter::find($sub->mikrotik_id);
-        if (!$router || !$router->is_active) abort(404);
+        if (!$sub) abort(404);
 
-        $username = $sub->pppoe_username ?? $sub->username;
-        $queueName = rawurlencode($username);
-
-        if (!in_array($type, ['daily', 'weekly', 'monthly', 'yearly'])) {
+        if (!in_array($type, ['daily', 'weekly', 'monthly', 'yearly'], true)) {
             $type = 'daily';
         }
 
-        $url = "http://{$router->ip_address}/graphs/queue/{$queueName}/{$type}.gif";
-
-        try {
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-            $img = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($httpCode == 200 && $img) {
-                return response($img)->header('Content-Type', 'image/gif')->header('Cache-Control', 'no-cache, must-revalidate');
+        if ($sub->mikrotik_id) {
+            $router = \App\Models\MikrotikRouter::find($sub->mikrotik_id);
+            if ($router && $router->is_active) {
+                $img = app(\App\Services\MikrotikService::class)->fetchQueueGraphImage($router, $sub, $type);
+                if ($img !== null) {
+                    return response($img)
+                        ->header('Content-Type', 'image/gif')
+                        ->header('Cache-Control', 'no-cache, must-revalidate');
+                }
             }
-        } catch (\Exception $e) {}
+        }
 
-        // Fallback blank gif
-        return response(base64_decode('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=='))->header('Content-Type', 'image/gif');
+        // Clean SVG fallback using recorded daily usage when MikroTik graphing is unavailable
+        $usages = $sub->dataUsages()->orderBy('date', 'asc')->take(15)->get();
+        $width = 700;
+        $height = 220;
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' . $width . '" height="' . $height . '" viewBox="0 0 ' . $width . ' ' . $height . '">';
+        $svg .= '<rect width="100%" height="100%" fill="#0f172a" rx="8"/>';
+        $svg .= '<text x="20" y="28" fill="#94a3b8" font-family="sans-serif" font-size="13" font-weight="bold">' . htmlspecialchars(ucfirst($type)) . ' Bandwidth Usage (GB) — DB History</text>';
+
+        $count = $usages->count();
+        if ($count === 0) {
+            $svg .= '<text x="350" y="120" fill="#64748b" font-family="sans-serif" font-size="13" text-anchor="middle">No MikroTik or historical usage graph data available</text>';
+        } else {
+            $dl = $usages->map(fn($u) => round($u->download_bytes / 1073741824, 2))->values()->all();
+            $ul = $usages->map(fn($u) => round($u->upload_bytes / 1073741824, 2))->values()->all();
+            $labels = $usages->map(fn($u) => substr($u->date, 5))->values()->all();
+            $maxVal = max(array_merge($dl, $ul, [0.1]));
+            $stepX = ($width - 80) / max($count, 1);
+
+            for ($i = 0; $i < $count; $i++) {
+                $x = 50 + ($i * $stepX);
+                $dlH = ($dl[$i] / $maxVal) * 120;
+                $ulH = ($ul[$i] / $maxVal) * 120;
+                $barW = max(4, $stepX * 0.35);
+                $svg .= '<rect x="' . $x . '" y="' . (175 - $dlH) . '" width="' . $barW . '" height="' . $dlH . '" fill="#38bdf8" rx="2"/>';
+                $svg .= '<rect x="' . ($x + $barW + 2) . '" y="' . (175 - $ulH) . '" width="' . $barW . '" height="' . $ulH . '" fill="#10b981" rx="2"/>';
+                $svg .= '<text x="' . ($x + $barW) . '" y="196" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">' . htmlspecialchars($labels[$i]) . '</text>';
+            }
+        }
+        $svg .= '</svg>';
+
+        return response($svg)
+            ->header('Content-Type', 'image/svg+xml')
+            ->header('Cache-Control', 'no-cache, must-revalidate');
     }
 
     public function destroy($id)

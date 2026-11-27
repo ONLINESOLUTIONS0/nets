@@ -355,28 +355,9 @@ class PortalDashboardController extends Controller
         if ($sub->mikrotik_id) {
             $router = \App\Models\MikrotikRouter::find($sub->mikrotik_id);
             if ($router && $router->is_active) {
-                $possibleQueueNames = array_filter([
-                    $sub->mikrotik_queue,
-                    $sub->pppoe_username,
-                    $sub->username
-                ]);
-
-                foreach ($possibleQueueNames as $q) {
-                    $queueName = rawurlencode($q);
-                    $url = "http://{$router->ip_address}/graphs/queue/{$queueName}/{$type}.gif";
-
-                    try {
-                        $ch = curl_init($url);
-                        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                        curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-                        $img = curl_exec($ch);
-                        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                        curl_close($ch);
-
-                        if ($httpCode == 200 && $img && strpos($img, 'ERROR:') === false && strpos($img, 'Invalid') === false) {
-                            return response($img)->header('Content-Type', 'image/gif')->header('Cache-Control', 'no-cache, must-revalidate');
-                        }
-                    } catch (\Exception $e) {}
+                $img = app(\App\Services\MikrotikService::class)->fetchQueueGraphImage($router, $sub, $type);
+                if ($img !== null) {
+                    return response($img)->header('Content-Type', 'image/gif')->header('Cache-Control', 'no-cache, must-revalidate');
                 }
             }
         }

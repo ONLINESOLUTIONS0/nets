@@ -1812,4 +1812,56 @@ class MikrotikService
             return null;
         }
     }
+
+    /**
+     * Fetch a valid MikroTik MRTG queue graph GIF for a subscriber, rejecting
+     * RouterOS error pixel GIFs (e.g. "ERROR: - Invalid id" which is ~118x17).
+     */
+    public function fetchQueueGraphImage(MikrotikRouter $router, Subscriber $sub, string $type): ?string
+    {
+        if (!in_array($type, ['daily', 'weekly', 'monthly', 'yearly'], true)) {
+            $type = 'daily';
+        }
+
+        $candidates = array_values(array_unique(array_filter([
+            $sub->mikrotik_queue,
+            $sub->pppoe_username ? '<pppoe-' . $sub->pppoe_username . '>' : null,
+            $sub->pppoe_username ? 'queue_' . $sub->pppoe_username : null,
+            $sub->pppoe_username,
+            $sub->username,
+        ])));
+
+        foreach ($candidates as $queueName) {
+            $url = "http://{$router->ip_address}/graphs/queue/" . rawurlencode($queueName) . "/{$type}.gif";
+            try {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 2,
+                    CURLOPT_TIMEOUT => 3,
+                ]);
+                $img = curl_exec($ch);
+                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+
+                if ($httpCode !== 200 || empty($img)) {
+                    continue;
+                }
+                if (stripos($img, 'ERROR:') !== false || stripos($img, 'Invalid') !== false) {
+                    continue;
+                }
+                // Real MikroTik MRTG graphs are ~500x170; "ERROR: - Invalid id" is a 118x17 GIF
+                $info = @getimagesizefromstring($img);
+                if (!$info || ($info[1] ?? 0) < 60) {
+                    continue;
+                }
+
+                return $img;
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return null;
+    }
 }
