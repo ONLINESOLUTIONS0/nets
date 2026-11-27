@@ -264,34 +264,42 @@
 
     <!-- Appearance Settings Modal -->
     <div id="appearanceModal" class="modal">
-        <div class="modal-content" style="max-width: 480px;">
-            <h2><i class="fas fa-palette"></i> Custom Appearance</h2>
+        <div class="modal-content" style="max-width: 520px; max-height: 90vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+                <h2 style="margin: 0;"><i class="fas fa-palette"></i> UI Themes &amp; Settings</h2>
+                <button type="button" onclick="closeAppearanceModal()" title="Close" style="background: none; border: none; color: var(--text-secondary); font-size: 1.25rem; cursor: pointer; padding: 4px 8px;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
             
-            <div class="form-group" style="margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color);">
-                <label>Predefined Themes (22 Options)</label>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: 250px; overflow-y: auto; padding-right: 5px;">
-                    <button class="btn secondary" onclick="applyPredefinedTheme('dark')">Flat Dark</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('glass')">Obsidian Glass</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('cyberpunk')">Cyberpunk</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('ocean')">Ocean Minimal</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('dracula')">Dracula</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('nord')">Nord Arctic</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('sunset')">Sunset Warm</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('hacker')">Hacker Terminal</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('midnight')">Midnight Pure</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('gruvbox')">Gruvbox Retro</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('monokai')">Monokai</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('solarized')">Solarized Dark</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('forest')">Deep Forest</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('lavender')">Lavender Soft</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('contrast')">High Contrast</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('miami')">Miami Vice</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('tokyo')">Tokyo Night</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('material')">Material Light</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('amber')">Amber Terminal</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('neumorph')">Neumorphism 3D</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('crimson')">Crimson Red</button>
-                    <button class="btn secondary" onclick="applyPredefinedTheme('light')">Flat Light</button>
+            <div class="form-group" style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color);">
+                <label style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Predefined Themes (22 Options)</span>
+                    <span id="activeThemeBadge" style="font-size: 0.78rem; color: var(--accent-blue); font-weight: 600;"></span>
+                </label>
+                <div id="themeButtonsGrid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: 240px; overflow-y: auto; padding: 4px 6px 4px 2px;">
+                    <button type="button" class="btn secondary" data-theme-btn="dark" onclick="applyPredefinedTheme('dark')">Flat Dark</button>
+                    <button type="button" class="btn secondary" data-theme-btn="glass" onclick="applyPredefinedTheme('glass')">Obsidian Glass</button>
+                    <button type="button" class="btn secondary" data-theme-btn="cyberpunk" onclick="applyPredefinedTheme('cyberpunk')">Cyberpunk</button>
+                    <button type="button" class="btn secondary" data-theme-btn="ocean" onclick="applyPredefinedTheme('ocean')">Ocean Minimal</button>
+                    <button type="button" class="btn secondary" data-theme-btn="dracula" onclick="applyPredefinedTheme('dracula')">Dracula</button>
+                    <button type="button" class="btn secondary" data-theme-btn="nord" onclick="applyPredefinedTheme('nord')">Nord Arctic</button>
+                    <button type="button" class="btn secondary" data-theme-btn="sunset" onclick="applyPredefinedTheme('sunset')">Sunset Warm</button>
+                    <button type="button" class="btn secondary" data-theme-btn="hacker" onclick="applyPredefinedTheme('hacker')">Hacker Terminal</button>
+                    <button type="button" class="btn secondary" data-theme-btn="midnight" onclick="applyPredefinedTheme('midnight')">Midnight Pure</button>
+                    <button type="button" class="btn secondary" data-theme-btn="gruvbox" onclick="applyPredefinedTheme('gruvbox')">Gruvbox Retro</button>
+                    <button type="button" class="btn secondary" data-theme-btn="monokai" onclick="applyPredefinedTheme('monokai')">Monokai</button>
+                    <button type="button" class="btn secondary" data-theme-btn="solarized" onclick="applyPredefinedTheme('solarized')">Solarized Dark</button>
+                    <button type="button" class="btn secondary" data-theme-btn="forest" onclick="applyPredefinedTheme('forest')">Deep Forest</button>
+                    <button type="button" class="btn secondary" data-theme-btn="lavender" onclick="applyPredefinedTheme('lavender')">Lavender Soft</button>
+                    <button type="button" class="btn secondary" data-theme-btn="contrast" onclick="applyPredefinedTheme('contrast')">High Contrast</button>
+                    <button type="button" class="btn secondary" data-theme-btn="miami" onclick="applyPredefinedTheme('miami')">Miami Vice</button>
+                    <button type="button" class="btn secondary" data-theme-btn="tokyo" onclick="applyPredefinedTheme('tokyo')">Tokyo Night</button>
+                    <button type="button" class="btn secondary" data-theme-btn="material" onclick="applyPredefinedTheme('material')">Material Light</button>
+                    <button type="button" class="btn secondary" data-theme-btn="amber" onclick="applyPredefinedTheme('amber')">Amber Terminal</button>
+                    <button type="button" class="btn secondary" data-theme-btn="neumorph" onclick="applyPredefinedTheme('neumorph')">Neumorphism 3D</button>
+                    <button type="button" class="btn secondary" data-theme-btn="crimson" onclick="applyPredefinedTheme('crimson')">Crimson Red</button>
+                    <button type="button" class="btn secondary" data-theme-btn="light" onclick="applyPredefinedTheme('light')">Flat Light</button>
                 </div>
             </div>
             
@@ -329,8 +337,9 @@
             </div>
 
             <div style="display: flex; gap: 10px; margin-top: 20px;">
-                <button class="btn secondary" onclick="resetAppearance()" style="flex: 1;"><i class="fas fa-undo"></i> Reset Default</button>
-                <button class="btn primary" onclick="saveAppearance()" style="flex: 1;"><i class="fas fa-save"></i> Save</button>
+                <button type="button" class="btn secondary" onclick="resetAppearance()" style="flex: 1;"><i class="fas fa-undo"></i> Reset Default</button>
+                <button type="button" class="btn secondary" onclick="closeAppearanceModal()" style="flex: 1;">Cancel</button>
+                <button type="button" class="btn primary" onclick="saveAppearance()" style="flex: 1;"><i class="fas fa-save"></i> Save</button>
             </div>
         </div>
     </div>
@@ -338,28 +347,79 @@
     <!-- Toast Notification System -->
     <div id="toast-container"></div>
     <script>
+        function applySavedCustomColors() {
+            const root = document.documentElement;
+            const accent = localStorage.getItem('customAccent');
+            if (accent) {
+                root.style.setProperty('--accent-blue', accent);
+                const r = parseInt(accent.slice(1, 3), 16), g = parseInt(accent.slice(3, 5), 16), b = parseInt(accent.slice(5, 7), 16);
+                if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
+                    root.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
+                }
+            } else {
+                root.style.removeProperty('--accent-blue');
+                root.style.removeProperty('--accent-blue-glow');
+            }
+
+            const textPrimary = localStorage.getItem('customTextPrimary');
+            if (textPrimary) root.style.setProperty('--text-primary', textPrimary);
+            else root.style.removeProperty('--text-primary');
+
+            const textSecondary = localStorage.getItem('customTextSecondary');
+            if (textSecondary) root.style.setProperty('--text-secondary', textSecondary);
+            else root.style.removeProperty('--text-secondary');
+
+            const bg = localStorage.getItem('customBg');
+            if (bg) root.style.setProperty('--bg-color', bg);
+            else root.style.removeProperty('--bg-color');
+        }
+
+        function cssColorToHex(color, fallback) {
+            if (!color) return fallback;
+            color = color.trim();
+            if (/^#[0-9a-fA-F]{6}$/.test(color)) return color.toLowerCase();
+            if (/^#[0-9a-fA-F]{3}$/.test(color)) {
+                return ('#' + color[1] + color[1] + color[2] + color[2] + color[3] + color[3]).toLowerCase();
+            }
+            const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            if (m) {
+                const toHex = n => parseInt(n, 10).toString(16).padStart(2, '0');
+                return '#' + toHex(m[1]) + toHex(m[2]) + toHex(m[3]);
+            }
+            return fallback;
+        }
+
+        function syncAppearanceUI() {
+            const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+            const badge = document.getElementById('activeThemeBadge');
+            if (badge) badge.textContent = 'Active: ' + currentTheme;
+
+            document.querySelectorAll('#themeButtonsGrid [data-theme-btn]').forEach(btn => {
+                const isActive = btn.getAttribute('data-theme-btn') === currentTheme;
+                btn.style.outline = isActive ? '2px solid var(--accent-blue)' : 'none';
+                btn.style.background = isActive ? 'rgba(56, 189, 248, 0.18)' : '';
+            });
+
+            const styles = getComputedStyle(document.documentElement);
+            const syncField = (pickerId, hexId, storageKey, cssVar, fallback) => {
+                const picker = document.getElementById(pickerId);
+                const hexLabel = document.getElementById(hexId);
+                if (!picker || !hexLabel) return;
+                const val = localStorage.getItem(storageKey) || cssColorToHex(styles.getPropertyValue(cssVar), fallback);
+                picker.value = val;
+                hexLabel.textContent = val;
+            };
+            syncField('accentColorPicker', 'accentColorHex', 'customAccent', '--accent-blue', '#3b82f6');
+            syncField('textColorPicker', 'textColorHex', 'customTextPrimary', '--text-primary', '#ffffff');
+            syncField('textSecondaryPicker', 'textSecondaryHex', 'customTextSecondary', '--text-secondary', '#a1a1aa');
+            syncField('bgColorPicker', 'bgColorHex', 'customBg', '--bg-color', '#050505');
+        }
+
         // Theme Toggle Logic
         (function() {
             const currentTheme = localStorage.getItem('theme') || 'dark';
             document.documentElement.setAttribute('data-theme', currentTheme);
-            
-            // Apply custom colors if they exist
-            const accent = localStorage.getItem('customAccent');
-            if (accent) {
-                document.documentElement.style.setProperty('--accent-blue', accent);
-                let r = parseInt(accent.slice(1, 3), 16), g = parseInt(accent.slice(3, 5), 16), b = parseInt(accent.slice(5, 7), 16);
-                if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
-                    document.documentElement.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
-                }
-            }
-            const textPrimary = localStorage.getItem('customTextPrimary');
-            if (textPrimary) document.documentElement.style.setProperty('--text-primary', textPrimary);
-            
-            const textSecondary = localStorage.getItem('customTextSecondary');
-            if (textSecondary) document.documentElement.style.setProperty('--text-secondary', textSecondary);
-            
-            const bg = localStorage.getItem('customBg');
-            if (bg) document.documentElement.style.setProperty('--bg-color', bg);
+            applySavedCustomColors();
         })();
 
         function applyPredefinedTheme(themeName) {
@@ -372,14 +432,16 @@
             localStorage.removeItem('customTextSecondary');
             localStorage.removeItem('customBg');
             
-            document.documentElement.style.removeProperty('--accent-blue');
-            document.documentElement.style.removeProperty('--accent-blue-glow');
-            document.documentElement.style.removeProperty('--text-primary');
-            document.documentElement.style.removeProperty('--text-secondary');
-            document.documentElement.style.removeProperty('--bg-color');
-            
+            applySavedCustomColors();
             updateThemeIcon();
+            syncAppearanceUI();
             toast('Theme applied: ' + themeName);
+            hideModal('appearanceModal');
+        }
+
+        function closeAppearanceModal() {
+            applySavedCustomColors();
+            syncAppearanceUI();
             hideModal('appearanceModal');
         }
 
@@ -401,8 +463,9 @@
         function updateThemeIcon() {
             const root = document.documentElement;
             const icon = document.getElementById('themeIcon');
+            const lightThemes = ['light', 'material', 'neumorph'];
             if (icon) {
-                if (root.getAttribute('data-theme') === 'light') {
+                if (lightThemes.includes(root.getAttribute('data-theme'))) {
                     icon.className = 'fas fa-moon';
                 } else {
                     icon.className = 'fas fa-sun';
@@ -412,6 +475,7 @@
         
         document.addEventListener('DOMContentLoaded', () => {
             updateThemeIcon();
+            syncAppearanceUI();
             
             function setupPicker(id, hexId, storageKey, defaultColor) {
                 const picker = document.getElementById(id);
@@ -525,6 +589,7 @@
         function showModal(id) {
             const el = document.getElementById(id);
             if (!el) return;
+            if (id === 'appearanceModal') syncAppearanceUI();
             try { if (el.parentNode !== document.body) document.body.appendChild(el); } catch(e) {}
             try { window._ignoreModalClick = true; } catch(e) {}
             setTimeout(() => { window._ignoreModalClick = false; }, 60);
@@ -543,9 +608,12 @@
             try {
                 if (window._ignoreModalClick) return;
                 document.querySelectorAll('.modal').forEach(m => {
-                    if (m.style.display === 'flex' && !m.contains(e.target)) {
+                    if (m.style.display === 'flex') {
                         const content = m.querySelector('.modal-content');
-                        if (content && !content.contains(e.target)) hideModal(m.id);
+                        if (content && !content.contains(e.target)) {
+                            if (m.id === 'appearanceModal') closeAppearanceModal();
+                            else hideModal(m.id);
+                        }
                     }
                 });
             } catch(err) {}
