@@ -1,0 +1,1102 @@
+@extends('layouts.app')
+@section('title','Subscriber Profile')
+
+@section('head')
+<style>
+/* Responsive Mobile View */
+@media (max-width: 768px) {
+    .glass-card > div:first-child {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 12px;
+    }
+    .glass-card > div:first-child > div {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        gap: 8px;
+    }
+    .glass-card > div:first-child .btn {
+        flex: 1 1 calc(50% - 8px);
+        text-align: center;
+        justify-content: center;
+    }
+    /* Main layout grid */
+    .glass-card > div:nth-child(2) {
+        grid-template-columns: 1fr !important;
+        gap: 16px !important;
+    }
+    /* Make tables scrollable */
+    table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+    }
+}
+@media (max-width: 480px) {
+    .glass-card > div:first-child .btn {
+        flex: 1 1 100%;
+    }
+}
+</style>
+@endsection
+
+@section('content')
+<div class="glass-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2 style="margin:0;">Subscriber Profile</h2>
+        <div style="display:flex; gap:8px;">
+            @if($sub->status !== 'Deactivated' && $sub->status !== 'Terminated' && $sub->status !== 'Suspended')
+            <button onclick="deactivateSubscriber({{ $sub->id }}, '{{ $sub->full_name }}')" class="btn" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+                <i class="fas fa-user-times"></i> Deactivate
+            </button>
+            @else
+            <button onclick="resumeSubscriber({{ $sub->id }}, '{{ $sub->full_name }}')" class="btn" style="background:#3b82f6; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+                <i class="fas fa-user-check"></i> Resume
+            </button>
+            @endif
+            @php
+                $canRenew = true;
+                $user = auth()->user();
+                $monthlyPrice = floatval($sub->monthly_price ?? 0);
+                if (in_array(strtolower($user->role), ['reseller', 'lco']) && $monthlyPrice > 0) {
+                    if (floatval($user->wallet_balance) < $monthlyPrice) {
+                        $canRenew = false;
+                    }
+                }
+            @endphp
+            
+            @if($canRenew)
+            <button onclick="renewSubscriber({{ $sub->id }}, '{{ $sub->full_name }}')" class="btn" style="background:#22c55e; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+                <i class="fas fa-redo"></i> Renew
+            </button>
+            @else
+            <button disabled class="btn" style="background:rgba(34, 197, 94, 0.3); color:rgba(255,255,255,0.5); border:none; border-radius:8px; padding:8px 16px; cursor:not-allowed;" title="Insufficient wallet balance (Requires ₹{{ number_format($monthlyPrice, 2) }})">
+                <i class="fas fa-redo"></i> Renew
+            </button>
+            @endif
+
+            <button onclick="openPaymentModal()" class="btn" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+                <i class="fas fa-hand-holding-usd"></i> Payment Received
+            </button>
+
+        @if(auth()->user()->is_admin || strtolower(auth()->user()->role) === 'admin')
+            <button onclick="syncToMikrotik({{ $sub->id }}, '{{ $sub->full_name }}', this)" class="btn" style="background:#14b8a6; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+                <i class="fas fa-sync"></i> Sync to MikroTik
+            </button>
+        @endif
+            <button onclick="openDataUsageModal()" class="btn" style="background:var(--accent-purple); color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+                <i class="fas fa-chart-bar"></i> Data Usage
+            </button>
+            
+            @php $acsDevice = \App\Models\AcsDevice::where('subscriber_id', $sub->id)->first(); @endphp
+            @if($acsDevice)
+            <a href="{{ route('acs-devices.show', $acsDevice->id) }}" class="btn" style="background:linear-gradient(135deg, #6366f1, #4f46e5); color:#fff; border:none; border-radius:8px; padding:8px 16px; text-decoration:none; box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);">
+                <i class="fas fa-satellite-dish"></i> View ACS Device
+            </a>
+            @endif
+
+            <a href="{{ route('subscribers.index', ['action' => 'edit', 'id' => $sub->id]) }}" class="btn" style="background:var(--accent-blue); color:#fff; border:none; border-radius:8px; padding:8px 16px; text-decoration:none;">
+                <i class="fas fa-edit"></i> Edit Subscriber
+            </a>
+            <a href="{{ route('subscribers.index') }}" class="btn btn-export">← Back to list</a>
+        </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px;">
+        <div style="background:rgba(56,189,248,.1); padding:12px; border-radius:8px; border-left:3px solid var(--accent-blue);">
+            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-user" style="margin-right:4px;"></i>Full Name</div>
+            <div style="font-size:1rem; font-weight:600;">{{ $sub->full_name }}</div>
+        </div>
+        <div style="background:rgba(34,197,94,.1); padding:12px; border-radius:8px; border-left:3px solid #22c55e;">
+            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-phone" style="margin-right:4px;"></i>Phone</div>
+            <div style="font-size:1rem; font-weight:600;">{{ $sub->phone ?? '—' }}</div>
+        </div>
+        <div style="background:rgba(139,92,246,.1); padding:12px; border-radius:8px; border-left:3px solid #8b5cf6;">
+            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-envelope" style="margin-right:4px;"></i>Email</div>
+            <div style="font-size:1rem; font-weight:600;">{{ $sub->email ?? '—' }}</div>
+        </div>
+        <div style="background:rgba(245,158,11,.1); padding:12px; border-radius:8px; border-left:3px solid #f59e0b;">
+            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-toggle-on" style="margin-right:4px;"></i>Status</div>
+            <div style="font-size:1rem; font-weight:600;">
+                @if($sub->status === 'Active')
+                    <span style="color:#22c55e;">{{ $sub->status }}</span>
+                @elseif($sub->status === 'Suspended')
+                    <span style="color:#f59e0b;">{{ $sub->status }}</span>
+                @else
+                    <span style="color:#ef4444;">{{ $sub->status }}</span>
+                @endif
+            </div>
+        </div>
+        <div style="background:rgba(20,184,166,.1); padding:12px; border-radius:8px; border-left:3px solid #14b8a6;">
+            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-key" style="margin-right:4px;"></i>PPPoE User</div>
+            <div style="font-size:1rem; font-weight:600; font-family:monospace;">{{ $sub->pppoe_username ?? '—' }}</div>
+        </div>
+        <div style="background:rgba(56,189,248,.1); padding:12px; border-radius:8px; border-left:3px solid #38bdf8;">
+            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-network-wired" style="margin-right:4px;"></i>Static IP</div>
+            <div style="font-size:1rem; font-weight:600; font-family:monospace;">{{ $sub->static_ip ?? '—' }}</div>
+        </div>
+    </div>
+
+    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-map-pin" style="margin-right:4px;"></i>Address</h3>
+        <div style="color:var(--text-primary);">{{ $sub->address ?? '—' }}</div>
+        <div style="color:var(--text-secondary); font-size:.85rem; margin-top:8px;">
+            <span style="margin-right:16px;"><i class="fas fa-city" style="margin-right:4px;"></i>{{ $sub->area ?? '—' }}</span>
+            <span style="margin-right:16px;"><i class="fas fa-map" style="margin-right:4px;"></i>{{ $sub->district ?? '—' }}</span>
+            <span><i class="fas fa-flag" style="margin-right:4px;"></i>{{ $sub->state ?? '—' }}</span>
+        </div>
+    </div>
+
+    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-info-circle" style="margin-right:4px;"></i>Details</h3>
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px; font-size:.9rem;">
+            <div><strong>Plan Name:</strong><div>{{ $sub->plan_name ?? ($sub->package ?? '—') }} <button onclick="openChangePlanModal()" style="margin-left:8px; font-size:.7rem; padding:3px 8px; border-radius:12px; border:1px solid var(--border-color); background:rgba(255,255,255,0.05); color:var(--text-secondary); cursor:pointer; transition: 0.2s;"><i class="fas fa-exchange-alt"></i> Change</button></div></div>
+            <div><strong>Plan Price:</strong><div>₹{{ number_format($sub->monthly_price ?? 0, 2) }}</div></div>
+            <div><strong>Connection Type:</strong><div>{{ $sub->connection_type ?? '—' }}</div></div>
+            <div><strong>Router:</strong><div>{{ $sub->mikrotikRouter ? ($sub->mikrotikRouter->name . ' (' . $sub->mikrotikRouter->ip_address . ')') : ($sub->mikrotik_id ?? '—') }}</div></div>
+            <div><strong>Installation Date:</strong><div>{{ $sub->installation_date ?? '—' }}</div></div>
+            <div><strong>Expiry Date:</strong><div>{{ $sub->expiry_date ?? '—' }}</div></div>
+            <div><strong>Balance:</strong><div style="color:{{ $sub->balance > 0 ? '#ef4444' : '#22c55e' }};">₹{{ number_format($sub->balance ?? 0, 2) }}</div></div>
+        </div>
+    </div>
+
+    @if($sub->futurePlans && count($sub->futurePlans) > 0)
+    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-calendar-alt" style="margin-right:4px;"></i>Future Plans (Scheduled Renewals)</h3>
+        
+        <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.9rem;">
+            <thead>
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                    <th style="padding:8px 0;">Plan Name</th>
+                    <th style="padding:8px 0;">Start Date</th>
+                    <th style="padding:8px 0;">End Date</th>
+                    <th style="padding:8px 0;">Price</th>
+                    <th style="padding:8px 0;">Status</th>
+                    <th style="padding:8px 0;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($sub->futurePlans as $fp)
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <td style="padding:10px 0;">{{ $fp->plan_name }}</td>
+                    <td style="padding:10px 0;">{{ $fp->start_date }}</td>
+                    <td style="padding:10px 0;">{{ $fp->end_date }}</td>
+                    <td style="padding:10px 0;">₹{{ number_format($fp->monthly_price, 2) }}</td>
+                    <td style="padding:10px 0;">
+                        <span style="font-size:0.75rem; padding:2px 6px; border-radius:12px; background:{{ $fp->status == 'Pending' ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.1)' }}; color:{{ $fp->status == 'Pending' ? '#f59e0b' : '#fff' }};">{{ $fp->status }}</span>
+                    </td>
+                    <td style="padding:10px 0;">
+                        <button onclick="deleteFuturePlan({{ $sub->id }}, {{ $fp->id }})" style="background:none; border:none; color:#ef4444; cursor:pointer; font-size:.9rem;" title="Delete scheduled plan"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @endif
+
+    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-receipt" style="margin-right:4px;"></i>Recharge History</h3>
+        <div style="max-height: 250px; overflow-y: auto;">
+            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+                <thead>
+                    <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Date</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Plan</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Months</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Amount</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Reference</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if(isset($sub->recharges) && count($sub->recharges) > 0)
+                        @foreach($sub->recharges as $recharge)
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                            <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($recharge->created_at)->format('Y-m-d H:i') }}</td>
+                            <td style="padding:8px 0;">{{ $recharge->plan_name }}</td>
+                            <td style="padding:8px 0;">{{ $recharge->months }}</td>
+                            <td style="padding:8px 0; color:#22c55e;">₹{{ number_format($recharge->amount, 2) }}</td>
+                            <td style="padding:8px 0; font-family:monospace; color:var(--text-muted);">{{ $recharge->reference }}</td>
+                        </tr>
+                        @endforeach
+                    @else
+                        <tr><td colspan="5" style="padding:16px; text-align:center; color:var(--text-muted);">No recharge history available</td></tr>
+                    @endif
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-file-invoice" style="margin-right:4px;"></i>Invoices</h3>
+        <div style="max-height: 250px; overflow-y: auto;">
+            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+                <thead>
+                    <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Invoice #</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Issue Date</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Subtotal</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Tax</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Total</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b; text-align:center;">Status</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b; text-align:center;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if(isset($sub->invoices) && count($sub->invoices) > 0)
+                        @foreach($sub->invoices as $inv)
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                            <td style="padding:8px 0; font-family:monospace; color:var(--accent-blue);">{{ $inv->invoice_number }}</td>
+                            <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($inv->issue_date)->format('Y-m-d') }}</td>
+                            <td style="padding:8px 0;">₹{{ number_format($inv->subtotal, 2) }}</td>
+                            <td style="padding:8px 0; color:#f59e0b;">₹{{ number_format($inv->tax_amount, 2) }}</td>
+                            <td style="padding:8px 0; font-weight: 600;">₹{{ number_format($inv->total_amount, 2) }}</td>
+                            <td style="padding:8px 0; text-align:center;">
+                                @if($inv->status === 'Paid')
+                                    <span style="background:rgba(34,197,94,0.1); color:#22c55e; padding:2px 6px; border-radius:4px; font-size:0.75rem;">Paid</span>
+                                @elseif($inv->status === 'Unpaid')
+                                    <span style="background:rgba(239,68,68,0.1); color:#ef4444; padding:2px 6px; border-radius:4px; font-size:0.75rem;">Unpaid</span>
+                                @else
+                                    <span style="background:rgba(100,116,139,0.1); color:#94a3b8; padding:2px 6px; border-radius:4px; font-size:0.75rem;">{{ $inv->status }}</span>
+                                @endif
+                            </td>
+                            <td style="padding:8px 0; text-align:center;">
+                                <a href="{{ route('invoices.print', $inv->id) }}" target="_blank" style="color:var(--text-secondary); margin-right:8px;" title="Print Invoice"><i class="fas fa-print"></i></a>
+                                <a href="{{ route('invoices.show', $inv->id) }}" style="color:var(--accent-blue);" title="View Invoice"><i class="fas fa-eye"></i></a>
+                            </td>
+                        </tr>
+                        @endforeach
+                    @else
+                        <tr><td colspan="7" style="padding:16px; text-align:center; color:var(--text-muted);">No invoices available</td></tr>
+                    @endif
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>Payment History</h3>
+        <div style="max-height: 250px; overflow-y: auto;">
+            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+                <thead>
+                    <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Date</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Amount</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Method</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Receipt #</th>
+                        <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if(isset($sub->payments) && count($sub->payments) > 0)
+                        @foreach($sub->payments as $payment)
+                        <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                            <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($payment->date)->format('Y-m-d') }}</td>
+                            <td style="padding:8px 0; color:#22c55e;">₹{{ number_format($payment->amount, 2) }}</td>
+                            <td style="padding:8px 0;">{{ $payment->payment_method ?? 'Cash' }}</td>
+                            <td style="padding:8px 0; font-family:monospace; color:var(--text-muted);">{{ $payment->receipt_number }}</td>
+                            <td style="padding:8px 0; color:var(--text-muted);">{{ $payment->notes ?? '-' }}</td>
+                        </tr>
+                        @endforeach
+                    @else
+                        <tr><td colspan="5" style="padding:16px; text-align:center; color:var(--text-muted);">No payment history available</td></tr>
+                    @endif
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h3 style="margin:0; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-chart-line" style="margin-right:4px;"></i>Speed Graphs</h3>
+              <div style="display:flex; gap:8px;">
+                  <button id="tabSpeedLive" onclick="switchSpeedGraph('live')" style="background:var(--accent-purple); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Live</button>
+                  <button id="tabSpeedDaily" onclick="switchSpeedGraph('daily')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Daily</button>
+                  <button id="tabSpeedWeekly" onclick="switchSpeedGraph('weekly')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Weekly</button>
+                  <button id="tabSpeedMonthly" onclick="switchSpeedGraph('monthly')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Monthly</button>
+                  <button id="tabSpeedYearly" onclick="switchSpeedGraph('yearly')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Yearly</button>
+              </div>
+          </div>
+          
+          <div id="containerSpeedLive">
+              <div style="display:flex; justify-content:flex-end; margin-bottom:4px;">
+                  <span id="trafficStatus" style="font-size:0.8rem; padding:4px 8px; border-radius:12px; background:rgba(255,255,255,0.05); color:var(--text-muted);">Connecting...</span>
+              </div>
+              <div style="height:200px; width:100%; position:relative;">
+                  <canvas id="trafficChart"></canvas>
+              </div>
+              <div style="display:flex; justify-content:center; gap:24px; margin-top:12px; font-size:0.85rem;">
+                  <div style="color:var(--accent-blue);"><i class="fas fa-arrow-down"></i> Download: <span id="lblDownload" style="font-weight:bold;">0 Mbps</span></div>
+                  <div style="color:var(--accent-purple);"><i class="fas fa-arrow-up"></i> Upload: <span id="lblUpload" style="font-weight:bold;">0 Mbps</span></div>
+              </div>
+              <div id="sessionDetails" style="display:none; justify-content:space-between; gap:24px; margin-top:12px; font-size:0.85rem; border-top:1px solid rgba(255,255,255,0.05); padding-top:12px; text-align:center;">
+                  <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-clock"></i> Start Time<br><span id="lblSessionStart" style="color:var(--text-primary); font-weight:600;">—</span></div>
+                  <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-stopwatch"></i> Uptime<br><span id="lblSessionUptime" style="color:var(--text-primary); font-weight:600;">—</span></div>
+                  <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-power-off"></i> End Time<br><span style="color:#22c55e; font-weight:600;">Active Now</span></div>
+              </div>
+          </div>
+
+          <div id="containerSpeedHistory" style="display:none; text-align:center;">
+              <img id="imgSpeedHistory" src="" style="width:100%; height:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.1); display:block; min-height:200px; object-fit:fill;" />
+              <div style="color:var(--text-muted); font-size:0.8rem; margin-top:8px;">(Historical bandwidth provided by MikroTik Graphing)</div>
+          </div>
+      </div>
+      
+      <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-history" style="margin-right:4px;"></i>Session History</h3>
+        <div style="max-height: 250px; overflow-y: auto;">
+          <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+            <thead>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Start Time</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">End Time</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Duration</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if(isset($sub->sessions) && count($sub->sessions) > 0)
+                  @foreach($sub->sessions as $sess)
+                  <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($sess->start_time)->format('Y-m-d H:i:s') }}</td>
+                    <td style="padding:8px 0;">{{ $sess->end_time ? \Carbon\Carbon::parse($sess->end_time)->format('Y-m-d H:i:s') : 'Active Now' }}</td>
+                    <td style="padding:8px 0;">
+                      @if($sess->end_time)
+                        {{ \Carbon\Carbon::parse($sess->start_time)->diffForHumans(\Carbon\Carbon::parse($sess->end_time), true) }}
+                      @else
+                        {{ \Carbon\Carbon::parse($sess->start_time)->diffForHumans(null, true) }}
+                      @endif
+                    </td>
+                  </tr>
+                  @endforeach
+              @else
+                  <tr><td colspan="3" style="padding:16px; text-align:center; color:var(--text-muted);">No session history available</td></tr>
+              @endif
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="background:rgba(30,41,59,0.4); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
+        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-database" style="margin-right:4px;"></i>Data Usage History (Daily)</h3>
+        <div style="max-height: 250px; overflow-y: auto;">
+          <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+            <thead>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Date</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Downloaded</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Uploaded</th>
+                <th style="padding:8px 0; position:sticky; top:0; background:#1e293b;">Total Usage</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if(isset($sub->dataUsages) && count($sub->dataUsages) > 0)
+                  @foreach($sub->dataUsages as $usage)
+                  <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <td style="padding:8px 0;">{{ $usage->date }}</td>
+                    <td style="padding:8px 0; color:var(--accent-blue);">{{ number_format($usage->download_bytes / 1073741824, 2) }} GB</td>
+                    <td style="padding:8px 0; color:var(--accent-teal);">{{ number_format($usage->upload_bytes / 1073741824, 2) }} GB</td>
+                    <td style="padding:8px 0; font-weight:600;">{{ number_format($usage->total_bytes / 1073741824, 2) }} GB</td>
+                  </tr>
+                  @endforeach
+              @else
+                  <tr><td colspan="4" style="padding:16px; text-align:center; color:var(--text-muted);">No data usage history available</td></tr>
+              @endif
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+</div>
+
+<!-- Renew Modal -->
+<div id="renewModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-sync" style="color:var(--accent-blue); margin-right:8px;"></i>Renew Subscriber</h3>
+    <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:20px;">Has the payment been received for this renewal?</p>
+    
+    <div style="display:flex; flex-direction:column; gap:12px;">
+        <button onclick="submitRenew('received')" style="width:100%; padding:12px; border-radius:8px; border:none; background:var(--accent-green); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-check-circle"></i> Yes, Payment Received (Generate Receipt)</button>
+        <button onclick="submitRenew('unpaid')" style="width:100%; padding:12px; border-radius:8px; border:none; background:var(--accent-red); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-clock"></i> No, Add to Balance</button>
+        <button onclick="closeRenewModal()" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s; margin-top:8px;">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Modal -->
+<div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-file-invoice-dollar" style="color:#10b981; margin-right:8px;"></i>Record Payment — {{ $sub->full_name }}</h3>
+    
+    <div style="display:flex; flex-direction:column; gap:16px; margin-top:20px;">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+            <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Amount (₹) *</label>
+            <input type="number" id="payAmount" min="0" step="0.01" value="" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;" required>
+        </div>
+        
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Payment Date *</label>
+                <input type="date" id="payDate" value="{{ date('Y-m-d') }}" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;">
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Payment Method *</label>
+                <select id="payMethod" style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem; outline:none;">
+                    <option>Cash</option>
+                    <option>Bank Transfer</option>
+                    <option>UPI</option>
+                    <option>Online</option>
+                    <option>Cheque</option>
+                    <option>Other</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Receipt Number</label>
+                <input type="text" id="payReceipt" placeholder="Optional" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;">
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Notes</label>
+                <input type="text" id="payNotes" placeholder="Optional" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;">
+            </div>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:16px;">
+            <button onclick="closePaymentModal()" style="flex:1; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
+            <button id="submitPayBtn" onclick="submitPayment()" style="flex:2; padding:12px; border-radius:8px; border:none; background:linear-gradient(135deg, #10b981, #059669); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-check"></i> Save Payment</button>
+        </div>
+    </div>
+  </div>
+</div>
+
+<!-- Change Plan Modal -->
+<div id="changePlanModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Change Plan</h3>
+    <div style="margin-bottom:16px;">
+        <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Select New Plan</label>
+        <select id="newPlanSelect" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" onchange="updateNewPrice()">
+            <option value="">- Select Plan -</option>
+            @foreach($plans as $p)
+                <option value="{{ $p->id }}" data-price="{{ $p->monthly_price }}" data-name="{{ $p->plan_name }}">{{ $p->plan_name }} (₹{{ $p->monthly_price }})</option>
+            @endforeach
+        </select>
+    </div>
+    <div style="margin-bottom:24px;">
+        <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">New Plan Price (₹)</label>
+        <input type="number" id="newPlanPrice" style="width:100%; padding:10px 12px; border-radius:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" step="0.01" />
+    </div>
+    <div style="display:flex; gap:12px;">
+        <button onclick="closeChangePlanModal()" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
+        <button id="savePlanBtn" onclick="saveNewPlan()" style="flex:1; padding:10px; border-radius:8px; border:none; background:var(--accent-blue); color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3); transition:0.2s;">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Data Usage Modal -->
+<div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+  <div style="background:#1e293b; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:800px; max-width:95%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h3 style="margin:0; color:#fff; font-size:1.4rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:8px;"></i>Data Usage Analytics</h3>
+        <div style="display:flex; gap:8px;">
+            <button onclick="fetchDataUsage('day')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Daily</button>
+            <button onclick="fetchDataUsage('week')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Weekly</button>
+            <button onclick="fetchDataUsage('month')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Monthly</button>
+            <button onclick="fetchDataUsage('year')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Yearly</button>
+            <button onclick="closeDataUsageModal()" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.2rem; margin-left:12px;"><i class="fas fa-times"></i></button>
+        </div>
+    </div>
+    
+    <div style="height:300px; width:100%; margin-bottom:20px; position:relative;">
+        <canvas id="dailyUsageChart"></canvas>
+    </div>
+    
+    <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.9rem;">
+            <thead>
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                    <th style="padding:10px;">Date</th>
+                    <th style="padding:10px; text-align:right;">Download (GB)</th>
+                    <th style="padding:10px; text-align:right;">Upload (GB)</th>
+                    <th style="padding:10px; text-align:right;">Total (GB)</th>
+                </tr>
+            </thead>
+            <tbody id="dataUsageTableBody">
+                <tr><td colspan="4" style="text-align:center; padding:20px;">Loading data...</td></tr>
+            </tbody>
+        </table>
+    </div>
+  </div>
+</div>
+
+@endsection
+
+@section('scripts')
+<script>
+function toast(msg, isError = false) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const t = document.createElement('div');
+    t.className = `toast ${isError ? 'error' : 'success'}`;
+    t.innerHTML = `
+        <i class="fas ${isError ? 'fa-exclamation-circle' : 'fa-check-circle'}"></i>
+        <span>${msg}</span>
+    `;
+    container.appendChild(t);
+    setTimeout(() => {
+        t.style.animation = 'fadeOut 0.3s ease-in forwards';
+        setTimeout(() => t.remove(), 300);
+    }, 4000);
+}
+let renewSubscriberId = null;
+
+function renewSubscriber(id, name) {
+    renewSubscriberId = id;
+    document.getElementById('renewModal').style.display = 'flex';
+}
+
+function closeRenewModal() {
+    document.getElementById('renewModal').style.display = 'none';
+    renewSubscriberId = null;
+}
+
+async function deactivateSubscriber(id, name) {
+    if(!confirm(`Are you sure you want to deactivate ${name}? This will suspend their internet access and drop their traffic.`)) return;
+    
+    try {
+        const res = await fetch(`{{ url('/api/subscribers') }}/${id}/status`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({ status: 'Deactivated' })
+        });
+        
+        if (res.ok) {
+            toast('Subscriber deactivated successfully');
+            setTimeout(() => window.location.reload(), 800);
+        } else {
+            const errData = await res.json().catch(() => ({}));
+            toast(errData.message || 'Failed to deactivate subscriber.', true);
+        }
+    } catch(e) {
+        console.error(e);
+        toast('Network error while deactivating subscriber.', true);
+    }
+}
+
+async function resumeSubscriber(id, name) {
+    if(!confirm(`Are you sure you want to resume ${name}? This will reactivate their internet access and remove any drop rules.`)) return;
+    
+    try {
+        const res = await fetch(`{{ url('/api/subscribers') }}/${id}/status`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({ status: 'Active' })
+        });
+        
+        if (res.ok) {
+            toast('Subscriber resumed successfully');
+            setTimeout(() => window.location.reload(), 800);
+        } else {
+            const errData = await res.json().catch(() => ({}));
+            toast(errData.message || 'Failed to resume subscriber.', true);
+        }
+    } catch(e) {
+        console.error(e);
+        toast('Network error while resuming subscriber.', true);
+    }
+}
+
+function openChangePlanModal() { document.getElementById('changePlanModal').style.display='flex'; }
+function closeChangePlanModal() { document.getElementById('changePlanModal').style.display='none'; }
+
+function openDataUsageModal() {
+    document.getElementById('dataUsageModal').style.display = 'flex';
+    fetchDataUsage('day');
+}
+function closeDataUsageModal() {
+    document.getElementById('dataUsageModal').style.display = 'none';
+}
+
+let dailyChartInstance = null;
+
+async function fetchDataUsage(filter = 'day') {
+    try {
+        const res = await fetch(`{{ route('subscribers.data-usage', $sub->id) }}?filter=${filter}`);
+        const data = await res.json();
+        
+        const labels = [];
+        const dlData = [];
+        const ulData = [];
+        let html = '';
+        
+        if (data.length === 0) {
+            document.getElementById('dataUsageTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-secondary);">No data usage recorded yet.</td></tr>';
+            
+            const ctx = document.getElementById('dailyUsageChart').getContext('2d');
+            if (dailyChartInstance) dailyChartInstance.destroy();
+            dailyChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: [], datasets: [] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: { display: true, text: 'No Data Available', color: 'rgba(255,255,255,0.5)', font: { size: 16 } }
+                    }
+                }
+            });
+            return;
+        }
+
+        data.forEach(item => {
+            let dateLabel = item.date;
+            if (filter === 'day') {
+                dateLabel = new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            } else if (filter === 'month') {
+                dateLabel = new Date(item.date + '-01').toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+            } else {
+                dateLabel = item.date; // Year
+            }
+            labels.push(dateLabel);
+            
+            const dlGB = (item.download_bytes / (1024*1024*1024)).toFixed(2);
+            const ulGB = (item.upload_bytes / (1024*1024*1024)).toFixed(2);
+            const totalGB = (item.total_bytes / (1024*1024*1024)).toFixed(2);
+            
+            dlData.push(dlGB);
+            ulData.push(ulGB);
+            
+            html += `
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                <td style="padding:10px; color:#fff;">${dateLabel}</td>
+                <td style="padding:10px; text-align:right; color:var(--accent-blue); font-family:monospace;">${dlGB} GB</td>
+                <td style="padding:10px; text-align:right; color:var(--accent-purple); font-family:monospace;">${ulGB} GB</td>
+                <td style="padding:10px; text-align:right; color:#22c55e; font-weight:bold; font-family:monospace;">${totalGB} GB</td>
+            </tr>`;
+        });
+        
+        document.getElementById('dataUsageTableBody').innerHTML = html;
+        
+        const ctx = document.getElementById('dailyUsageChart').getContext('2d');
+        if (dailyChartInstance) dailyChartInstance.destroy();
+        
+        dailyChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Download (GB)',
+                        data: dlData,
+                        backgroundColor: '#38bdf8',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Upload (GB)',
+                        data: ulData,
+                        backgroundColor: '#c084fc',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: 'rgba(255,255,255,0.7)' }
+                    }
+                },
+                scales: {
+                    x: {
+                        stacked: true,
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: { color: 'rgba(255,255,255,0.5)' }
+                    },
+                    y: {
+                        stacked: true,
+                        beginAtZero: true,
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: { color: 'rgba(255,255,255,0.5)' }
+                    }
+                }
+            }
+        });
+        
+    } catch(e) {
+        console.error("Error fetching data usage", e);
+        document.getElementById('dataUsageTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:#ef4444;">Failed to load data.</td></tr>';
+    }
+}
+
+async function submitRenew(paymentStatus) {
+    if (!renewSubscriberId) return;
+    
+    // Capture the ID before closeRenewModal resets it to null
+    const idToRenew = renewSubscriberId;
+    closeRenewModal();
+    
+    toast('Processing renewal...');
+    
+    try {
+        const res = await fetch(`{{ url('/api') }}/subscribers/${idToRenew}/renew`, { 
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({ payment_status: paymentStatus })
+        });
+        const data = await res.json();
+        if (data.success) {
+            toast(data.message || 'Subscriber renewed successfully');
+            if (data.invoice_id) {
+                let msg = paymentStatus === 'received' 
+                    ? 'Payment received and invoice generated. Do you want to print the receipt now?' 
+                    : 'Invoice generated for unpaid renewal. Do you want to print the invoice now?';
+                if (confirm(msg)) {
+                    window.open('/invoices/' + data.invoice_id + '/print', '_blank');
+                }
+            }
+            setTimeout(() => window.location.reload(), 1500);
+        } else {
+            toast(data.message || 'Renewal failed', true);
+        }
+    } catch(e) {
+        toast('Network error during renewal', true);
+    }
+}
+
+async function syncToMikrotik(id, name, btn = null) {
+    if (!confirm(`Sync "${name}" to MikroTik router? This will add/update the subscriber connection.`)) return;
+    const targetBtn = btn || (typeof event !== 'undefined' ? event.currentTarget : null);
+    const oldHtml = targetBtn ? targetBtn.innerHTML : '';
+    if (targetBtn) {
+        targetBtn.disabled = true;
+        targetBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
+    }
+    try {
+        const res = await fetch(`{{ url('/api') }}/subscribers/${id}/sync`, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            }
+        });
+        const data = await res.json();
+        if (data.success) {
+            toast(data.message || 'Subscriber synced to MikroTik');
+        } else {
+            toast(data.message || 'Sync failed', true);
+        }
+    } catch(e) {
+        toast('Network error during sync', true);
+    } finally {
+        if (targetBtn) {
+            targetBtn.disabled = false;
+            targetBtn.innerHTML = oldHtml;
+        }
+    }
+}
+
+function openChangePlanModal() {
+    document.getElementById('changePlanModal').style.display = 'flex';
+}
+
+function updateNewPrice() {
+    const sel = document.getElementById('newPlanSelect');
+    const opt = sel.options[sel.selectedIndex];
+    if (opt && opt.dataset.price) {
+        document.getElementById('newPlanPrice').value = opt.dataset.price;
+    }
+}
+
+async function saveNewPlan() {
+    const sel = document.getElementById('newPlanSelect');
+    const opt = sel.options[sel.selectedIndex];
+    const planId = sel.value;
+    const price = document.getElementById('newPlanPrice').value;
+    if (!planId) {
+        toast('Please select a plan', true);
+        return;
+    }
+    
+    const btn = document.getElementById('savePlanBtn');
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    btn.disabled = true;
+    
+    try {
+        const res = await fetch(`{{ url('/api/subscribers/'.$sub->id) }}`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                plan_id: planId,
+                plan_name: opt.dataset.name,
+                package: opt.dataset.name,
+                monthly_price: price,
+                mikrotik_profile: opt.dataset.name
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            toast('Plan updated successfully');
+            setTimeout(() => window.location.reload(), 800);
+        } else {
+            toast(data.message || 'Failed to update plan', true);
+        }
+    } catch(e) {
+        toast('Network error', true);
+    } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }
+}
+
+async function deleteFuturePlan(subscriberId, planId) {
+    if (!confirm('Are you sure you want to delete this scheduled plan?')) return;
+    try {
+        const res = await fetch(`{{ url('/api') }}/subscribers/${subscriberId}/future-plans/${planId}`, { 
+            method: 'DELETE',
+            headers: {'Content-Type': 'application/json'}
+        });
+        const data = await res.json();
+        if (data.success) {
+            toast('Future plan deleted successfully');
+            setTimeout(() => window.location.reload(), 800);
+        } else {
+            toast(data.message || 'Failed to delete plan', true);
+        }
+    } catch(e) {
+        toast('Network error during deletion', true);
+    }
+}
+
+function openPaymentModal() {
+    document.getElementById('paymentModal').style.display = 'flex';
+}
+
+function closePaymentModal() {
+    document.getElementById('paymentModal').style.display = 'none';
+}
+
+async function submitPayment() {
+    const btn = document.getElementById('submitPayBtn');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+    const payload = {
+        amount: document.getElementById('payAmount').value,
+        payment_date: document.getElementById('payDate').value,
+        payment_method: document.getElementById('payMethod').value,
+        receipt_number: document.getElementById('payReceipt').value,
+        notes: document.getElementById('payNotes').value
+    };
+
+    try {
+        const res = await fetch(`{{ url('/api') }}/subscribers/{{ $sub->id }}/payments`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            toast('Payment recorded successfully');
+            closePaymentModal();
+            setTimeout(() => window.location.reload(), 800);
+        } else {
+            toast(data.message || 'Failed to save payment', true);
+        }
+    } catch(e) {
+        toast('Network error during payment record', true);
+    } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('trafficChart');
+    if (!ctx) return;
+    
+    const trafficChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: 'Download (Mbps)',
+                    data: [],
+                    borderColor: '#38bdf8',
+                    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 0
+                },
+                {
+                    label: 'Upload (Mbps)',
+                    data: [],
+                    borderColor: '#c084fc',
+                    backgroundColor: 'rgba(192, 132, 252, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 0
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: { 
+                    display: false 
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: 'rgba(255,255,255,0.05)' },
+                    ticks: { color: 'rgba(255,255,255,0.5)' }
+                }
+            }
+        }
+    });
+
+    const maxDataPoints = 30; // 30 points (approx 1.5 minutes if polling every 3s)
+    let trafficInterval = null;
+    let isTrafficPollingPaused = false;
+    let isPolling = false;
+
+    window.switchSpeedGraph = function(type) {
+        const tabs = ['Live', 'Daily', 'Weekly', 'Monthly', 'Yearly'];
+        tabs.forEach(t => {
+            const el = document.getElementById('tabSpeed' + t);
+            if(el) el.style.background = 'rgba(255,255,255,0.1)';
+        });
+        
+        let activeTabId = 'tabSpeed' + type.charAt(0).toUpperCase() + type.slice(1);
+        if(document.getElementById(activeTabId)) {
+            document.getElementById(activeTabId).style.background = 'var(--accent-purple)';
+        }
+
+        if (type === 'live') {
+            document.getElementById('containerSpeedLive').style.display = 'block';
+            document.getElementById('containerSpeedHistory').style.display = 'none';
+            isTrafficPollingPaused = false;
+        } else {
+            document.getElementById('containerSpeedLive').style.display = 'none';
+            document.getElementById('containerSpeedHistory').style.display = 'block';
+            isTrafficPollingPaused = true;
+            
+            const img = document.getElementById('imgSpeedHistory');
+            img.src = `{{ url('/subscribers/'.$sub->id.'/speed-graph') }}/${type}?t=${new Date().getTime()}`;
+        }
+    };
+
+    async function pollTraffic() {
+        if (isTrafficPollingPaused || isPolling || document.hidden) return;
+        isPolling = true;
+        try {
+            const res = await fetch(`{{ url('/api/subscribers/'.$sub->id.'/traffic') }}`);
+            const data = await res.json();
+            const statusEl = document.getElementById('trafficStatus');
+            const lblDl = document.getElementById('lblDownload');
+            const lblUl = document.getElementById('lblUpload');
+
+            if (data.success) {
+                statusEl.textContent = 'Live';
+                statusEl.style.color = '#4ade80';
+                statusEl.style.background = 'rgba(74, 222, 128, 0.1)';
+
+                const dlMbps = (data.rx / 1024 / 1024).toFixed(2);
+                const ulMbps = (data.tx / 1024 / 1024).toFixed(2);
+
+                lblDl.textContent = `${dlMbps} Mbps`;
+                lblUl.textContent = `${ulMbps} Mbps`;
+                
+                const sessionDetails = document.getElementById('sessionDetails');
+                if (data.uptime) {
+                    sessionDetails.style.display = 'flex';
+                    document.getElementById('lblSessionUptime').textContent = data.uptime;
+                    
+                    // Parse mikrotik uptime string (e.g. "1w2d3h4m5s", "1h20m") to seconds
+                    let totalSeconds = 0;
+                    const wMatch = data.uptime.match(/(\d+)w/);
+                    const dMatch = data.uptime.match(/(\d+)d/);
+                    const hMatch = data.uptime.match(/(\d+)h/);
+                    const mMatch = data.uptime.match(/(\d+)m/);
+                    const sMatch = data.uptime.match(/(\d+)s/);
+                    if (wMatch) totalSeconds += parseInt(wMatch[1]) * 604800;
+                    if (dMatch) totalSeconds += parseInt(dMatch[1]) * 86400;
+                    if (hMatch) totalSeconds += parseInt(hMatch[1]) * 3600;
+                    if (mMatch) totalSeconds += parseInt(mMatch[1]) * 60;
+                    if (sMatch) totalSeconds += parseInt(sMatch[1]);
+                    
+                    if (totalSeconds > 0) {
+                        const startTime = new Date(Date.now() - (totalSeconds * 1000));
+                        document.getElementById('lblSessionStart').textContent = startTime.toLocaleString();
+                    } else {
+                        document.getElementById('lblSessionStart').textContent = 'Just now';
+                    }
+                } else {
+                    sessionDetails.style.display = 'none';
+                }
+
+                const now = new Date();
+                const timeLabel = now.getHours() + ':' + now.getMinutes() + ':' + now.getSeconds();
+
+                trafficChart.data.labels.push(timeLabel);
+                trafficChart.data.datasets[0].data.push(parseFloat(dlMbps));
+                trafficChart.data.datasets[1].data.push(parseFloat(ulMbps));
+
+                if (trafficChart.data.labels.length > maxDataPoints) {
+                    trafficChart.data.labels.shift();
+                    trafficChart.data.datasets[0].data.shift();
+                    trafficChart.data.datasets[1].data.shift();
+                }
+
+                trafficChart.update();
+            } else {
+                statusEl.textContent = 'Offline';
+                statusEl.style.color = '#ef4444';
+                statusEl.style.background = 'rgba(239, 68, 68, 0.1)';
+                
+                lblDl.textContent = `0 Mbps`;
+                lblUl.textContent = `0 Mbps`;
+            }
+        } catch(e) {
+            console.error('Traffic poll error', e);
+        } finally {
+            isPolling = false;
+        }
+    }
+
+    // Initial fetch
+    pollTraffic();
+    // Poll every 3 seconds
+    setInterval(pollTraffic, 3000);
+});
+</script>
+@endsection
+

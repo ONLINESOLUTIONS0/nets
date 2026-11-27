@@ -1,0 +1,12 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # If the requested file or directory does not exist, send it to Laravel's index.php
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^(.*)$ public/index.php [L]
+
+    # If it is an existing file (like images, css, js), route to the public folder
+    RewriteCond %{DOCUMENT_ROOT}/nets/public/$1 -f
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

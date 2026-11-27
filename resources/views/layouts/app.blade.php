@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@yield('title', 'NetMon Pro Dashboard')</title>
+    @php
+        $faviconPath = 'favicon.ico';
+        try {
+            $faviconPath = \Illuminate\Support\Facades\Cache::remember('company_logo', 3600, function() {
+                return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+            });
+        } catch (\Exception $e) {
+            // fallback
+        }
+    @endphp
+    <link rel="icon" href="{{ asset($faviconPath) }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v={{ filemtime(public_path('css/style.css')) }}">
+    <script>
+        (function() {
+            const customAccent = localStorage.getItem('customAccent');
+            if (customAccent) {
+                document.documentElement.style.setProperty('--accent-blue', customAccent);
+                let r = parseInt(customAccent.slice(1, 3), 16),
+                    g = parseInt(customAccent.slice(3, 5), 16),
+                    b = parseInt(customAccent.slice(5, 7), 16);
+                document.documentElement.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
+            }
+            const customTextPrimary = localStorage.getItem('customTextPrimary');
+            if (customTextPrimary) document.documentElement.style.setProperty('--text-primary', customTextPrimary);
+            
+            const customTextSecondary = localStorage.getItem('customTextSecondary');
+            if (customTextSecondary) document.documentElement.style.setProperty('--text-secondary', customTextSecondary);
+            
+            const customBg = localStorage.getItem('customBg');
+            if (customBg) document.documentElement.style.setProperty('--bg-color', customBg);
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        #mobileMenuBtn { display: none; }
+        @media (max-width: 900px) {
+            #mobileMenuBtn { display: flex; }
+        }
+
+
+    </style>
+    @yield('head')
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- Floating Sidebar -->
+        <div class="nav-sidebar">
+            <h2 class="logo-large" style="font-size: 1.8rem; text-align: left; margin: 0; padding-bottom: 5px;">ABS NET</h2>
+            <div style="font-size: 0.75rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; padding: 0 24px 20px;">Network Monitor Pro</div>
+            
+            <div style="flex: 1; overflow-y: auto;">
+                @if(Auth::check())
+                    @php $userRole = strtolower(Auth::user()->role); @endphp
+                    @if($userRole === 'subscriber')
+                        <a href="{{ url('/user-dashboard') }}" class="nav-link active"><i class="fas fa-th-large"></i> Dashboard</a>
+                    @else
+                        <!-- Admin & Staff Sidebar -->
+                        <a href="{{ url('/') }}" class="nav-link {{ request()->is('/') ? 'active' : '' }}"><i class="fas fa-th-large"></i> Dashboard</a>
+                        
+                        <a href="{{ route('wallet.index') }}" class="nav-link {{ request()->is('wallet*') ? 'active' : '' }}"><i class="fas fa-wallet"></i> My Wallet</a>
+                        
+                        @if(Auth::user()->hasPermission('manage_subscribers') || Auth::user()->hasPermission('view_subscribers') || Auth::user()->hasPermission('manage_routers') || Auth::user()->hasPermission('manage_plans') || Auth::user()->hasPermission('manage_billing') || Auth::user()->hasPermission('view_billing') || Auth::user()->hasPermission('support_tickets') || Auth::user()->hasPermission('manage_customer_kyc'))
+                        <div class="nav-group">
+                            <button class="nav-link" onclick="document.getElementById('customerPortalMenu').style.display = document.getElementById('customerPortalMenu').style.display === 'none' ? 'block' : 'none'">
+                                <i class="fas fa-user-circle"></i> Customer Portal <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
+                            </button>
+                            <div id="customerPortalMenu" style="display: {{ request()->is('subscribers*') || request()->is('kyc*') || request()->is('plans*') || request()->is('mikrotik-routers*') || request()->is('tickets*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                                @if(Auth::user()->hasPermission('manage_subscribers') || Auth::user()->hasPermission('view_subscribers'))
+                                    <a href="{{ url('/subscribers') }}" class="nav-link {{ request()->is('subscribers*') ? 'active' : '' }}"><i class="fas fa-users"></i> Subscribers</a>
+                                @endif
+                                @if(Auth::user()->hasPermission('manage_customer_kyc') || Auth::user()->hasPermission('manage_subscribers'))
+                                    <a href="{{ url('/kyc') }}" class="nav-link {{ request()->is('kyc*') ? 'active' : '' }}"><i class="fas fa-id-card"></i> Customer KYC</a>
+                                @endif
+                                @if(Auth::user()->hasPermission('manage_plans'))
+                                    <a href="{{ url('/plans') }}" class="nav-link {{ request()->is('plans*') ? 'active' : '' }}"><i class="fas fa-receipt"></i> Plans</a>
+                                @endif
+
+                                @if(Auth::user()->hasPermission('support_tickets'))
+                                    <a href="{{ url('/tickets') }}" class="nav-link {{ request()->is('tickets*') ? 'active' : '' }}"><i class="fas fa-life-ring"></i> Ticket System</a>
+                                @endif
+                                <a href="{{ route('advertisements.index') }}" class="nav-link {{ request()->is('advertisements*') ? 'active' : '' }}"><i class="fas fa-ad"></i> Advertisements</a>
+                            </div>
+                        </div>
+                        @endif
+
+                        @if(Auth::user()->hasPermission('manage_billing') || Auth::user()->hasPermission('view_billing'))
+                        <div class="nav-group">
+                            <button class="nav-link" onclick="document.getElementById('financialMenu').style.display = document.getElementById('financialMenu').style.display === 'none' ? 'block' : 'none'">
+                                <i class="fas fa-chart-line"></i> Financial <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
+                            </button>
+                            <div id="financialMenu" style="display: {{ request()->is('financial*') || request()->is('audit-reports*') || request()->is('billing-accounts*') || request()->is('invoices*') || request()->is('payments*') || request()->is('vouchers*') || request()->is('chart-of-accounts*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                                <a href="{{ url('/financial/dashboard') }}" class="nav-link {{ request()->is('financial/dashboard') ? 'active' : '' }}"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                                <a href="{{ url('/billing-accounts') }}" class="nav-link {{ request()->is('billing-accounts*') ? 'active' : '' }}"><i class="fas fa-users-cog"></i> Billing Accounts</a>
+                                <a href="{{ url('/invoices') }}" class="nav-link {{ request()->is('invoices*') ? 'active' : '' }}"><i class="fas fa-receipt"></i> Invoices</a>
+                                <a href="{{ url('/payments') }}" class="nav-link {{ request()->is('payments*') ? 'active' : '' }}"><i class="fas fa-money-check-alt"></i> Payments & Ledger</a>
+                                <a href="{{ url('/vouchers') }}" class="nav-link {{ request()->is('vouchers*') ? 'active' : '' }}"><i class="fas fa-book"></i> Journal Vouchers</a>
+                                <a href="{{ url('/chart-of-accounts') }}" class="nav-link {{ request()->is('chart-of-accounts*') ? 'active' : '' }}"><i class="fas fa-sitemap"></i> Chart of Accounts</a>
+                                <a href="{{ url('/audit-reports') }}" class="nav-link {{ request()->is('audit-reports*') ? 'active' : '' }}"><i class="fas fa-file-invoice-dollar"></i> Revenue Reports</a>
+                                <a href="{{ url('/financial/expenses') }}" class="nav-link {{ request()->is('financial/expenses*') ? 'active' : '' }}"><i class="fas fa-money-bill-wave"></i> Expense Reports</a>
+                                <a href="{{ url('/financial/profit-loss') }}" class="nav-link {{ request()->is('financial/profit-loss*') ? 'active' : '' }}"><i class="fas fa-balance-scale"></i> Profit & Loss</a>
+                                <a href="{{ url('/financial/cash-flow') }}" class="nav-link {{ request()->is('financial/cash-flow*') ? 'active' : '' }}"><i class="fas fa-water"></i> Cash Flow</a>
+                                <a href="{{ url('/financial/gst') }}" class="nav-link {{ request()->is('financial/gst*') ? 'active' : '' }}"><i class="fas fa-landmark"></i> GST Reports</a>
+                                <a href="{{ url('/financial/agr') }}" class="nav-link {{ request()->is('financial/agr*') || request()->is('financial/arg*') ? 'active' : '' }}"><i class="fas fa-calculator"></i> AGR / ARG Reports</a>
+                                <a href="{{ url('/financial/outstanding') }}" class="nav-link {{ request()->is('financial/outstanding*') ? 'active' : '' }}"><i class="fas fa-exclamation-circle"></i> Outstanding Reports</a>
+                                <a href="{{ url('/financial/banks') }}" class="nav-link {{ request()->is('financial/banks*') ? 'active' : '' }}"><i class="fas fa-university"></i> Bank Reports</a>
+                                <a href="{{ url('/financial/vendors') }}" class="nav-link {{ request()->is('financial/vendors*') ? 'active' : '' }}"><i class="fas fa-truck"></i> Vendor Reports</a>
+                                <a href="{{ url('/financial/scheduled') }}" class="nav-link {{ request()->is('financial/scheduled*') ? 'active' : '' }}"><i class="fas fa-clock"></i> Scheduled Reports</a>
+                            </div>
+                        </div>
+                        @endif
+
+                        @if(Auth::user()->hasPermission('manage_settings') || Auth::user()->hasPermission('view_settings'))
+                        <div class="nav-group">
+                            <button class="nav-link" onclick="document.getElementById('auditMenu').style.display = document.getElementById('auditMenu').style.display === 'none' ? 'block' : 'none'">
+                                <i class="fas fa-clipboard-check"></i> Audit <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
+                            </button>
+                            <div id="auditMenu" style="display: {{ request()->is('audit*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                                <a href="{{ url('/audit/activity') }}" class="nav-link"><i class="fas fa-list-ol"></i> Activity Logs</a>
+                                <a href="{{ url('/audit/logins') }}" class="nav-link"><i class="fas fa-sign-in-alt"></i> Login History</a>
+                                <a href="{{ url('/audit/billing') }}" class="nav-link"><i class="fas fa-file-invoice"></i> Billing Audit</a>
+                                <a href="{{ url('/audit/customer') }}" class="nav-link"><i class="fas fa-user-edit"></i> Customer Audit</a>
+                                <a href="{{ url('/audit/network') }}" class="nav-link"><i class="fas fa-network-wired"></i> Network Audit</a>
+                                <a href="{{ url('/audit/financial') }}" class="nav-link"><i class="fas fa-money-check-alt"></i> Financial Audit</a>
+                                <a href="{{ url('/audit/roles') }}" class="nav-link"><i class="fas fa-user-shield"></i> Role Audit</a>
+                                <a href="{{ url('/audit/system') }}" class="nav-link"><i class="fas fa-cogs"></i> System Audit</a>
+                            </div>
+                        </div>
+                        @endif
+
+                        @if(Auth::user()->hasPermission('manage_resellers') || Auth::user()->hasPermission('manage_lcos'))
+                        <div class="nav-group">
+                            <button class="nav-link" onclick="document.getElementById('resellerMenu').style.display = document.getElementById('resellerMenu').style.display === 'none' ? 'block' : 'none'">
+                                <i class="fas fa-handshake"></i> Reseller / LCO <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
+                            </button>
+                            <div id="resellerMenu" style="display: {{ request()->is('resellers*') || request()->is('lcos*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                                @if(Auth::user()->hasPermission('manage_resellers'))
+                                <a href="{{ route('resellers.index') }}" class="nav-link {{ request()->is('resellers*') ? 'active' : '' }}"><i class="fas fa-user-tie"></i> Reseller</a>
+                                @endif
+                                @if(Auth::user()->hasPermission('manage_lcos'))
+                                <a href="{{ route('lcos.index') }}" class="nav-link {{ request()->is('lcos*') ? 'active' : '' }}"><i class="fas fa-network-wired"></i> LCO</a>
+                                @endif
+                            </div>
+                        </div>
+                        @endif
+                        
+                        @if(Auth::user()->hasPermission('manage_inventory') || Auth::user()->hasPermission('view_devices') || Auth::user()->hasPermission('manage_devices'))
+                            <a href="{{ url('/devices') }}" class="nav-link {{ request()->is('devices*') ? 'active' : '' }}"><i class="fas fa-server"></i> Devices List</a>
+                        @endif
+                        @if(Auth::user()->hasPermission('manage_inventory') || Auth::user()->hasPermission('manage_devices'))
+                            <a href="{{ url('/olts') }}" class="nav-link"><i class="fas fa-network-wired"></i> Manage OLT</a>
+                        @endif
+                        @if(Auth::user()->hasPermission('manage_acs_devices') || Auth::user()->hasPermission('manage_inventory'))
+                            <a href="{{ url('/acs-devices') }}" class="nav-link {{ request()->is('acs-devices*') ? 'active' : '' }}"><i class="fas fa-satellite-dish"></i> TR-069 ACS Fleet</a>
+                        @endif
+                        @if(Auth::user()->hasPermission('manage_firmwares') || Auth::user()->hasPermission('manage_inventory'))
+                            <a href="{{ url('/firmwares') }}" class="nav-link {{ request()->is('firmwares*') ? 'active' : '' }}"><i class="fas fa-file-archive"></i> Firmware Manager</a>
+                        @endif
+
+                        @if(Auth::user()->hasPermission('manage_settings') || Auth::user()->hasPermission('manage_users'))
+                        <div class="nav-group">
+                            <button class="nav-link" onclick="document.getElementById('settingsMenu').style.display = document.getElementById('settingsMenu').style.display === 'none' ? 'block' : 'none'">
+                                <i class="fas fa-cog"></i> Settings <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
+                            </button>
+                            <div id="settingsMenu" style="display: {{ request()->is('settings*') || request()->is('users*') || request()->is('roles*') || request()->is('mikrotik-routers*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                                @if(Auth::user()->hasPermission('manage_settings'))
+                                    <a href="{{ url('/settings/company-profile') }}" class="nav-link {{ request()->is('settings/company-profile') ? 'active' : '' }}"><i class="fas fa-building"></i> Company Profile</a>
+                                    <a href="#" class="nav-link" onclick="showModal('appearanceModal')"><i class="fas fa-palette"></i> UI Themes & Settings</a>
+                                    @if(Auth::user()->hasPermission('manage_routers'))
+                                        <a href="{{ url('/mikrotik-routers') }}" class="nav-link {{ request()->is('mikrotik-routers*') ? 'active' : '' }}"><i class="fas fa-route"></i> MikroTik Router</a>
+                                    @endif
+                                    <a href="{{ url('/settings/payment-gateways') }}" class="nav-link {{ request()->is('settings/payment-gateways') ? 'active' : '' }}"><i class="fas fa-credit-card"></i> Payment Gateways</a>
+                                    <a href="{{ url('/settings/notifications') }}" class="nav-link {{ request()->is('settings/notifications') ? 'active' : '' }}"><i class="fas fa-bell"></i> Notifications</a>
+                                    <a href="{{ url('/settings/acs-server') }}" class="nav-link {{ request()->is('settings/acs-server') ? 'active' : '' }}"><i class="fas fa-server"></i> ACS Server Config</a>
+                                    <a href="{{ url('/settings/cron-jobs') }}" class="nav-link {{ request()->is('settings/cron-jobs') ? 'active' : '' }}"><i class="fas fa-clock"></i> Cron Jobs</a>
+                                    <a href="{{ url('/settings/configurations') }}" class="nav-link {{ request()->is('settings/configurations') ? 'active' : '' }}"><i class="fas fa-sliders-h"></i> Configurations</a>
+                                    <a href="{{ url('/settings/terms') }}" class="nav-link {{ request()->is('settings/terms') ? 'active' : '' }}"><i class="fas fa-file-contract"></i> Terms & Conditions</a>
+                                @endif
+                                @if(Auth::user()->hasPermission('manage_users'))
+                                    <a href="{{ route('users.index') }}" class="nav-link {{ request()->is('users*') ? 'active' : '' }}"><i class="fas fa-users-cog"></i> Manage Users</a>
+                                    <a href="{{ route('roles.index') }}" class="nav-link {{ request()->is('roles*') ? 'active' : '' }}"><i class="fas fa-user-shield"></i> Manage Roles</a>
+                                @endif
+                            </div>
+                        </div>
+                        @endif
+                    @endif
+                @endif
+            </div>
+            
+            <div style="margin-top: 10px;">
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="nav-link" style="color: var(--accent-red);">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="main-content-wrapper">
+            <!-- Top Navbar -->
+            <div class="top-navbar">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <button id="mobileMenuBtn" class="action-btn" style="width: 40px; height: 40px; border-radius: 4px; background: rgba(100,100,100,0.1); margin-right: 8px;" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <h1 class="page-title">@yield('title', 'Dashboard')</h1>
+                </div>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <button class="action-btn" onclick="showModal('appearanceModal')" title="Appearance Settings" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(100,100,100,0.1);">
+                        <i class="fas fa-palette"></i>
+                    </button>
+                    <button class="action-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Theme" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(100,100,100,0.1);">
+                        <i class="fas fa-sun" id="themeIcon"></i>
+                    </button>
+                    @php
+                        $displayName = 'Administrator';
+                        $walletBalance = 0;
+                        if (Auth::check()) {
+                            $u = Auth::user();
+                            $walletBalance = $u->wallet_balance ?? 0;
+                            if ($u->role === 'reseller' && $u->reseller) {
+                                $displayName = $u->reseller->company_name;
+                            } elseif ($u->role === 'lco' && $u->lco) {
+                                $displayName = $u->lco->company_name;
+                            } elseif ($u->username) {
+                                $displayName = ucfirst($u->username);
+                            }
+                        }
+                        $initial = strtoupper(substr($displayName, 0, 1));
+                    @endphp
+                    
+                    @if(Auth::check() && strtolower(Auth::user()->role) !== 'admin')
+                    <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 6px 14px; border-radius: 20px; display: flex; align-items: center; gap: 8px;" title="Wallet Balance">
+                        <i class="fas fa-wallet" style="color: #10b981;"></i>
+                        <span style="font-weight: 700; color: var(--text-primary); font-size: 0.9rem;">₹{{ number_format($walletBalance, 2) }}</span>
+                    </div>
+                    @endif
+
+                    <div class="user-profile">
+                        <span style="font-weight: 600; font-size: 0.9rem;">{{ $displayName }}</span>
+                        <div class="avatar-circle">
+                            {{ $initial }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page Content -->
+            <div class="main-content">
+                @yield('content')
+            </div>
+        </div>
+    </div>
+
+    <!-- Appearance Settings Modal -->
+    <div id="appearanceModal" class="modal">
+        <div class="modal-content" style="max-width: 480px;">
+            <h2><i class="fas fa-palette"></i> Custom Appearance</h2>
+            
+            <div class="form-group" style="margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color);">
+                <label>Predefined Themes (22 Options)</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: 250px; overflow-y: auto; padding-right: 5px;">
+                    <button class="btn secondary" onclick="applyPredefinedTheme('dark')">Flat Dark</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('glass')">Obsidian Glass</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('cyberpunk')">Cyberpunk</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('ocean')">Ocean Minimal</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('dracula')">Dracula</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('nord')">Nord Arctic</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('sunset')">Sunset Warm</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('hacker')">Hacker Terminal</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('midnight')">Midnight Pure</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('gruvbox')">Gruvbox Retro</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('monokai')">Monokai</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('solarized')">Solarized Dark</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('forest')">Deep Forest</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('lavender')">Lavender Soft</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('contrast')">High Contrast</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('miami')">Miami Vice</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('tokyo')">Tokyo Night</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('material')">Material Light</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('amber')">Amber Terminal</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('neumorph')">Neumorphism 3D</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('crimson')">Crimson Red</button>
+                    <button class="btn secondary" onclick="applyPredefinedTheme('light')">Flat Light</button>
+                </div>
+            </div>
+            
+            <label style="display: block; margin-bottom: 12px; color: var(--text-secondary); font-weight: 600;">Custom Colors</label>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Primary Accent Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="accentColorPicker" value="#3b82f6" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: transparent;">
+                    <span id="accentColorHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem; padding: 5px 0;">#3b82f6</span>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Primary Text Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="textColorPicker" value="#ffffff" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: transparent;">
+                    <span id="textColorHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem; padding: 5px 0;">#ffffff</span>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Secondary Text Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="textSecondaryPicker" value="#a1a1aa" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: transparent;">
+                    <span id="textSecondaryHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem; padding: 5px 0;">#a1a1aa</span>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label>Background Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="bgColorPicker" value="#050505" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: transparent;">
+                    <span id="bgColorHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem; padding: 5px 0;">#050505</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button class="btn secondary" onclick="resetAppearance()" style="flex: 1;"><i class="fas fa-undo"></i> Reset Default</button>
+                <button class="btn primary" onclick="saveAppearance()" style="flex: 1;"><i class="fas fa-save"></i> Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification System -->
+    <div id="toast-container"></div>
+    <script>
+        // Theme Toggle Logic
+        (function() {
+            const currentTheme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', currentTheme);
+            
+            // Apply custom colors if they exist
+            const accent = localStorage.getItem('customAccent');
+            if (accent) {
+                document.documentElement.style.setProperty('--accent-blue', accent);
+                let r = parseInt(accent.slice(1, 3), 16), g = parseInt(accent.slice(3, 5), 16), b = parseInt(accent.slice(5, 7), 16);
+                if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
+                    document.documentElement.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
+                }
+            }
+            const textPrimary = localStorage.getItem('customTextPrimary');
+            if (textPrimary) document.documentElement.style.setProperty('--text-primary', textPrimary);
+            
+            const textSecondary = localStorage.getItem('customTextSecondary');
+            if (textSecondary) document.documentElement.style.setProperty('--text-secondary', textSecondary);
+            
+            const bg = localStorage.getItem('customBg');
+            if (bg) document.documentElement.style.setProperty('--bg-color', bg);
+        })();
+
+        function applyPredefinedTheme(themeName) {
+            document.documentElement.setAttribute('data-theme', themeName);
+            localStorage.setItem('theme', themeName);
+            
+            // Clear custom colors
+            localStorage.removeItem('customAccent');
+            localStorage.removeItem('customTextPrimary');
+            localStorage.removeItem('customTextSecondary');
+            localStorage.removeItem('customBg');
+            
+            document.documentElement.style.removeProperty('--accent-blue');
+            document.documentElement.style.removeProperty('--accent-blue-glow');
+            document.documentElement.style.removeProperty('--text-primary');
+            document.documentElement.style.removeProperty('--text-secondary');
+            document.documentElement.style.removeProperty('--bg-color');
+            
+            updateThemeIcon();
+            toast('Theme applied: ' + themeName);
+            hideModal('appearanceModal');
+        }
+
+        function toggleTheme() {
+            const root = document.documentElement;
+            const newTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            root.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.querySelector('.nav-sidebar');
+            if (sidebar) {
+                sidebar.classList.toggle('open');
+            }
+        }
+
+        function updateThemeIcon() {
+            const root = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            if (icon) {
+                if (root.getAttribute('data-theme') === 'light') {
+                    icon.className = 'fas fa-moon';
+                } else {
+                    icon.className = 'fas fa-sun';
+                }
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            updateThemeIcon();
+            
+            function setupPicker(id, hexId, storageKey, defaultColor) {
+                const picker = document.getElementById(id);
+                const hexLabel = document.getElementById(hexId);
+                if (!picker || !hexLabel) return;
+                
+                const saved = localStorage.getItem(storageKey);
+                if (saved) {
+                    picker.value = saved;
+                    hexLabel.textContent = saved;
+                } else if (document.documentElement.getAttribute('data-theme') === 'light' && id !== 'accentColorPicker') {
+                    if (id === 'textColorPicker') picker.value = '#0f172a';
+                    if (id === 'textSecondaryPicker') picker.value = '#475569';
+                    if (id === 'bgColorPicker') picker.value = '#f1f5f9';
+                    hexLabel.textContent = picker.value;
+                }
+                
+                picker.addEventListener('input', (e) => {
+                    const val = e.target.value;
+                    hexLabel.textContent = val;
+                    // Live preview
+                    if (id === 'accentColorPicker') {
+                        document.documentElement.style.setProperty('--accent-blue', val);
+                        let r = parseInt(val.slice(1, 3), 16), g = parseInt(val.slice(3, 5), 16), b = parseInt(val.slice(5, 7), 16);
+                        if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
+                            document.documentElement.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
+                        }
+                    }
+                    if (id === 'textColorPicker') document.documentElement.style.setProperty('--text-primary', val);
+                    if (id === 'textSecondaryPicker') document.documentElement.style.setProperty('--text-secondary', val);
+                    if (id === 'bgColorPicker') document.documentElement.style.setProperty('--bg-color', val);
+                });
+            }
+            
+            setupPicker('accentColorPicker', 'accentColorHex', 'customAccent', '#3b82f6');
+            setupPicker('textColorPicker', 'textColorHex', 'customTextPrimary', '#ffffff');
+            setupPicker('textSecondaryPicker', 'textSecondaryHex', 'customTextSecondary', '#a1a1aa');
+            setupPicker('bgColorPicker', 'bgColorHex', 'customBg', '#050505');
+        });
+
+        function saveAppearance() {
+            const accent = document.getElementById('accentColorPicker').value;
+            const textPrimary = document.getElementById('textColorPicker').value;
+            const textSecondary = document.getElementById('textSecondaryPicker').value;
+            const bg = document.getElementById('bgColorPicker').value;
+            
+            localStorage.setItem('customAccent', accent);
+            document.documentElement.style.setProperty('--accent-blue', accent);
+            let r = parseInt(accent.slice(1, 3), 16),
+                g = parseInt(accent.slice(3, 5), 16),
+                b = parseInt(accent.slice(5, 7), 16);
+            document.documentElement.style.setProperty('--accent-blue-glow', `rgba(${r}, ${g}, ${b}, 0.4)`);
+            
+            localStorage.setItem('customTextPrimary', textPrimary);
+            document.documentElement.style.setProperty('--text-primary', textPrimary);
+            
+            localStorage.setItem('customTextSecondary', textSecondary);
+            document.documentElement.style.setProperty('--text-secondary', textSecondary);
+            
+            localStorage.setItem('customBg', bg);
+            document.documentElement.style.setProperty('--bg-color', bg);
+
+            toast('Custom colors saved successfully!');
+            hideModal('appearanceModal');
+        }
+
+        function resetAppearance() {
+            localStorage.removeItem('customAccent');
+            localStorage.removeItem('customTextPrimary');
+            localStorage.removeItem('customTextSecondary');
+            localStorage.removeItem('customBg');
+            
+            document.documentElement.style.removeProperty('--accent-blue');
+            document.documentElement.style.removeProperty('--accent-blue-glow');
+            document.documentElement.style.removeProperty('--text-primary');
+            document.documentElement.style.removeProperty('--text-secondary');
+            document.documentElement.style.removeProperty('--bg-color');
+            
+            document.getElementById('accentColorPicker').value = '#3b82f6';
+            document.getElementById('accentColorHex').textContent = '#3b82f6';
+            
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            document.getElementById('textColorPicker').value = isLight ? '#0f172a' : '#ffffff';
+            document.getElementById('textColorHex').textContent = isLight ? '#0f172a' : '#ffffff';
+            
+            document.getElementById('textSecondaryPicker').value = isLight ? '#475569' : '#a1a1aa';
+            document.getElementById('textSecondaryHex').textContent = isLight ? '#475569' : '#a1a1aa';
+            
+            document.getElementById('bgColorPicker').value = isLight ? '#f1f5f9' : '#050505';
+            document.getElementById('bgColorHex').textContent = isLight ? '#f1f5f9' : '#050505';
+
+            toast('Colors reset to default');
+        }
+
+        function toast(msg, isError = false) {
+            const container = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = `toast ${isError ? 'error' : 'success'}`;
+            t.innerHTML = `
+                <i class="fas ${isError ? 'fa-exclamation-circle' : 'fa-check-circle'}"></i>
+                <span>${msg}</span>
+            `;
+            container.appendChild(t);
+            
+            setTimeout(() => {
+                t.style.animation = 'fadeOut 0.3s ease-in forwards';
+                setTimeout(() => t.remove(), 300);
+            }, 4000);
+        }
+
+        function showModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            try { if (el.parentNode !== document.body) document.body.appendChild(el); } catch(e) {}
+            try { window._ignoreModalClick = true; } catch(e) {}
+            setTimeout(() => { window._ignoreModalClick = false; }, 60);
+            el.style.display = 'flex';
+            setTimeout(() => el.classList.add('open'), 10);
+        }
+
+        function hideModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('open');
+            setTimeout(() => { el.style.display = 'none'; }, 300);
+        }
+
+        document.addEventListener('click', function(e){
+            try {
+                if (window._ignoreModalClick) return;
+                document.querySelectorAll('.modal').forEach(m => {
+                    if (m.style.display === 'flex' && !m.contains(e.target)) {
+                        const content = m.querySelector('.modal-content');
+                        if (content && !content.contains(e.target)) hideModal(m.id);
+                    }
+                });
+            } catch(err) {}
+        });
+
+        window.addEventListener('error', function(evt){
+            try { toast(`JS error: ${evt.message}`, true); } catch(e) {}
+        });
+        window.addEventListener('unhandledrejection', function(evt){
+            try { toast(`Promise rejection: ${evt.reason}`, true); } catch(e) {}
+        });
+
+        (function(){
+            try {
+                const origFetch = window.fetch.bind(window);
+                window.fetch = async function(resource, init){
+                    try {
+                        const res = await origFetch(resource, init);
+                        if (!res.ok) {
+                            const url = res.url || 'unknown';
+                            if (res.status === 404) toast(`Not found: ${url}`, true);
+                            else toast(`HTTP ${res.status}`, true);
+                        }
+                        return res;
+                    } catch(err) {
+                        toast(`Network error: ${err.message}`, true);
+                        throw err;
+                    }
+                };
+            } catch(e) {}
+        })();
+    </script>
+    @yield('modals')
+    @yield('scripts')
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            @if(session('success'))
+                toast(@json(session('success')));
+            @endif
+            @if(session('error'))
+                toast(@json(session('error')), true);
+            @endif
+            @if(isset($errors) && $errors->any())
+                @foreach($errors->all() as $error)
+                    toast(@json($error), true);
+                @endforeach
+            @endif
+        });
+    </script>
+
+</body>
+</html>

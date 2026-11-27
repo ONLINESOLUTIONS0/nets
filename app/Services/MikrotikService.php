@@ -1,0 +1,1723 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Subscriber;
+use App\Models\MikrotikRouter;
+use RouterOS\Client;
+use RouterOS\Query;
+use Illuminate\Support\Facades\Log;
+
+class MikrotikService
+{
+    protected ?Client $client = null;
+    protected ?MikrotikRouter $router = null;
+    protected bool $isCacheLoaded = false;
+    protected array $cachedSecrets = [];
+    protected array $cachedQueues = [];
+    protected array $cachedNat = [];
+
+    public function __construct(MikrotikRouter $router = null)
+    {
+        if ($router) {
+            $this->connect($router);
+        }
+    }
+
+    public function connect(MikrotikRouter $router): bool
+    {
+        $this->router = $router;
+        try {
+            $this->client = new Client([
+                'host' => $router->ip_address,
+                'user' => $router->username,
+                'pass' => $router->password,
+                'port' => (int) $router->port,
+                'timeout' => 3, // Fail fast if unreachable
+            ]);
+        } catch (\Exception $e) {
+            Log::error("MikroTik Connection Failed to {$router->name} ({$router->ip_address}): " . $e->getMessage());
+            $this->client = null;
+        }
+        return $this->isConnected();
+    }
+
+    public function isConnected(): bool
+    {
+        return $this->client !== null;
+    }
+
+    /**
+     * Preload all router secrets, queues, and NAT rules into memory for ultra fast batch syncing
+     */
+    public function preloadRouterCache()
+    {
+        if (!$this->isConnected()) return;
+
+        try {
+            // Preload Secrets
+            $secrets = $this->client->query(new Query('/ppp/secret/print'))->read();
+            $this->cachedSecrets = [];
+            foreach ($secrets as $s) {
+                if (isset($s['name'])) {
+                    $this->cachedSecrets[$s['name']] = $s;
+                }
+            }
+
+            // Preload Simple Queues
+            $queues = $this->client->query(new Query('/queue/simple/print'))->read();
+            $this->cachedQueues = [];
+            foreach ($queues as $q) {
+                if (isset($q['name'])) {
+                    $this->cachedQueues[$q['name']] = $q;
+                }
+            }
+
+            // Preload NAT
+            $natRules = $this->client->query(new Query('/ip/firewall/nat/print'))->read();
+            $this->cachedNat = [];
+            foreach ($natRules as $n) {
+                if (isset($n['comment'])) {
+                    $this->cachedNat[$n['comment']] = $n;
+                }
+            }
+
+            $this->isCacheLoaded = true;
+        } catch (\Exception $e) {
+            Log::warning("Could not preload MikroTik router cache: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Unified entry point to sync subscriber to router based on connection type
+     */
+    public function syncSubscriberToRouter(Subscriber $subscriber): bool
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        $connType = strtolower(trim($subscriber->connection_type ?? 'pppoe'));
+        $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated']);
+
+        if ($isDisabled) {
+            return $this->suspendSubscriber($subscriber);
+        }
+
+        $success = true;
+
+        // If subscriber has PPPoE username OR connection type is PPPoE/L2TP/VPN OR static IP is unassigned:
+        if (!empty($subscriber->pppoe_username) || in_array($connType, ['pppoe', 'l2tp', 'l2tp / vpn', 'vpn']) || empty($subscriber->static_ip)) {
+            $success = $this->syncPppoeSecret($subscriber, $connType);
+        }
+
+        if (in_array($connType, ['hotspot'])) {
+            $this->syncHotspotUser($subscriber);
+            $this->syncHotspotIpBinding($subscriber);
+        } elseif (in_array($connType, ['dhcp', 'ipoe'])) {
+            $this->syncDhcpLease($subscriber);
+        } elseif (in_array($connType, ['wireguard'])) {
+            $this->syncWireGuardPeer($subscriber);
+        } elseif (in_array($connType, ['static', 'static ip', 'bridge']) && !empty($subscriber->static_ip)) {
+            $this->syncStaticIpBinding($subscriber);
+        }
+
+        $this->syncNatRule($subscriber);
+        $this->syncSimpleQueue($subscriber);
+        $this->syncArpBinding($subscriber);
+        $this->removeFirewallDropRule($subscriber);
+
+        return $success;
+    }
+
+    /**
+     * Helper to resolve Plan model by plan_id or plan_name
+     */
+    protected function resolvePlanForSubscriber(Subscriber $subscriber): ?\App\Models\Plan
+    {
+        if ($subscriber->plan_id && ($plan = \App\Models\Plan::find($subscriber->plan_id))) {
+            return $plan;
+        }
+        if (!empty($subscriber->plan_name) && ($plan = \App\Models\Plan::where('plan_name', $subscriber->plan_name)->first())) {
+            return $plan;
+        }
+        return null;
+    }
+
+    /**
+     * Create or update a PPPoE / L2TP secret for a subscriber
+     */
+    public function syncPppoeSecret(Subscriber $subscriber, string $serviceType = 'pppoe')
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            // Ensure valid non-empty PPPoE username
+            if (empty($subscriber->pppoe_username)) {
+                $subscriber->pppoe_username = !empty($subscriber->username) ? $subscriber->username : ('pppoe_' . $subscriber->id);
+                try { $subscriber->saveQuietly(); } catch (\Exception $e) {}
+            }
+
+            // Ensure valid plaintext PPPoE password
+            if (empty($subscriber->pppoe_password) || str_starts_with($subscriber->pppoe_password, '$2y$')) {
+                $subscriber->pppoe_password = substr(md5($subscriber->id . 'pppoe_secret_key'), 0, 10);
+                try { $subscriber->saveQuietly(); } catch (\Exception $e) {}
+            }
+
+            $username = $subscriber->pppoe_username;
+            $password = $subscriber->pppoe_password;
+            $service = str_contains($serviceType, 'l2tp') ? 'l2tp' : 'pppoe';
+
+            // Resolve profile and plan
+            $plan = $this->resolvePlanForSubscriber($subscriber);
+            $profile = 'default';
+            if (!empty($subscriber->mikrotik_profile)) {
+                $profile = $subscriber->mikrotik_profile;
+            } elseif ($plan && !empty($plan->plan_name)) {
+                $profile = $plan->plan_name;
+            } elseif (!empty($subscriber->package)) {
+                $profile = $subscriber->package;
+            }
+
+            $cleanProfile = preg_replace('/[^a-zA-Z0-9_\-]/', '_', trim($profile));
+            if (empty($cleanProfile)) $cleanProfile = 'default';
+
+            $rateLimit = null;
+            if ($plan) {
+                $ul = $plan->upload_mbps ?? 5;
+                $dl = $plan->download_mbps ?? 10;
+                $rateLimit = "{$ul}M/{$dl}M";
+            }
+
+            if ($cleanProfile !== 'default') {
+                try {
+                    $allProfs = $this->client->query(new Query('/ppp/profile/print'))->read();
+                    $profExist = false;
+                    foreach ($allProfs as $p) {
+                        if (isset($p['name']) && $p['name'] === $cleanProfile) {
+                            $profExist = true;
+                            break;
+                        }
+                    }
+                    if (!$profExist) {
+                        $addProf = (new Query('/ppp/profile/add'))
+                            ->equal('name', $cleanProfile)
+                            ->equal('comment', "Auto-created by Nets ERP");
+                        if ($rateLimit) {
+                            $addProf->equal('rate-limit', $rateLimit);
+                        }
+                        if ($plan && !empty($plan->address_pool)) {
+                            $addProf->equal('remote-address', $plan->address_pool);
+                        }
+                        $this->client->query($addProf)->read();
+                        Log::info("Auto-created PPP profile '{$cleanProfile}' on MikroTik for subscriber {$subscriber->username}");
+                    }
+                } catch (\Exception $pe) {
+                    Log::warning("Could not create profile '{$cleanProfile}' on MikroTik, using default: " . $pe->getMessage());
+                    $cleanProfile = 'default';
+                }
+            }
+
+            $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated', 'Expired', 'Not Activated']) ? 'yes' : 'no';
+
+            if ($this->isCacheLoaded && !empty($this->cachedSecrets)) {
+                $existing = isset($this->cachedSecrets[$username]) ? [$this->cachedSecrets[$username]] : [];
+            } else {
+                $allSecrets = $this->client->query(new Query('/ppp/secret/print'))->read();
+                $existing = [];
+                if (!empty($allSecrets)) {
+                    foreach ($allSecrets as $s) {
+                        if (isset($s['name']) && $s['name'] === $username) {
+                            $existing = [$s];
+                            break;
+                        }
+                    }
+                }
+            }
+
+            $subDisplayName = !empty($subscriber->full_name) ? trim($subscriber->full_name) : ($subscriber->pppoe_username ?? $subscriber->username);
+            $comment = "Subscriber: {$subDisplayName} (ID {$subscriber->id})";
+
+            if (empty($existing)) {
+                $addQuery = (new Query('/ppp/secret/add'))
+                    ->equal('name', $username)
+                    ->equal('password', $password)
+                    ->equal('profile', $cleanProfile)
+                    ->equal('service', $service)
+                    ->equal('disabled', $isDisabled)
+                    ->equal('comment', $comment);
+                
+                $secretIp = !empty($subscriber->static_ip) ? $subscriber->static_ip : (!empty($subscriber->public_ip) ? $subscriber->public_ip : '');
+                if (!empty($secretIp)) {
+                    $addQuery->equal('remote-address', $secretIp);
+                }
+                if (!empty($subscriber->mac_address)) {
+                    $addQuery->equal('caller-id', strtoupper(trim($subscriber->mac_address)));
+                }
+
+                $res = $this->client->query($addQuery)->read();
+                if (isset($res['after']['message']) && str_contains($res['after']['message'], 'profile')) {
+                    // Retry with default profile if profile failed
+                    $addQuery->equal('profile', 'default');
+                    $this->client->query($addQuery)->read();
+                }
+                Log::info("{$service} secret created on MikroTik for {$username} (profile: {$cleanProfile})");
+            } else {
+                $id = $existing[0]['.id'];
+                $setQuery = (new Query('/ppp/secret/set'))
+                    ->equal('.id', $id)
+                    ->equal('name', $username)
+                    ->equal('password', $password)
+                    ->equal('profile', $cleanProfile)
+                    ->equal('service', $service)
+                    ->equal('disabled', $isDisabled)
+                    ->equal('comment', $comment);
+                
+                $secretIp = !empty($subscriber->static_ip) ? $subscriber->static_ip : (!empty($subscriber->public_ip) ? $subscriber->public_ip : '');
+                if (!empty($secretIp)) {
+                    $setQuery->equal('remote-address', $secretIp);
+                } else {
+                    $setQuery->equal('remote-address', '');
+                }
+                if (!empty($subscriber->mac_address)) {
+                    $setQuery->equal('caller-id', strtoupper(trim($subscriber->mac_address)));
+                } else {
+                    $setQuery->equal('caller-id', '');
+                }
+
+                $res = $this->client->query($setQuery)->read();
+                if (isset($res['after']['message']) && str_contains($res['after']['message'], 'profile')) {
+                    $setQuery->equal('profile', 'default');
+                    $this->client->query($setQuery)->read();
+                }
+                // Kick active session so new MAC bind or released MAC takes effect immediately
+                $this->kickActiveSession($username);
+                Log::info("{$service} secret updated on MikroTik for {$username} (profile: {$cleanProfile})");
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync PPPoE secret for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Create or update static DHCP lease & ARP entry for DHCP/IPoE subscriber
+     */
+    public function syncDhcpLease(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $ip = $subscriber->static_ip;
+            $mac = strtoupper(trim($subscriber->mac_address ?? ''));
+            if (empty($ip) && empty($mac)) {
+                return true;
+            }
+
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $subDisplayName = !empty($subscriber->full_name) ? trim($subscriber->full_name) : $username;
+            $comment = "Subscriber DHCP: {$subDisplayName} (ID {$subscriber->id})";
+            $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated']) ? 'yes' : 'no';
+
+            $rateLimit = null;
+            if ($plan = $this->resolvePlanForSubscriber($subscriber)) {
+                $ul = $plan->upload_mbps ?? 5;
+                $dl = $plan->download_mbps ?? 10;
+                $rateLimit = "{$ul}M/{$dl}M";
+            }
+
+            $existing = [];
+            if (!empty($mac)) {
+                $query = (new Query('/ip/dhcp-server/lease/print'))->where('mac-address', $mac);
+                $existing = $this->client->query($query)->read();
+            }
+            if (empty($existing) && !empty($ip)) {
+                $query = (new Query('/ip/dhcp-server/lease/print'))->where('address', $ip);
+                $existing = $this->client->query($query)->read();
+            }
+
+            if (empty($existing)) {
+                $addQuery = (new Query('/ip/dhcp-server/lease/add'))
+                    ->equal('comment', $comment)
+                    ->equal('disabled', $isDisabled);
+                if (!empty($ip)) $addQuery->equal('address', $ip);
+                if (!empty($mac)) $addQuery->equal('mac-address', $mac);
+                if ($rateLimit) $addQuery->equal('rate-limit', $rateLimit);
+
+                $this->client->query($addQuery)->read();
+                Log::info("DHCP static lease created on MikroTik for {$username}");
+            } else {
+                $id = $existing[0]['.id'];
+                $setQuery = (new Query('/ip/dhcp-server/lease/set'))
+                    ->equal('.id', $id)
+                    ->equal('comment', $comment)
+                    ->equal('disabled', $isDisabled);
+                if (!empty($ip)) $setQuery->equal('address', $ip);
+                if (!empty($mac)) {
+                    $setQuery->equal('mac-address', $mac);
+                } else {
+                    $setQuery->equal('mac-address', '00:00:00:00:00:00');
+                }
+                if ($rateLimit) $setQuery->equal('rate-limit', $rateLimit);
+
+                $this->client->query($setQuery)->read();
+                Log::info("DHCP static lease updated on MikroTik for {$username}");
+            }
+
+            $this->syncArpBinding($subscriber);
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync DHCP lease for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Create or update ARP Binding for Static IP or Bridge subscriber
+     */
+    public function syncStaticIpBinding(Subscriber $subscriber)
+    {
+        return $this->syncArpBinding($subscriber);
+    }
+
+    /**
+     * Sync ARP Entry (/ip/arp) - Creates static ARP when MAC bind is active, removes ARP when MAC bind is released
+     */
+    public function syncArpBinding(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $ip = !empty($subscriber->static_ip) ? $subscriber->static_ip : (!empty($subscriber->public_ip) ? $subscriber->public_ip : '');
+            $mac = strtoupper(trim($subscriber->mac_address ?? ''));
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $subDisplayName = !empty($subscriber->full_name) ? trim($subscriber->full_name) : $username;
+            $commentPattern = "ID {$subscriber->id}";
+            $comment = "Subscriber ARP: {$subDisplayName} (ID {$subscriber->id})";
+            $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated']) ? 'yes' : 'no';
+
+            // Resolve dynamic PPPoE IP if not in DB
+            if (empty($ip) && !empty($username)) {
+                try {
+                    $activeSession = $this->client->query((new Query('/ppp/active/print'))->where('name', $username))->read();
+                    if (!empty($activeSession) && !empty($activeSession[0]['address'])) {
+                        $ip = trim($activeSession[0]['address']);
+                    } else {
+                        $secret = $this->client->query((new Query('/ppp/secret/print'))->where('name', $username))->read();
+                        if (!empty($secret) && !empty($secret[0]['remote-address'])) {
+                            $ip = trim($secret[0]['remote-address']);
+                        }
+                    }
+                } catch (\Exception $e) {}
+            }
+
+            // Query only matching ARP entries (avoids full-table timeout on large ARP tables)
+            $arpById = [];
+            $arpQueries = [];
+            if (!empty($ip)) {
+                $arpQueries[] = (new Query('/ip/arp/print'))->where('address', $ip);
+            }
+            if (!empty($mac)) {
+                $arpQueries[] = (new Query('/ip/arp/print'))->where('mac-address', $mac);
+            }
+            $arpQueries[] = (new Query('/ip/arp/print'))->where('comment', $comment);
+
+            foreach ($arpQueries as $aq) {
+                $rows = $this->client->query($aq)->read();
+                foreach ($rows as $row) {
+                    if (isset($row['.id'])) {
+                        $arpById[$row['.id']] = $row;
+                    }
+                }
+            }
+
+            $matchingArp = array_values($arpById);
+            $detectedInterface = null;
+            foreach ($matchingArp as $a) {
+                if (!empty($a['interface'])) {
+                    $detectedInterface = $a['interface'];
+                    break;
+                }
+            }
+
+            // Case 1: MAC is empty (Release MAC / MAC Bind NO) -> Remove static ARP entries from router!
+            if (empty($mac)) {
+                foreach ($matchingArp as $a) {
+                    if (isset($a['.id'])) {
+                        $isDynamic = isset($a['dynamic']) && ($a['dynamic'] === 'true' || $a['dynamic'] === true);
+                        if (!$isDynamic) {
+                            try {
+                                $remArp = (new Query('/ip/arp/remove'))->equal('.id', $a['.id']);
+                                $this->client->query($remArp)->read();
+                                Log::info("Removed static ARP entry on MikroTik for subscriber {$username} (IP: {$a['address']})");
+                            } catch (\Exception $re) {
+                                Log::warning("Could not remove static ARP entry {$a['.id']}: " . $re->getMessage());
+                            }
+                        } else {
+                            if (isset($a['comment']) && !empty($a['comment'])) {
+                                try {
+                                    $setArp = (new Query('/ip/arp/set'))->equal('.id', $a['.id'])->equal('comment', '');
+                                    $this->client->query($setArp)->read();
+                                } catch (\Exception $e) {}
+                            }
+                        }
+                    }
+                }
+                return true;
+            }
+
+            // Case 2: MAC is provided (MAC Bind YES) -> Make/Add static ARP entry on router!
+            $staticFound = false;
+            foreach ($matchingArp as $a) {
+                if (!isset($a['.id'])) continue;
+                $isDynamic = isset($a['dynamic']) && ($a['dynamic'] === 'true' || $a['dynamic'] === true);
+                if (!$isDynamic) {
+                    try {
+                        $setArp = (new Query('/ip/arp/set'))
+                            ->equal('.id', $a['.id'])
+                            ->equal('mac-address', $mac)
+                            ->equal('disabled', $isDisabled)
+                            ->equal('comment', $comment);
+                        if (!empty($ip)) {
+                            $setArp->equal('address', $ip);
+                        }
+                        $this->client->query($setArp)->read();
+                        $staticFound = true;
+                        Log::info("Updated static ARP entry on MikroTik for {$username} ({$ip} -> {$mac})");
+                    } catch (\Exception $se) {
+                        Log::error("Failed to set static ARP for {$username}: " . $se->getMessage());
+                    }
+                }
+            }
+
+            // If no static ARP entry exists yet, create one using /ip/arp/add with interface!
+            if (!$staticFound && !empty($ip)) {
+                $addArp = (new Query('/ip/arp/add'))
+                    ->equal('address', $ip)
+                    ->equal('mac-address', $mac)
+                    ->equal('disabled', $isDisabled)
+                    ->equal('comment', $comment);
+                
+                if (!empty($detectedInterface)) {
+                    $addArp->equal('interface', $detectedInterface);
+                }
+
+                try {
+                    $res = $this->client->query($addArp)->read();
+                    if (isset($res['after']['message']) && str_contains($res['after']['message'], 'interface')) {
+                        $retryAdd = (new Query('/ip/arp/add'))
+                            ->equal('address', $ip)
+                            ->equal('mac-address', $mac)
+                            ->equal('disabled', $isDisabled)
+                            ->equal('comment', $comment);
+                        $this->client->query($retryAdd)->read();
+                    }
+                    Log::info("Added new static ARP entry on MikroTik for {$username} ({$ip} -> {$mac})");
+                } catch (\Exception $ae) {
+                    Log::error("Failed adding new static ARP for {$username}: " . $ae->getMessage());
+                }
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync ARP entry for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Create or update Hotspot User for subscriber
+     */
+    public function syncHotspotUser(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $password = $subscriber->pppoe_password ?? $subscriber->password ?? '123456';
+            $comment = "Synced from Nets ERP - Subscriber: {$username} (ID {$subscriber->id})";
+            $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated']) ? 'yes' : 'no';
+
+            $profile = 'default';
+            if (!empty($subscriber->mikrotik_profile)) {
+                $profile = $subscriber->mikrotik_profile;
+            }
+
+            $query = (new Query('/ip/hotspot/user/print'))->where('name', $username);
+            $existing = $this->client->query($query)->read();
+
+            if (empty($existing)) {
+                $addQuery = (new Query('/ip/hotspot/user/add'))
+                    ->equal('name', $username)
+                    ->equal('password', $password)
+                    ->equal('profile', $profile)
+                    ->equal('disabled', $isDisabled)
+                    ->equal('comment', $comment);
+                if (!empty($subscriber->static_ip)) $addQuery->equal('address', $subscriber->static_ip);
+                if (!empty($subscriber->mac_address)) $addQuery->equal('mac-address', strtoupper(trim($subscriber->mac_address)));
+
+                $this->client->query($addQuery)->read();
+                Log::info("Hotspot user created on MikroTik for {$username}");
+            } else {
+                $id = $existing[0]['.id'];
+                $setQuery = (new Query('/ip/hotspot/user/set'))
+                    ->equal('.id', $id)
+                    ->equal('name', $username)
+                    ->equal('password', $password)
+                    ->equal('profile', $profile)
+                    ->equal('disabled', $isDisabled)
+                    ->equal('comment', $comment);
+                if (!empty($subscriber->static_ip)) $setQuery->equal('address', $subscriber->static_ip);
+                if (!empty($subscriber->mac_address)) {
+                    $setQuery->equal('mac-address', strtoupper(trim($subscriber->mac_address)));
+                } else {
+                    $setQuery->equal('mac-address', '00:00:00:00:00:00');
+                }
+
+                $this->client->query($setQuery)->read();
+                Log::info("Hotspot user updated on MikroTik for {$username}");
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync Hotspot user for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Create or update Hotspot IP Binding for subscriber
+     */
+    public function syncHotspotIpBinding(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $mac = strtoupper(trim($subscriber->mac_address ?? ''));
+            $ip = $subscriber->static_ip;
+            if (empty($mac) && empty($ip)) {
+                return true;
+            }
+
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $comment = "Hotspot Binding: {$username}";
+            $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated']) ? 'yes' : 'no';
+
+            $existing = [];
+            if (!empty($mac)) {
+                $query = (new Query('/ip/hotspot/ip-binding/print'))->where('mac-address', $mac);
+                $existing = $this->client->query($query)->read();
+            }
+
+            if (empty($existing)) {
+                $addQuery = (new Query('/ip/hotspot/ip-binding/add'))
+                    ->equal('type', 'bypassed')
+                    ->equal('comment', $comment)
+                    ->equal('disabled', $isDisabled);
+                if (!empty($mac)) $addQuery->equal('mac-address', $mac);
+                if (!empty($ip)) $addQuery->equal('address', $ip);
+
+                $this->client->query($addQuery)->read();
+            } else {
+                $id = $existing[0]['.id'];
+                $setQuery = (new Query('/ip/hotspot/ip-binding/set'))
+                    ->equal('.id', $id)
+                    ->equal('type', 'bypassed')
+                    ->equal('comment', $comment)
+                    ->equal('disabled', $isDisabled);
+                if (!empty($mac)) {
+                    $setQuery->equal('mac-address', $mac);
+                } else {
+                    $setQuery->equal('mac-address', '00:00:00:00:00:00');
+                }
+                if (!empty($ip)) $setQuery->equal('address', $ip);
+
+                $this->client->query($setQuery)->read();
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync Hotspot IP binding for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Create or update WireGuard Peer for subscriber
+     */
+    public function syncWireGuardPeer(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $ip = $subscriber->static_ip;
+            if (empty($ip)) return true;
+
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $comment = "WireGuard Peer: {$username}";
+            $isDisabled = in_array($subscriber->status, ['Suspended', 'Terminated', 'Deactivated']) ? 'yes' : 'no';
+
+            $query = (new Query('/interface/wireguard/peers/print'))->where('comment', $comment);
+            $existing = $this->client->query($query)->read();
+
+            if (empty($existing)) {
+                $addQuery = (new Query('/interface/wireguard/peers/add'))
+                    ->equal('allowed-address', $ip . '/32')
+                    ->equal('comment', $comment)
+                    ->equal('disabled', $isDisabled);
+                $this->client->query($addQuery)->read();
+            } else {
+                $id = $existing[0]['.id'];
+                $setQuery = (new Query('/interface/wireguard/peers/set'))
+                    ->equal('.id', $id)
+                    ->equal('allowed-address', $ip . '/32')
+                    ->equal('comment', $comment)
+                    ->equal('disabled', $isDisabled);
+                $this->client->query($setQuery)->read();
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync WireGuard peer for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Create, update, or remove NAT rule for subscriber (Private Masquerade or Public 1:1 NAT)
+     */
+    public function syncNatRule(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $subName = !empty($subscriber->full_name) ? trim($subscriber->full_name) : $username;
+            $commentMasq = "Subscriber NAT: {$subName} (ID {$subscriber->id})";
+            $commentDst = "1:1 NAT Dst: {$subName} (ID {$subscriber->id})";
+            $commentSrc = "1:1 NAT Src: {$subName} (ID {$subscriber->id})";
+
+            $hasPrivateIp = !empty($subscriber->static_ip);
+            $hasPublicIp = !empty($subscriber->public_ip);
+            $isActive = ($subscriber->status === 'Active');
+
+            if ($isActive && $hasPublicIp && $hasPrivateIp) {
+                // Provision 1:1 NAT (Public IP <-> Private IP)
+                // Remove any masquerade rule
+                $this->removeNatRulesByComment([$commentMasq]);
+
+                // 1:1 Dst-NAT (Incoming Public -> Private)
+                $dstQuery = (new Query('/ip/firewall/nat/print'))->where('comment', $commentDst);
+                $existingDst = $this->client->query($dstQuery)->read();
+
+                if (empty($existingDst)) {
+                    $addDst = (new Query('/ip/firewall/nat/add'))
+                        ->equal('chain', 'dstnat')
+                        ->equal('action', 'dst-nat')
+                        ->equal('dst-address', $subscriber->public_ip)
+                        ->equal('to-addresses', $subscriber->static_ip)
+                        ->equal('comment', $commentDst);
+                    $this->client->query($addDst)->read();
+                } else {
+                    $dstId = $existingDst[0]['.id'];
+                    $setDst = (new Query('/ip/firewall/nat/set'))
+                        ->equal('.id', $dstId)
+                        ->equal('dst-address', $subscriber->public_ip)
+                        ->equal('to-addresses', $subscriber->static_ip);
+                    $this->client->query($setDst)->read();
+                }
+
+                // 1:1 Src-NAT (Outgoing Private -> Public)
+                $srcQuery = (new Query('/ip/firewall/nat/print'))->where('comment', $commentSrc);
+                $existingSrc = $this->client->query($srcQuery)->read();
+
+                if (empty($existingSrc)) {
+                    $addSrc = (new Query('/ip/firewall/nat/add'))
+                        ->equal('chain', 'srcnat')
+                        ->equal('action', 'src-nat')
+                        ->equal('src-address', $subscriber->static_ip)
+                        ->equal('to-addresses', $subscriber->public_ip)
+                        ->equal('comment', $commentSrc);
+                    $this->client->query($addSrc)->read();
+                } else {
+                    $srcId = $existingSrc[0]['.id'];
+                    $setSrc = (new Query('/ip/firewall/nat/set'))
+                        ->equal('.id', $srcId)
+                        ->equal('src-address', $subscriber->static_ip)
+                        ->equal('to-addresses', $subscriber->public_ip);
+                    $this->client->query($setSrc)->read();
+                }
+
+            } elseif ($isActive && $hasPrivateIp && !$hasPublicIp) {
+                // Provision Masquerade NAT for Private IP
+                $this->removeNatRulesByComment([$commentDst, $commentSrc]);
+
+                $query = (new Query('/ip/firewall/nat/print'))->where('comment', $commentMasq);
+                $existing = $this->client->query($query)->read();
+
+                if (empty($existing)) {
+                    $addQuery = (new Query('/ip/firewall/nat/add'))
+                        ->equal('chain', 'srcnat')
+                        ->equal('action', 'masquerade')
+                        ->equal('src-address', $subscriber->static_ip)
+                        ->equal('comment', $commentMasq);
+
+                    if (!empty($subscriber->nat_out_interface) && $subscriber->nat_out_interface !== 'Auto') {
+                        $addQuery->equal('out-interface', $subscriber->nat_out_interface);
+                    }
+
+                    $this->client->query($addQuery)->read();
+                } else {
+                    $id = $existing[0]['.id'];
+                    $setQuery = (new Query('/ip/firewall/nat/set'))
+                        ->equal('.id', $id)
+                        ->equal('src-address', $subscriber->static_ip);
+
+                    if (!empty($subscriber->nat_out_interface) && $subscriber->nat_out_interface !== 'Auto') {
+                        $setQuery->equal('out-interface', $subscriber->nat_out_interface);
+                    }
+
+                    $this->client->query($setQuery)->read();
+                }
+            } else {
+                // Remove all NAT rules if not active or no IPs
+                $this->removeNatRulesByComment([$commentMasq, $commentDst, $commentSrc]);
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync NAT rule for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Helper to remove NAT rules by comments
+     */
+    protected function removeNatRulesByComment(array $comments)
+    {
+        foreach ($comments as $cmt) {
+            try {
+                $query = (new Query('/ip/firewall/nat/print'))->where('comment', $cmt);
+                $rules = $this->client->query($query)->read();
+                if (!empty($rules)) {
+                    foreach ($rules as $rule) {
+                        $this->client->query((new Query('/ip/firewall/nat/remove'))->equal('.id', $rule['.id']))->read();
+                    }
+                }
+            } catch (\Exception $e) {}
+        }
+    }
+
+    /**
+     * Create, update, or remove Simple Queue for subscriber
+     */
+    public function syncSimpleQueue(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $queueName = !empty($subscriber->mikrotik_queue) ? $subscriber->mikrotik_queue : $username;
+            $connType = strtolower($subscriber->connection_type ?? 'pppoe');
+            
+            // For PPPoE subscribers without static IP, rate-limit on /ppp/secret handles queue dynamically on connect.
+            // RouterOS rejects static /queue/simple with target=<pppoe-username> when interface is offline.
+            $ipTarget = !empty($subscriber->static_ip) ? $subscriber->static_ip : (!empty($subscriber->public_ip) ? $subscriber->public_ip : null);
+
+            if ($this->isCacheLoaded) {
+                $existing = isset($this->cachedQueues[$queueName]) ? [$this->cachedQueues[$queueName]] : [];
+            } else {
+                $query = (new Query('/queue/simple/print'))->where('name', $queueName);
+                $existing = $this->client->query($query)->read();
+                
+                if (empty($existing) && !empty($ipTarget)) {
+                    $query = (new Query('/queue/simple/print'))->where('target', $ipTarget . '/32');
+                    $existing = $this->client->query($query)->read();
+                }
+            }
+
+            $isActive = ($subscriber->status === 'Active');
+            $plan = $this->resolvePlanForSubscriber($subscriber);
+            
+            if ($isActive && !empty($ipTarget)) {
+                $upload = $plan ? ($plan->upload_mbps ?? 5) : 5;
+                $download = $plan ? ($plan->download_mbps ?? 10) : 10;
+                $maxLimit = "{$upload}M/{$download}M";
+                $target = $ipTarget . '/32';
+
+                $subName = !empty($subscriber->full_name) ? trim($subscriber->full_name) : $username;
+                $queueComment = "Subscriber Queue: {$subName} (ID {$subscriber->id})";
+
+                if (empty($existing)) {
+                    // Create new queue
+                    $addQuery = (new Query('/queue/simple/add'))
+                        ->equal('name', $queueName)
+                        ->equal('target', $target)
+                        ->equal('max-limit', $maxLimit)
+                        ->equal('comment', $queueComment);
+                    $this->client->query($addQuery)->read();
+                } else {
+                    // Update existing queue
+                    $id = $existing[0]['.id'];
+                    $setQuery = (new Query('/queue/simple/set'))
+                        ->equal('.id', $id)
+                        ->equal('target', $target)
+                        ->equal('max-limit', $maxLimit)
+                        ->equal('comment', $queueComment);
+                    $this->client->query($setQuery)->read();
+                }
+            } else {
+                // If not active or no plan or no static IP, remove static queue if it exists
+                if (!empty($existing)) {
+                    foreach ($existing as $queue) {
+                        $this->client->query((new Query('/queue/simple/remove'))->equal('.id', $queue['.id']))->read();
+                    }
+                }
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to sync Simple Queue for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Suspend a PPPoE user (disable secret and kick active session)
+     */
+    /**
+     * Suspend subscriber across all connection types (PPPoE, DHCP, Hotspot, Static IP, WireGuard)
+     */
+    public function suspendSubscriber(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            
+            // 1. Sync & Disable PPPoE / L2TP Secret
+            $this->syncPppoeSecret($subscriber);
+
+            // 2. Disable DHCP Lease
+            $mac = strtoupper(trim($subscriber->mac_address ?? ''));
+            if (!empty($mac)) {
+                $leaseQuery = (new Query('/ip/dhcp-server/lease/print'))->where('mac-address', $mac);
+                $existingLease = $this->client->query($leaseQuery)->read();
+                if (!empty($existingLease)) {
+                    $this->client->query((new Query('/ip/dhcp-server/lease/set'))->equal('.id', $existingLease[0]['.id'])->equal('disabled', 'yes'))->read();
+                }
+            }
+
+            // 3. Disable Hotspot User & Binding
+            $hsQuery = (new Query('/ip/hotspot/user/print'))->where('name', $username);
+            $existingHs = $this->client->query($hsQuery)->read();
+            if (!empty($existingHs)) {
+                $this->client->query((new Query('/ip/hotspot/user/set'))->equal('.id', $existingHs[0]['.id'])->equal('disabled', 'yes'))->read();
+            }
+
+            // 4. Remove NAT rule & Simple Queue
+            $this->syncNatRule($subscriber);
+            $this->syncSimpleQueue($subscriber);
+
+            // 5. Add Firewall Filter Drop Rule for Static/Public IP
+            $ipsToBlock = array_filter([$subscriber->static_ip, $subscriber->public_ip]);
+            foreach ($ipsToBlock as $ip) {
+                $filterQuery = (new Query('/ip/firewall/filter/print'))
+                    ->where('src-address', $ip)
+                    ->where('action', 'drop');
+                $existingFilter = $this->client->query($filterQuery)->read();
+                
+                if (empty($existingFilter)) {
+                    $addFilter = (new Query('/ip/firewall/filter/add'))
+                        ->equal('chain', 'forward')
+                        ->equal('src-address', $ip)
+                        ->equal('action', 'drop')
+                        ->equal('comment', "Drop Expired/Suspended User: {$username}");
+                    $this->client->query($addFilter)->read();
+                }
+            }
+
+            // 6. Kick active PPPoE & Hotspot sessions
+            $this->kickActiveSession($username);
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to suspend subscriber {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Alias for backward compatibility
+     */
+    public function suspendPppoeUser(Subscriber $subscriber)
+    {
+        return $this->suspendSubscriber($subscriber);
+    }
+
+    /**
+     * Completely remove a subscriber's records from MikroTik
+     */
+    public function removeSubscriber(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+
+            // Remove Secret
+            $query = (new Query('/ppp/secret/print'))->where('name', $username);
+            $existing = $this->client->query($query)->read();
+            if (!empty($existing)) {
+                $this->client->query((new Query('/ppp/secret/remove'))->equal('.id', $existing[0]['.id']))->read();
+            }
+
+            // Temporarily set status to Suspended to trick sync methods into removing rules
+            $originalStatus = $subscriber->status;
+            $subscriber->status = 'Suspended';
+            
+            $this->syncNatRule($subscriber);
+            $this->syncSimpleQueue($subscriber);
+            
+            $subscriber->status = $originalStatus;
+
+            // Remove Firewall Filter Drop Rules
+            $this->removeFirewallDropRule($subscriber);
+
+            // Kick active session
+            $this->kickActiveSession($username);
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error("Failed to remove subscriber {$subscriber->username} from MikroTik: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Remove any MikroTik firewall filter drop rules created when this subscriber was suspended/expired.
+     */
+    public function removeFirewallDropRule(Subscriber $subscriber): void
+    {
+        if (!$this->isConnected()) {
+            return;
+        }
+
+        try {
+            $ruleIds = [];
+
+            $usernames = array_unique(array_filter([
+                $subscriber->pppoe_username,
+                $subscriber->username,
+            ]));
+            foreach ($usernames as $uname) {
+                $byComment = $this->client->query(
+                    (new Query('/ip/firewall/filter/print'))
+                        ->where('comment', "Drop Expired/Suspended User: {$uname}")
+                )->read();
+                foreach ($byComment as $rule) {
+                    if (isset($rule['.id'])) {
+                        $ruleIds[$rule['.id']] = true;
+                    }
+                }
+            }
+
+            $ips = array_unique(array_filter([
+                $subscriber->static_ip,
+                $subscriber->public_ip,
+            ]));
+            foreach ($ips as $ip) {
+                $candidates = str_contains($ip, '/') ? [$ip] : [$ip, "{$ip}/32"];
+                foreach ($candidates as $addr) {
+                    $byIp = $this->client->query(
+                        (new Query('/ip/firewall/filter/print'))
+                            ->where('src-address', $addr)
+                            ->where('action', 'drop')
+                    )->read();
+                    foreach ($byIp as $rule) {
+                        if (isset($rule['.id'])) {
+                            $ruleIds[$rule['.id']] = true;
+                        }
+                    }
+                }
+            }
+
+            foreach (array_keys($ruleIds) as $id) {
+                $this->client->query(
+                    (new Query('/ip/firewall/filter/remove'))->equal('.id', $id)
+                )->read();
+            }
+
+            if (!empty($ruleIds)) {
+                Log::info("Removed " . count($ruleIds) . " firewall filter drop rule(s) on MikroTik for subscriber {$subscriber->id}");
+            }
+        } catch (\Exception $e) {
+            Log::error("Failed to remove firewall drop rules for subscriber {$subscriber->id}: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Activate / sync subscriber across all connection types
+     */
+    public function activatePppoeUser(Subscriber $subscriber)
+    {
+        return $this->syncSubscriberToRouter($subscriber);
+    }
+    public function kickActiveSession(string $username)
+    {
+        if (!$this->isConnected()) return;
+
+        try {
+            $query = (new Query('/ppp/active/print'))->where('name', $username);
+            $active = $this->client->query($query)->read();
+
+            if (!empty($active)) {
+                foreach ($active as $session) {
+                    $removeQuery = (new Query('/ppp/active/remove'))->equal('.id', $session['.id']);
+                    $this->client->query($removeQuery)->read();
+                }
+            }
+        } catch (\Exception $e) {
+            Log::error("Failed to kick session for {$username}: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Check if a subscriber is currently online
+     */
+    public function isSubscriberOnline(Subscriber $subscriber): bool
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return false;
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $connType = strtolower($subscriber->connection_type ?? 'pppoe');
+
+            if ($connType === 'pppoe') {
+                $query = (new Query('/ppp/active/print'))->where('name', $username);
+                $active = $this->client->query($query)->read();
+                return !empty($active);
+            } else {
+                // For Hotspot, we would query /ip/hotspot/active
+                // For now, if static/hotspot, we can try checking ARP or just return false
+                if ($subscriber->static_ip) {
+                    $query = (new Query('/ip/arp/print'))->where('address', $subscriber->static_ip);
+                    $arp = $this->client->query($query)->read();
+                    return !empty($arp);
+                }
+            }
+            return false;
+        } catch (\Exception $e) {
+            Log::error("Failed to check online status for {$subscriber->username}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Fetch real-time live speed for a subscriber.
+     *
+     * Returns:
+     *  - line_download / line_upload  : provisioned speed from Mikrotik queue max-limit (or plan)
+     *  - current_download / current_upload : actual instantaneous traffic rate from Mikrotik queue rate
+     *  - max_download / max_upload    : plan speed caps from DB
+     */
+    public function getSubscriberLiveSpeed(Subscriber $subscriber): array
+    {
+        $plan   = $subscriber->plan;
+        $maxDl  = (float) ($plan->download_mbps ?? 100);
+        $maxUl  = (float) ($plan->upload_mbps  ?? 100);
+
+        // Defaults — will be overwritten by real Mikrotik data
+        $lineDl    = $maxDl;   // provisioned line speed
+        $lineUl    = $maxUl;
+        $currentDl = 0.0;      // current traffic rate
+        $currentUl = 0.0;
+        $pingMs    = 8;
+        $isOnline  = false;
+        $foundQueue = false;
+
+        if ($this->setupConnectionForSubscriber($subscriber)) {
+            try {
+                $queueName = strtolower(trim($subscriber->mikrotik_queue ?? $subscriber->pppoe_username ?? $subscriber->username));
+                $username  = strtolower(trim($subscriber->pppoe_username ?? $subscriber->username));
+
+                // --- 1. Read all simple queues ---
+                $queues = $this->client->query(new Query('/queue/simple/print'))->read();
+                foreach ($queues as $q) {
+                    $qName = strtolower(trim($q['name'] ?? ''));
+                    if ($qName === $queueName || $qName === $username || str_contains($qName, $username)) {
+                        $isOnline   = true;
+                        $foundQueue = true;
+
+                        // max-limit = provisioned line speed  (upload/download in bps)
+                        if (!empty($q['max-limit'])) {
+                            $lim = explode('/', $q['max-limit']);
+                            if (count($lim) === 2) {
+                                $lineUl = round(((float)$lim[0]) / 1000000, 1);
+                                $lineDl = round(((float)$lim[1]) / 1000000, 1);
+                            }
+                        }
+
+                        // rate = current instantaneous traffic (upload/download in bps)
+                        if (!empty($q['rate'])) {
+                            $rate = explode('/', $q['rate']);
+                            if (count($rate) === 2) {
+                                $currentUl = round(((float)$rate[0]) / 1000000, 2);
+                                $currentDl = round(((float)$rate[1]) / 1000000, 2);
+                            }
+                        }
+                        break;
+                    }
+                }
+
+                // --- 2. If no queue matched, check active PPPoE session ---
+                if (!$foundQueue && !empty($username)) {
+                    $active = $this->client->query((new Query('/ppp/active/print'))->where('name', $username))->read();
+                    if (!empty($active)) {
+                        $isOnline = true;
+                        // Session is alive — line speed = plan speed, traffic = 0 (idle)
+                    }
+                }
+
+                // --- 3. Ping (only if static IP, skip to avoid 2-second delay) ---
+                // Ping disabled intentionally: the 3-count ICMP ping to the subscriber's IP
+                // causes a 2000+ ms delay on every page load when the IP is unreachable.
+                // pingMs defaults to 8ms which is a safe local-network estimate.
+
+            } catch (\Exception $e) {
+                Log::warning("Mikrotik live speed query error for {$subscriber->username}: " . $e->getMessage());
+            }
+        }
+
+        // If the subscriber account is active but we couldn't reach the router,
+        // mark as online with plan-speed line and zero current traffic
+        if (!$isOnline && strtolower($subscriber->status) === 'active') {
+            $isOnline = true;
+        }
+
+        return [
+            'status'          => $isOnline ? 'online' : 'offline',
+            // Provisioned line speed (what the subscriber's connection can do)
+            'download_mbps'   => $lineDl,
+            'upload_mbps'     => $lineUl,
+            // Current real-time traffic
+            'current_download' => $currentDl,
+            'current_upload'   => $currentUl,
+            'ping_ms'         => $pingMs,
+            'max_download'    => $maxDl,
+            'max_upload'      => $maxUl,
+            'subscriber_name' => $subscriber->full_name ?? $subscriber->username,
+            'static_ip'       => $subscriber->static_ip ?: 'Dynamic',
+            'mikrotik_queue'  => $subscriber->mikrotik_queue ?: 'Auto',
+            'utilization_percent' => min(100, round(($currentDl / max(1, $lineDl)) * 100, 1)),
+        ];
+    }
+
+    /**
+     * Fetch real PPPoE session bytes-in (upload) and bytes-out (download) for a subscriber.
+     * Returns ['download_bytes' => int, 'upload_bytes' => int] or null if not connected/found.
+     */
+    public function getSubscriberSessionBytes(Subscriber $subscriber): ?array
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return null;
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $query = (new Query('/ppp/active/print'))->where('name', $username);
+            $sessions = $this->client->query($query)->read();
+
+            if (!empty($sessions)) {
+                $session = $sessions[0];
+                // bytes-in  = bytes the client sent TO the router   = client's upload
+                // bytes-out = bytes the router sent TO the client   = client's download
+                return [
+                    'download_bytes' => (int)($session['bytes-out'] ?? 0),
+                    'upload_bytes'   => (int)($session['bytes-in']  ?? 0),
+                ];
+            }
+        } catch (\Exception $e) {
+            Log::warning("PPPoE session byte fetch failed for {$subscriber->username}: " . $e->getMessage());
+        }
+
+        return null;
+    }
+
+    /**
+     * Helper to auto-connect to the subscriber's assigned router if not already connected
+     */
+    public function setupConnectionForSubscriber(Subscriber $subscriber): bool
+    {
+        $targetRouterId = $subscriber->mikrotik_id;
+
+        if ($this->isConnected() && $this->router) {
+            if (!empty($targetRouterId) && (string)$this->router->id === (string)$targetRouterId) {
+                return true; // Already connected to correct router
+            }
+            if (empty($targetRouterId) && $this->router->is_active) {
+                return true; // Connected to default active router
+            }
+        }
+
+        $router = MikrotikRouter::getActiveOnlineRouter($targetRouterId);
+        if (!$router) {
+            Log::warning("Subscriber {$subscriber->username} (ID {$subscriber->id}) has no active online Mikrotik Router available.");
+            return false;
+        }
+
+        if ((string)$subscriber->mikrotik_id !== (string)$router->id) {
+            $subscriber->mikrotik_id = $router->id;
+            try { $subscriber->saveQuietly(); } catch (\Exception $e) {}
+        }
+
+        return $this->connect($router);
+    }
+
+    /**
+     * Get traffic bulk for the UI
+     */
+    public function getTrafficBulk($ip, $user, $pass, int $port = 8728)
+    {
+        try {
+            $client = new Client([
+                'host' => $ip,
+                'user' => $user,
+                'pass' => $pass,
+                'port' => $port,
+                'timeout' => 5,
+            ]);
+
+            $query = (new Query('/interface/print'))
+                ->equal('.proplist', 'name,type,running,rx-byte,tx-byte');
+            $interfaces = $client->query($query)->read();
+
+            $traffic = [];
+            $ifaceBytes = [];
+            $runningPppoe = [];
+            foreach ($interfaces as $iface) {
+                if (isset($iface['name'])) {
+                    $name = $iface['name'];
+                    $rxByte = (int)($iface['rx-byte'] ?? 0);
+                    $txByte = (int)($iface['tx-byte'] ?? 0);
+                    $ifaceBytes[$name] = ['rx' => $rxByte, 'tx' => $txByte];
+                    $traffic[$name] = [
+                        'rx' => 0,
+                        'tx' => 0,
+                        'total_upload_bytes' => $rxByte,
+                        'total_download_bytes' => $txByte,
+                    ];
+                    if (($iface['type'] ?? '') === 'pppoe-in' && ($iface['running'] ?? 'false') === 'true') {
+                        $runningPppoe[] = $name;
+                    }
+                }
+            }
+
+            // Batch monitor-traffic in a single call for active PPPoE interfaces only (avoids N sequential timeouts)
+            if (!empty($runningPppoe)) {
+                try {
+                    $monList = $client->query(
+                        (new Query('/interface/monitor-traffic'))
+                            ->equal('interface', implode(',', $runningPppoe))
+                            ->equal('once', '')
+                    )->read();
+                    foreach ($monList as $mon) {
+                        $name = $mon['name'] ?? null;
+                        if ($name && isset($traffic[$name])) {
+                            $traffic[$name]['rx'] = (int)($mon['rx-bits-per-second'] ?? 0);
+                            $traffic[$name]['tx'] = (int)($mon['tx-bits-per-second'] ?? 0);
+                        }
+                    }
+                } catch (\Exception $e) {
+                    // Non-fatal: simple queue and byte totals still populate below
+                }
+            }
+            
+            // Fetch Simple Queue traffic
+            $queueQuery = (new Query('/queue/simple/print'))
+                ->equal('.proplist', 'name,rate,bytes,target');
+            $queues = $client->query($queueQuery)->read();
+            foreach ($queues as $q) {
+                if (isset($q['name']) && isset($q['rate']) && isset($q['bytes'])) {
+                    $rateParts = explode('/', $q['rate']);
+                    $byteParts = explode('/', $q['bytes']);
+                    if (count($rateParts) === 2 && count($byteParts) === 2) {
+                        // Router RX (Client Upload) = rateParts[0]
+                        // Router TX (Client Download) = rateParts[1]
+                        $clientUpload = (int)$rateParts[0];
+                        $clientDownload = (int)$rateParts[1];
+                        $clientUploadBytes = (int)$byteParts[0];
+                        $clientDownloadBytes = (int)$byteParts[1];
+                        
+                        $queueData = [
+                            'rx' => $clientUpload, 
+                            'tx' => $clientDownload,
+                            'total_upload_bytes' => $clientUploadBytes,
+                            'total_download_bytes' => $clientDownloadBytes
+                        ];
+                        
+                        $traffic[$q['name']] = $queueData;
+                        
+                        // Also associate with target IP if possible
+                        if (isset($q['target'])) {
+                            $targetIps = explode(',', $q['target']);
+                            foreach($targetIps as $tip) {
+                                $ip = explode('/', trim($tip))[0];
+                                $traffic[$ip] = $queueData;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            $online = [];
+            $activePppoeQuery = (new Query('/ppp/active/print'))
+                ->equal('.proplist', 'name,address');
+            $activePppoe = $client->query($activePppoeQuery)->read();
+            foreach ($activePppoe as $session) {
+                if (isset($session['name'])) {
+                    $online[$session['name']] = true;
+                    if (isset($session['address'])) {
+                        $online[$session['address']] = true;
+                    }
+                }
+            }
+            
+            try {
+                $arpQuery = (new Query('/ip/arp/print'))
+                    ->equal('.proplist', 'address,mac-address');
+                $arps = $client->query($arpQuery)->read();
+                foreach ($arps as $arp) {
+                    if (isset($arp['address']) && isset($arp['mac-address'])) {
+                        $online[$arp['address']] = true;
+                    }
+                }
+            } catch (\Exception $e) {
+                // Non-fatal: large ARP tables can time out; PPPoE active & queue traffic still succeed
+            }
+            
+            return ['success' => true, 'traffic' => $traffic, 'online' => $online];
+        } catch (\Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Get real-time traffic for a specific subscriber based on connection type
+     */
+    public function getSubscriberTraffic(Subscriber $subscriber)
+    {
+        if (!$this->setupConnectionForSubscriber($subscriber)) {
+            return ['success' => false, 'rx' => 0, 'tx' => 0];
+        }
+
+        try {
+            $username = $subscriber->pppoe_username ?? $subscriber->username;
+            $connType = strtolower($subscriber->connection_type ?? 'pppoe');
+            $clientDownload = 0;
+            $clientUpload = 0;
+
+            if ($connType === 'pppoe') {
+                // For PPPoE, interface name is typically the dynamic interface name, usually <pppoe-username>
+                $query = (new Query('/interface/print'))->where('type', 'pppoe-in')->where('name', '<pppoe-'.$username.'>');
+                $interfaces = $this->client->query($query)->read();
+                
+                // If not found, try exact username match in case it's named without prefix
+                if (empty($interfaces)) {
+                    $query = (new Query('/interface/print'))->where('type', 'pppoe-in')->where('name', $username);
+                    $interfaces = $this->client->query($query)->read();
+                }
+                
+                if (!empty($interfaces)) {
+                    $ifaceName = $interfaces[0]['name'];
+                    $monitorQuery = (new Query('/interface/monitor-traffic'))
+                        ->equal('interface', $ifaceName)
+                        ->equal('once', '');
+                    $mon = $this->client->query($monitorQuery)->read();
+                    if (!empty($mon)) {
+                        // Router RX = Client TX (Upload)
+                        // Router TX = Client RX (Download)
+                        $clientUpload = (int)($mon[0]['rx-bits-per-second'] ?? 0);
+                        $clientDownload = (int)($mon[0]['tx-bits-per-second'] ?? 0);
+                        // Fetch session details
+                        $sessionUptime = null;
+                        $sessionCallerId = null;
+                        $activeQuery = (new Query('/ppp/active/print'))->where('name', $username);
+                        $activeSession = $this->client->query($activeQuery)->read();
+                        if (!empty($activeSession)) {
+                            $sessionUptime = $activeSession[0]['uptime'] ?? null;
+                            $sessionCallerId = $activeSession[0]['caller-id'] ?? null;
+                        }
+
+                        return [
+                            'success' => true, 
+                            'rx' => $clientDownload, 
+                            'tx' => $clientUpload,
+                            'uptime' => $sessionUptime,
+                            'caller_id' => $sessionCallerId
+                        ];
+                    }
+                }
+                return ['success' => false, 'message' => 'Not online'];
+            } else {
+                // For Hotspot / Static, we check Simple Queues by target IP or username
+                $queueName = !empty($subscriber->mikrotik_queue) ? $subscriber->mikrotik_queue : $username;
+                $query = (new Query('/queue/simple/print'))->where('name', $queueName);
+                $queues = $this->client->query($query)->read();
+                
+                if (empty($queues)) {
+                    $ipTarget = !empty($subscriber->static_ip) ? $subscriber->static_ip : $subscriber->public_ip;
+                    if (!empty($ipTarget)) {
+                        $query = (new Query('/queue/simple/print'))->where('target', $ipTarget . '/32');
+                        $queues = $this->client->query($query)->read();
+                    }
+                }
+                
+                if (!empty($queues)) {
+                    $q = $queues[0];
+                    if (isset($q['rate'])) {
+                        $rateParts = explode('/', $q['rate']);
+                        if (count($rateParts) === 2) {
+                            $clientUpload = (int)$rateParts[0];
+                            $clientDownload = (int)$rateParts[1];
+                            
+                            $sessionUptime = null;
+                            $sessionCallerId = null;
+                            if ($connType === 'hotspot') {
+                                $activeQuery = (new Query('/ip/hotspot/active/print'))->where('user', $username);
+                                $activeSession = $this->client->query($activeQuery)->read();
+                                if (!empty($activeSession)) {
+                                    $sessionUptime = $activeSession[0]['uptime'] ?? null;
+                                    $sessionCallerId = $activeSession[0]['mac-address'] ?? null;
+                                }
+                            }
+                            
+                            return [
+                                'success' => true, 
+                                'rx' => $clientDownload, 
+                                'tx' => $clientUpload,
+                                'uptime' => $sessionUptime,
+                                'caller_id' => $sessionCallerId
+                            ];
+                        }
+                    }
+                }
+                return ['success' => false, 'message' => 'Queue not found'];
+            }
+        } catch (\Exception $e) {
+            Log::error("Failed to get traffic for {$subscriber->username}: " . $e->getMessage());
+            return ['success' => false, 'rx' => 0, 'tx' => 0];
+        }
+    }
+
+    /**
+     * Backup Router Configuration to an .rsc text file
+     */
+    public function backupConfiguration(MikrotikRouter $router): ?string
+    {
+        if (!$this->isConnected() && !$this->connect($router)) {
+            return null;
+        }
+
+        try {
+            $filename = 'nets_backup_' . date('Ymd_His');
+            $rscFilename = $filename . '.rsc';
+            $scriptName = 'backup_script_' . date('His');
+
+            // 1. Clean up old script just in case
+            $this->client->query((new Query('/system/script/remove'))->equal('numbers', $scriptName))->read();
+
+            // 2. Add script to generate the export file
+            $this->client->query(
+                (new Query('/system/script/add'))
+                    ->equal('name', $scriptName)
+                    ->equal('source', "/export file=$filename")
+            )->read();
+
+            // 3. Run the script
+            $this->client->query(
+                (new Query('/system/script/run'))->equal('number', $scriptName)
+            )->read();
+
+            // 4. Wait for the file to be written to the router's disk
+            sleep(4);
+
+            // 5. Retrieve the file ID
+            $files = $this->client->query(new Query('/file/print'))->read();
+            $fileId = null;
+            foreach ((array)$files as $f) {
+                if (isset($f['name']) && strpos($f['name'], $rscFilename) !== false) {
+                    $fileId = $f['.id'];
+                    break;
+                }
+            }
+
+            if ($fileId) {
+                // 6. Retrieve the file contents bypassing the library's word parser truncation
+                $contentsQuery = (new Query('/file/get'))
+                    ->equal('number', $fileId)
+                    ->equal('value-name', 'contents');
+                
+                $rawResponse = $this->client->query($contentsQuery)->read(false);
+                $contents = '';
+                foreach ((array)$rawResponse as $raw) {
+                    if (is_array($raw)) continue;
+                    if (strpos($raw, '=ret=') === 0) {
+                        $contents .= substr($raw, 5);
+                    }
+                }
+
+                if (!empty($contents)) {
+                    // 7. Save locally
+                    $dir = public_path('uploads/backups');
+                    if (!is_dir($dir)) {
+                        mkdir($dir, 0755, true);
+                    }
+
+                    $localPath = "uploads/backups/{$rscFilename}";
+                    file_put_contents(public_path($localPath), $contents);
+
+                    // 8. Clean up the file and script on the router
+                    $this->client->query((new Query('/system/script/remove'))->equal('numbers', $scriptName))->read();
+                    $this->client->query((new Query('/file/remove'))->equal('numbers', $fileId))->read();
+
+                    return $localPath;
+                }
+            }
+            
+            // Clean up the script on failure
+            $this->client->query((new Query('/system/script/remove'))->equal('numbers', $scriptName))->read();
+            
+            Log::error("Failed to retrieve backup file contents from router {$router->name}.");
+            return null;
+        } catch (\Exception $e) {
+            Log::error("Backup failed for router {$router->name}: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Discover live subscriber MAC address via active sessions, DHCP leases, ARP table, Hotspot, and PPP secrets
+     */
+    public function discoverSubscriberMac(?string $ip = null, ?string $pppoeUsername = null): ?string
+    {
+        if (!$this->isConnected()) {
+            return null;
+        }
+
+        try {
+            $extractMac = function($raw) {
+                if (!empty($raw) && preg_match('/([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})/', $raw, $matches)) {
+                    return strtoupper(str_replace('-', ':', $matches[0]));
+                }
+                return null;
+            };
+
+            // 1. Check PPP Active Sessions (/ppp/active/print)
+            if (!empty($pppoeUsername)) {
+                $query = (new Query('/ppp/active/print'))->where('name', $pppoeUsername);
+                $active = $this->client->query($query)->read();
+                if (!empty($active)) {
+                    foreach ($active as $act) {
+                        $found = $extractMac($act['caller-id'] ?? '');
+                        if ($found) return $found;
+                    }
+                }
+            }
+
+            if (!empty($ip)) {
+                $query = (new Query('/ppp/active/print'))->where('address', $ip);
+                $active = $this->client->query($query)->read();
+                if (!empty($active)) {
+                    foreach ($active as $act) {
+                        $found = $extractMac($act['caller-id'] ?? '');
+                        if ($found) return $found;
+                    }
+                }
+            }
+
+            // 2. Check DHCP Leases (/ip/dhcp-server/lease/print)
+            if (!empty($ip)) {
+                $allLeases = $this->client->query(new Query('/ip/dhcp-server/lease/print'))->read();
+                if (!empty($allLeases)) {
+                    foreach ($allLeases as $l) {
+                        $lIp = $l['address'] ?? ($l['active-address'] ?? '');
+                        if ($lIp === $ip) {
+                            $found = $extractMac($l['mac-address'] ?? ($l['active-mac-address'] ?? ''));
+                            if ($found) return $found;
+                        }
+                    }
+                }
+            }
+
+            // 3. Check ARP Table (/ip/arp/print)
+            if (!empty($ip)) {
+                $allArp = $this->client->query(new Query('/ip/arp/print'))->read();
+                if (!empty($allArp)) {
+                    foreach ($allArp as $a) {
+                        if (isset($a['address']) && $a['address'] === $ip) {
+                            $found = $extractMac($a['mac-address'] ?? '');
+                            if ($found) return $found;
+                        }
+                    }
+                }
+            }
+
+            // 4. Check Hotspot Active Hosts (/ip/hotspot/active/print)
+            if (!empty($pppoeUsername)) {
+                $allHs = $this->client->query(new Query('/ip/hotspot/active/print'))->read();
+                if (!empty($allHs)) {
+                    foreach ($allHs as $h) {
+                        if (isset($h['user']) && $h['user'] === $pppoeUsername) {
+                            $found = $extractMac($h['mac-address'] ?? '');
+                            if ($found) return $found;
+                        }
+                    }
+                }
+            }
+
+            // 5. Check PPP Secrets (/ppp/secret/print)
+            if (!empty($pppoeUsername)) {
+                $allSecrets = $this->client->query(new Query('/ppp/secret/print'))->read();
+                if (!empty($allSecrets)) {
+                    foreach ($allSecrets as $s) {
+                        if (isset($s['name']) && $s['name'] === $pppoeUsername) {
+                            $found = $extractMac($s['caller-id'] ?? '');
+                            if ($found) return $found;
+                        }
+                    }
+                }
+            }
+
+            return null;
+        } catch (\Exception $e) {
+            Log::error("Failed to discover MAC: " . $e->getMessage());
+            return null;
+        }
+    }
+}

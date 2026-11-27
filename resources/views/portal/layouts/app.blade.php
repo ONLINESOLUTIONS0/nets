@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Customer Portal</title>
+    
+    <!-- PWA & Mobile App Meta -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    @php
+        $faviconPath = 'favicon.ico';
+        try {
+            $faviconPath = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+        } catch (\Exception $e) {
+            // fallback
+        }
+    @endphp
+    <link rel="icon" href="{{ asset($faviconPath) }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        (function() {
+            const currentTheme = localStorage.getItem('theme') || 'dark';
+            if (currentTheme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+
+            const customAccent = localStorage.getItem('customAccent');
+            if (customAccent) document.documentElement.style.setProperty('--accent-blue', customAccent);
+            
+            const customTextPrimary = localStorage.getItem('customTextPrimary');
+            if (customTextPrimary) document.documentElement.style.setProperty('--text-primary', customTextPrimary);
+            
+            const customTextSecondary = localStorage.getItem('customTextSecondary');
+            if (customTextSecondary) document.documentElement.style.setProperty('--text-secondary', customTextSecondary);
+            
+            const customBg = localStorage.getItem('customBg');
+            if (customBg) document.documentElement.style.setProperty('--bg-dark', customBg);
+        })();
+    </script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-blue: #38bdf8;
+            --accent-purple: #818cf8;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --glass-border: rgba(255,255,255,0.08);
+            --border-color: rgba(255,255,255,0.08);
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --radius-sm: 8px;
+        }
+        [data-theme="light"] {
+            --bg-dark: #f1f5f9;
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --glass-border: rgba(0,0,0,0.1);
+            --border-color: rgba(0,0,0,0.1);
+        }
+        [data-theme="light"] .navbar {
+            background: rgba(255, 255, 255, 0.8);
+            border-bottom: 1px solid var(--border-color);
+        }
+        [data-theme="light"] .mobile-bottom-nav {
+            background: rgba(255, 255, 255, 0.95);
+            border-top: 1px solid var(--border-color);
+        }
+        [data-theme="light"] .navbar-brand { color: var(--text-primary); }
+        [data-theme="light"] .nav-links a { color: var(--text-secondary); }
+        [data-theme="light"] .nav-links a:hover, [data-theme="light"] .nav-links a.active { color: var(--accent-blue); }
+        [data-theme="light"] .card { box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid var(--border-color); }
+        
+        /* Modal & UI Elements */
+        .action-btn {
+            background: rgba(255,255,255,0.1); border: none; color: var(--text-primary);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: 0.2s;
+        }
+        .action-btn:hover { background: rgba(255,255,255,0.2); }
+        [data-theme="light"] .action-btn { background: rgba(0,0,0,0.05); color: var(--text-primary); }
+        [data-theme="light"] .action-btn:hover { background: rgba(0,0,0,0.1); }
+        
+        .modal {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+            z-index: 10000; align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 0.3s; backdrop-filter: blur(6px);
+        }
+        .modal.open { opacity: 1; }
+        .modal-content {
+            background: var(--card-bg); border-radius: 16px; padding: 24px;
+            width: calc(100% - 32px); max-width: 400px; border: 1px solid var(--border-color);
+            transform: translateY(20px); transition: transform 0.3s;
+        }
+        .modal.open .modal-content { transform: translateY(0); }
+        .modal-content h2 { margin-bottom: 20px; font-size: 1.25rem; display: flex; align-items: center; gap: 10px; }
+        
+        .btn { padding: 10px 16px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: 0.2s; }
+        .btn.primary { background: var(--accent-blue); color: #fff; }
+        .btn.primary:hover { opacity: 0.9; }
+        .btn.secondary { background: rgba(255,255,255,0.1); color: var(--text-primary); }
+        [data-theme="light"] .btn.secondary { background: rgba(0,0,0,0.05); }
+        
+        #toast-container { position: fixed; bottom: 80px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--card-bg); color: var(--text-primary); padding: 12px 20px; border-radius: 12px; border-left: 4px solid var(--success); box-shadow: 0 4px 15px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease-out forwards; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { to { transform: translateX(20px); opacity: 0; } }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Navigation */
+        .navbar {
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--glass-border);
+            padding: 0 24px;
+            height: 70px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: #fff;
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+        
+        .navbar-brand i {
+            font-size: 1.4rem;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 24px;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.95rem;
+            padding: 8px 0;
+            transition: 0.2s;
+            position: relative;
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            color: #fff;
+        }
+
+        .nav-links a.active::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: var(--accent-blue);
+            border-radius: 2px;
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .btn-logout {
+            background: rgba(239, 68, 68, 0.12);
+            color: var(--danger);
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            text-decoration: none;
+            font-size: 0.88rem;
+        }
+
+        .btn-logout:hover {
+            background: rgba(239, 68, 68, 0.2);
+        }
+
+        /* PWA Install Notification Banner */
+        .pwa-install-banner {
+            position: fixed;
+            top: 78px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999;
+            width: calc(100% - 32px);
+            max-width: 460px;
+            background: linear-gradient(135deg, rgba(30,41,59,0.96), rgba(15,23,42,0.96));
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 16px;
+            padding: 12px 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            animation: slideDown 0.5s ease-out forwards;
+        }
+
+        @keyframes slideDown { 0% { opacity: 0; transform: translate(-50%, -20px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+
+        .pwa-banner-content { display: flex; align-items: center; gap: 12px; }
+        .pwa-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; color: #fff; flex-shrink: 0; }
+
+        /* Mobile Bottom App Navigation Bar */
+        .mobile-bottom-nav {
+            display: none;
+        }
+
+        /* Main Content Area */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 28px 24px;
+            width: 100%;
+            flex: 1;
+        }
+        
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Mobile Application Responsive Design */
+        @media (max-width: 768px) {
+            .nav-links { display: none; }
+            .navbar { padding: 0 10px; height: 60px; justify-content: space-between; overflow: hidden; }
+            .navbar-brand {
+                font-size: 0.82rem !important;
+                max-width: 140px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                flex-shrink: 1;
+            }
+            .navbar-brand i { font-size: 1rem; }
+            .user-menu { gap: 6px !important; flex-shrink: 0; }
+            .user-menu .action-btn:first-child { display: none; }
+            .user-avatar { width: 32px; height: 32px; font-size: 0.85rem; }
+            .btn-logout { padding: 6px 10px; font-size: 0.8rem; }
+            .whatsapp-float-btn { display: none !important; }
+            .container { padding: 12px; padding-bottom: calc(85px + env(safe-area-inset-bottom, 0px)) !important; }
+            .user-name { display: none; }
+            
+            .mobile-bottom-nav {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: calc(64px + env(safe-area-inset-bottom, 0px));
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+                background: rgba(15, 23, 42, 0.96);
+                backdrop-filter: blur(20px);
+                -webkit-backdrop-filter: blur(20px);
+                border-top: 1px solid rgba(255, 255, 255, 0.1);
+                z-index: 1000;
+                justify-content: space-around;
+                align-items: center;
+                padding-left: 6px;
+                padding-right: 6px;
+                box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.6);
+            }
+
+            .mobile-nav-item {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-decoration: none;
+                color: var(--text-secondary);
+                font-size: 0.70rem;
+                font-weight: 500;
+                gap: 4px;
+                flex: 1;
+                height: 100%;
+                transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+                position: relative;
+                border-radius: 12px;
+                margin: 4px 2px;
+                min-height: 48px;
+            }
+
+            .mobile-nav-item i {
+                font-size: 1.25rem;
+                transition: transform 0.25s ease, color 0.25s ease;
+            }
+
+            .mobile-nav-item:active {
+                transform: scale(0.92);
+                background: rgba(255, 255, 255, 0.05);
+            }
+
+            .mobile-nav-item.active {
+                color: var(--accent-blue);
+                font-weight: 700;
+            }
+
+            .mobile-nav-item.active i {
+                transform: translateY(-2px);
+                color: var(--accent-blue);
+                filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.5));
+            }
+
+            .mobile-nav-item.active::before {
+                content: '';
+                position: absolute;
+                top: 2px;
+                width: 24px;
+                height: 3px;
+                background: var(--accent-blue);
+                border-radius: 4px;
+                box-shadow: 0 0 8px var(--accent-blue);
+            }
+
+            #toast-container {
+                bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+                right: 16px;
+                left: 16px;
+            }
+            .toast {
+                width: 100%;
+            }
+        }/* ==========================================================================
+           CUSTOMER PORTAL REFINED ANIMATION SYSTEM
+           ========================================================================== */
+
+        /* 1. Page & Section Entry Transitions */
+        @keyframes portalPageFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes portalCardScaleIn {
+            from {
+                opacity: 0;
+                transform: scale(0.96) translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        /* 2. Floating Ambient Background Orbs */
+        @keyframes orbFloatOne {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0.14; }
+            50% { transform: translate(40px, -30px) rotate(180deg); opacity: 0.24; }
+        }
+
+        @keyframes orbFloatTwo {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0.12; }
+            50% { transform: translate(-35px, 25px) rotate(-180deg); opacity: 0.22; }
+        }
+
+        /* 3. Live Pulse & Glow Animations */
+        @keyframes statusPulse {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes badgeGlow {
+            0%, 100% { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4)); }
+            50% { filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.8)); }
+        }
+
+        /* 4. Mobile Tab Active Bounce */
+        @keyframes navTabBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        /* 5. Modal Pop Animation */
+        @keyframes modalPopUp {
+            0% { opacity: 0; transform: scale(0.9) translateY(20px); }
+            70% { transform: scale(1.02) translateY(-2px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Application Rules */
+
+        /* Global container entry animation */
+        .container {
+            animation: portalPageFadeIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Card Micro-Interactions & Hover Elevation */
+        .card, .glass-card, .kpi-card, .plan-card, .ticket-card, .usage-box {
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), 
+                        box-shadow 0.3s ease, 
+                        border-color 0.3s ease,
+                        background-color 0.3s ease !important;
+            animation: portalCardScaleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .card:hover, .glass-card:hover, .kpi-card:hover, .plan-card:hover {
+            transform: translateY(-4px) scale(1.008);
+            box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.35), 0 0 18px rgba(56, 189, 248, 0.18) !important;
+            border-color: rgba(56, 189, 248, 0.35) !important;
+        }
+
+        /* Buttons micro-animation */
+        .btn, button, .action-btn, .btn-logout {
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        }
+
+        .btn:hover, button:not(:disabled):hover, .action-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .btn:active, button:not(:disabled):active, .action-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        /* Mobile Nav Bar Item Animation */
+        .mobile-nav-item i {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease;
+        }
+
+        .mobile-nav-item.active i {
+            animation: navTabBounce 0.6s ease;
+            color: var(--accent-blue) !important;
+        }
+
+        /* Modal Content Pop */
+        .modal.open .modal-content {
+            animation: modalPopUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Toast Notification Entrance */
+        .toast {
+            animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Ambient Floating Background Orbs */
+        .portal-ambient-glow {
+            position: fixed;
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            filter: blur(140px);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .portal-ambient-glow.blue {
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(0,0,0,0) 70%);
+            top: -150px;
+            left: -100px;
+            animation: orbFloatOne 14s infinite ease-in-out alternate;
+        }
+
+        .portal-ambient-glow.purple {
+            background: radial-gradient(circle, rgba(129, 140, 248, 0.12) 0%, rgba(0,0,0,0) 70%);
+            bottom: -150px;
+            right: -100px;
+            animation: orbFloatTwo 16s infinite ease-in-out alternate;
+        }
+
+        /* Floating WhatsApp Chat Button */
+        .whatsapp-float-btn {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9990;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .whatsapp-float-btn:hover {
+            transform: scale(1.08);
+        }
+        .whatsapp-icon-box {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #25D366, #128C7E);
+            color: #ffffff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            box-shadow: 0 8px 24px rgba(37, 211, 102, 0.45);
+            position: relative;
+            z-index: 2;
+        }
+        .whatsapp-pulse {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: rgba(37, 211, 102, 0.5);
+            animation: whatsappPulse 2s infinite;
+            z-index: 1;
+        }
+        @keyframes whatsappPulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            70% { transform: scale(1.6); opacity: 0; }
+            100% { transform: scale(0.95); opacity: 0; }
+        }
+        .whatsapp-tooltip {
+            background: rgba(15, 23, 42, 0.92);
+            color: #ffffff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.86rem;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.12);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+        }
+        @media (max-width: 768px) {
+            .whatsapp-float-btn {
+                bottom: 85px;
+                right: 18px;
+            }
+            .whatsapp-icon-box {
+                width: 50px;
+                height: 50px;
+                font-size: 26px;
+            }
+            .whatsapp-pulse {
+                width: 50px;
+                height: 50px;
+            }
+            .whatsapp-tooltip {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Ambient Floating Orbs -->
+    <div class="portal-ambient-glow blue"></div>
+    <div class="portal-ambient-glow purple"></div>
+
+    @php
+        $companyName = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_name')->value('value') ?? 'ISP Portal';
+    @endphp
+
+    <!-- PWA Install Banner Prompt -->
+    <div id="pwaInstallBanner" class="pwa-install-banner" style="display: none;">
+        <div class="pwa-banner-content">
+            <div class="pwa-icon">
+                <i class="fas fa-mobile-alt"></i>
+            </div>
+            <div>
+                <div style="font-weight: 700; font-size: 0.88rem; color: #fff;">Install ABSNET App</div>
+                <div style="font-size: 0.78rem; color: var(--text-secondary);">Add shortcut to home screen for 1-tap access</div>
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <button onclick="installPWA()" style="background: var(--accent-blue); color: #fff; border: none; padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 0.82rem; cursor: pointer; white-space: nowrap;">
+                Install
+            </button>
+            <button onclick="dismissPWA()" style="background: transparent; color: var(--text-secondary); border: none; font-size: 1rem; cursor: pointer; padding: 4px 8px;">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <nav class="navbar">
+        <a href="{{ route('portal.dashboard') }}" class="navbar-brand">
+            <i class="fas fa-network-wired"></i>
+            {{ $companyName }}
+        </a>
+
+        <div class="nav-links">
+            <a href="{{ route('portal.dashboard') }}" class="{{ request()->routeIs('portal.dashboard') ? 'active' : '' }}">Dashboard</a>
+            <a href="{{ route('portal.usage') }}" class="{{ request()->routeIs('portal.usage') ? 'active' : '' }}">Data Usage</a>
+            <a href="{{ route('portal.plans') }}" class="{{ request()->routeIs('portal.plans*') ? 'active' : '' }}">Our Plans</a>
+            <a href="{{ route('portal.billing') }}" class="{{ request()->routeIs('portal.billing') ? 'active' : '' }}">Billing & Payments</a>
+            <a href="{{ route('portal.wifi') }}" class="{{ request()->routeIs('portal.wifi*') ? 'active' : '' }}">WiFi Settings</a>
+            <a href="{{ route('portal.support') }}" class="{{ request()->routeIs('portal.support*') ? 'active' : '' }}">Support</a>
+        </div>
+
+        <div class="user-menu">
+            <button class="action-btn" onclick="showModal('appearanceModal')" title="Appearance Settings" style="width: 36px; height: 36px; border-radius: 50%;">
+                <i class="fas fa-palette"></i>
+            </button>
+            <button class="action-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Theme" style="width: 36px; height: 36px; border-radius: 50%;">
+                <i class="fas fa-sun" id="themeIcon"></i>
+            </button>
+            <div class="user-profile">
+                <div class="user-avatar">
+                    {{ strtoupper(substr(Auth::guard('subscriber')->user()->username, 0, 1)) }}
+                </div>
+                <div class="user-name">
+                    <div style="font-size: 0.9rem; font-weight: 600;">{{ Auth::guard('subscriber')->user()->full_name ?? Auth::guard('subscriber')->user()->username }}</div>
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">ID: {{ Auth::guard('subscriber')->user()->id }}</div>
+                </div>
+            </div>
+            
+            <form action="{{ route('portal.logout') }}" method="POST" style="margin: 0;">
+                @csrf
+                <button type="submit" class="btn-logout" title="Logout"><i class="fas fa-sign-out-alt"></i></button>
+            </form>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="container">
+        @yield('content')
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <div class="mobile-bottom-nav">
+        <a href="{{ route('portal.dashboard') }}" class="mobile-nav-item {{ request()->routeIs('portal.dashboard') ? 'active' : '' }}">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+        </a>
+        <a href="{{ route('portal.usage') }}" class="mobile-nav-item {{ request()->routeIs('portal.usage') ? 'active' : '' }}">
+            <i class="fas fa-chart-line"></i>
+            <span>Usage</span>
+        </a>
+        <a href="{{ route('portal.plans') }}" class="mobile-nav-item {{ request()->routeIs('portal.plans*') ? 'active' : '' }}">
+            <i class="fas fa-box-open"></i>
+            <span>Plans</span>
+        </a>
+        <a href="{{ route('portal.billing') }}" class="mobile-nav-item {{ request()->routeIs('portal.billing') ? 'active' : '' }}">
+            <i class="fas fa-credit-card"></i>
+            <span>Billing</span>
+        </a>
+        <a href="{{ route('portal.wifi') }}" class="mobile-nav-item {{ request()->routeIs('portal.wifi*') ? 'active' : '' }}">
+            <i class="fas fa-wifi"></i>
+            <span>WiFi</span>
+        </a>
+        <a href="{{ route('portal.support') }}" class="mobile-nav-item {{ request()->routeIs('portal.support*') ? 'active' : '' }}">
+            <i class="fas fa-headset"></i>
+            <span>Support</span>
+        </a>
+    </div>
+
+    <!-- Appearance Settings Modal -->
+    <div id="appearanceModal" class="modal">
+        <div class="modal-content">
+            <h2><i class="fas fa-palette"></i> Custom Appearance</h2>
+            
+            <div style="margin-bottom: 12px;">
+                <label style="display:block; margin-bottom:4px; font-size:0.9rem; color:var(--text-secondary);">Primary Accent Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="accentColorPicker" value="#38bdf8" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: 8px; border: 1px solid var(--glass-border); background: transparent;">
+                    <span id="accentColorHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem;">#38bdf8</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display:block; margin-bottom:4px; font-size:0.9rem; color:var(--text-secondary);">Primary Text Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="textColorPicker" value="#f8fafc" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: 8px; border: 1px solid var(--glass-border); background: transparent;">
+                    <span id="textColorHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem;">#f8fafc</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display:block; margin-bottom:4px; font-size:0.9rem; color:var(--text-secondary);">Secondary Text Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="textSecondaryPicker" value="#94a3b8" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: 8px; border: 1px solid var(--glass-border); background: transparent;">
+                    <span id="textSecondaryHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem;">#94a3b8</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display:block; margin-bottom:4px; font-size:0.9rem; color:var(--text-secondary);">Background Color</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="color" id="bgColorPicker" value="#0f172a" style="width: 60px; height: 40px; padding: 2px; cursor: pointer; border-radius: 8px; border: 1px solid var(--glass-border); background: transparent;">
+                    <span id="bgColorHex" style="font-family: monospace; color: var(--text-secondary); font-size: 1rem;">#0f172a</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 24px;">
+                <button class="btn secondary" onclick="resetAppearance()" style="flex: 1;"><i class="fas fa-undo"></i> Default</button>
+                <button class="btn primary" onclick="saveAppearance()" style="flex: 1;"><i class="fas fa-save"></i> Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification System -->
+    <div id="toast-container"></div>
+
+    <script>
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('PWA ServiceWorker registered:', reg.scope))
+                    .catch(err => console.log('ServiceWorker registration failed: ', err));
+            });
+        }
+
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            showInstallBanner();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredPrompt = null;
+            dismissPWA();
+            console.log('PWA installed successfully');
+        });
+
+        function showInstallBanner() {
+            if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+                return; // Already running as PWA
+            }
+            if (!localStorage.getItem('pwa_prompt_dismissed')) {
+                const banner = document.getElementById('pwaInstallBanner');
+                if (banner) banner.style.display = 'flex';
+            }
+        }
+
+        async function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                try {
+                    const choiceResult = await deferredPrompt.userChoice;
+                    if (choiceResult && choiceResult.outcome === 'accepted') {
+                        console.log('User accepted PWA installation');
+                    }
+                } catch(err) {}
+                deferredPrompt = null;
+                dismissPWA();
+            } else {
+                const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+                if (isIOS) {
+                    alert('📱 To install ABSNET App on iOS:\n\n1. Tap Share button at bottom (square with up arrow ⎋)\n2. Scroll down & tap "Add to Home Screen" ⊕');
+                } else {
+                    alert('📱 To install ABSNET App:\n\n1. Tap browser menu (3 dots at top right)\n2. Tap "Install App" or "Add to Home Screen"');
+                }
+            }
+        }
+
+        function dismissPWA() {
+            const banner = document.getElementById('pwaInstallBanner');
+            if (banner) banner.style.display = 'none';
+            localStorage.setItem('pwa_prompt_dismissed', 'true');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateThemeIcon();
+            setTimeout(showInstallBanner, 1500);
+            
+            function setupPicker(id, hexId, storageKey, defaultColor) {
+                const picker = document.getElementById(id);
+                const hexLabel = document.getElementById(hexId);
+                if (!picker || !hexLabel) return;
+                
+                const saved = localStorage.getItem(storageKey);
+                if (saved) {
+                    picker.value = saved;
+                    hexLabel.textContent = saved;
+                } else if (document.documentElement.getAttribute('data-theme') === 'light' && id !== 'accentColorPicker') {
+                    if (id === 'textColorPicker') picker.value = '#0f172a';
+                    if (id === 'textSecondaryPicker') picker.value = '#475569';
+                    if (id === 'bgColorPicker') picker.value = '#f1f5f9';
+                    hexLabel.textContent = picker.value;
+                }
+                
+                picker.addEventListener('input', (e) => {
+                    hexLabel.textContent = e.target.value;
+                });
+            }
+            
+            setupPicker('accentColorPicker', 'accentColorHex', 'customAccent', '#38bdf8');
+            setupPicker('textColorPicker', 'textColorHex', 'customTextPrimary', '#f8fafc');
+            setupPicker('textSecondaryPicker', 'textSecondaryHex', 'customTextSecondary', '#94a3b8');
+            setupPicker('bgColorPicker', 'bgColorHex', 'customBg', '#0f172a');
+        });
+
+        function toggleTheme() {
+            const root = document.documentElement;
+            const newTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            root.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon();
+        }
+
+        function updateThemeIcon() {
+            const root = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            if (icon) {
+                icon.className = root.getAttribute('data-theme') === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+            }
+        }
+
+        function saveAppearance() {
+            const accent = document.getElementById('accentColorPicker').value;
+            const textPrimary = document.getElementById('textColorPicker').value;
+            const textSecondary = document.getElementById('textSecondaryPicker').value;
+            const bg = document.getElementById('bgColorPicker').value;
+            
+            localStorage.setItem('customAccent', accent);
+            document.documentElement.style.setProperty('--accent-blue', accent);
+            
+            localStorage.setItem('customTextPrimary', textPrimary);
+            document.documentElement.style.setProperty('--text-primary', textPrimary);
+            
+            localStorage.setItem('customTextSecondary', textSecondary);
+            document.documentElement.style.setProperty('--text-secondary', textSecondary);
+            
+            localStorage.setItem('customBg', bg);
+            document.documentElement.style.setProperty('--bg-dark', bg);
+
+            toast('Custom colors saved successfully!');
+            hideModal('appearanceModal');
+        }
+
+        function resetAppearance() {
+            localStorage.removeItem('customAccent');
+            localStorage.removeItem('customTextPrimary');
+            localStorage.removeItem('customTextSecondary');
+            localStorage.removeItem('customBg');
+            
+            document.documentElement.style.removeProperty('--accent-blue');
+            document.documentElement.style.removeProperty('--text-primary');
+            document.documentElement.style.removeProperty('--text-secondary');
+            document.documentElement.style.removeProperty('--bg-dark');
+            
+            document.getElementById('accentColorPicker').value = '#38bdf8';
+            document.getElementById('accentColorHex').textContent = '#38bdf8';
+            
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            document.getElementById('textColorPicker').value = isLight ? '#0f172a' : '#f8fafc';
+            document.getElementById('textColorHex').textContent = isLight ? '#0f172a' : '#f8fafc';
+            
+            document.getElementById('textSecondaryPicker').value = isLight ? '#475569' : '#94a3b8';
+            document.getElementById('textSecondaryHex').textContent = isLight ? '#475569' : '#94a3b8';
+            
+            document.getElementById('bgColorPicker').value = isLight ? '#f1f5f9' : '#0f172a';
+            document.getElementById('bgColorHex').textContent = isLight ? '#f1f5f9' : '#0f172a';
+
+            toast('Colors reset to default');
+        }
+
+        function showModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.style.display = 'flex';
+            setTimeout(() => el.classList.add('open'), 10);
+        }
+
+        function hideModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('open');
+            setTimeout(() => el.style.display = 'none', 300);
+        }
+
+        function toast(msg, isError = false) {
+            const container = document.getElementById('toast-container');
+            if(!container) return;
+            const t = document.createElement('div');
+            t.className = 'toast';
+            t.innerHTML = `<i class="fas ${isError ? 'fa-exclamation-circle' : 'fa-check-circle'}"></i> <span>${msg}</span>`;
+            if (isError) t.style.borderLeftColor = 'var(--danger)';
+            container.appendChild(t);
+            setTimeout(() => {
+                t.style.animation = 'fadeOut 0.3s ease-in forwards';
+                setTimeout(() => t.remove(), 300);
+            }, 4000);
+        }
+
+        // Mobile Haptic Touch & Vibration Feedback
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.mobile-nav-item, .btn, .app-action-tile, .quick-act-btn').forEach(item => {
+                item.addEventListener('touchstart', () => {
+                    if (navigator.vibrate) navigator.vibrate(12);
+                }, { passive: true });
+            });
+
+            window.addEventListener('online', () => toast('🟢 Back Online - Connection Restored!'));
+            window.addEventListener('offline', () => toast('⚠️ Device Offline - Running in Offline PWA Mode', true));
+        });
+
+        document.addEventListener('click', function(e) {
+            document.querySelectorAll('.modal').forEach(m => {
+                if (m.style.display === 'flex' && !m.contains(e.target) && !e.target.closest('.action-btn')) {
+                    const content = m.querySelector('.modal-content');
+                    if (content && !content.contains(e.target)) hideModal(m.id);
+                }
+            });
+        });
+    </script>
+    <!-- Floating WhatsApp Chat Button -->
+    @php
+        $whatsappNumber = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_phone')->value('value')
+            ?? \Illuminate\Support\Facades\DB::table('settings')->where('key', 'phone')->value('value')
+            ?? '7006706169';
+        $whatsappClean = preg_replace('/[^0-9]/', '', $whatsappNumber);
+        if (strlen($whatsappClean) === 10) {
+            $whatsappClean = '91' . $whatsappClean;
+        }
+        if (empty($whatsappClean)) {
+            $whatsappClean = '917006706169';
+        }
+    @endphp
+
+    <a href="https://wa.me/{{ $whatsappClean }}?text=Hello%2C%20I%20need%20assistance%20with%20my%20Customer%20Portal%20account." 
+       target="_blank" 
+       rel="noopener noreferrer" 
+       class="whatsapp-float-btn"
+       title="Chat with Customer Support on WhatsApp"
+       aria-label="Chat on WhatsApp">
+        <div class="whatsapp-pulse"></div>
+        <div class="whatsapp-icon-box">
+            <i class="fab fa-whatsapp"></i>
+        </div>
+        <span class="whatsapp-tooltip">Chat with us on WhatsApp</span>
+    </a>
+
+    @stack('scripts')
+</body>
+</html>

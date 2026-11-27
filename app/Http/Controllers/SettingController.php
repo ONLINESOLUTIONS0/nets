@@ -1,0 +1,291 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Setting;
+
+use Illuminate\Http\Request;
+
+class SettingController extends Controller{
+
+    public function index()
+    {
+        $items = Setting::orderBy('id', 'desc')->paginate(50);
+        return view('settings.index', compact('items'));
+    }
+
+    public function companyProfile()
+    {
+        $settings = Setting::where('group', 'company_profile')->pluck('value', 'key')->toArray();
+        return view('settings.company_profile', compact('settings'));
+    }
+
+    public function updateCompanyProfile(Request $request)
+    {
+        $data = $request->except(['_token', 'logo', 'login_background', 'logout_background']);
+        
+        foreach ($data as $key => $value) {
+            Setting::updateOrCreate(
+                ['key' => $key],
+                ['value' => $value, 'group' => 'company_profile']
+            );
+        }
+
+        if ($request->hasFile('logo')) {
+            $file = $request->file('logo');
+            $filename = time() . '_logo_' . $file->getClientOriginalName();
+            $file->move(public_path('uploads/company'), $filename);
+            
+            Setting::updateOrCreate(
+                ['key' => 'company_logo'],
+                ['value' => 'uploads/company/' . $filename, 'group' => 'company_profile']
+            );
+        }
+
+        if ($request->hasFile('login_background')) {
+            $file = $request->file('login_background');
+            $filename = time() . '_login_' . $file->getClientOriginalName();
+            $file->move(public_path('uploads/company'), $filename);
+            
+            Setting::updateOrCreate(
+                ['key' => 'login_background'],
+                ['value' => 'uploads/company/' . $filename, 'group' => 'company_profile']
+            );
+        }
+
+        if ($request->hasFile('logout_background')) {
+            $file = $request->file('logout_background');
+            $filename = time() . '_logout_' . $file->getClientOriginalName();
+            $file->move(public_path('uploads/company'), $filename);
+            
+            Setting::updateOrCreate(
+                ['key' => 'logout_background'],
+                ['value' => 'uploads/company/' . $filename, 'group' => 'company_profile']
+            );
+        }
+
+        return redirect()->back()->with('success', 'Company profile updated successfully!');
+    }
+
+    public function paymentGateways()
+    {
+        $settings = Setting::where('group', 'payment_gateways')->pluck('value', 'key')->toArray();
+        return view('settings.payment_gateways', compact('settings'));
+    }
+
+    public function updatePaymentGateways(Request $request)
+    {
+        $data = $request->except(['_token']);
+        
+        foreach ($data as $key => $value) {
+            $cleanVal = is_string($value) ? trim($value) : ($value ?? '');
+            Setting::updateOrCreate(
+                ['key' => $key],
+                ['value' => $cleanVal, 'group' => 'payment_gateways']
+            );
+        }
+
+        return redirect()->back()->with('success', 'Payment Gateway settings updated successfully!');
+    }
+    public function acsServer()
+    {
+        $settings = Setting::where('group', 'acs_server')->pluck('value', 'key')->toArray();
+        return view('settings.acs_server', compact('settings'));
+    }
+
+    public function updateAcsServer(Request $request)
+    {
+        $validated = $request->validate([
+            'acs_url' => ['required', 'url', 'max:255'],
+            'acs_username' => ['nullable', 'string', 'max:255'],
+            'acs_password' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $payload = [
+            'acs_url' => rtrim(trim($validated['acs_url']), '/'),
+            'acs_username' => trim((string) ($validated['acs_username'] ?? '')),
+            'acs_password' => (string) ($validated['acs_password'] ?? ''),
+        ];
+
+        foreach ($payload as $key => $value) {
+            Setting::updateOrCreate(
+                ['key' => $key],
+                ['value' => $value, 'group' => 'acs_server']
+            );
+        }
+
+        return redirect()->back()->with('success', 'ACS Server settings updated successfully!');
+    }
+
+    public function testAcsServer(Request $request)
+    {
+        $validated = $request->validate([
+            'acs_url' => ['required', 'url', 'max:255'],
+            'acs_username' => ['nullable', 'string', 'max:255'],
+            'acs_password' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $baseUrl = rtrim(trim($validated['acs_url']), '/');
+        $username = trim((string) ($validated['acs_username'] ?? ''));
+        $password = (string) ($validated['acs_password'] ?? '');
+
+        $start = microtime(true);
+        try {
+            $client = \Illuminate\Support\Facades\Http::baseUrl($baseUrl)
+                ->connectTimeout(3)
+                ->timeout(6);
+
+            if ($username !== '') {
+                $client = $client->withBasicAuth($username, $password);
+            }
+
+            $response = $client->get('/devices/?projection=' . urlencode('_id,_deviceId'));
+            $latencyMs = (int) round((microtime(true) - $start) * 1000);
+
+            if (!$response->successful()) {
+                return response()->json([
+                    'success' => false,
+                    'status' => $response->status(),
+                    'latency_ms' => $latencyMs,
+                    'message' => "GenieACS responded with HTTP {$response->status()}",
+                ]);
+            }
+
+            $devices = $response->json();
+            $total = is_array($devices) ? count($devices) : 0;
+            $ignored = ['discoveryservice', 'probe', 'poc', 'acme networks'];
+            $validCpes = 0;
+
+            if (is_array($devices)) {
+                foreach ($devices as $dev) {
+                    $serial = trim((string) ($dev['_deviceId']['_SerialNumber'] ?? ''));
+                    $mfg = strtolower(trim((string) ($dev['_deviceId']['_Manufacturer'] ?? '')));
+                    if ($serial !== '' && preg_match('/^[A-Za-z0-9._-]+$/', $serial) && !in_array($mfg, $ignored, true)) {
+                        $validCpes++;
+                    }
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'status' => $response->status(),
+                'latency_ms' => $latencyMs,
+                'total_devices' => $total,
+                'valid_cpes' => $validCpes,
+                'message' => "Connected in {$latencyMs} ms — {$validCpes} valid CPE(s) found ({$total} total records).",
+            ]);
+        } catch (\Throwable $e) {
+            $latencyMs = (int) round((microtime(true) - $start) * 1000);
+            return response()->json([
+                'success' => false,
+                'latency_ms' => $latencyMs,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function cronJobs()
+    {
+        $settings = Setting::where('group', 'cron_jobs')->pluck('value', 'key')->toArray();
+
+        if (empty($settings['web_cron_token'])) {
+            $token = bin2hex(random_bytes(16));
+            Setting::updateOrCreate(
+                ['key' => 'web_cron_token'],
+                ['value' => $token, 'group' => 'cron_jobs']
+            );
+            $settings['web_cron_token'] = $token;
+        }
+
+        return view('settings.cron_jobs', compact('settings'));
+    }
+
+    public function updateCronJobs(Request $request)
+    {
+        $data = $request->except(['_token']);
+        
+        // Define all valid jobs so we can detect unchecked toggles
+        $expectedJobs = [
+            'devices:check-status', 
+            'subscribers:expire', 
+            'mikrotik:poll-sessions', 
+            'billing:check-overdue', 
+            'billing:generate-monthly'
+        ];
+        
+        foreach ($expectedJobs as $job) {
+            $key = str_replace(':', '_', $job) . '_enabled';
+            Setting::updateOrCreate(
+                ['key' => $key],
+                ['value' => $request->has($key) ? '1' : '0', 'group' => 'cron_jobs']
+            );
+        }
+
+        foreach ($data as $key => $value) {
+            if (str_ends_with($key, '_frequency')) {
+                Setting::updateOrCreate(
+                    ['key' => $key],
+                    ['value' => $value, 'group' => 'cron_jobs']
+                );
+            }
+        }
+
+        return redirect()->back()->with('success', 'Cron Jobs settings updated successfully!');
+    }
+
+    public function runCronJob(Request $request)
+    {
+        $job = $request->input('job');
+        try {
+            if ($job === 'all') {
+                $jobs = ['devices:check-status', 'subscribers:expire', 'mikrotik:poll-sessions', 'billing:check-overdue', 'billing:generate-monthly'];
+                $out = [];
+                foreach ($jobs as $j) {
+                    \Illuminate\Support\Facades\Artisan::call($j);
+                    $out[] = "=== {$j} ===\n" . \Illuminate\Support\Facades\Artisan::output();
+                    Setting::updateOrCreate(
+                        ['key' => str_replace(':', '_', $j) . '_last_run'],
+                        ['value' => now()->toDateTimeString(), 'group' => 'cron_jobs']
+                    );
+                }
+                \App\Models\AuditLog::log('System', 'Run All Cron Jobs', 'Executed all system cron jobs manually.');
+                return redirect()->back()->with('success', implode("\n", $out));
+            }
+
+            \Illuminate\Support\Facades\Artisan::call($job);
+            $output = \Illuminate\Support\Facades\Artisan::output();
+
+            $keySafe = str_replace(':', '_', $job);
+            Setting::updateOrCreate(
+                ['key' => $keySafe . '_last_run'],
+                ['value' => now()->toDateTimeString(), 'group' => 'cron_jobs']
+            );
+
+            \App\Models\AuditLog::log('System', 'Run Cron Job', "Executed cron job '{$job}' manually.");
+
+            return redirect()->back()->with('success', "Job {$job} executed successfully!\n" . $output);
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', "Failed to execute job {$job}: " . $e->getMessage());
+        }
+    }
+
+    public function termsConditions()
+    {
+        $settings = Setting::where('group', 'invoice_settings')->pluck('value', 'key')->toArray();
+        return view('settings.terms', compact('settings'));
+    }
+
+    public function updateTermsConditions(Request $request)
+    {
+        $request->validate([
+            'terms_and_conditions' => 'required|string',
+        ]);
+
+        Setting::updateOrCreate(
+            ['key' => 'terms_and_conditions'],
+            ['value' => $request->terms_and_conditions, 'group' => 'invoice_settings']
+        );
+
+        return redirect()->back()->with('success', 'Terms & Conditions updated successfully!');
+    }
+}
