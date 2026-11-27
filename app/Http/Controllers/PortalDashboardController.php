@@ -36,7 +36,8 @@ class PortalDashboardController extends Controller
             }
         }
 
-        // Ensure live usage records exist for current week
+        // Ensure cumulative legacy counters are migrated and live usage is synced
+        \App\Models\SubscriberDataUsage::ensureCounterTrackingReady();
         $this->syncSubscriberLiveUsage($subscriber);
 
         // Current month usage calculation
@@ -312,7 +313,7 @@ class PortalDashboardController extends Controller
     public function usage()
     {
         $subscriber = Auth::guard('subscriber')->user();
-        
+        \App\Models\SubscriberDataUsage::ensureCounterTrackingReady();
         $this->syncSubscriberLiveUsage($subscriber);
 
         $currentMonth = \Carbon\Carbon::now()->format('Y-m');

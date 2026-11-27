@@ -44,6 +44,8 @@ class SubscriberController extends Controller
             return response()->json(['error' => 'Not found'], 404);
         }
 
+        \App\Models\SubscriberDataUsage::ensureCounterTrackingReady();
+
         $filter = $request->query('filter', 'day');
         $query = $sub->dataUsages();
 
