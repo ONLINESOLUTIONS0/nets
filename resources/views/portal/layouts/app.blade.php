@@ -1063,6 +1063,84 @@
             window.addEventListener('offline', () => toast('⚠️ Device Offline - Running in Offline PWA Mode', true));
         });
 
+        // Shared SPA-safe Chart.js bar renderer for Portal Dashboard & Usage pages
+        window.renderPortalUsageChart = function renderPortalUsageChart(opts, attempt) {
+            attempt = attempt || 0;
+            const canvas = document.getElementById(opts.canvasId);
+            const imgEl = opts.imgId ? document.getElementById(opts.imgId) : null;
+            if (!canvas) return;
+
+            const typeKey = String(opts.typeKey || 'daily').toLowerCase();
+            if (typeof Chart === 'undefined') {
+                if (attempt < 25) {
+                    setTimeout(() => renderPortalUsageChart(opts, attempt + 1), 120);
+                    return;
+                }
+                if (imgEl && opts.fallbackBaseUrl) {
+                    canvas.style.display = 'none';
+                    imgEl.style.display = 'block';
+                    imgEl.src = opts.fallbackBaseUrl + '/' + typeKey + '?t=' + Date.now();
+                }
+                return;
+            }
+
+            if (imgEl) imgEl.style.display = 'none';
+            canvas.style.display = 'block';
+
+            const prevChart = (typeof Chart.getChart === 'function')
+                ? Chart.getChart(canvas)
+                : window.__portalActiveUsageChart;
+            if (prevChart) {
+                try { prevChart.destroy(); } catch (e) {}
+            }
+
+            const data = (opts.datasets && opts.datasets[typeKey]) || { labels: [], download: [], upload: [] };
+            const styles = getComputedStyle(document.documentElement);
+            const textCol = styles.getPropertyValue('--text-secondary').trim() || '#94a3b8';
+            const gridCol = styles.getPropertyValue('--border-color').trim() || 'rgba(128,128,128,0.12)';
+
+            window.__portalActiveUsageChart = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: data.labels || [],
+                    datasets: [
+                        { label: 'Download (GB)', data: data.download || [], backgroundColor: 'rgba(56, 189, 248, 0.72)', borderColor: '#38bdf8', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 },
+                        { label: 'Upload (GB)', data: data.upload || [], backgroundColor: 'rgba(167, 139, 250, 0.72)', borderColor: '#a78bfa', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { labels: { color: textCol, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => {
+                                    const val = Number(ctx.parsed.y || 0);
+                                    const name = ctx.dataset.label.replace(' (GB)', '');
+                                    return val > 0 && val < 0.01
+                                        ? `${name}: ${(val * 1024).toFixed(2)} MB`
+                                        : `${name}: ${val.toFixed(2)} GB`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { stacked: false, grid: { display: false }, ticks: { color: textCol, font: { size: 10 }, maxTicksLimit: 8, autoSkip: true } },
+                        y: { stacked: false, beginAtZero: true, grid: { color: gridCol }, ticks: { color: textCol, font: { size: 10 }, callback: v => v + ' GB' } }
+                    }
+                }
+            });
+        };
+
+        document.addEventListener('spa:before-navigate', function () {
+            if (window.__portalActiveUsageChart) {
+                try { window.__portalActiveUsageChart.destroy(); } catch (e) {}
+                window.__portalActiveUsageChart = null;
+            }
+        });
+
         document.addEventListener('click', function(e) {
             document.querySelectorAll('.modal').forEach(m => {
                 if (m.style.display === 'flex' && !m.contains(e.target) && !e.target.closest('.action-btn')) {

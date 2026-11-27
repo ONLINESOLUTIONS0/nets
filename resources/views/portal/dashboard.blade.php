@@ -455,8 +455,8 @@
         </div>
 
         <div style="height:210px; position:relative;">
-            <canvas id="dashSpeedChartCanvas" style="width:100%; height:100%;"></canvas>
-            <img id="dashMrtgImg" src="{{ route('portal.usage.graph', 'daily') }}" alt="Speed Graph" style="display:none; width:100%; max-height:210px; object-fit:contain;" onerror="this.style.display='none'; document.getElementById('dashSpeedChartCanvas').style.display='block';">
+            <canvas id="dashSpeedChartCanvas" style="width:100%; height:100%; display:block;"></canvas>
+            <img id="dashMrtgImg" alt="Bandwidth Usage Graph" style="display:none; width:100%; max-height:210px; object-fit:contain;" onerror="this.style.display='none'; document.getElementById('dashSpeedChartCanvas').style.display='block';">
         </div>
     </div>
 
@@ -562,67 +562,40 @@ function fetchLiveSpeed() {
         .catch(() => {});
 }
 
-const chartDatasets = @json($chartData ?? []);
-let usageChart = null;
+(function () {
+    var datasets = @json($chartData ?? []);
+    var fallbackUrl = "{{ url('portal/usage/graph') }}";
 
-function switchSpeedGraph(typeKey) {
-    ['daily', 'weekly', 'monthly', 'yearly'].forEach(t => {
-        const btn = document.getElementById('tabSpeed_' + t);
-        if (btn) btn.classList.toggle('active', t === typeKey);
-    });
-
-    const imgEl = document.getElementById('dashMrtgImg');
-    if (imgEl) imgEl.src = "{{ url('portal/usage/graph') }}/" + typeKey + "?t=" + Date.now();
-
-    const canvas = document.getElementById('dashSpeedChartCanvas');
-    if (canvas && typeof Chart !== 'undefined') {
-        const data = chartDatasets[typeKey] || { labels: [], download: [], upload: [] };
-        const styles = getComputedStyle(document.documentElement);
-        const textCol = styles.getPropertyValue('--text-secondary').trim() || '#94a3b8';
-        const gridCol = styles.getPropertyValue('--border-color').trim() || 'rgba(128,128,128,0.12)';
-        const ctx = canvas.getContext('2d');
-        if (usageChart) usageChart.destroy();
-
-        usageChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: data.labels,
-                datasets: [
-                    { label: 'Download (GB)', data: data.download, backgroundColor: 'rgba(56, 189, 248, 0.72)', borderColor: '#38bdf8', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 },
-                    { label: 'Upload (GB)', data: data.upload, backgroundColor: 'rgba(167, 139, 250, 0.72)', borderColor: '#a78bfa', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { labels: { color: textCol, font: { size: 11 } } },
-                    tooltip: {
-                        callbacks: {
-                            label: ctx => {
-                                const val = Number(ctx.parsed.y || 0);
-                                return val > 0 && val < 0.01
-                                    ? `${ctx.dataset.label.replace(' (GB)', '')}: ${(val * 1024).toFixed(2)} MB`
-                                    : `${ctx.dataset.label.replace(' (GB)', '')}: ${val.toFixed(2)} GB`;
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    x: { stacked: false, grid: { display: false }, ticks: { color: textCol, font: { size: 10 } } },
-                    y: { stacked: false, beginAtZero: true, grid: { color: gridCol }, ticks: { color: textCol, font: { size: 10 }, callback: v => v + ' GB' } }
-                }
-            }
+    window.switchSpeedGraph = function (typeKey) {
+        var key = String(typeKey || 'daily').toLowerCase();
+        ['daily', 'weekly', 'monthly', 'yearly'].forEach(function (t) {
+            var btn = document.getElementById('tabSpeed_' + t);
+            if (btn) btn.classList.toggle('active', t === key);
         });
-    }
-}
 
-document.addEventListener('DOMContentLoaded', function() {
-    fetchLiveSpeed();
-    if (window.__portalSpeedTimer) clearInterval(window.__portalSpeedTimer);
-    window.__portalSpeedTimer = setInterval(fetchLiveSpeed, 3000);
-    switchSpeedGraph('daily');
-});
+        if (typeof window.renderPortalUsageChart === 'function') {
+            window.renderPortalUsageChart({
+                canvasId: 'dashSpeedChartCanvas',
+                imgId: 'dashMrtgImg',
+                datasets: datasets,
+                typeKey: key,
+                fallbackBaseUrl: fallbackUrl
+            });
+        }
+    };
+
+    function initDashboard() {
+        fetchLiveSpeed();
+        if (window.__portalSpeedTimer) clearInterval(window.__portalSpeedTimer);
+        window.__portalSpeedTimer = setInterval(fetchLiveSpeed, 3000);
+        window.switchSpeedGraph('daily');
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDashboard);
+    } else {
+        initDashboard();
+    }
+})();
 </script>
 @endsection

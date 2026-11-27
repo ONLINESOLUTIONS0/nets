@@ -78,9 +78,9 @@
     </div>
 
     <div id="mrtgContainer" style="width:100%;">
-        <div class="portal-surface" style="padding:14px;">
-            <canvas id="usageChartCanvas" style="max-height:260px; width:100%; display:none;"></canvas>
-            <img id="mrtgImage" src="{{ route('portal.usage.graph', 'daily') }}" alt="Daily Usage Graph" style="width:100%; height:auto; max-height:260px; border-radius:8px; display:block; margin:0 auto;" onerror="handleImageError(this)">
+        <div class="portal-surface" style="padding:14px; height:260px; position:relative;">
+            <canvas id="usageChartCanvas" style="width:100%; height:100%; display:block;"></canvas>
+            <img id="mrtgImage" alt="Usage Graph" style="width:100%; height:auto; max-height:230px; border-radius:8px; display:none; margin:0 auto;" onerror="handleImageError(this)">
         </div>
     </div>
 </div>
@@ -133,81 +133,41 @@
 </div>
 
 <script>
-const chartDatasets = @json($chartData ?? []);
-let usageChart = null;
+(function () {
+    var datasets = @json($chartData ?? []);
+    var fallbackUrl = "{{ url('portal/usage/graph') }}";
 
-function initChartJS(typeKey) {
-    const canvas = document.getElementById('usageChartCanvas');
-    const imgEl = document.getElementById('mrtgImage');
-    if (!canvas) return;
-    const data = chartDatasets[typeKey] || { labels: [], download: [], upload: [] };
+    window.handleImageError = function (img) {
+        if (!img || !img.src || img.dataset.retried) return;
+        img.dataset.retried = '1';
+        img.src = img.src.split('?')[0] + '?t=' + Date.now();
+    };
 
-    if (typeof Chart !== 'undefined') {
-        if (imgEl) imgEl.style.display = 'none';
-        canvas.style.display = 'block';
-
-        const styles = getComputedStyle(document.documentElement);
-        const textCol = styles.getPropertyValue('--text-secondary').trim() || '#94a3b8';
-        const gridCol = styles.getPropertyValue('--border-color').trim() || 'rgba(128,128,128,0.12)';
-
-        const ctx = canvas.getContext('2d');
-        if (usageChart) usageChart.destroy();
-
-        usageChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: data.labels,
-                datasets: [
-                    { label: 'Download (GB)', data: data.download, backgroundColor: 'rgba(56, 189, 248, 0.72)', borderColor: '#38bdf8', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 },
-                    { label: 'Upload (GB)', data: data.upload, backgroundColor: 'rgba(167, 139, 250, 0.72)', borderColor: '#a78bfa', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: { labels: { color: textCol } },
-                    tooltip: {
-                        callbacks: {
-                            label: ctx => {
-                                const val = Number(ctx.parsed.y || 0);
-                                return val > 0 && val < 0.01
-                                    ? `${ctx.dataset.label.replace(' (GB)', '')}: ${(val * 1024).toFixed(2)} MB`
-                                    : `${ctx.dataset.label.replace(' (GB)', '')}: ${val.toFixed(2)} GB`;
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    x: { stacked: false, ticks: { color: textCol }, grid: { display: false } },
-                    y: { stacked: false, beginAtZero: true, ticks: { color: textCol, callback: v => v + ' GB' }, grid: { color: gridCol } }
-                }
-            }
+    window.switchSpeedGraph = function (type) {
+        var key = String(type || 'daily').toLowerCase();
+        ['Daily', 'Weekly', 'Monthly', 'Yearly'].forEach(function (t) {
+            var el = document.getElementById('tabSpeed' + t);
+            if (el) el.classList.toggle('active', t.toLowerCase() === key);
         });
+
+        if (typeof window.renderPortalUsageChart === 'function') {
+            window.renderPortalUsageChart({
+                canvasId: 'usageChartCanvas',
+                imgId: 'mrtgImage',
+                datasets: datasets,
+                typeKey: key,
+                fallbackBaseUrl: fallbackUrl
+            });
+        }
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            window.switchSpeedGraph('daily');
+        });
+    } else {
+        window.switchSpeedGraph('daily');
     }
-}
-
-function handleImageError(img) {
-    img.src = img.src.split('?')[0] + '?t=' + Date.now();
-}
-
-function switchSpeedGraph(type) {
-    ['Daily', 'Weekly', 'Monthly', 'Yearly'].forEach(t => {
-        const el = document.getElementById('tabSpeed' + t);
-        if (el) el.classList.toggle('active', t === type);
-    });
-    const typeKey = type.toLowerCase();
-    const imgEl = document.getElementById('mrtgImage');
-    if (typeof Chart !== 'undefined') {
-        initChartJS(typeKey);
-    } else if (imgEl) {
-        imgEl.src = `/portal/usage/graph/${typeKey}?t=${Date.now()}`;
-    }
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    initChartJS('daily');
-});
+})();
 </script>
 @endsection

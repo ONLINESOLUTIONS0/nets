@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absnet-mobile-v4';
+const CACHE_NAME = 'absnet-mobile-v5';
 const urlsToCache = [
   '/',
   '/portal/dashboard',
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = event.request.url;
-  if (url.includes('/live-speed') || url.includes('/speed-test')) {
+  if (url.includes('/live-speed') || url.includes('/speed-test') || url.includes('/usage/graph')) {
     return;
   }
 

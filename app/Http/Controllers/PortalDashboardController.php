@@ -340,8 +340,10 @@ class PortalDashboardController extends Controller
         if (!in_array($type, ['daily', 'weekly', 'monthly', 'yearly'])) {
             $type = 'daily';
         }
-        
-        if ($sub->mikrotik_id) {
+
+        // Only serve legacy MikroTik MRTG speed GIF when explicitly requested via ?mrtg=1;
+        // default to accurate daily-delta GB usage SVG matching Chart.js analytics.
+        if ($request->boolean('mrtg') && $sub->mikrotik_id) {
             $router = \App\Models\MikrotikRouter::find($sub->mikrotik_id);
             if ($router && $router->is_active) {
                 $img = app(\App\Services\MikrotikService::class)->fetchQueueGraphImage($router, $sub, $type);
@@ -351,7 +353,6 @@ class PortalDashboardController extends Controller
             }
         }
 
-        // Render dynamic SVG graph as clean fallback if MRTG graph is not found on router
         $data = $this->getUsageGraphData($sub->id, $type);
         return $this->renderSvgGraph($data['labels'], $data['download'], $data['upload'], $type);
     }
@@ -368,26 +369,27 @@ class PortalDashboardController extends Controller
         if ($count == 0) {
             $svg .= '<text x="350" y="130" fill="#64748b" font-family="sans-serif" font-size="14" text-anchor="middle">No usage data recorded yet</text>';
         } else {
-            $maxVal = max(array_merge($dl, $ul, [1]));
+            $maxVal = max(array_merge($dl, $ul, [0.1]));
             $stepX = ($width - 80) / max($count, 1);
             
             for ($i = 0; $i < $count; $i++) {
                 $x = 50 + ($i * $stepX);
+                $barW = max(4, min(28, $stepX * 0.35));
                 $dlH = ($dl[$i] / $maxVal) * 140;
                 $ulH = ($ul[$i] / $maxVal) * 140;
                 
-                $svg .= '<rect x="'.($x).'" y="'.(200 - $dlH).'" width="'.max(4, $stepX * 0.35).'" height="'.$dlH.'" fill="#60a5fa" rx="2"/>';
-                $svg .= '<rect x="'.($x + max(4, $stepX * 0.35) + 2).'" y="'.(200 - $ulH).'" width="'.max(4, $stepX * 0.35).'" height="'.$ulH.'" fill="#34d399" rx="2"/>';
+                $svg .= '<rect x="'.($x).'" y="'.(200 - $dlH).'" width="'.$barW.'" height="'.$dlH.'" fill="#38bdf8" rx="3"/>';
+                $svg .= '<rect x="'.($x + $barW + 2).'" y="'.(200 - $ulH).'" width="'.$barW.'" height="'.$ulH.'" fill="#a78bfa" rx="3"/>';
                 
                 if ($count <= 15 || $i % ceil($count / 10) == 0) {
-                    $svg .= '<text x="'.($x + $stepX*0.35).'" y="222" fill="#64748b" font-family="sans-serif" font-size="10" text-anchor="middle">'.htmlspecialchars($labels[$i]).'</text>';
+                    $svg .= '<text x="'.($x + $barW).'" y="222" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">'.htmlspecialchars($labels[$i]).'</text>';
                 }
             }
         }
         
-        $svg .= '<rect x="500" y="15" width="12" height="12" fill="#60a5fa" rx="2"/>';
+        $svg .= '<rect x="500" y="15" width="12" height="12" fill="#38bdf8" rx="2"/>';
         $svg .= '<text x="518" y="25" fill="#cbd5e1" font-family="sans-serif" font-size="11">Download (GB)</text>';
-        $svg .= '<rect x="610" y="15" width="12" height="12" fill="#34d399" rx="2"/>';
+        $svg .= '<rect x="610" y="15" width="12" height="12" fill="#a78bfa" rx="2"/>';
         $svg .= '<text x="628" y="25" fill="#cbd5e1" font-family="sans-serif" font-size="11">Upload (GB)</text>';
         
         $svg .= '</svg>';
