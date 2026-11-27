@@ -25,7 +25,7 @@ class RouterBackupController extends Controller
             'mikrotik_router_id' => 'required|exists:mikrotik_routers,id'
         ]);
 
-        $router = MikrotikRouter::find($request->mikrotik_router_id);
+        $router = MikrotikRouter::findOrFail($request->mikrotik_router_id);
         $mikrotikService = new MikrotikService($router);
 
         $filePath = $mikrotikService->backupConfiguration($router);
@@ -38,10 +38,28 @@ class RouterBackupController extends Controller
                 'file_path' => $filePath,
             ]);
 
-            return redirect()->back()->with('success', 'Router configuration backup created successfully.');
+            return redirect()->back()->with('success', "Configuration backup created for {$router->name}.");
         }
 
-        return redirect()->back()->with('error', 'Failed to generate backup from router. Please ensure the router is online and accessible.');
+        $reason = $mikrotikService->getLastError() ?: 'Failed to generate backup from router. Please ensure the router is online and accessible.';
+        return redirect()->back()->with('error', $reason);
+    }
+
+    public function preview($id)
+    {
+        $backup = RouterBackup::findOrFail($id);
+        $path = public_path($backup->file_path);
+
+        if (!File::exists($path)) {
+            return response()->json(['success' => false, 'message' => 'Backup file not found on the server.'], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'filename' => basename($path),
+            'router_name' => $backup->router_name,
+            'content' => File::get($path),
+        ]);
     }
 
     public function download($id)

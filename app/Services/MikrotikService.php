@@ -12,7 +12,13 @@ class MikrotikService
 {
     protected ?Client $client = null;
     protected ?MikrotikRouter $router = null;
+    protected ?string $lastError = null;
     protected bool $isCacheLoaded = false;
+
+    public function getLastError(): ?string
+    {
+        return $this->lastError;
+    }
     protected array $cachedSecrets = [];
     protected array $cachedQueues = [];
     protected array $cachedNat = [];
@@ -1538,88 +1544,158 @@ class MikrotikService
     }
 
     /**
-     * Backup Router Configuration to an .rsc text file
+     * Backup Router Configuration to an .rsc text file.
+     * Supports RouterOS v6 & v7, polling for export completion and falling back to cURL FTP
+     * when the export exceeds RouterOS API's 4KB /file/get limit.
      */
     public function backupConfiguration(MikrotikRouter $router): ?string
     {
+        $this->lastError = null;
+
         if (!$this->isConnected() && !$this->connect($router)) {
+            $this->lastError = "Unable to connect to {$router->name} ({$router->ip_address}:{$router->port}). Ensure router is online and API is enabled.";
             return null;
         }
 
+        $filename = 'nets_backup_' . date('Ymd_His');
+        $rscFilename = $filename . '.rsc';
+        $scriptName = 'nets_bak_' . date('His');
+        $scriptId = null;
+        $fileId = null;
+
         try {
-            $filename = 'nets_backup_' . date('Ymd_His');
-            $rscFilename = $filename . '.rsc';
-            $scriptName = 'backup_script_' . date('His');
+            // 1. Remove any leftover script with the same name by .id
+            $existingScripts = (array) $this->client->query(
+                (new Query('/system/script/print'))->where('name', $scriptName)
+            )->read();
+            foreach ($existingScripts as $s) {
+                if (isset($s['.id'])) {
+                    $this->client->query((new Query('/system/script/remove'))->equal('.id', $s['.id']))->read();
+                }
+            }
 
-            // 1. Clean up old script just in case
-            $this->client->query((new Query('/system/script/remove'))->equal('numbers', $scriptName))->read();
-
-            // 2. Add script to generate the export file
+            // 2. Add script to generate the .rsc export file
             $this->client->query(
                 (new Query('/system/script/add'))
                     ->equal('name', $scriptName)
-                    ->equal('source', "/export file=$filename")
+                    ->equal('source', "/export file={$filename}")
             )->read();
 
-            // 3. Run the script
+            $addedScripts = (array) $this->client->query(
+                (new Query('/system/script/print'))->where('name', $scriptName)
+            )->read();
+            $scriptId = $addedScripts[0]['.id'] ?? null;
+
+            if (!$scriptId) {
+                $this->lastError = "Failed to create export script on {$router->name}.";
+                return null;
+            }
+
+            // 3. Run the script by .id
             $this->client->query(
-                (new Query('/system/script/run'))->equal('number', $scriptName)
+                (new Query('/system/script/run'))->equal('.id', $scriptId)
             )->read();
 
-            // 4. Wait for the file to be written to the router's disk
-            sleep(4);
-
-            // 5. Retrieve the file ID
-            $files = $this->client->query(new Query('/file/print'))->read();
-            $fileId = null;
-            foreach ((array)$files as $f) {
-                if (isset($f['name']) && strpos($f['name'], $rscFilename) !== false) {
-                    $fileId = $f['.id'];
-                    break;
+            // 4. Poll /file/print up to 10s until the .rsc file exists and size stabilizes
+            $reportedSize = 0;
+            $prevSize = -1;
+            for ($attempt = 0; $attempt < 10; $attempt++) {
+                sleep(1);
+                $files = (array) $this->client->query(
+                    (new Query('/file/print'))->where('name', $rscFilename)
+                )->read();
+                if (!empty($files[0]['.id'])) {
+                    $fileId = $files[0]['.id'];
+                    $reportedSize = (int) ($files[0]['size'] ?? 0);
+                    if ($reportedSize > 0 && $reportedSize === $prevSize) {
+                        break;
+                    }
+                    $prevSize = $reportedSize;
                 }
             }
 
-            if ($fileId) {
-                // 6. Retrieve the file contents bypassing the library's word parser truncation
+            if (!$fileId) {
+                $this->lastError = "Router {$router->name} did not generate {$rscFilename}. Check router user permissions (needs write/sensitive/read).";
+                Log::error($this->lastError);
+                return null;
+            }
+
+            $contents = '';
+
+            // 5a. Try RouterOS API /file/get (works for exports <= 4095 bytes)
+            if ($reportedSize <= 4095) {
                 $contentsQuery = (new Query('/file/get'))
-                    ->equal('number', $fileId)
+                    ->equal('.id', $fileId)
                     ->equal('value-name', 'contents');
-                
                 $rawResponse = $this->client->query($contentsQuery)->read(false);
-                $contents = '';
-                foreach ((array)$rawResponse as $raw) {
-                    if (is_array($raw)) continue;
-                    if (strpos($raw, '=ret=') === 0) {
+                foreach ((array) $rawResponse as $raw) {
+                    if (is_string($raw) && strpos($raw, '=ret=') === 0) {
                         $contents .= substr($raw, 5);
                     }
                 }
-
-                if (!empty($contents)) {
-                    // 7. Save locally
-                    $dir = public_path('uploads/backups');
-                    if (!is_dir($dir)) {
-                        mkdir($dir, 0755, true);
-                    }
-
-                    $localPath = "uploads/backups/{$rscFilename}";
-                    file_put_contents(public_path($localPath), $contents);
-
-                    // 8. Clean up the file and script on the router
-                    $this->client->query((new Query('/system/script/remove'))->equal('numbers', $scriptName))->read();
-                    $this->client->query((new Query('/file/remove'))->equal('numbers', $fileId))->read();
-
-                    return $localPath;
+                if ($contents === '') {
+                    $detail = (array) $this->client->query(
+                        (new Query('/file/print'))->where('.id', $fileId)
+                    )->read();
+                    $contents = (string) ($detail[0]['contents'] ?? '');
                 }
             }
-            
-            // Clean up the script on failure
-            $this->client->query((new Query('/system/script/remove'))->equal('numbers', $scriptName))->read();
-            
-            Log::error("Failed to retrieve backup file contents from router {$router->name}.");
-            return null;
+
+            // 5b. Fallback to cURL FTP for exports > 4KB (or if API /file/get returned empty)
+            if (($contents === '' || ($reportedSize > 0 && strlen($contents) < $reportedSize)) && function_exists('curl_init')) {
+                $ftpUrl = "ftp://{$router->ip_address}/{$rscFilename}";
+                $ch = curl_init($ftpUrl);
+                curl_setopt_array($ch, [
+                    CURLOPT_USERPWD => "{$router->username}:{$router->password}",
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 5,
+                    CURLOPT_TIMEOUT => 20,
+                    CURLOPT_FTP_USE_EPSV => false,
+                ]);
+                $ftpData = curl_exec($ch);
+                $curlErr = curl_error($ch);
+                curl_close($ch);
+
+                if ($ftpData !== false && strlen($ftpData) > 0) {
+                    $contents = $ftpData;
+                } elseif ($contents === '') {
+                    $this->lastError = "Export is {$reportedSize} bytes (exceeds RouterOS 4KB API limit) and FTP download failed: {$curlErr}. Enable IP -> Services -> FTP on {$router->name}.";
+                    Log::error($this->lastError);
+                    return null;
+                }
+            }
+
+            if ($contents === '') {
+                $this->lastError = "Backup file {$rscFilename} was created on {$router->name} ({$reportedSize} bytes) but contents could not be retrieved.";
+                Log::error($this->lastError);
+                return null;
+            }
+
+            $dir = public_path('uploads/backups');
+            if (!is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+
+            $localPath = "uploads/backups/{$rscFilename}";
+            file_put_contents(public_path($localPath), $contents);
+
+            return $localPath;
         } catch (\Exception $e) {
-            Log::error("Backup failed for router {$router->name}: " . $e->getMessage());
+            $this->lastError = "Backup failed for {$router->name}: " . $e->getMessage();
+            Log::error($this->lastError);
             return null;
+        } finally {
+            // Always clean up temporary script and .rsc file on the router
+            try {
+                if ($scriptId) {
+                    $this->client->query((new Query('/system/script/remove'))->equal('.id', $scriptId))->read();
+                }
+                if ($fileId) {
+                    $this->client->query((new Query('/file/remove'))->equal('.id', $fileId))->read();
+                }
+            } catch (\Throwable $cleanupEx) {
+                // ignore cleanup errors
+            }
         }
     }
 

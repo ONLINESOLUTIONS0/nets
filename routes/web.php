@@ -263,6 +263,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('settings/cron-jobs/run', [SettingController::class, 'runCronJob'])->name('settings.cron-jobs.run');
         Route::get('settings/configurations', [App\Http\Controllers\RouterBackupController::class, 'index'])->name('settings.configurations');
         Route::post('settings/configurations/backup', [App\Http\Controllers\RouterBackupController::class, 'store'])->name('settings.configurations.backup');
+        Route::get('settings/configurations/preview/{id}', [App\Http\Controllers\RouterBackupController::class, 'preview'])->name('settings.configurations.preview');
         Route::get('settings/configurations/download/{id}', [App\Http\Controllers\RouterBackupController::class, 'download'])->name('settings.configurations.download');
         Route::delete('settings/configurations/{id}', [App\Http\Controllers\RouterBackupController::class, 'destroy'])->name('settings.configurations.destroy');
         Route::resource('settings', SettingController::class);
