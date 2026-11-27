@@ -1,9 +1,0 @@
-{
-    "router": {
-        "ip": "43.251.214.206",
-        "user": "admin",
-        \"password\": \"aief@123\"
-    },
-    "action": "ping"
-}
-
