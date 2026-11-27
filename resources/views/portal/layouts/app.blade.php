@@ -25,6 +25,7 @@
     @endphp
     <link rel="icon" href="{{ asset($faviconPath) }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <script src="{{ asset('js/spa-nav.js') }}?v={{ filemtime(public_path('js/spa-nav.js')) }}" defer></script>
     <script>
         (function() {
@@ -80,7 +81,78 @@
         [data-theme="light"] .navbar-brand { color: var(--text-primary); }
         [data-theme="light"] .nav-links a { color: var(--text-secondary); }
         [data-theme="light"] .nav-links a:hover, [data-theme="light"] .nav-links a.active { color: var(--accent-blue); }
-        [data-theme="light"] .card { box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid var(--border-color); }
+        [data-theme="light"] .card { box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06); border: 1px solid var(--border-color); }
+
+        /* Modern Portal Design System Tokens & Surfaces */
+        .portal-surface {
+            background: rgba(128, 128, 128, 0.08);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+        }
+        .portal-seg-tabs {
+            display: flex;
+            gap: 4px;
+            padding: 4px;
+            background: rgba(128, 128, 128, 0.1);
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+        }
+        .portal-seg-btn {
+            flex: 1;
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            padding: 9px 10px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+            touch-action: manipulation;
+        }
+        .portal-seg-btn.active {
+            background: var(--accent-blue);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.28);
+        }
+        .portal-input {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .portal-input:focus {
+            border-color: var(--accent-blue);
+        }
+        .portal-page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .portal-page-header h2 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            letter-spacing: -0.02em;
+        }
+        .portal-page-header p {
+            margin: 3px 0 0;
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+        }
+        @media (max-width: 768px) {
+            .portal-page-header h2 { font-size: 1.32rem; }
+            .portal-seg-btn { font-size: 0.75rem; padding: 8px 6px; }
+        }
         
         /* Modal & UI Elements */
         .action-btn {
