@@ -173,7 +173,7 @@
                             <div id="settingsMenu" style="display: {{ request()->is('settings*') || request()->is('users*') || request()->is('roles*') || request()->is('mikrotik-routers*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
                                 @if(Auth::user()->hasPermission('manage_settings'))
                                     <a href="{{ url('/settings/company-profile') }}" class="nav-link {{ request()->is('settings/company-profile') ? 'active' : '' }}"><i class="fas fa-building"></i> Company Profile</a>
-                                    <a href="#" class="nav-link" onclick="showModal('appearanceModal')"><i class="fas fa-palette"></i> UI Themes & Settings</a>
+                                    <a href="{{ route('settings.ui-themes') }}" class="nav-link {{ request()->is('settings/ui-themes') ? 'active' : '' }}"><i class="fas fa-palette"></i> UI Themes &amp; Settings</a>
                                     @if(Auth::user()->hasPermission('manage_routers'))
                                         <a href="{{ url('/mikrotik-routers') }}" class="nav-link {{ request()->is('mikrotik-routers*') ? 'active' : '' }}"><i class="fas fa-route"></i> MikroTik Router</a>
                                     @endif
@@ -415,9 +415,13 @@
             syncField('bgColorPicker', 'bgColorHex', 'customBg', '--bg-color', '#050505');
         }
 
-        // Theme Toggle Logic
+        // Theme Toggle Logic (falls back to DB system default when browser has no local override)
+        @php
+            $uiThemeDefaults = \App\Models\Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
+        @endphp
+        const SYSTEM_UI_DEFAULTS = @json($uiThemeDefaults);
         (function() {
-            const currentTheme = localStorage.getItem('theme') || 'dark';
+            const currentTheme = localStorage.getItem('theme') || SYSTEM_UI_DEFAULTS.default_theme || 'dark';
             document.documentElement.setAttribute('data-theme', currentTheme);
             applySavedCustomColors();
         })();

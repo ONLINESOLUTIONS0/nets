@@ -244,6 +244,8 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:manage_settings')->group(function () {
         Route::get('settings/company-profile', [SettingController::class, 'companyProfile'])->name('settings.company-profile');
         Route::post('settings/company-profile', [SettingController::class, 'updateCompanyProfile'])->name('settings.company-profile.update');
+        Route::get('settings/ui-themes', [SettingController::class, 'uiThemes'])->name('settings.ui-themes');
+        Route::post('settings/ui-themes', [SettingController::class, 'updateUiThemes'])->name('settings.ui-themes.update');
         Route::get('settings/terms', [SettingController::class, 'termsConditions'])->name('settings.terms');
         Route::post('settings/terms', [SettingController::class, 'updateTermsConditions'])->name('settings.terms.update');
         Route::get('/settings/payment-gateways', [App\Http\Controllers\SettingController::class, 'paymentGateways'])->name('settings.payment-gateways');

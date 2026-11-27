@@ -14,6 +14,47 @@ class SettingController extends Controller{
         return view('settings.index', compact('items'));
     }
 
+    public function uiThemes()
+    {
+        $settings = Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
+        return view('settings.ui_themes', compact('settings'));
+    }
+
+    public function updateUiThemes(Request $request)
+    {
+        $allowedThemes = [
+            'dark', 'glass', 'cyberpunk', 'ocean', 'dracula', 'nord', 'sunset',
+            'hacker', 'midnight', 'gruvbox', 'monokai', 'solarized', 'forest',
+            'lavender', 'contrast', 'miami', 'tokyo', 'material', 'amber',
+            'neumorph', 'crimson', 'light',
+        ];
+
+        $validated = $request->validate([
+            'default_theme' => ['required', 'string', \Illuminate\Validation\Rule::in($allowedThemes)],
+            'custom_accent' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'custom_text_primary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'custom_text_secondary' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'custom_bg' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+
+        $payload = [
+            'default_theme' => $validated['default_theme'],
+            'custom_accent' => $validated['custom_accent'] ?? '',
+            'custom_text_primary' => $validated['custom_text_primary'] ?? '',
+            'custom_text_secondary' => $validated['custom_text_secondary'] ?? '',
+            'custom_bg' => $validated['custom_bg'] ?? '',
+        ];
+
+        foreach ($payload as $key => $value) {
+            Setting::updateOrCreate(
+                ['key' => $key],
+                ['value' => $value, 'group' => 'ui_theme']
+            );
+        }
+
+        return redirect()->back()->with('success', 'Default UI theme settings saved for all users!');
+    }
+
     public function companyProfile()
     {
         $settings = Setting::where('group', 'company_profile')->pluck('value', 'key')->toArray();
