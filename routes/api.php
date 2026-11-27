@@ -14,7 +14,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 // Web Cron Endpoint for Shared Hosting
 Route::get('cron', function (Request $request) {
     $storedToken = \App\Models\Setting::where('group', 'cron_jobs')->where('key', 'web_cron_token')->value('value');
-    if (!empty($storedToken) && $request->query('token') !== $storedToken) {
+    if (empty($storedToken) || !hash_equals((string) $storedToken, (string) $request->query('token', ''))) {
         return response()->json(['status' => 'error', 'message' => 'Unauthorized or invalid cron token.'], 401);
     }
     
@@ -28,7 +28,7 @@ Route::get('cron', function (Request $request) {
 });
 
 // CWMP TR-069 Endpoint
-Route::any('/cwmp', [\App\Http\Controllers\CwmpController::class, 'handle']);
+Route::any('/cwmp', [\App\Http\Controllers\CwmpController::class, 'handle'])->middleware('throttle:60,1');
 
 Route::middleware('auth:web')->group(function () {
     

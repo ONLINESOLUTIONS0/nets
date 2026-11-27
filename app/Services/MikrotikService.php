@@ -1304,7 +1304,7 @@ class MikrotikService
     /**
      * Get traffic bulk for the UI
      */
-    public function getTrafficBulk($ip, $user, $pass, int $port = 8728)
+    public function getTrafficBulk($ip, $user, $pass, int $port = 8728, int $timeout = 5)
     {
         try {
             $client = new Client([
@@ -1312,7 +1312,7 @@ class MikrotikService
                 'user' => $user,
                 'pass' => $pass,
                 'port' => $port,
-                'timeout' => 5,
+                'timeout' => $timeout,
             ]);
 
             $query = (new Query('/interface/print'))

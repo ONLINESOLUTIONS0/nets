@@ -61,7 +61,8 @@ class PollMikrotikSessions extends Command
                 $router->ip_address,
                 $router->username,
                 $router->password,
-                (int) ($router->port ?: 8728)
+                (int) ($router->port ?: 8728),
+                8
             );
             if (!empty($bulkData['success'])) {
                 $trafficByRouter[$router->id] = $bulkData['traffic'] ?? [];
