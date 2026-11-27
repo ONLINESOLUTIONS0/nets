@@ -588,17 +588,30 @@ function switchSpeedGraph(typeKey) {
             data: {
                 labels: data.labels,
                 datasets: [
-                    { label: 'Download (GB)', data: data.download, backgroundColor: 'rgba(56, 189, 248, 0.65)', borderColor: '#38bdf8', borderWidth: 1.5, borderRadius: 4 },
-                    { label: 'Upload (GB)', data: data.upload, backgroundColor: 'rgba(52, 211, 153, 0.65)', borderColor: '#34d399', borderWidth: 1.5, borderRadius: 4 }
+                    { label: 'Download (GB)', data: data.download, backgroundColor: 'rgba(56, 189, 248, 0.72)', borderColor: '#38bdf8', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 },
+                    { label: 'Upload (GB)', data: data.upload, backgroundColor: 'rgba(167, 139, 250, 0.72)', borderColor: '#a78bfa', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: textCol, font: { size: 11 } } } },
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { labels: { color: textCol, font: { size: 11 } } },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => {
+                                const val = Number(ctx.parsed.y || 0);
+                                return val > 0 && val < 0.01
+                                    ? `${ctx.dataset.label.replace(' (GB)', '')}: ${(val * 1024).toFixed(2)} MB`
+                                    : `${ctx.dataset.label.replace(' (GB)', '')}: ${val.toFixed(2)} GB`;
+                            }
+                        }
+                    }
+                },
                 scales: {
-                    x: { grid: { display: false }, ticks: { color: textCol, font: { size: 10 } } },
-                    y: { grid: { color: gridCol }, ticks: { color: textCol, font: { size: 10 }, callback: v => v + ' GB' } }
+                    x: { stacked: false, grid: { display: false }, ticks: { color: textCol, font: { size: 10 } } },
+                    y: { stacked: false, beginAtZero: true, grid: { color: gridCol }, ticks: { color: textCol, font: { size: 10 }, callback: v => v + ' GB' } }
                 }
             }
         });

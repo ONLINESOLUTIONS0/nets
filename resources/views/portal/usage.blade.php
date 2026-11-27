@@ -158,17 +158,30 @@ function initChartJS(typeKey) {
             data: {
                 labels: data.labels,
                 datasets: [
-                    { label: 'Download (GB)', data: data.download, backgroundColor: 'rgba(56, 189, 248, 0.7)', borderColor: '#38bdf8', borderWidth: 1.5, borderRadius: 4 },
-                    { label: 'Upload (GB)', data: data.upload, backgroundColor: 'rgba(16, 185, 129, 0.7)', borderColor: '#10b981', borderWidth: 1.5, borderRadius: 4 }
+                    { label: 'Download (GB)', data: data.download, backgroundColor: 'rgba(56, 189, 248, 0.72)', borderColor: '#38bdf8', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 },
+                    { label: 'Upload (GB)', data: data.upload, backgroundColor: 'rgba(167, 139, 250, 0.72)', borderColor: '#a78bfa', borderWidth: 1.5, borderRadius: 4, barPercentage: 0.75 }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: textCol } } },
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { labels: { color: textCol } },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => {
+                                const val = Number(ctx.parsed.y || 0);
+                                return val > 0 && val < 0.01
+                                    ? `${ctx.dataset.label.replace(' (GB)', '')}: ${(val * 1024).toFixed(2)} MB`
+                                    : `${ctx.dataset.label.replace(' (GB)', '')}: ${val.toFixed(2)} GB`;
+                            }
+                        }
+                    }
+                },
                 scales: {
-                    x: { ticks: { color: textCol }, grid: { display: false } },
-                    y: { ticks: { color: textCol }, grid: { color: gridCol } }
+                    x: { stacked: false, ticks: { color: textCol }, grid: { display: false } },
+                    y: { stacked: false, beginAtZero: true, ticks: { color: textCol, callback: v => v + ' GB' }, grid: { color: gridCol } }
                 }
             }
         });

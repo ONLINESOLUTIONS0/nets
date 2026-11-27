@@ -134,47 +134,53 @@ class PortalDashboardController extends Controller
         if ($type === 'weekly') {
             $records = $query->selectRaw('YEARWEEK(date, 1) as period, MIN(date) as label_date, SUM(download_bytes) as dl, SUM(upload_bytes) as ul')
                 ->groupBy('period')
-                ->orderBy('period', 'asc')
+                ->orderBy('period', 'desc')
                 ->take(12)
-                ->get();
+                ->get()
+                ->reverse()
+                ->values();
 
             $labels = [];
             $dl = [];
             $ul = [];
             foreach ($records as $r) {
                 $labels[] = 'W' . date('W (M d)', strtotime($r->label_date));
-                $dl[] = round($r->dl / 1073741824, 2);
-                $ul[] = round($r->ul / 1073741824, 2);
+                $dl[] = round($r->dl / 1073741824, 3);
+                $ul[] = round($r->ul / 1073741824, 3);
             }
         } elseif ($type === 'monthly') {
             $records = $query->selectRaw('DATE_FORMAT(date, "%Y-%m") as period, SUM(download_bytes) as dl, SUM(upload_bytes) as ul')
                 ->groupBy('period')
-                ->orderBy('period', 'asc')
+                ->orderBy('period', 'desc')
                 ->take(12)
-                ->get();
+                ->get()
+                ->reverse()
+                ->values();
 
             $labels = [];
             $dl = [];
             $ul = [];
             foreach ($records as $r) {
                 $labels[] = \Carbon\Carbon::parse($r->period . '-01')->format('M Y');
-                $dl[] = round($r->dl / 1073741824, 2);
-                $ul[] = round($r->ul / 1073741824, 2);
+                $dl[] = round($r->dl / 1073741824, 3);
+                $ul[] = round($r->ul / 1073741824, 3);
             }
         } elseif ($type === 'yearly') {
             $records = $query->selectRaw('YEAR(date) as period, SUM(download_bytes) as dl, SUM(upload_bytes) as ul')
                 ->groupBy('period')
-                ->orderBy('period', 'asc')
+                ->orderBy('period', 'desc')
                 ->take(5)
-                ->get();
+                ->get()
+                ->reverse()
+                ->values();
 
             $labels = [];
             $dl = [];
             $ul = [];
             foreach ($records as $r) {
                 $labels[] = (string)$r->period;
-                $dl[] = round($r->dl / 1073741824, 2);
-                $ul[] = round($r->ul / 1073741824, 2);
+                $dl[] = round($r->dl / 1073741824, 3);
+                $ul[] = round($r->ul / 1073741824, 3);
             }
         } else {
             $records = $query->selectRaw('DATE(date) as period, SUM(download_bytes) as dl, SUM(upload_bytes) as ul')
@@ -188,8 +194,8 @@ class PortalDashboardController extends Controller
             $ul = [];
             foreach ($records as $r) {
                 $labels[] = \Carbon\Carbon::parse($r->period)->format('M d');
-                $dl[] = round($r->dl / 1073741824, 2);
-                $ul[] = round($r->ul / 1073741824, 2);
+                $dl[] = round($r->dl / 1073741824, 3);
+                $ul[] = round($r->ul / 1073741824, 3);
             }
         }
 
@@ -239,39 +245,14 @@ class PortalDashboardController extends Controller
             if ($router && $router->is_active) {
                 $mikrotikService = app(\App\Services\MikrotikService::class);
 
-                // --- Method 1: Pull real bytes from active PPPoE session (most accurate) ---
-                $sessionBytes = $mikrotikService->getSubscriberSessionBytes($subscriber);
-                if ($sessionBytes !== null) {
-                    $sessionDl = $sessionBytes['download_bytes'];
-                    $sessionUl = $sessionBytes['upload_bytes'];
-
-                    if ($sessionDl > 0 || $sessionUl > 0) {
-                        $existing = \App\Models\SubscriberDataUsage::where('subscriber_id', $subscriber->id)
-                            ->where('date', $today)
-                            ->first();
-
-                        $storedDl = $existing ? $existing->download_bytes : 0;
-                        $storedUl = $existing ? $existing->upload_bytes : 0;
-
-                        $finalDl = max($storedDl, $sessionDl);
-                        $finalUl = max($storedUl, $sessionUl);
-
-                        \App\Models\SubscriberDataUsage::updateOrCreate(
-                            ['subscriber_id' => $subscriber->id, 'date' => $today],
-                            [
-                                'download_bytes' => $finalDl,
-                                'upload_bytes'   => $finalUl,
-                                'total_bytes'    => $finalDl + $finalUl,
-                            ]
-                        );
-                        // Real session bytes saved — return early, skip fallback
-                        return;
-                    }
-                }
-
-                // --- Method 2: Fallback — queue bytes from getTrafficBulk ---
-                $bulkData = $mikrotikService->getTrafficBulk($router->ip_address, $router->username, $router->password);
-                if ($bulkData['success']) {
+                // --- Method 1: Queue cumulative counters (matches PollMikrotikSessions & admin API) ---
+                $bulkData = $mikrotikService->getTrafficBulk(
+                    $router->ip_address,
+                    $router->username,
+                    $router->password,
+                    (int) ($router->port ?: 8728)
+                );
+                if (!empty($bulkData['success'])) {
                     $trafficData = $bulkData['traffic'] ?? [];
                     $username = $subscriber->pppoe_username ?? $subscriber->username;
                     $staticIp  = $subscriber->static_ip;
@@ -287,26 +268,34 @@ class PortalDashboardController extends Controller
                     elseif ($publicIp && isset($trafficData[$publicIp])) $tr = $trafficData[$publicIp];
 
                     if ($tr && isset($tr['total_download_bytes']) && isset($tr['total_upload_bytes'])) {
-                        $dl = max(0, (int)$tr['total_download_bytes']);
-                        $ul = max(0, (int)$tr['total_upload_bytes']);
+                        $dl = max(0, (int) $tr['total_download_bytes']);
+                        $ul = max(0, (int) $tr['total_upload_bytes']);
 
                         if ($dl > 0 || $ul > 0) {
-                            $existing = \App\Models\SubscriberDataUsage::where('subscriber_id', $subscriber->id)->where('date', $today)->first();
-                            $storedDl = $existing ? $existing->download_bytes : 0;
-                            $storedUl = $existing ? $existing->upload_bytes : 0;
-
-                            // Only update if the new reading is larger (prevents going backwards)
-                            if ($dl > $storedDl || $ul > $storedUl) {
-                                \App\Models\SubscriberDataUsage::updateOrCreate(
-                                    ['subscriber_id' => $subscriber->id, 'date' => $today],
-                                    [
-                                        'download_bytes' => max($storedDl, $dl),
-                                        'upload_bytes'   => max($storedUl, $ul),
-                                        'total_bytes'    => max($storedDl, $dl) + max($storedUl, $ul),
-                                    ]
-                                );
-                            }
+                            \App\Models\SubscriberDataUsage::recordRouterCounter(
+                                (int) $subscriber->id,
+                                $today,
+                                $dl,
+                                $ul
+                            );
+                            return;
                         }
+                    }
+                }
+
+                // --- Method 2: Fallback — active PPPoE session bytes if no simple queue entry exists ---
+                $sessionBytes = $mikrotikService->getSubscriberSessionBytes($subscriber);
+                if ($sessionBytes !== null) {
+                    $sessionDl = max(0, (int) ($sessionBytes['download_bytes'] ?? 0));
+                    $sessionUl = max(0, (int) ($sessionBytes['upload_bytes'] ?? 0));
+
+                    if ($sessionDl > 0 || $sessionUl > 0) {
+                        \App\Models\SubscriberDataUsage::recordRouterCounter(
+                            (int) $subscriber->id,
+                            $today,
+                            $sessionDl,
+                            $sessionUl
+                        );
                     }
                 }
             }
