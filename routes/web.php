@@ -162,12 +162,14 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware('permission:manage_acs_devices')->group(function () {
+        Route::post('acs-devices/sync', [AcsDeviceController::class, 'syncFromAcs'])->name('acs-devices.sync');
+        Route::delete('acs-devices/genie/faults/{id}', [AcsDeviceController::class, 'deleteGenieFault'])->name('acs-devices.genie.faults.destroy');
+        Route::delete('acs-devices/genie/tasks/{id}', [AcsDeviceController::class, 'deleteGenieTask'])->name('acs-devices.genie.tasks.destroy');
         Route::resource('acs-devices', AcsDeviceController::class);
         Route::post('acs-devices/{acs_device}/reboot', [AcsDeviceController::class, 'reboot'])->name('acs-devices.reboot');
         Route::post('acs-devices/{acs_device}/reset', [AcsDeviceController::class, 'reset'])->name('acs-devices.reset');
         Route::post('acs-devices/{acs_device}/refresh', [AcsDeviceController::class, 'refresh'])->name('acs-devices.refresh');
         Route::post('acs-devices/{acs_device}/command', [AcsDeviceController::class, 'sendCommand'])->name('acs-devices.command');
-        Route::post('acs-devices/sync', [AcsDeviceController::class, 'syncFromAcs'])->name('acs-devices.sync');
         Route::resource('acs-logs', AcsLogController::class);
     });
 

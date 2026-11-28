@@ -31,7 +31,16 @@ class AcsDeviceController extends Controller{
         }
 
         $items = $query->orderByDesc('last_inform')->orderByDesc('id')->paginate(50);
-        return view('acs-devices.index', compact('items'));
+
+        $stats = [
+            'total' => AcsDevice::count(),
+            'online' => AcsDevice::where('status', 'online')->count(),
+            'offline' => AcsDevice::where('status', '!=', 'online')->orWhereNull('status')->count(),
+        ];
+
+        $genie = app(\App\Services\GenieAcsService::class)->getOverviewSummary();
+
+        return view('acs-devices.index', compact('items', 'stats', 'genie'));
     }
 
     public function create()
@@ -767,6 +776,26 @@ class AcsDeviceController extends Controller{
 
             return back()->with('success', "Successfully synced {$count} valid CPE device(s) from ACS (filtered {$skipped} scanner/probe entries).");
         } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function deleteGenieFault(string $id)
+    {
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->deleteFault($id);
+            return back()->with($ok ? 'success' : 'error', $ok ? 'Fault cleared from GenieACS.' : 'Could not delete fault.');
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function deleteGenieTask(string $id)
+    {
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->deleteTask($id);
+            return back()->with($ok ? 'success' : 'error', $ok ? 'Task deleted from GenieACS queue.' : 'Could not delete task.');
+        } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
     }

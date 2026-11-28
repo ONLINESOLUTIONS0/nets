@@ -139,4 +139,107 @@ class GenieAcsService
     {
         return $this->queueTask($deviceId, 'addObject', ['objectName' => $objectName]);
     }
+
+    public function getOverviewSummary(): array
+    {
+        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : null;
+        $cwmpUrl = $parsedHost ? "http://{$parsedHost}:7547" : url('/api/cwmp');
+
+        $summary = [
+            'configured' => !empty($this->baseUrl),
+            'nbi_url' => $this->baseUrl,
+            'cwmp_url' => $cwmpUrl,
+            'nbi_ok' => false,
+            'nbi_latency_ms' => null,
+            'cwmp_up' => false,
+            'live_devices' => [],
+            'live_total' => 0,
+            'live_online' => 0,
+            'faults' => [],
+            'tasks' => [],
+            'presets' => [],
+            'provisions' => [],
+            'error' => null,
+        ];
+
+        if (empty($this->baseUrl)) {
+            $summary['error'] = 'ACS Server URL is not configured.';
+            return $summary;
+        }
+
+        $start = microtime(true);
+        try {
+            $fast = Http::baseUrl($this->baseUrl)->connectTimeout(2)->timeout(3);
+            if (!empty($this->username)) {
+                $fast = $fast->withBasicAuth($this->username, $this->password);
+            }
+
+            $devResp = $fast->get('/devices/?projection=' . urlencode('_id,_deviceId,_lastInform'));
+            $summary['nbi_latency_ms'] = (int) round((microtime(true) - $start) * 1000);
+
+            if ($devResp->successful()) {
+                $summary['nbi_ok'] = true;
+                $devs = $devResp->json();
+                if (is_array($devs)) {
+                    $ignored = ['discoveryservice', 'probe', 'poc', 'acme networks'];
+                    foreach ($devs as $d) {
+                        $mfg = strtolower(trim((string) ($d['_deviceId']['_Manufacturer'] ?? '')));
+                        $serial = trim((string) ($d['_deviceId']['_SerialNumber'] ?? ''));
+                        if ($serial === '' || in_array($mfg, $ignored, true)) {
+                            continue;
+                        }
+                        $lastInform = $d['_lastInform'] ?? null;
+                        $online = $lastInform && (time() - strtotime($lastInform) <= 600);
+                        if ($online) $summary['live_online']++;
+                        $summary['live_devices'][] = [
+                            'id' => $d['_id'] ?? '',
+                            'serial' => $serial,
+                            'manufacturer' => $d['_deviceId']['_Manufacturer'] ?? 'Unknown',
+                            'model' => $d['_deviceId']['_ProductClass'] ?? 'CPE',
+                            'last_inform' => $lastInform,
+                            'online' => $online,
+                        ];
+                    }
+                    $summary['live_total'] = count($summary['live_devices']);
+                }
+            } else {
+                $summary['error'] = 'GenieACS NBI HTTP ' . $devResp->status();
+            }
+
+            foreach (['faults', 'tasks', 'presets', 'provisions'] as $col) {
+                try {
+                    $res = $fast->get('/' . $col);
+                    if ($res->successful() && is_array($res->json())) {
+                        $summary[$col] = $res->json();
+                    }
+                } catch (\Throwable $ce) {}
+            }
+        } catch (\Throwable $e) {
+            $summary['nbi_latency_ms'] = (int) round((microtime(true) - $start) * 1000);
+            $summary['error'] = $e->getMessage();
+        }
+
+        if ($parsedHost) {
+            try {
+                $cwmpRes = Http::connectTimeout(2)->timeout(2)->get("http://{$parsedHost}:7547/");
+                $summary['cwmp_up'] = in_array($cwmpRes->status(), [200, 204, 400, 405], true);
+            } catch (\Throwable $e) {
+                $summary['cwmp_up'] = false;
+            }
+        }
+
+        return $summary;
+    }
+
+    public function deleteFault(string $id): bool
+    {
+        $res = $this->client()->delete('/faults/' . rawurlencode($id));
+        return $res->successful();
+    }
+
+    public function deleteTask(string $id): bool
+    {
+        $res = $this->client()->delete('/tasks/' . rawurlencode($id));
+        return $res->successful();
+    }
 }
