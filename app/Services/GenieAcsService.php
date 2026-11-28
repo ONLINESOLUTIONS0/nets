@@ -227,7 +227,7 @@ class GenieAcsService
         $query = json_encode(['_deviceId._SerialNumber' => $deviceId]);
         $encodedQuery = urlencode($query);
         $response = $this->client()->get("/devices/?query={$encodedQuery}");
-        
+
         if ($response->successful()) {
             $data = $response->json();
             if (is_array($data) && count($data) > 0) {
@@ -235,7 +235,7 @@ class GenieAcsService
             }
             return null; // Device not found
         }
-        
+
         Log::error("GenieACS getDeviceData failed for {$deviceId}: " . $response->body());
         throw new \Exception('Failed to fetch device data from ACS: ' . $response->status());
     }
@@ -415,7 +415,8 @@ class GenieAcsService
                     if ($res->successful() && is_array($res->json())) {
                         $summary[$col] = $res->json();
                     }
-                } catch (\Throwable $ce) {}
+                } catch (\Throwable $ce) {
+                }
             }
         } catch (\Throwable $e) {
             $summary['nbi_latency_ms'] = (int) round((microtime(true) - $start) * 1000);
@@ -472,7 +473,8 @@ class GenieAcsService
             try {
                 $this->queueTask($serial, 'refreshObject', ['objectName' => '']);
                 $queued++;
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
         }
         return $queued;
     }
@@ -481,5 +483,91 @@ class GenieAcsService
     {
         $res = $this->client()->delete('/tasks/' . rawurlencode($id));
         return $res->successful();
+    }
+
+    public function getPresets(): array
+    {
+        $res = $this->client()->get('/presets');
+        return ($res->successful() && is_array($res->json())) ? $res->json() : [];
+    }
+
+    public function savePreset(string $id, array $payload): bool
+    {
+        $res = $this->client()->put('/presets/' . rawurlencode($id), $payload);
+        return $res->successful();
+    }
+
+    public function deletePreset(string $id): bool
+    {
+        $res = $this->client()->delete('/presets/' . rawurlencode($id));
+        return $res->successful();
+    }
+
+    public function getProvisions(): array
+    {
+        $res = $this->client()->get('/provisions');
+        return ($res->successful() && is_array($res->json())) ? $res->json() : [];
+    }
+
+    public function saveProvision(string $id, string $script): bool
+    {
+        $res = $this->client()->withBody($script, 'text/plain')->put('/provisions/' . rawurlencode($id));
+        return $res->successful();
+    }
+
+    public function deleteProvision(string $id): bool
+    {
+        $res = $this->client()->delete('/provisions/' . rawurlencode($id));
+        return $res->successful();
+    }
+
+    public function getVirtualParameters(): array
+    {
+        $res = $this->client()->get('/virtual_parameters');
+        return ($res->successful() && is_array($res->json())) ? $res->json() : [];
+    }
+
+    public function saveVirtualParameter(string $id, string $script): bool
+    {
+        $res = $this->client()->withBody($script, 'text/plain')->put('/virtual_parameters/' . rawurlencode($id));
+        return $res->successful();
+    }
+
+    public function deleteVirtualParameter(string $id): bool
+    {
+        $res = $this->client()->delete('/virtual_parameters/' . rawurlencode($id));
+        return $res->successful();
+    }
+
+    public function getUiConfig(): array
+    {
+        $res = $this->client()->get('/config');
+        return ($res->successful() && is_array($res->json())) ? $res->json() : [];
+    }
+
+    public function saveUiConfigKey(string $key, $value): bool
+    {
+        // Use UI API on :3000 if available, or write to NBI
+        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : null;
+        if ($parsedHost) {
+            try {
+                $login = Http::post("http://{$parsedHost}:3000/login", [
+                    'username' => 'admin',
+                    'password' => 'admin'
+                ]);
+                if ($login->successful()) {
+                    $token = $login->json();
+                    $res = Http::withToken(is_string($token) ? $token : ($token['token'] ?? ''))
+                        ->put("http://{$parsedHost}:3000/api/config/" . rawurlencode($key), [
+                            '_id' => $key,
+                            'value' => $value
+                        ]);
+                    if ($res->successful()) {
+                        return true;
+                    }
+                }
+            } catch (\Throwable $e) {}
+        }
+        return false;
     }
 }

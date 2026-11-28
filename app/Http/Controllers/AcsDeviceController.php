@@ -935,4 +935,117 @@ class AcsDeviceController extends Controller
             return back()->with('error', $e->getMessage());
         }
     }
+
+    public function storePreset(Request $request)
+    {
+        $validated = $request->validate([
+            'id' => 'required|string|regex:/^[A-Za-z0-9_-]+$/',
+            'channel' => 'nullable|string',
+            'weight' => 'nullable|integer',
+            'events' => 'nullable|array',
+            'precondition' => 'nullable|string',
+            'provision' => 'required|string',
+        ]);
+
+        $eventsMap = [];
+        foreach ($validated['events'] ?? [] as $ev) {
+            if (!empty($ev)) {
+                $eventsMap[$ev] = true;
+            }
+        }
+
+        $payload = [
+            'channel' => $validated['channel'] ?: 'default',
+            'weight' => (int) ($validated['weight'] ?? 0),
+            'precondition' => trim((string) ($validated['precondition'] ?? '')),
+            'events' => count($eventsMap) > 0 ? $eventsMap : (object) [],
+            'configurations' => [
+                ['type' => 'provision', 'name' => $validated['provision'], 'args' => null]
+            ]
+        ];
+
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->savePreset($validated['id'], $payload);
+            return back()->with($ok ? 'success' : 'error', $ok ? "Preset '{$validated['id']}' saved successfully." : "Failed to save preset on GenieACS.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function destroyPreset(string $id)
+    {
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->deletePreset($id);
+            return back()->with($ok ? 'success' : 'error', $ok ? "Preset '{$id}' deleted." : "Could not delete preset.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function storeProvision(Request $request)
+    {
+        $validated = $request->validate([
+            'id' => 'required|string|regex:/^[A-Za-z0-9_-]+$/',
+            'script' => 'required|string',
+        ]);
+
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->saveProvision($validated['id'], $validated['script']);
+            return back()->with($ok ? 'success' : 'error', $ok ? "Provision '{$validated['id']}' deployed successfully." : "Failed to deploy provision.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function destroyProvision(string $id)
+    {
+        if (in_array($id, ['default', 'inform', 'bootstrap'], true)) {
+            return back()->with('error', "Core provision '{$id}' cannot be deleted.");
+        }
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->deleteProvision($id);
+            return back()->with($ok ? 'success' : 'error', $ok ? "Provision '{$id}' deleted." : "Could not delete provision.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function storeVirtualParameter(Request $request)
+    {
+        $validated = $request->validate([
+            'id' => 'required|string|regex:/^[A-Za-z0-9_]+$/',
+            'script' => 'required|string',
+        ]);
+
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->saveVirtualParameter($validated['id'], $validated['script']);
+            return back()->with($ok ? 'success' : 'error', $ok ? "VirtualParameter '{$validated['id']}' saved successfully." : "Failed to save VirtualParameter.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function destroyVirtualParameter(string $id)
+    {
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->deleteVirtualParameter($id);
+            return back()->with($ok ? 'success' : 'error', $ok ? "VirtualParameter '{$id}' deleted." : "Could not delete VirtualParameter.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function savePageSize(Request $request)
+    {
+        $validated = $request->validate([
+            'page_size' => 'required|integer|in:10,25,50,100,200',
+        ]);
+
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->saveUiConfigKey('ui.pageSize', (string) $validated['page_size']);
+            return back()->with($ok ? 'success' : 'error', $ok ? "GenieACS page size set to {$validated['page_size']} devices." : "Could not update page size.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
 }

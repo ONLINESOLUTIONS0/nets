@@ -169,6 +169,13 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('acs-devices/genie/faults-clear', [AcsDeviceController::class, 'clearAllGenieFaults'])->name('acs-devices.genie.faults.clear');
         Route::delete('acs-devices/genie/faults/{id}', [AcsDeviceController::class, 'deleteGenieFault'])->name('acs-devices.genie.faults.destroy');
         Route::delete('acs-devices/genie/tasks/{id}', [AcsDeviceController::class, 'deleteGenieTask'])->name('acs-devices.genie.tasks.destroy');
+        Route::post('acs-devices/genie/presets', [AcsDeviceController::class, 'storePreset'])->name('acs-devices.genie.presets.store');
+        Route::delete('acs-devices/genie/presets/{id}', [AcsDeviceController::class, 'destroyPreset'])->name('acs-devices.genie.presets.destroy');
+        Route::post('acs-devices/genie/provisions', [AcsDeviceController::class, 'storeProvision'])->name('acs-devices.genie.provisions.store');
+        Route::delete('acs-devices/genie/provisions/{id}', [AcsDeviceController::class, 'destroyProvision'])->name('acs-devices.genie.provisions.destroy');
+        Route::post('acs-devices/genie/virtual-parameters', [AcsDeviceController::class, 'storeVirtualParameter'])->name('acs-devices.genie.vp.store');
+        Route::delete('acs-devices/genie/virtual-parameters/{id}', [AcsDeviceController::class, 'destroyVirtualParameter'])->name('acs-devices.genie.vp.destroy');
+        Route::post('acs-devices/genie/page-size', [AcsDeviceController::class, 'savePageSize'])->name('acs-devices.genie.page-size');
         Route::resource('acs-devices', AcsDeviceController::class);
         Route::post('acs-devices/{acs_device}/reboot', [AcsDeviceController::class, 'reboot'])->name('acs-devices.reboot');
         Route::post('acs-devices/{acs_device}/reset', [AcsDeviceController::class, 'reset'])->name('acs-devices.reset');
