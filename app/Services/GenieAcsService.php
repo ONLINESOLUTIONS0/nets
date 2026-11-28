@@ -591,7 +591,7 @@ class GenieAcsService
     public function savePermission(string $role, string $resource, int $access, string $validate = 'true'): bool
     {
         $token = $this->getUiToken();
-        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : '103.136.37.130';
+        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : '14.102.70.53';
         if ($token) {
             $id = "{$role}:{$resource}:{$access}";
             $payload = [
@@ -610,7 +610,7 @@ class GenieAcsService
     public function deletePermission(string $id): bool
     {
         $token = $this->getUiToken();
-        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : '103.136.37.130';
+        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : '14.102.70.53';
         if ($token) {
             $res = Http::withToken($token)->delete("http://{$parsedHost}:3000/api/permissions/" . rawurlencode($id));
             return $res->successful();
