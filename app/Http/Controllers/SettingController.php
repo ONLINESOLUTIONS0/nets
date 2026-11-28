@@ -209,13 +209,43 @@ class SettingController extends Controller{
                 }
             }
 
+            $provisionsResp = $client->get('/provisions');
+            $extraProvs = [];
+            if ($provisionsResp->successful() && is_array($provisionsResp->json())) {
+                foreach ($provisionsResp->json() as $prov) {
+                    $pid = (string) ($prov['_id'] ?? '');
+                    if ($pid !== '' && !in_array($pid, ['default', 'inform', 'bootstrap'], true)) {
+                        $extraProvs[] = $pid;
+                    }
+                }
+            }
+
+            // Also probe CWMP (:7547) on same host to verify CPE Inform endpoint
+            $parsedHost = parse_url($baseUrl, PHP_URL_HOST);
+            $cwmpReachable = false;
+            if ($parsedHost) {
+                try {
+                    $cwmpRes = \Illuminate\Support\Facades\Http::connectTimeout(2)->timeout(3)->get("http://{$parsedHost}:7547/");
+                    $cwmpReachable = in_array($cwmpRes->status(), [200, 204, 400, 405], true);
+                } catch (\Throwable $ce) {
+                    $cwmpReachable = false;
+                }
+            }
+
+            $msg = "NBI connected in {$latencyMs} ms — {$validCpes} valid CPE(s) ({$total} total) | CWMP :7547 " . ($cwmpReachable ? 'UP' : 'UNREACHABLE');
+            if (!empty($extraProvs)) {
+                $msg .= ' | WARNING: Unknown provisions detected: ' . implode(', ', $extraProvs);
+            }
+
             return response()->json([
                 'success' => true,
                 'status' => $response->status(),
                 'latency_ms' => $latencyMs,
                 'total_devices' => $total,
                 'valid_cpes' => $validCpes,
-                'message' => "Connected in {$latencyMs} ms — {$validCpes} valid CPE(s) found ({$total} total records).",
+                'cwmp_7547_up' => $cwmpReachable,
+                'extra_provisions' => $extraProvs,
+                'message' => $msg,
             ]);
         } catch (\Throwable $e) {
             $latencyMs = (int) round((microtime(true) - $start) * 1000);

@@ -152,6 +152,38 @@ class CwmpController extends Controller
   </soap-env:Body>
 </soap-env:Envelope>';
         }
+        elseif ($task->command === 'ChangeWiFi2G' || $task->command === 'ChangeWiFi5G') {
+            $payload = json_decode($task->value, true) ?: [];
+            $idx = $payload['idx'] ?? ($task->command === 'ChangeWiFi2G' ? '1' : '5');
+            $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
+            $params = [];
+            if (isset($payload['enable'])) {
+                $params[$prefix . 'Enable'] = ['type' => 'boolean', 'value' => in_array((string)$payload['enable'], ['1', 'true'], true) ? '1' : '0'];
+            }
+            if (!empty($payload['ssid'])) {
+                $params[$prefix . 'SSID'] = ['type' => 'string', 'value' => $payload['ssid']];
+            }
+            if (!empty($payload['password'])) {
+                $params[$prefix . 'KeyPassphrase'] = ['type' => 'string', 'value' => $payload['password']];
+            }
+            if (isset($payload['channel'])) {
+                $params[$prefix . 'Channel'] = ['type' => 'unsignedInt', 'value' => (string)(int)$payload['channel']];
+            }
+            if (empty($params)) {
+                DB::table('acs_tasks')->where('id', $task->id)->update(['status' => 'completed']);
+                return response('', 204);
+            }
+            $xml = $this->buildSetParameterValues($params);
+        }
+        elseif ($task->command === 'PingDiagnostics') {
+            $payload = json_decode($task->value, true) ?: [];
+            $host = $payload['Host'] ?? '8.8.8.8';
+            $xml = $this->buildSetParameterValues([
+                'InternetGatewayDevice.IPPingDiagnostics.Host' => ['type' => 'string', 'value' => $host],
+                'InternetGatewayDevice.IPPingDiagnostics.NumberOfRepetitions' => ['type' => 'unsignedInt', 'value' => '4'],
+                'InternetGatewayDevice.IPPingDiagnostics.DiagnosticsState' => ['type' => 'string', 'value' => 'Requested'],
+            ]);
+        }
         else {
             // Generic fallback, mark completed immediately
             DB::table('acs_tasks')->where('id', $task->id)->update(['status' => 'completed']);

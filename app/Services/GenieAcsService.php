@@ -44,11 +44,10 @@ class GenieAcsService
             '_deviceId',
             '_lastInform',
             'Summary',
+            'InternetGatewayDevice.DeviceInfo.HardwareVersion._value',
             'InternetGatewayDevice.DeviceInfo.SoftwareVersion._value',
             'InternetGatewayDevice.ManagementServer.ConnectionRequestURL._value',
-            'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.ExternalIPAddress._value',
-            'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.MACAddress._value',
-            'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress._value',
+            'InternetGatewayDevice.WANDevice',
             'InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.1.MACAddress._value',
         ]);
         $response = $this->client()->get('/devices/?projection=' . urlencode($projection));
@@ -87,20 +86,32 @@ class GenieAcsService
             throw new \Exception("Device not found in ACS by serial number: {$deviceId}");
         }
         $acsId = $deviceData['_id'];
-        
         $encodedId = urlencode($acsId);
-        
         $payload = array_merge(['name' => $taskName], $options);
 
-        // Appending ?connectionRequest forces the ACS server to wake up the router immediately
-        $response = $this->client()->post("/devices/{$encodedId}/tasks?connectionRequest", $payload);
-
-        if ($response->successful()) {
-            return $response->json();
+        // First try triggering immediate Connection Request with a short timeout;
+        // if CPE is behind NAT or unreachable, fall back to queueing for next Periodic Inform.
+        try {
+            $response = $this->client()->timeout(6)->post("/devices/{$encodedId}/tasks?connectionRequest&timeout=3000", $payload);
+            if ($response->successful()) {
+                return $response->json() ?? ['queued' => true, 'status' => $response->status()];
+            }
+            if ($response->status() === 504 || $response->status() === 408) {
+                $fallback = $this->client()->post("/devices/{$encodedId}/tasks", $payload);
+                if ($fallback->successful()) {
+                    return $fallback->json() ?? ['queued' => true, 'deferred' => true];
+                }
+            }
+            Log::error("GenieACS queueTask ({$taskName}) failed for {$deviceId}: " . $response->body());
+            throw new \Exception('Failed to queue task on ACS: ' . $response->status());
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            $fallback = $this->client()->post("/devices/{$encodedId}/tasks", $payload);
+            if ($fallback->successful()) {
+                return $fallback->json() ?? ['queued' => true, 'deferred' => true];
+            }
+            Log::error("GenieACS queueTask fallback ({$taskName}) failed for {$deviceId}: " . $fallback->body());
+            throw new \Exception('Failed to queue task on ACS: ' . $fallback->status());
         }
-
-        Log::error("GenieACS queueTask ({$taskName}) failed for {$deviceId}: " . $response->body());
-        throw new \Exception('Failed to queue task on ACS: ' . $response->status());
     }
 
     public function reboot($deviceId)

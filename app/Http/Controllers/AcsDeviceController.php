@@ -698,13 +698,37 @@ class AcsDeviceController extends Controller{
                     $lastInform = data_get($device, '_lastInform');
                     $isOnline = $lastInform && (time() - strtotime($lastInform) <= 600);
                     $mac = data_get($device, 'InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.1.MACAddress._value')
-                        ?? data_get($device, 'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.MACAddress._value')
                         ?? data_get($device, 'Summary.MACAddress');
                     $sw = data_get($device, 'Summary.SoftwareVersion')
                         ?? data_get($device, 'InternetGatewayDevice.DeviceInfo.SoftwareVersion._value');
-                    $ip = data_get($device, 'Summary.IPAddress')
-                        ?? data_get($device, 'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.ExternalIPAddress._value')
-                        ?? data_get($device, 'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress._value');
+                    $ip = data_get($device, 'Summary.IPAddress');
+
+                    $wanDevices = data_get($device, 'InternetGatewayDevice.WANDevice', []);
+                    if (is_array($wanDevices)) {
+                        foreach ($wanDevices as $wIdx => $wDev) {
+                            if (str_starts_with((string) $wIdx, '_') || !is_array($wDev)) continue;
+                            $connDevs = $wDev['WANConnectionDevice'] ?? [];
+                            if (!is_array($connDevs)) continue;
+                            foreach ($connDevs as $cIdx => $cDev) {
+                                if (str_starts_with((string) $cIdx, '_') || !is_array($cDev)) continue;
+                                foreach (['WANPPPConnection', 'WANIPConnection'] as $cType) {
+                                    $conns = $cDev[$cType] ?? [];
+                                    if (!is_array($conns)) continue;
+                                    foreach ($conns as $jIdx => $conn) {
+                                        if (str_starts_with((string) $jIdx, '_') || !is_array($conn)) continue;
+                                        $extIp = data_get($conn, 'ExternalIPAddress._value');
+                                        if ((!$ip || $ip === '0.0.0.0') && $extIp && $extIp !== '0.0.0.0') {
+                                            $ip = $extIp;
+                                        }
+                                        $wMac = data_get($conn, 'MACAddress._value');
+                                        if (!$mac && $wMac) {
+                                            $mac = $wMac;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     if (!$ip || $ip === '0.0.0.0') {
                         $connUrl = data_get($device, 'InternetGatewayDevice.ManagementServer.ConnectionRequestURL._value');
