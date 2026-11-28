@@ -944,29 +944,97 @@ class AcsDeviceController extends Controller
             'weight' => 'nullable|integer',
             'events' => 'nullable|array',
             'precondition' => 'nullable|string',
-            'provision' => 'required|string',
+            'provision' => 'nullable|string',
+            'configurations_json' => 'nullable|string',
+            'configurations' => 'nullable|array',
         ]);
 
         $eventsMap = [];
-        foreach ($validated['events'] ?? [] as $ev) {
-            if (!empty($ev)) {
+        foreach ($request->input('events', []) as $ev) {
+            $ev = trim((string) $ev);
+            if ($ev !== '') {
                 $eventsMap[$ev] = true;
             }
         }
 
+        // Build configurations list
+        $configurations = [];
+
+        // Check if configurations_json was submitted
+        if (!empty($validated['configurations_json'])) {
+            $decoded = json_decode($validated['configurations_json'], true);
+            if (is_array($decoded)) {
+                $configurations = $decoded;
+            }
+        }
+
+        // If no JSON configurations, check structured configurations array from form
+        if (empty($configurations) && !empty($validated['configurations']) && is_array($validated['configurations'])) {
+            foreach ($validated['configurations'] as $cfg) {
+                $type = $cfg['type'] ?? 'provision';
+                if ($type === 'provision' && !empty($cfg['name'])) {
+                    $configurations[] = [
+                        'type' => 'provision',
+                        'name' => trim((string) $cfg['name']),
+                        'args' => !empty($cfg['args']) ? trim((string) $cfg['args']) : null,
+                    ];
+                } elseif ($type === 'value' && !empty($cfg['name'])) {
+                    $configurations[] = [
+                        'type' => 'value',
+                        'name' => trim((string) $cfg['name']),
+                        'value' => (string) ($cfg['value'] ?? ''),
+                        'type' => !empty($cfg['data_type']) ? trim((string) $cfg['data_type']) : 'xsd:string',
+                    ];
+                } elseif ($type === 'age' && !empty($cfg['name'])) {
+                    $configurations[] = [
+                        'type' => 'age',
+                        'name' => trim((string) $cfg['name']),
+                        'age' => isset($cfg['age']) ? (int) $cfg['age'] : 300,
+                    ];
+                } elseif ($type === 'add_tag' && !empty($cfg['tag'])) {
+                    $configurations[] = [
+                        'type' => 'add_tag',
+                        'tag' => trim((string) $cfg['tag']),
+                    ];
+                } elseif ($type === 'remove_tag' && !empty($cfg['tag'])) {
+                    $configurations[] = [
+                        'type' => 'remove_tag',
+                        'tag' => trim((string) $cfg['tag']),
+                    ];
+                } elseif ($type === 'reboot') {
+                    $configurations[] = ['type' => 'reboot'];
+                } elseif ($type === 'factory_reset') {
+                    $configurations[] = ['type' => 'factory_reset'];
+                } elseif ($type === 'download' && !empty($cfg['url'])) {
+                    $dl = [
+                        'type' => 'download',
+                        'file_type' => $cfg['file_type'] ?? '1 Firmware Upgrade Image',
+                        'url' => trim((string) $cfg['url']),
+                    ];
+                    if (!empty($cfg['username'])) $dl['username'] = $cfg['username'];
+                    if (!empty($cfg['password'])) $dl['password'] = $cfg['password'];
+                    $configurations[] = $dl;
+                }
+            }
+        }
+
+        // Fallback: If no configurations were provided, use default provision
+        if (empty($configurations)) {
+            $provName = !empty($validated['provision']) ? trim((string) $validated['provision']) : 'default';
+            $configurations[] = ['type' => 'provision', 'name' => $provName, 'args' => null];
+        }
+
         $payload = [
-            'channel' => $validated['channel'] ?: 'default',
+            'channel' => !empty($validated['channel']) ? trim((string) $validated['channel']) : 'default',
             'weight' => (int) ($validated['weight'] ?? 0),
             'precondition' => trim((string) ($validated['precondition'] ?? '')),
             'events' => count($eventsMap) > 0 ? $eventsMap : (object) [],
-            'configurations' => [
-                ['type' => 'provision', 'name' => $validated['provision'], 'args' => null]
-            ]
+            'configurations' => $configurations,
         ];
 
         try {
             $ok = app(\App\Services\GenieAcsService::class)->savePreset($validated['id'], $payload);
-            return back()->with($ok ? 'success' : 'error', $ok ? "Preset '{$validated['id']}' saved successfully." : "Failed to save preset on GenieACS.");
+            return back()->with($ok ? 'success' : 'error', $ok ? "Preset '{$validated['id']}' saved successfully with " . count($configurations) . " action(s)." : "Failed to save preset on GenieACS.");
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
