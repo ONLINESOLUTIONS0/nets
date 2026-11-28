@@ -6,7 +6,8 @@ use App\Models\AcsDevice;
 
 use Illuminate\Http\Request;
 
-class AcsDeviceController extends Controller{
+class AcsDeviceController extends Controller
+{
 
     public function index(Request $request)
     {
@@ -101,23 +102,26 @@ class AcsDeviceController extends Controller{
         try {
             $acsService = app(\App\Services\GenieAcsService::class);
             $deviceData = $acsService->getDeviceData($acs_device->serial_number);
-            
+
             if ($deviceData) {
                 // Find all WAN connections
                 $wanDeviceNode = data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANConnectionDevice');
                 if (is_array($wanDeviceNode)) {
                     foreach ($wanDeviceNode as $i => $connDevice) {
-                        if (str_starts_with($i, '_')) continue;
-                        
+                        if (str_starts_with($i, '_'))
+                            continue;
+
                         $vlan = data_get($connDevice, 'WANEthernetLinkConfig.X_BROADCOM_COM_VLANID._value', '');
 
                         // IP Connections
                         $ipConns = data_get($connDevice, 'WANIPConnection');
                         if (is_array($ipConns)) {
                             foreach ($ipConns as $j => $ipConn) {
-                                if (str_starts_with($j, '_')) continue;
+                                if (str_starts_with($j, '_'))
+                                    continue;
                                 $name = data_get($ipConn, 'Name._value');
-                                if (empty($name)) $name = "WAN Connection {$i}.{$j} (IP)";
+                                if (empty($name))
+                                    $name = "WAN Connection {$i}.{$j} (IP)";
                                 $type = data_get($ipConn, 'AddressingType._value', 'DHCP');
                                 $extracted['wan_connections'][] = [
                                     'path' => "WANConnectionDevice.{$i}.WANIPConnection.{$j}",
@@ -146,9 +150,11 @@ class AcsDeviceController extends Controller{
                         $pppConns = data_get($connDevice, 'WANPPPConnection');
                         if (is_array($pppConns)) {
                             foreach ($pppConns as $j => $pppConn) {
-                                if (str_starts_with($j, '_')) continue;
+                                if (str_starts_with($j, '_'))
+                                    continue;
                                 $name = data_get($pppConn, 'Name._value');
-                                if (empty($name)) $name = "WAN Connection {$i}.{$j} (PPPoE)";
+                                if (empty($name))
+                                    $name = "WAN Connection {$i}.{$j} (PPPoE)";
                                 $extracted['wan_connections'][] = [
                                     'path' => "WANConnectionDevice.{$i}.WANPPPConnection.{$j}",
                                     'name' => $name,
@@ -207,7 +213,7 @@ class AcsDeviceController extends Controller{
                             || str_contains($standard, 'ax')
                             || $standard === 'a'
                             || $channel >= 36;
-                        
+
                         $pass = data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.KeyPassphrase._value");
                         $passStr = ($pass === '' || $pass === null) ? 'N/A' : $pass;
 
@@ -257,7 +263,7 @@ class AcsDeviceController extends Controller{
                     ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLInterfaceConfig.X_BROADCOM_COM_RxPower._value')
                     ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLDiagnostics.RxPower._value')
                     ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLInterfaceConfig.UpstreamAttenuation._value');
-                    
+
                 $extracted['optical_signal'] = $opt !== null ? $opt . ' dBm' : 'N/A';
 
                 $up = data_get($deviceData, 'InternetGatewayDevice.DeviceInfo.UpTime._value');
@@ -280,7 +286,7 @@ class AcsDeviceController extends Controller{
                 if ($lastInformString) {
                     $lastInformTime = strtotime($lastInformString);
                     $isOffline = (time() - $lastInformTime > 600); // 10 minutes threshold
-                    
+
                     $newStatus = $isOffline ? 'offline' : 'online';
                     if ($acs_device->status !== $newStatus) {
                         $acs_device->status = $newStatus;
@@ -292,7 +298,7 @@ class AcsDeviceController extends Controller{
                 $extracted['ping_status'] = data_get($deviceData, 'InternetGatewayDevice.IPPingDiagnostics.DiagnosticsState._value', 'None');
                 $extracted['ping_success'] = data_get($deviceData, 'InternetGatewayDevice.IPPingDiagnostics.SuccessCount._value', '0');
                 $extracted['ping_avg'] = data_get($deviceData, 'InternetGatewayDevice.IPPingDiagnostics.AverageResponseTime._value', '0');
-                
+
                 $extracted['traceroute_status'] = data_get($deviceData, 'InternetGatewayDevice.TraceRouteDiagnostics.DiagnosticsState._value', 'None');
 
                 // Associated Hosts
@@ -342,14 +348,18 @@ class AcsDeviceController extends Controller{
                 // Port Mapping (scan all WANConnectionDevice PPP & IP connections)
                 if (is_array($wanDeviceNode)) {
                     foreach ($wanDeviceNode as $i => $connDevice) {
-                        if (str_starts_with((string) $i, '_') || !is_array($connDevice)) continue;
+                        if (str_starts_with((string) $i, '_') || !is_array($connDevice))
+                            continue;
                         foreach (['WANPPPConnection', 'WANIPConnection'] as $connType) {
                             $conns = data_get($connDevice, $connType);
-                            if (!is_array($conns)) continue;
+                            if (!is_array($conns))
+                                continue;
                             foreach ($conns as $j => $conn) {
-                                if (str_starts_with((string) $j, '_') || !is_array($conn)) continue;
+                                if (str_starts_with((string) $j, '_') || !is_array($conn))
+                                    continue;
                                 $pmList = data_get($conn, 'PortMapping');
-                                if (!is_array($pmList)) continue;
+                                if (!is_array($pmList))
+                                    continue;
                                 foreach ($pmList as $key => $pm) {
                                     if (is_array($pm) && isset($pm['ExternalPort']) && !str_starts_with((string) $key, '_')) {
                                         $extracted['port_mappings'][] = [
@@ -369,9 +379,9 @@ class AcsDeviceController extends Controller{
                 }
             }
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to get real data for device '.$acs_device->serial_number.': '.$e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to get real data for device ' . $acs_device->serial_number . ': ' . $e->getMessage());
         }
-        
+
         return view('acs-devices.show', compact('acs_device', 'deviceData', 'extracted'));
     }
 
@@ -457,7 +467,7 @@ class AcsDeviceController extends Controller{
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        
+
         try {
             $acsService = app(\App\Services\GenieAcsService::class);
             // If the command is to set parameter values, we can parse it
@@ -472,24 +482,24 @@ class AcsDeviceController extends Controller{
                 $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
 
                 if (isset($values['enable'])) {
-                    $boolVal = in_array((string)$values['enable'], ['1', 'true', 1], true);
+                    $boolVal = in_array((string) $values['enable'], ['1', 'true', 1], true);
                     $params[] = [$prefix . 'Enable', $boolVal, 'xsd:boolean'];
                 }
                 if (isset($values['ssid']) && trim($values['ssid']) !== '') {
                     $params[] = [$prefix . 'SSID', trim($values['ssid']), 'xsd:string'];
                 }
                 if (isset($values['hidden'])) {
-                    $boolHidden = in_array((string)$values['hidden'], ['1', 'true', 1], true) ? false : true;
+                    $boolHidden = in_array((string) $values['hidden'], ['1', 'true', 1], true) ? false : true;
                     $params[] = [$prefix . 'SSIDAdvertisementEnabled', $boolHidden, 'xsd:boolean'];
                 }
                 if (isset($values['standard'])) {
                     $params[] = [$prefix . 'Standard', $values['standard'], 'xsd:string'];
                 }
                 if (isset($values['channel'])) {
-                    $params[] = [$prefix . 'Channel', (int)$values['channel'], 'xsd:unsignedInt'];
+                    $params[] = [$prefix . 'Channel', (int) $values['channel'], 'xsd:unsignedInt'];
                 }
                 if (isset($values['power'])) {
-                    $params[] = [$prefix . 'TransmitPower', (int)$values['power'], 'xsd:unsignedInt'];
+                    $params[] = [$prefix . 'TransmitPower', (int) $values['power'], 'xsd:unsignedInt'];
                 }
                 if (isset($values['beacon_type'])) {
                     $params[] = [$prefix . 'BeaconType', $values['beacon_type'], 'xsd:string'];
@@ -546,7 +556,7 @@ class AcsDeviceController extends Controller{
                 if (isset($values['service'])) {
                     $params[] = [$fullPath . '.X_RTK_ServiceType', $values['service'], 'xsd:int'];
                 }
-                
+
                 if (isset($values['channel_mode']) && $values['channel_mode'] === 'IP_Routed') {
                     if ($type === 'PPPoE') {
                         $params[] = [$fullPath . '.Username', $values['pppoe_user'] ?? '', 'xsd:string'];
@@ -563,14 +573,14 @@ class AcsDeviceController extends Controller{
                         $params[] = [$fullPath . '.AddressingType', 'DHCP', 'xsd:string'];
                     }
                 }
-                
+
                 if (!empty($values['vlan'])) {
                     if (preg_match('/WANConnectionDevice\.(\d+)/', $path, $m)) {
                         $devIdx = $m[1];
                         $params[] = ["InternetGatewayDevice.WANDevice.1.WANConnectionDevice.{$devIdx}.WANEthernetLinkConfig.X_BROADCOM_COM_VLANID", $values['vlan'], 'xsd:unsignedInt'];
                     }
                 }
-                
+
                 if (count($params) > 0) {
                     $acsService->setParameterValues($acs_device->serial_number, $params);
                 }
@@ -684,10 +694,11 @@ class AcsDeviceController extends Controller{
         try {
             $acsService = app(\App\Services\GenieAcsService::class);
             $devices = $acsService->getDevices();
-            
+
             $count = 0;
             $skipped = 0;
-            $ignoredManufacturers = ['discoveryservice', 'probe', 'poc', 'acme networks'];
+            $linked = 0;
+            $ignoredManufacturers = ['discoveryservice', 'probe', 'poc', 'acme networks', 'probetest'];
 
             if (is_array($devices)) {
                 foreach ($devices as $device) {
@@ -704,63 +715,28 @@ class AcsDeviceController extends Controller{
                         continue;
                     }
 
-                    $lastInform = data_get($device, '_lastInform');
-                    $isOnline = $lastInform && (time() - strtotime($lastInform) <= 600);
-                    $mac = data_get($device, 'InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.1.MACAddress._value')
-                        ?? data_get($device, 'Summary.MACAddress');
-                    $sw = data_get($device, 'Summary.SoftwareVersion')
-                        ?? data_get($device, 'InternetGatewayDevice.DeviceInfo.SoftwareVersion._value');
-                    $ip = data_get($device, 'Summary.IPAddress');
+                    $t = $acsService->extractTelemetry($device);
+                    $existing = AcsDevice::where('serial_number', $serial)->first();
 
-                    $wanDevices = data_get($device, 'InternetGatewayDevice.WANDevice', []);
-                    if (is_array($wanDevices)) {
-                        foreach ($wanDevices as $wIdx => $wDev) {
-                            if (str_starts_with((string) $wIdx, '_') || !is_array($wDev)) continue;
-                            $connDevs = $wDev['WANConnectionDevice'] ?? [];
-                            if (!is_array($connDevs)) continue;
-                            foreach ($connDevs as $cIdx => $cDev) {
-                                if (str_starts_with((string) $cIdx, '_') || !is_array($cDev)) continue;
-                                foreach (['WANPPPConnection', 'WANIPConnection'] as $cType) {
-                                    $conns = $cDev[$cType] ?? [];
-                                    if (!is_array($conns)) continue;
-                                    foreach ($conns as $jIdx => $conn) {
-                                        if (str_starts_with((string) $jIdx, '_') || !is_array($conn)) continue;
-                                        $extIp = data_get($conn, 'ExternalIPAddress._value');
-                                        if ((!$ip || $ip === '0.0.0.0') && $extIp && $extIp !== '0.0.0.0') {
-                                            $ip = $extIp;
-                                        }
-                                        $wMac = data_get($conn, 'MACAddress._value');
-                                        if (!$mac && $wMac) {
-                                            $mac = $wMac;
-                                        }
-                                    }
-                                }
-                            }
+                    $payload = [
+                        'mac_address' => $t['mac'] ?? $existing?->mac_address,
+                        'manufacturer' => $t['manufacturer'] !== 'Unknown' ? $t['manufacturer'] : ($manufacturer ?: null),
+                        'model_name' => $t['model'] ?: ($device['_deviceId']['_ProductClass'] ?? null),
+                        'software_version' => $t['sw_version'] ?? $existing?->software_version,
+                        'ip_address' => $t['wan_ip'] ?? $existing?->ip_address,
+                        'status' => $t['online'] ? 'online' : 'offline',
+                        'last_inform' => $t['last_inform'] ? \Carbon\Carbon::parse($t['last_inform']) : now(),
+                    ];
+
+                    if (empty($existing?->subscriber_id)) {
+                        $matchedSubId = $this->matchSubscriberId($t['pppoe_user'], $t['mac'], $t['wan_ip']);
+                        if ($matchedSubId) {
+                            $payload['subscriber_id'] = $matchedSubId;
+                            $linked++;
                         }
                     }
 
-                    if (!$ip || $ip === '0.0.0.0') {
-                        $connUrl = data_get($device, 'InternetGatewayDevice.ManagementServer.ConnectionRequestURL._value');
-                        if ($connUrl) {
-                            $parsedHost = parse_url($connUrl, PHP_URL_HOST);
-                            if ($parsedHost && $parsedHost !== '0.0.0.0') {
-                                $ip = $parsedHost;
-                            }
-                        }
-                    }
-
-                    AcsDevice::updateOrCreate(
-                        ['serial_number' => $serial],
-                        [
-                            'mac_address' => $mac,
-                            'manufacturer' => $manufacturer ?: null,
-                            'model_name' => $device['_deviceId']['_ProductClass'] ?? null,
-                            'software_version' => $sw,
-                            'ip_address' => $ip,
-                            'status' => $isOnline ? 'online' : 'offline',
-                            'last_inform' => $lastInform ? \Carbon\Carbon::parse($lastInform) : now()
-                        ]
-                    );
+                    AcsDevice::updateOrCreate(['serial_number' => $serial], $payload);
                     $count++;
                 }
             }
@@ -768,14 +744,174 @@ class AcsDeviceController extends Controller{
             // Clean up previously imported unassigned scanner/malformed entries
             AcsDevice::whereNull('subscriber_id')
                 ->where(function ($q) {
-                    $q->whereIn(\DB::raw('LOWER(COALESCE(manufacturer, ""))'), ['discoveryservice', 'probe', 'poc', 'acme networks'])
+                    $q->whereIn(\DB::raw('LOWER(COALESCE(manufacturer, ""))'), ['discoveryservice', 'probe', 'poc', 'acme networks', 'probetest'])
                         ->orWhere('serial_number', 'like', '% %')
                         ->orWhere('serial_number', 'like', '%|%');
                 })
                 ->delete();
 
-            return back()->with('success', "Successfully synced {$count} valid CPE device(s) from ACS (filtered {$skipped} scanner/probe entries).");
+            return back()->with('success', "Synced {$count} valid CPE(s) from GenieACS (auto-linked {$linked} subscriber(s), filtered {$skipped} scanner/probe entries).");
         } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Find a Subscriber ID matching PPPoE username, MAC address, or static WAN IP.
+     */
+    protected function matchSubscriberId(?string $pppoeUser, ?string $mac, ?string $ip): ?int
+    {
+        if ($pppoeUser) {
+            $sub = \App\Models\Subscriber::where('pppoe_username', $pppoeUser)
+                ->orWhere('username', $pppoeUser)
+                ->first(['id']);
+            if ($sub) {
+                return (int) $sub->id;
+            }
+        }
+
+        if ($mac) {
+            $normMac = strtoupper(str_replace(['-', '.'], ':', trim($mac)));
+            $sub = \App\Models\Subscriber::whereRaw('UPPER(REPLACE(COALESCE(mac_address, ""), "-", ":")) = ?', [$normMac])->first(['id']);
+            if ($sub) {
+                return (int) $sub->id;
+            }
+        }
+
+        if ($ip && $ip !== '0.0.0.0') {
+            $sub = \App\Models\Subscriber::where('static_ip', $ip)
+                ->orWhere('public_ip', $ip)
+                ->first(['id']);
+            if ($sub) {
+                return (int) $sub->id;
+            }
+        }
+
+        return null;
+    }
+
+    public function autoLinkSubscribers()
+    {
+        try {
+            $acsService = app(\App\Services\GenieAcsService::class);
+            $telemetryBySerial = [];
+            try {
+                foreach ($acsService->getDevices() as $dev) {
+                    $t = $acsService->extractTelemetry($dev);
+                    if (!empty($t['serial'])) {
+                        $telemetryBySerial[$t['serial']] = $t;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Continue with DB fields if GenieACS is temporarily unreachable
+            }
+
+            $unassigned = AcsDevice::whereNull('subscriber_id')->get();
+            $linked = 0;
+            foreach ($unassigned as $cpe) {
+                $t = $telemetryBySerial[$cpe->serial_number] ?? null;
+                $subId = $this->matchSubscriberId(
+                    $t['pppoe_user'] ?? null,
+                    $t['mac'] ?? $cpe->mac_address,
+                    $t['wan_ip'] ?? $cpe->ip_address
+                );
+                if ($subId) {
+                    $cpe->update(['subscriber_id' => $subId]);
+                    $linked++;
+                }
+            }
+
+            return back()->with('success', "Auto-linking complete: matched {$linked} unassigned CPE(s) to subscribers.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => 'required|in:refresh,reboot,delete',
+            'device_ids' => 'required|array|min:1',
+            'device_ids.*' => 'integer|exists:acs_devices,id',
+        ]);
+
+        $devices = AcsDevice::whereIn('id', $validated['device_ids'])->get();
+        $acsService = app(\App\Services\GenieAcsService::class);
+        $ok = 0;
+        $errors = [];
+
+        foreach ($devices as $cpe) {
+            try {
+                if ($validated['action'] === 'refresh') {
+                    $acsService->refreshObject($cpe->serial_number, '');
+                } elseif ($validated['action'] === 'reboot') {
+                    $acsService->reboot($cpe->serial_number);
+                    $cpe->update(['status' => 'rebooting']);
+                } elseif ($validated['action'] === 'delete') {
+                    $cpe->delete();
+                }
+                $ok++;
+            } catch (\Throwable $e) {
+                $errors[] = "{$cpe->serial_number}: {$e->getMessage()}";
+            }
+        }
+
+        if ($ok > 0 && empty($errors)) {
+            return back()->with('success', ucfirst($validated['action']) . " queued/applied for {$ok} CPE(s).");
+        }
+        if ($ok > 0) {
+            return back()->with('success', ucfirst($validated['action']) . " succeeded for {$ok} CPE(s). Partial errors: " . implode('; ', array_slice($errors, 0, 3)));
+        }
+        return back()->with('error', 'Bulk action failed: ' . implode('; ', array_slice($errors, 0, 3)));
+    }
+
+    public function quickWifi(Request $request, AcsDevice $acs_device)
+    {
+        $validated = $request->validate([
+            'ssid' => 'required|string|max:32',
+            'password' => 'nullable|string|min:8|max:63',
+            'wlan_idx' => 'nullable|integer|min:1|max:8',
+        ]);
+
+        $idx = $validated['wlan_idx'] ?? 1;
+        $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
+        $params = [
+            [$prefix . 'Enable', true, 'xsd:boolean'],
+            [$prefix . 'SSID', trim($validated['ssid']), 'xsd:string'],
+        ];
+
+        if (!empty($validated['password'])) {
+            $pass = trim($validated['password']);
+            $params[] = [$prefix . 'KeyPassphrase', $pass, 'xsd:string'];
+            $params[] = [$prefix . 'PreSharedKey.1.PreSharedKey', $pass, 'xsd:string'];
+        }
+
+        try {
+            $acsService = app(\App\Services\GenieAcsService::class);
+            $acsService->setParameterValues($acs_device->serial_number, $params);
+            $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}");
+            return back()->with('success', "Wi-Fi update queued for {$acs_device->serial_number} (SSID: {$validated['ssid']}).");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function refreshAllLive()
+    {
+        try {
+            $queued = app(\App\Services\GenieAcsService::class)->refreshAllLive();
+            return back()->with('success', "Queued full parameter refresh for {$queued} GenieACS device(s).");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function clearAllGenieFaults()
+    {
+        try {
+            $cleared = app(\App\Services\GenieAcsService::class)->deleteAllFaults();
+            return back()->with('success', "Cleared {$cleared} fault(s) from GenieACS.");
+        } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
     }

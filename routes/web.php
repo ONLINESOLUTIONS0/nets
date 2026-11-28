@@ -163,12 +163,17 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permission:manage_acs_devices')->group(function () {
         Route::post('acs-devices/sync', [AcsDeviceController::class, 'syncFromAcs'])->name('acs-devices.sync');
+        Route::post('acs-devices/auto-link', [AcsDeviceController::class, 'autoLinkSubscribers'])->name('acs-devices.auto-link');
+        Route::post('acs-devices/bulk-action', [AcsDeviceController::class, 'bulkAction'])->name('acs-devices.bulk');
+        Route::post('acs-devices/genie/refresh-all', [AcsDeviceController::class, 'refreshAllLive'])->name('acs-devices.genie.refresh-all');
+        Route::delete('acs-devices/genie/faults-clear', [AcsDeviceController::class, 'clearAllGenieFaults'])->name('acs-devices.genie.faults.clear');
         Route::delete('acs-devices/genie/faults/{id}', [AcsDeviceController::class, 'deleteGenieFault'])->name('acs-devices.genie.faults.destroy');
         Route::delete('acs-devices/genie/tasks/{id}', [AcsDeviceController::class, 'deleteGenieTask'])->name('acs-devices.genie.tasks.destroy');
         Route::resource('acs-devices', AcsDeviceController::class);
         Route::post('acs-devices/{acs_device}/reboot', [AcsDeviceController::class, 'reboot'])->name('acs-devices.reboot');
         Route::post('acs-devices/{acs_device}/reset', [AcsDeviceController::class, 'reset'])->name('acs-devices.reset');
         Route::post('acs-devices/{acs_device}/refresh', [AcsDeviceController::class, 'refresh'])->name('acs-devices.refresh');
+        Route::post('acs-devices/{acs_device}/quick-wifi', [AcsDeviceController::class, 'quickWifi'])->name('acs-devices.quick-wifi');
         Route::post('acs-devices/{acs_device}/command', [AcsDeviceController::class, 'sendCommand'])->name('acs-devices.command');
         Route::resource('acs-logs', AcsLogController::class);
     });
