@@ -1116,4 +1116,36 @@ class AcsDeviceController extends Controller
             return back()->with('error', $e->getMessage());
         }
     }
+
+    public function storePermission(Request $request)
+    {
+        $validated = $request->validate([
+            'role' => 'required|string|regex:/^[A-Za-z0-9_-]+$/',
+            'resource' => 'required|string|in:devices,faults,presets,provisions,virtualParameters,files,config,permissions,users',
+            'access' => 'required|integer|in:0,1,2,3',
+            'validate' => 'nullable|string',
+        ]);
+
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->savePermission(
+                $validated['role'],
+                $validated['resource'],
+                (int) $validated['access'],
+                $validated['validate'] ?? 'true'
+            );
+            return back()->with($ok ? 'success' : 'error', $ok ? "Permission for role '{$validated['role']}' on '{$validated['resource']}' saved." : "Failed to save permission.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function destroyPermission(string $id)
+    {
+        try {
+            $ok = app(\App\Services\GenieAcsService::class)->deletePermission($id);
+            return back()->with($ok ? 'success' : 'error', $ok ? "Permission '{$id}' removed." : "Could not remove permission.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
 }

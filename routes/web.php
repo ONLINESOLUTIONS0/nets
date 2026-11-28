@@ -176,6 +176,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('acs-devices/genie/virtual-parameters', [AcsDeviceController::class, 'storeVirtualParameter'])->name('acs-devices.genie.vp.store');
         Route::delete('acs-devices/genie/virtual-parameters/{id}', [AcsDeviceController::class, 'destroyVirtualParameter'])->name('acs-devices.genie.vp.destroy');
         Route::post('acs-devices/genie/page-size', [AcsDeviceController::class, 'savePageSize'])->name('acs-devices.genie.page-size');
+        Route::post('acs-devices/genie/permissions', [AcsDeviceController::class, 'storePermission'])->name('acs-devices.genie.permissions.store');
+        Route::delete('acs-devices/genie/permissions/{id}', [AcsDeviceController::class, 'destroyPermission'])->name('acs-devices.genie.permissions.destroy');
         Route::resource('acs-devices', AcsDeviceController::class);
         Route::post('acs-devices/{acs_device}/reboot', [AcsDeviceController::class, 'reboot'])->name('acs-devices.reboot');
         Route::post('acs-devices/{acs_device}/reset', [AcsDeviceController::class, 'reset'])->name('acs-devices.reset');

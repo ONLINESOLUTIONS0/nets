@@ -334,6 +334,7 @@ class GenieAcsService
             'presets' => [],
             'provisions' => [],
             'virtual_parameters' => [],
+            'permissions' => [],
             'error' => null,
         ];
 
@@ -409,7 +410,7 @@ class GenieAcsService
                 $summary['error'] = 'GenieACS NBI HTTP ' . $devResp->status();
             }
 
-            foreach (['faults', 'tasks', 'presets', 'provisions', 'virtual_parameters'] as $col) {
+            foreach (['faults', 'tasks', 'presets', 'provisions', 'virtual_parameters', 'permissions'] as $col) {
                 try {
                     $res = $fast->get('/' . $col);
                     if ($res->successful() && is_array($res->json())) {
@@ -545,28 +546,74 @@ class GenieAcsService
         return ($res->successful() && is_array($res->json())) ? $res->json() : [];
     }
 
+    public function getUiToken(): ?string
+    {
+        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : null;
+        if (!$parsedHost) return null;
+        try {
+            $login = Http::timeout(4)->post("http://{$parsedHost}:3000/login", [
+                'username' => 'admin',
+                'password' => 'admin'
+            ]);
+            if ($login->successful()) {
+                $token = $login->json();
+                return is_string($token) ? $token : ($token['token'] ?? null);
+            }
+        } catch (\Throwable $e) {}
+        return null;
+    }
+
     public function saveUiConfigKey(string $key, $value): bool
     {
-        // Use UI API on :3000 if available, or write to NBI
+        $token = $this->getUiToken();
         $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : null;
-        if ($parsedHost) {
+        if ($token && $parsedHost) {
             try {
-                $login = Http::post("http://{$parsedHost}:3000/login", [
-                    'username' => 'admin',
-                    'password' => 'admin'
-                ]);
-                if ($login->successful()) {
-                    $token = $login->json();
-                    $res = Http::withToken(is_string($token) ? $token : ($token['token'] ?? ''))
-                        ->put("http://{$parsedHost}:3000/api/config/" . rawurlencode($key), [
-                            '_id' => $key,
-                            'value' => $value
-                        ]);
-                    if ($res->successful()) {
-                        return true;
-                    }
+                $res = Http::withToken($token)
+                    ->put("http://{$parsedHost}:3000/api/config/" . rawurlencode($key), [
+                        '_id' => $key,
+                        'value' => $value
+                    ]);
+                if ($res->successful()) {
+                    return true;
                 }
             } catch (\Throwable $e) {}
+        }
+        return false;
+    }
+
+    public function getPermissions(): array
+    {
+        $res = $this->client()->get('/permissions');
+        return ($res->successful() && is_array($res->json())) ? $res->json() : [];
+    }
+
+    public function savePermission(string $role, string $resource, int $access, string $validate = 'true'): bool
+    {
+        $token = $this->getUiToken();
+        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : '103.136.37.130';
+        if ($token) {
+            $id = "{$role}:{$resource}:{$access}";
+            $payload = [
+                '_id' => $id,
+                'role' => $role,
+                'resource' => $resource,
+                'access' => $access,
+                'validate' => $validate ?: 'true'
+            ];
+            $res = Http::withToken($token)->put("http://{$parsedHost}:3000/api/permissions/" . rawurlencode($id), $payload);
+            return $res->successful();
+        }
+        return false;
+    }
+
+    public function deletePermission(string $id): bool
+    {
+        $token = $this->getUiToken();
+        $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : '103.136.37.130';
+        if ($token) {
+            $res = Http::withToken($token)->delete("http://{$parsedHost}:3000/api/permissions/" . rawurlencode($id));
+            return $res->successful();
         }
         return false;
     }
