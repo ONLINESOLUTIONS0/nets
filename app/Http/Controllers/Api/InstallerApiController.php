@@ -11,6 +11,7 @@ use App\Models\OltPort;
 use App\Models\Subscriber;
 use App\Models\User;
 use App\Services\AirtelFibreArchitecture;
+use App\Services\OltService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,6 +25,15 @@ use Illuminate\Support\Str;
  */
 class InstallerApiController extends Controller
 {
+    public function __construct(private readonly OltService $oltService)
+    {
+    }
+
+    private function normalizePon(string $raw): string
+    {
+        return strtoupper(preg_replace('/^(?:GPON|EPON|PON)\s+/i', '', trim($raw)) ?? '');
+    }
+
     private function authenticateRequest(Request $request): ?User
     {
         $user = Auth::user();
@@ -97,8 +107,10 @@ class InstallerApiController extends Controller
         $olts = $oltsQ->get();
         $oltIds = $olts->pluck('id');
 
-        $portsByOlt = OltPort::whereIn('olt_id', $oltIds)->orderBy('id')->get()->groupBy('olt_id');
-        $odbsByPon = OltOdb::with(['parent', 'children', 'onus:id,odb_id,odb_port,serial_number,subscriber_id,oper_status,rx_power'])
+        $portsByOlt = OltPort::whereIn('olt_id', $oltIds)->orderBy('id')->get()
+            ->sortBy(fn (OltPort $p) => sprintf('%06d-%06d', (int) $p->port_number, (int) $p->id))
+            ->groupBy('olt_id');
+        $odbsByPon = OltOdb::with(['parent', 'children', 'onus' => fn ($q) => $q->where('removal_pending', false)])
             ->whereIn('olt_id', $oltIds)
             ->orderByRaw("CASE WHEN splitter_role = 'primary' THEN 0 ELSE 1 END")
             ->orderBy('parent_port')
@@ -241,7 +253,7 @@ class InstallerApiController extends Controller
             'mode'          => 'nullable|in:install,reserve',
         ]);
 
-        $odb = OltOdb::with(['ponPort', 'parent', 'children'])->findOrFail($data['odb_id']);
+        $odb = OltOdb::with(['olt', 'ponPort', 'parent.ponPort', 'children'])->findOrFail($data['odb_id']);
         $portNum = (int) $data['odb_port'];
         $mode = $data['mode'] ?? 'install';
 
@@ -267,18 +279,19 @@ class InstallerApiController extends Controller
         }
 
         $onu = null;
+        $rawSerial = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string) ($data['serial_number'] ?? ''))));
         if (!empty($data['onu_id'])) {
             $onu = OltDiscoveredOnu::find($data['onu_id']);
-        } elseif (!empty($data['serial_number'])) {
-            $sn = strtoupper(trim((string) $data['serial_number']));
-            $onu = OltDiscoveredOnu::where('serial_number', $sn)
+        } elseif ($rawSerial !== '') {
+            $onu = OltDiscoveredOnu::where('serial_number', $rawSerial)
                 ->when($odb->olt_id, fn ($q) => $q->where('olt_id', $odb->olt_id))
                 ->first()
-                ?? OltDiscoveredOnu::where('serial_number', $sn)->first();
+                ?? OltDiscoveredOnu::where('serial_number', $rawSerial)->first();
         }
 
         $holder = OltDiscoveredOnu::where('odb_id', $odb->id)
             ->where('odb_port', $portNum)
+            ->where('removal_pending', false)
             ->when($onu, fn ($q) => $q->where('id', '!=', $onu->id))
             ->first();
         if ($holder) {
@@ -289,6 +302,16 @@ class InstallerApiController extends Controller
         }
 
         $subscriber = !empty($data['subscriber_id']) ? Subscriber::find($data['subscriber_id']) : null;
+        $odbPon = $odb->ponPort?->name ?? $odb->parent?->ponPort?->name;
+
+        if ($onu && $onu->status === 'unauthorized' && !empty($odbPon) && !empty($onu->pon_port)
+            && $this->normalizePon((string) $onu->pon_port) !== $this->normalizePon((string) $odbPon)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => "ONT {$onu->serial_number} is on {$onu->pon_port}, while FAT {$odb->name} is on {$odbPon}. Select matching PON/Primary.",
+            ], 422);
+        }
+
         $label = trim((string) ($data['port_label'] ?? ''));
         if ($label === '' && $subscriber) {
             $label = mb_substr((string) $subscriber->full_name, 0, 60);
@@ -298,22 +321,86 @@ class InstallerApiController extends Controller
 
         $dropNote = trim((string) ($data['drop_note'] ?? ''));
 
-        DB::transaction(function () use ($odb, $portNum, $onu, $subscriber, $label, $dropNote, $data, $mode) {
+        // Provision on the OLT (or preview in dry-run) whenever an unprovisioned/new serial is installed
+        $oltProvisioned = null;
+        if ($mode === 'install' && $odb->olt && (($onu && $onu->status !== 'authorized') || (!$onu && $rawSerial !== ''))) {
+            $ponPort = (string) ($odbPon ?: $onu?->pon_port ?: 'GPON 1/1/1/1');
+            $normTarget = $this->normalizePon($ponPort);
+            $usedIds = OltDiscoveredOnu::where('olt_id', $odb->olt->id)
+                ->where('status', 'authorized')
+                ->whereNotNull('ont_id')
+                ->get(['pon_port', 'ont_id'])
+                ->filter(fn ($o) => $this->normalizePon((string) $o->pon_port) === $normTarget)
+                ->pluck('ont_id')->map(fn ($v) => (int) $v)->all();
+
+            $ontId = 1;
+            while (in_array($ontId, $usedIds, true) && $ontId <= 128) {
+                $ontId++;
+            }
+            if ($ontId <= 128) {
+                $sn = $onu ? strtoupper((string) $onu->serial_number) : $rawSerial;
+                $vlan = (int) ($odb->zone?->default_vlan ?: 100);
+                $driver = $this->oltService->driverFor($odb->olt);
+                $cmds = $driver->buildAuthorizeCommands($ponPort, $ontId, $sn, [
+                    'vlan'        => $vlan,
+                    'qos_profile' => $odb->olt->default_qos_profile ?: 'DEFAULT',
+                    'description' => $subscriber?->full_name ?: ($label ?: "ONT_{$ontId}"),
+                ]);
+                $cli = $this->oltService->executeBatch($odb->olt, $cmds, ['source' => 'web-installer']);
+                if (empty($cli['success'])) {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'OLT provisioning failed: ' . ($cli['error'] ?? 'CLI error'),
+                    ], 422);
+                }
+                $oltProvisioned = ['pon_port' => $ponPort, 'ont_id' => $ontId, 'vlan' => $vlan, 'serial' => $sn, 'dry_run' => !empty($cli['dry_run'])];
+            }
+        }
+
+        DB::transaction(function () use ($odb, $portNum, &$onu, $subscriber, $label, $dropNote, $data, $mode, $oltProvisioned) {
             if ($onu) {
                 $upd = [
-                    'odb_id'   => $odb->id,
-                    'odb_port' => $portNum,
+                    'odb_id'          => $odb->id,
+                    'odb_port'        => $portNum,
+                    'removal_pending' => false,
                 ];
-                if ($odb->ponPort && empty($onu->pon_port)) {
+                if ($oltProvisioned) {
+                    $upd['pon_port'] = $oltProvisioned['pon_port'];
+                    $upd['ont_id'] = $oltProvisioned['ont_id'];
+                    $upd['vlan'] = $oltProvisioned['vlan'];
+                    $upd['status'] = 'authorized';
+                    $upd['oper_status'] = 'online';
+                    $upd['authorized_at'] = now();
+                } elseif ($odb->ponPort && empty($onu->pon_port)) {
                     $upd['pon_port'] = $odb->ponPort->name;
                 }
-                if ($subscriber && !$onu->removal_pending) {
+                if ($subscriber) {
                     $upd['subscriber_id'] = $subscriber->id;
+                    $upd['name'] = $onu->name ?: $subscriber->full_name;
                 }
                 if ($dropNote !== '') {
                     $upd['address_note'] = $dropNote;
                 }
                 $onu->update($upd);
+            } elseif ($oltProvisioned) {
+                $onu = OltDiscoveredOnu::create([
+                    'olt_id'          => $odb->olt_id,
+                    'pon_port'        => $oltProvisioned['pon_port'],
+                    'serial_number'   => $oltProvisioned['serial'],
+                    'vendor'          => substr($oltProvisioned['serial'], 0, 4),
+                    'status'          => 'authorized',
+                    'oper_status'     => 'online',
+                    'subscriber_id'   => $subscriber?->id,
+                    'zone_id'         => $odb->zone_id,
+                    'odb_id'          => $odb->id,
+                    'odb_port'        => $portNum,
+                    'ont_id'          => $oltProvisioned['ont_id'],
+                    'vlan'            => $oltProvisioned['vlan'],
+                    'name'            => $subscriber?->full_name ?: ($label ?: $oltProvisioned['serial']),
+                    'admin_status'    => 'enabled',
+                    'removal_pending' => false,
+                    'authorized_at'   => now(),
+                ]);
             }
 
             $labels = $odb->port_labels ?: [];
@@ -360,6 +447,10 @@ class InstallerApiController extends Controller
             $odb->update($fatUpd);
         });
 
+        if ($odb->olt_id) {
+            $this->oltService->recalculatePortCounts((int) $odb->olt_id);
+        }
+
         AuditLog::log(
             'OLT',
             'Installer Port Assignment',
@@ -386,7 +477,7 @@ class InstallerApiController extends Controller
 
     private function serializeFatDetail(OltOdb $odb): array
     {
-        $odb->loadMissing(['olt', 'ponPort', 'parent', 'onus']);
+        $odb->loadMissing(['olt', 'ponPort', 'parent.ponPort', 'onus' => fn ($q) => $q->where('removal_pending', false)]);
         return [
             'id'            => $odb->id,
             'name'          => $odb->name,
@@ -396,7 +487,7 @@ class InstallerApiController extends Controller
             'splitter_type' => $odb->splitter_type,
             'total_ports'   => (int) $odb->total_ports,
             'olt_name'      => optional($odb->olt)->name,
-            'pon_port'      => optional($odb->ponPort)->name,
+            'pon_port'      => optional($odb->ponPort)->name ?: optional(optional($odb->parent)->ponPort)->name,
             'primary_name'  => optional($odb->parent)->name,
             'primary_type'  => optional($odb->parent)->splitter_type,
             'primary_leg'   => $odb->parent_port,
@@ -407,8 +498,8 @@ class InstallerApiController extends Controller
 
     private function buildPortGrid(OltOdb $odb): array
     {
-        $odb->loadMissing(['onus.subscriber', 'children']);
-        $byPort = $odb->onus->whereNotNull('odb_port')->keyBy('odb_port');
+        $odb->loadMissing(['onus' => fn ($q) => $q->where('removal_pending', false)->with('subscriber'), 'children']);
+        $byPort = $odb->onus->where('removal_pending', false)->whereNotNull('odb_port')->keyBy('odb_port');
         $children = $odb->children->whereNotNull('parent_port')->keyBy('parent_port');
         $ports = [];
         for ($i = 1; $i <= (int) $odb->total_ports; $i++) {

@@ -261,6 +261,12 @@ class _FatPortGridState extends State<FatPortGrid> {
             if (slot.subscriberPhone != null && slot.subscriberPhone!.isNotEmpty)
               _TelemetryRow(label: 'Phone', value: slot.subscriberPhone!),
             _TelemetryRow(label: 'ONT Serial', value: slot.serialNumber ?? '—'),
+            if (slot.ponPort != null || slot.ontId != null)
+              _TelemetryRow(
+                label: 'OLT Mapping',
+                value: '${slot.ponPort ?? widget.fat.ponPort ?? 'PON'}${slot.ontId != null ? ' • ONT #${slot.ontId}' : ''}',
+                valueColor: AppTheme.cyan,
+              ),
             if (slot.onuModel != null && slot.onuModel!.isNotEmpty)
               _TelemetryRow(label: 'ONT Model', value: slot.onuModel!),
             _TelemetryRow(
@@ -389,6 +395,7 @@ class _FatPortGridState extends State<FatPortGrid> {
                   if (isOccupied) ...[
                     Text(
                       '${slot.serialNumber ?? '—'}'
+                      '${slot.ponPort != null ? ' • ${slot.ponPort}${slot.ontId != null ? ' #${slot.ontId}' : ''}' : ''}'
                       '${slot.subscriberPhone != null && slot.subscriberPhone!.isNotEmpty ? ' • ${slot.subscriberPhone}' : ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

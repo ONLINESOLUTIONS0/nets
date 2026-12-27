@@ -31,13 +31,12 @@
         </a>
         <div>
             <div style="font-size:12px;color:var(--text-secondary);">
-                {{ $primary->olt->name ?? 'OLT' }} &rsaquo; PON {{ $primary->ponPort->port_number ?? '—' }}{{ optional($primary->ponPort)->description ? ' (' . $primary->ponPort->description . ')' : '' }}
+                {{ $primary->olt->name ?? 'OLT' }} &rsaquo; PON {{ $primary->ponPort->port_number ?? '—' }} ({{ $primary->ponPort->name ?? 'Unlinked' }}){{ optional($primary->ponPort)->description ? ' — ' . $primary->ponPort->description : '' }}
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h1 style="font-size:22px;font-weight:800;color:var(--text-primary);margin:0;">{{ $primary->name }}</h1>
                 <span class="solt-pill p">{{ $primary->splitter_type }} Primary ({{ $primary->total_ports }} legs)</span>
             </div>
-        </div>
         </div>
     </div>
 
@@ -60,20 +59,20 @@
 <!-- Compact Summary Strip (4 Metrics for THIS Primary Only) -->
 <div class="solt-kpi-grid" style="margin-bottom:18px;">
     <div class="solt-kpi">
-        <div class="solt-kpi-lbl">Primary Legs Wired</div>
-        <div class="solt-kpi-val" style="color:#c084fc;">{{ $fatsByLeg->count() }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $primary->total_ports }}</span></div>
+        <div class="solt-kpi-lbl">FATs Connected</div>
+        <div class="solt-kpi-val" style="color:#c084fc;">{{ $fats->count() }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $primary->total_ports }} legs</span></div>
     </div>
     <div class="solt-kpi">
-        <div class="solt-kpi-lbl">FAT Boxes Inside</div>
-        <div class="solt-kpi-val" style="color:#38bdf8;">{{ $fats->count() }}</div>
+        <div class="solt-kpi-lbl">Customers Connected</div>
+        <div class="solt-kpi-val" style="color:#38bdf8;">{{ $sumUsed }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $sumTotal }} ports</span></div>
     </div>
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">Free Drop Ports</div>
         <div class="solt-kpi-val" style="color:#4ade80;">{{ $sumFree }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $sumTotal }}</span></div>
     </div>
     <div class="solt-kpi">
-        <div class="solt-kpi-lbl">Used / Res / Faulty</div>
-        <div class="solt-kpi-val" style="font-size:18px;">{{ $sumUsed }} <span style="font-size:13px;color:#fbbf24;">• {{ $sumRes }}R</span> <span style="font-size:13px;color:#f87171;">• {{ $sumFaulty }}F</span></div>
+        <div class="solt-kpi-lbl">OLT PON &bull; Status</div>
+        <div class="solt-kpi-val" style="font-size:15px;">PON {{ $primary->ponPort->port_number ?? '—' }} <span style="font-size:12px;color:#fbbf24;">• {{ $sumRes }}R</span> <span style="font-size:12px;color:#f87171;">• {{ $sumFaulty }}F</span></div>
     </div>
 </div>
 
@@ -244,6 +243,9 @@
                             </div>
                             <div style="font-family:monospace;font-size:10.5px;color:var(--text-secondary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                                 {{ $occ->serial_number }} &bull; {{ $occ->rx_power ?: strtoupper($occ->oper_status) }}
+                            </div>
+                            <div style="font-family:monospace;font-size:9.5px;color:#38bdf8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                {{ $occ->pon_port }}@if($occ->ont_id) : ONT #{{ $occ->ont_id }}@endif
                             </div>
                         </a>
                     </div>

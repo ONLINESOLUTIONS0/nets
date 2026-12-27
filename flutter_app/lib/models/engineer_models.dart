@@ -300,28 +300,46 @@ class InstallJob {
 
 class PonPortNode {
   final int id;
+  final String portNumber;
   final String name;
   final String displayName;
   final int onuCount;
   final int activeCount;
   final String? txPower;
+  final int? primaryId;
+  final String? primaryCode;
+  final int fatsCount;
+  final int connectedCustomersCount;
+  final int totalDropPorts;
 
   PonPortNode({
     required this.id,
+    this.portNumber = '',
     required this.name,
     required this.displayName,
     required this.onuCount,
     required this.activeCount,
     this.txPower,
+    this.primaryId,
+    this.primaryCode,
+    this.fatsCount = 0,
+    this.connectedCustomersCount = 0,
+    this.totalDropPorts = 0,
   });
 
   factory PonPortNode.fromJson(Map<String, dynamic> j) => PonPortNode(
         id: _asInt(j['id']),
+        portNumber: (j['port_number'] ?? '').toString(),
         name: (j['name'] ?? '').toString(),
         displayName: (j['display_name'] ?? j['name'] ?? '').toString(),
         onuCount: _asInt(j['onu_count']),
         activeCount: _asInt(j['active_count']),
         txPower: j['tx_power']?.toString(),
+        primaryId: _asIntOrNull(j['primary_id']),
+        primaryCode: j['primary_code']?.toString(),
+        fatsCount: _asInt(j['fats_count']),
+        connectedCustomersCount: _asInt(j['connected_customers_count']),
+        totalDropPorts: _asInt(j['total_drop_ports']),
       );
 }
 
@@ -338,6 +356,7 @@ class FatBox {
   final String splitRatio;
   final int totalPorts;
   final int usedPorts;
+  final int connectedCustomersCount;
   final int freePorts;
   final double? inputPowerDbm;
   final String? location;
@@ -355,28 +374,33 @@ class FatBox {
     required this.splitRatio,
     required this.totalPorts,
     required this.usedPorts,
+    int? connectedCustomersCount,
     required this.freePorts,
     this.inputPowerDbm,
     this.location,
-  });
+  }) : connectedCustomersCount = connectedCustomersCount ?? usedPorts;
 
-  factory FatBox.fromJson(Map<String, dynamic> j) => FatBox(
-        id: _asInt(j['id']),
-        oltId: _asInt(j['olt_id']),
-        parentOdbId: _asIntOrNull(j['parent_odb_id']),
-        parentPort: _asIntOrNull(j['parent_port']),
-        oltPortId: _asIntOrNull(j['olt_port_id']),
-        ponPort: j['pon_port']?.toString(),
-        zoneId: _asIntOrNull(j['zone_id']),
-        code: (j['code'] ?? '').toString(),
-        name: (j['name'] ?? j['code'] ?? '').toString(),
-        splitRatio: (j['split_ratio'] ?? '1:8').toString(),
-        totalPorts: _asInt(j['total_ports'], 8),
-        usedPorts: _asInt(j['used_ports']),
-        freePorts: _asInt(j['free_ports']),
-        inputPowerDbm: j['input_power_dbm'] != null ? _asDouble(j['input_power_dbm']) : null,
-        location: j['location']?.toString(),
-      );
+  factory FatBox.fromJson(Map<String, dynamic> j) {
+    final used = _asInt(j['used_ports']);
+    return FatBox(
+      id: _asInt(j['id']),
+      oltId: _asInt(j['olt_id']),
+      parentOdbId: _asIntOrNull(j['parent_odb_id']),
+      parentPort: _asIntOrNull(j['parent_port']),
+      oltPortId: _asIntOrNull(j['olt_port_id']),
+      ponPort: j['pon_port']?.toString(),
+      zoneId: _asIntOrNull(j['zone_id']),
+      code: (j['code'] ?? '').toString(),
+      name: (j['name'] ?? j['code'] ?? '').toString(),
+      splitRatio: (j['split_ratio'] ?? '1:8').toString(),
+      totalPorts: _asInt(j['total_ports'], 8),
+      usedPorts: used,
+      connectedCustomersCount: _asIntOrNull(j['connected_customers_count']) ?? used,
+      freePorts: _asInt(j['free_ports']),
+      inputPowerDbm: j['input_power_dbm'] != null ? _asDouble(j['input_power_dbm']) : null,
+      location: j['location']?.toString(),
+    );
+  }
 }
 
 class PrimarySplitter {
@@ -384,9 +408,14 @@ class PrimarySplitter {
   final String code;
   final String name;
   final String? ponPort;
+  final int? ponPortNumber;
   final int? oltPortId;
   final String splitRatio;
   final int totalPorts;
+  final int fatsCount;
+  final int connectedCustomersCount;
+  final int totalDropPorts;
+  final int freeDropPorts;
   final String? location;
   final List<FatBox> fats;
 
@@ -395,26 +424,42 @@ class PrimarySplitter {
     required this.code,
     required this.name,
     this.ponPort,
+    this.ponPortNumber,
     this.oltPortId,
     required this.splitRatio,
     required this.totalPorts,
+    int? fatsCount,
+    int? connectedCustomersCount,
+    int? totalDropPorts,
+    int? freeDropPorts,
     this.location,
     required this.fats,
-  });
+  })  : fatsCount = fatsCount ?? fats.length,
+        connectedCustomersCount = connectedCustomersCount ?? fats.fold<int>(0, (s, f) => s + f.connectedCustomersCount),
+        totalDropPorts = totalDropPorts ?? fats.fold<int>(0, (s, f) => s + f.totalPorts),
+        freeDropPorts = freeDropPorts ?? fats.fold<int>(0, (s, f) => s + f.freePorts);
 
-  factory PrimarySplitter.fromJson(Map<String, dynamic> j) => PrimarySplitter(
-        id: _asInt(j['id']),
-        code: (j['code'] ?? '').toString(),
-        name: (j['name'] ?? j['code'] ?? '').toString(),
-        ponPort: j['pon_port']?.toString(),
-        oltPortId: _asIntOrNull(j['olt_port_id']),
-        splitRatio: (j['split_ratio'] ?? '1:16').toString(),
-        totalPorts: _asInt(j['total_ports'], 16),
-        location: j['location']?.toString(),
-        fats: (j['fats'] as List? ?? [])
-            .map((e) => FatBox.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-      );
+  factory PrimarySplitter.fromJson(Map<String, dynamic> j) {
+    final parsedFats = (j['fats'] as List? ?? [])
+        .map((e) => FatBox.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    return PrimarySplitter(
+      id: _asInt(j['id']),
+      code: (j['code'] ?? '').toString(),
+      name: (j['name'] ?? j['code'] ?? '').toString(),
+      ponPort: j['pon_port']?.toString(),
+      ponPortNumber: _asIntOrNull(j['pon_port_number']),
+      oltPortId: _asIntOrNull(j['olt_port_id']),
+      splitRatio: (j['split_ratio'] ?? '1:16').toString(),
+      totalPorts: _asInt(j['total_ports'], 16),
+      fatsCount: _asIntOrNull(j['fats_count']),
+      connectedCustomersCount: _asIntOrNull(j['connected_customers_count']),
+      totalDropPorts: _asIntOrNull(j['total_drop_ports']),
+      freeDropPorts: _asIntOrNull(j['free_drop_ports']),
+      location: j['location']?.toString(),
+      fats: parsedFats,
+    );
+  }
 }
 
 class OltNode {
@@ -474,6 +519,8 @@ class FatSlot {
   final String? label;
   final String state;
   final int? onuId;
+  final int? ontId;
+  final String? ponPort;
   final String? onuModel;
   final int? subscriberId;
   final String? subscriberName;
@@ -496,6 +543,8 @@ class FatSlot {
     this.label,
     required this.state,
     this.onuId,
+    this.ontId,
+    this.ponPort,
     this.onuModel,
     this.subscriberId,
     this.subscriberName,
@@ -586,6 +635,8 @@ class FatSlot {
         label: j['label']?.toString(),
         state: (j['state'] ?? 'free').toString(),
         onuId: _asIntOrNull(j['onu_id']),
+        ontId: _asIntOrNull(j['ont_id']),
+        ponPort: j['pon_port']?.toString(),
         onuModel: j['onu_model']?.toString(),
         subscriberId: _asIntOrNull(j['subscriber_id']),
         subscriberName: j['subscriber_name']?.toString(),

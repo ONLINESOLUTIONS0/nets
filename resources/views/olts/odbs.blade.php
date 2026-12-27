@@ -168,11 +168,23 @@
     @endif
 </div>
 
-<!-- Step 3: Clean Primary Splitters Grid -->
+<!-- Step 3: Clean PON-to-Primary Splitters Grid (1 PON = 1 Primary) -->
+@php
+    $primariesByPonId = $primaries->groupBy('pon_port_id');
+    $ponsMissingPrimary = ($selectedOlt && !$showAllOlts && !$activePonId)
+        ? $selectedOltPorts->filter(fn ($sp) => !$primariesByPonId->has($sp->id))
+        : collect();
+    $totalConnectedCustomersAll = $primaries->sum(function ($p) {
+        return $p->children->sum(fn ($f) => $f->onus->where('removal_pending', false)->count());
+    });
+    $totalFatsAll = $primaries->sum(fn ($p) => $p->children->count());
+@endphp
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-    <div style="display:flex;align-items:center;gap:10px;">
-        <h2 style="margin:0;font-size:17px;font-weight:800;color:var(--text-primary);">Primary Splitters</h2>
-        <span class="solt-pill p">{{ $primaries->count() }}</span>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin:0;font-size:17px;font-weight:800;color:var(--text-primary);">PON &rarr; Primary Splitters</h2>
+        <span class="solt-pill p">{{ $primaries->count() }} Primary</span>
+        <span class="solt-pill b">{{ $totalFatsAll }} FATs</span>
+        <span class="solt-pill g">{{ $totalConnectedCustomersAll }} Customers</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <input type="text" id="priSearch" oninput="filterPrimaries()" class="solt-input" style="width:220px;padding:7px 11px;" placeholder="Search primary or PON…">
@@ -180,7 +192,7 @@
     </div>
 </div>
 
-@if($primaries->isNotEmpty())
+@if($primaries->isNotEmpty() || $ponsMissingPrimary->isNotEmpty())
 <div id="primaryGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;margin-bottom:24px;">
     @foreach($primaries as $pri)
         @php
@@ -189,20 +201,21 @@
             $totalLegs = max(1, (int) $pri->total_ports);
             $pct = min(100, round(($wiredCount / $totalLegs) * 100));
             $totalFatPorts = (int) $fats->sum('total_ports');
-            $usedDrops = $fats->sum(fn ($f) => $f->onus->count());
+            $usedDrops = $fats->sum(fn ($f) => $f->onus->where('removal_pending', false)->count());
             $labelsMap = $pri->port_labels ?: new \stdClass;
             $usedMap = new \stdClass;
             $childrenMap = $fats->whereNotNull('parent_port')->mapWithKeys(fn ($c) => [$c->parent_port => ($c->fat_name ?: $c->name)]);
         @endphp
-        <div class="solt-card-pad pri-card" data-search="{{ strtolower($pri->name . ' ' . ($pri->olt->name ?? '') . ' pon ' . ($pri->ponPort->port_number ?? '') . ' ' . ($pri->fat_location ?? '')) }}" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="solt-card-pad pri-card" data-search="{{ strtolower($pri->name . ' ' . ($pri->olt->name ?? '') . ' pon ' . ($pri->ponPort->port_number ?? '') . ' ' . ($pri->ponPort->name ?? '') . ' ' . ($pri->fat_location ?? '')) }}" style="display:flex;flex-direction:column;gap:12px;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                 <div>
                     <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                        <span class="solt-pill b" style="font-family:monospace;">PON {{ $pri->ponPort->port_number ?? '—' }}</span>
                         <a href="{{ route('olts.odbs.primary', $pri->id) }}" style="font-size:16px;font-weight:800;color:var(--text-primary);text-decoration:none;">{{ $pri->name }}</a>
                         <span class="solt-pill p">{{ $pri->splitter_type }}</span>
                     </div>
                     <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
-                        {{ $pri->olt->name ?? 'OLT' }} &bull; <strong>PON {{ $pri->ponPort->port_number ?? '—' }}</strong>{{ optional($pri->ponPort)->description ? ' (' . $pri->ponPort->description . ')' : '' }}
+                        {{ $pri->olt->name ?? 'OLT' }} &bull; <span style="font-family:monospace;">{{ $pri->ponPort->name ?? 'Unlinked PON' }}</span>{{ optional($pri->ponPort)->description ? ' (' . $pri->ponPort->description . ')' : '' }}
                         @if($pri->fat_location) &bull; {{ $pri->fat_location }}@endif
                     </div>
                 </div>
@@ -210,9 +223,9 @@
             </div>
 
             <div>
-                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;">
-                    <span style="color:var(--text-secondary);">FAT Boxes Wired: <strong style="color:var(--text-primary);">{{ $wiredCount }} / {{ $totalLegs }}</strong></span>
-                    <span style="font-family:monospace;color:#38bdf8;">{{ $usedDrops }} / {{ $totalFatPorts }} drops</span>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;gap:8px;">
+                    <span style="color:var(--text-secondary);">FATs Connected: <strong style="color:#c084fc;">{{ $fats->count() }} / {{ $totalLegs }}</strong></span>
+                    <span style="font-family:monospace;color:#4ade80;font-weight:700;">{{ $usedDrops }} / {{ $totalFatPorts }} Customers</span>
                 </div>
                 <div style="height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;">
                     <div style="height:100%;width:{{ $pct }}%;background:#a855f7;"></div>
@@ -222,7 +235,8 @@
             @if($fats->isNotEmpty())
                 <div style="display:flex;flex-wrap:wrap;gap:5px;">
                     @foreach($fats->take(5) as $f)
-                        <span class="solt-pill gray" style="font-size:11px;padding:2px 8px;">{{ $f->parent_port ? '#' . $f->parent_port . ' ' : '' }}{{ $f->fat_name ?: $f->name }} ({{ $f->splitter_type }})</span>
+                        @php $fCust = $f->onus->where('removal_pending', false)->count(); @endphp
+                        <span class="solt-pill gray" style="font-size:11px;padding:2px 8px;">{{ $f->parent_port ? '#' . $f->parent_port . ' ' : '' }}{{ $f->fat_name ?: $f->name }} ({{ $f->splitter_type }} • {{ $fCust }}/{{ $f->total_ports }})</span>
                     @endforeach
                     @if($fats->count() > 5)
                         <span class="solt-pill gray" style="font-size:11px;padding:2px 8px;">+{{ $fats->count() - 5 }} more</span>
@@ -249,6 +263,21 @@
                     @csrf @method('DELETE')
                     <button type="submit" class="solt-btn rd" style="padding:8px 10px;" title="Delete Primary"><i class="fas fa-trash"></i></button>
                 </form>
+            </div>
+        </div>
+    @endforeach
+
+    @foreach($ponsMissingPrimary as $mp)
+        <div class="solt-card-pad pri-card" data-search="{{ strtolower(($selectedOlt->name ?? '') . ' pon ' . $mp->port_number . ' ' . $mp->name) }}" style="border-style:dashed;opacity:.9;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="solt-pill gray" style="font-family:monospace;">PON {{ $mp->port_number }} &bull; {{ $mp->name }}</span>
+                <span class="solt-pill y">No Primary Yet</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-secondary);">Configure a 1:8 or 1:16 Primary Splitter on PON {{ $mp->port_number }} to connect FAT boxes under it.</div>
+            <div style="display:flex;gap:8px;margin-top:auto;">
+                <button type="button" class="solt-btn gn" style="flex:1;justify-content:center;padding:8px 12px;" onclick="openAddPrimaryForPon({{ $selectedOlt->id }}, {{ $mp->id }})">
+                    <i class="fas fa-plus"></i> Setup Primary on PON {{ $mp->port_number }}
+                </button>
             </div>
         </div>
     @endforeach
@@ -524,6 +553,18 @@ function apmOltChanged() {
 function openAddPrimaryModal() {
     window.__apmNameEdited = false;
     apmOltChanged();
+    document.getElementById('addPrimaryModal').classList.add('show');
+    setTimeout(function () { document.getElementById('apm-name').focus(); }, 60);
+}
+
+function openAddPrimaryForPon(oltId, ponPortId) {
+    window.__apmNameEdited = false;
+    var oltSel = document.getElementById('apm-olt');
+    if (oltSel && oltId) oltSel.value = String(oltId);
+    apmOltChanged();
+    var ponSel = document.getElementById('apm-pon');
+    if (ponSel && ponPortId) ponSel.value = String(ponPortId);
+    apmPonChanged();
     document.getElementById('addPrimaryModal').classList.add('show');
     setTimeout(function () { document.getElementById('apm-name').focus(); }, 60);
 }

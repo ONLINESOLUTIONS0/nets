@@ -189,6 +189,7 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
                       'split_ratio': '1:8',
                       'total_ports': 8,
                       'used_ports': 8,
+                      'connected_customers_count': 8,
                       'free_ports': 0,
                     },
                     {
@@ -202,6 +203,7 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
                       'split_ratio': '1:8',
                       'total_ports': 8,
                       'used_ports': 1,
+                      'connected_customers_count': 1,
                       'free_ports': 7,
                     },
                   ],
@@ -376,6 +378,9 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
                 'port': 1,
                 'port_code': 'FAT-TWN-0101',
                 'state': 'occupied',
+                'onu_id': 701,
+                'ont_id': 24,
+                'pon_port': 'GPON 1/1/1/2',
                 'subscriber_id': 77,
                 'subscriber_name': 'Existing User',
                 'subscriber_phone': '9906000222',
@@ -616,6 +621,13 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
             'odb_code': 'FAT-TWN-01',
             'odb_port': 2,
           },
+          'olt_result': {
+            'olt_name': 'MainTown-OLT',
+            'pon_port': 'GPON 1/1/1/2',
+            'ont_id': 24,
+            'vlan': 200,
+            'dry_run': false,
+          },
           'credentials': {'pppoe_username': '9906554433', 'pppoe_password': 'pass1234'},
           'warnings': [],
         }),
@@ -826,6 +838,7 @@ void main() {
     expect(captured.lastActivateBody?['serial_number'], 'ALCL99887766');
 
     expect(find.text('Installation Provisioned'), findsOneWidget);
+    expect(find.text('OLT Provisioned: MainTown-OLT • GPON 1/1/1/2 • ONT #24 • VLAN 200'), findsOneWidget);
     expect(find.textContaining('Collect Online Payment'), findsOneWidget);
   });
 
@@ -937,17 +950,23 @@ void main() {
     expect(find.textContaining('192.168.77.251'), findsNothing);
     expect(find.textContaining('tap to select & provision'), findsNothing);
 
+    // Primary summary pill displays FATs & Connected Customers count cleanly
+    expect(find.textContaining('2 FATs • 9 Customers'), findsOneWidget);
+
     // Select PRI-TWN-02 (whose FAT-TWN-03 has all 8 ports free) and tap the FAT card to open it
+    await tester.ensureVisible(find.textContaining('PRI-TWN-02'));
     await tester.tap(find.textContaining('PRI-TWN-02'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('FAT-TWN-03'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(find.text('FAT-TWN-03'), findsOneWidget);
-    expect(find.textContaining('All 8 Ports Free'), findsOneWidget);
+    expect(find.textContaining('All Ports Free'), findsOneWidget);
     await tester.tap(find.text('FAT-TWN-03'));
     await tester.pumpAndSettle();
 
     // Dedicated FAT Ports screen opens -> all ports free, NO SELECTED badge
     expect(find.text('FAT FAT-TWN-03'), findsOneWidget);
-    expect(find.text('ALL 8 FREE'), findsOneWidget);
+    expect(find.text('0 Customers • ALL 8 FREE'), findsOneWidget);
     expect(find.text('SELECTED'), findsNothing);
     expect(find.text('FAT-TWN-0302'), findsOneWidget);
 
@@ -963,15 +982,18 @@ void main() {
     await tester.pumpAndSettle();
 
     // Switch back to PRI-TWN-01 and open occupied FAT-TWN-01
-    await tester.tap(find.textContaining('PRI-TWN-01'));
+    await tester.scrollUntilVisible(find.textContaining('PRI-TWN-01').first, -200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('PRI-TWN-01').first);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('FAT-TWN-01'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('FAT-TWN-01'));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 USED • 7 FREE'), findsOneWidget);
+    expect(find.text('1 Customers • 7 FREE'), findsOneWidget);
     expect(find.text('FAT-TWN-0101'), findsOneWidget);
+    expect(find.textContaining('GPON 1/1/1/2 #24'), findsOneWidget);
     expect(find.text('FAT-TWN-0102'), findsOneWidget);
     expect(find.text('SELECTED'), findsNothing);
 

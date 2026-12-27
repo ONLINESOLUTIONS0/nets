@@ -675,10 +675,17 @@ class OltService
     public function recalculatePortCounts(int $oltId): void
     {
         $ports = DB::table('olt_ports')->where('olt_id', $oltId)->get();
-        $onus = DB::table('olt_discovered_onus')->where('olt_id', $oltId)->where('status', 'authorized')->get();
+        $onus = DB::table('olt_discovered_onus')
+            ->where('olt_id', $oltId)
+            ->where('status', 'authorized')
+            ->where('removal_pending', false)
+            ->get();
+
+        $normPon = fn (?string $raw) => strtoupper(preg_replace('/^(?:GPON|EPON|PON)\s+/i', '', trim((string) $raw)) ?? '');
 
         foreach ($ports as $port) {
-            $portOnus = $onus->where('pon_port', $port->name);
+            $pKey = $normPon($port->name);
+            $portOnus = $onus->filter(fn ($o) => $normPon($o->pon_port) === $pKey);
             $authCount = $portOnus->count();
             $offCount = $portOnus->where('oper_status', '!=', 'online')->count();
             DB::table('olt_ports')->where('id', $port->id)->update([

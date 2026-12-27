@@ -86,8 +86,16 @@ class OltOdb extends Model
     /** Count available drop ports excluding active ONUs, reserved ports, and faulty ports. */
     public function feasibilitySummary(): array
     {
-        $onus = $this->relationLoaded('onus') ? $this->onus : $this->onus()->get(['id', 'odb_id', 'odb_port']);
-        $usedPorts = $onus->pluck('odb_port')->filter()->map(fn ($v) => (int) $v)->unique()->flip();
+        $onus = $this->relationLoaded('onus')
+            ? $this->onus
+            : $this->onus()->get(['id', 'odb_id', 'odb_port', 'removal_pending']);
+        $usedPorts = $onus
+            ->filter(fn ($o) => empty($o->removal_pending))
+            ->pluck('odb_port')
+            ->filter()
+            ->map(fn ($v) => (int) $v)
+            ->unique()
+            ->flip();
         $used = 0;
         $reserved = 0;
         $faulty = 0;

@@ -711,15 +711,27 @@ class EngineerApiController extends Controller
             ])->whereIn('olt_id', $oltIds)->orderBy('name')->get()
             : collect();
 
-        $occupiedCounts = $allOdbs->mapWithKeys(function (OltOdb $odb) {
+        $occupiedCounts = [];
+        $customerCounts = [];
+        foreach ($allOdbs as $odb) {
             $summary = $odb->feasibilitySummary();
-            return [$odb->id => (int) ($summary['used'] + $summary['reserved'] + $summary['faulty'])];
-        });
+            $occupiedCounts[$odb->id] = (int) ($summary['used'] + $summary['reserved'] + $summary['faulty']);
+            $customerCounts[$odb->id] = (int) $summary['used'];
+        }
 
-        $serializedOlts = $olts->map(function (Olt $olt) use ($allOdbs, $occupiedCounts) {
+        $serializedOlts = $olts->map(function (Olt $olt) use ($allOdbs, $occupiedCounts, $customerCounts) {
             $oltOdbs = $allOdbs->where('olt_id', $olt->id);
-            $primaries = $oltOdbs->where('splitter_role', 'primary')->values();
+            $primaries = $oltOdbs->where('splitter_role', 'primary')
+                ->sortBy(fn (OltOdb $pr) => sprintf('%06d-%06d', (int) ($pr->ponPort?->port_number ?? 999999), (int) $pr->id))
+                ->values();
             $secondaries = $oltOdbs->filter(fn ($o) => $o->splitter_role !== 'primary')->values();
+            $sortedPorts = $olt->ports->sortBy(fn ($p) => sprintf('%06d-%06d', (int) $p->port_number, (int) $p->id))->values();
+
+            $summarizeFat = fn (OltOdb $fat) => $this->serializeFatSummary(
+                $fat,
+                (int) ($occupiedCounts[$fat->id] ?? 0),
+                (int) ($customerCounts[$fat->id] ?? 0)
+            );
 
             return [
                 'id' => (int) $olt->id,
@@ -731,31 +743,58 @@ class EngineerApiController extends Controller
                 'zone_id' => $olt->zone_id ? (int) $olt->zone_id : null,
                 'zone_name' => $olt->zone?->name,
                 'pon_port_capacity' => (int) ($olt->pon_port_capacity ?: 16),
-                'ports' => $olt->ports->map(fn ($p) => [
-                    'id' => (int) $p->id,
-                    'port_number' => $p->port_number,
-                    'name' => $p->name,
-                    'display_name' => $p->display_name ?: $p->name,
-                    'onu_count' => (int) ($p->authorized_onus ?? 0),
-                    'active_count' => max(0, (int) ($p->authorized_onus ?? 0) - (int) ($p->offline_onus ?? 0)),
-                    'tx_power' => $p->tx_power,
-                ])->values(),
-                'primaries' => $primaries->map(function (OltOdb $prim) use ($secondaries, $occupiedCounts) {
+                'ports' => $sortedPorts->map(function ($p) use ($primaries, $secondaries, $customerCounts) {
+                    $normP = $this->normalizePon((string) $p->name);
+                    $portPrims = $primaries->filter(fn (OltOdb $pr) => (int) $pr->pon_port_id === (int) $p->id
+                        || ($normP !== '' && $this->normalizePon((string) $this->resolveOdbPonPort($pr)) === $normP));
+                    $portPrim = $portPrims->first();
+                    $portPrimIds = $portPrims->pluck('id')->all();
+                    $portFats = $secondaries->filter(fn (OltOdb $f) => in_array((int) $f->parent_id, $portPrimIds, true)
+                        || (empty($f->parent_id) && ((int) $f->pon_port_id === (int) $p->id
+                            || ($normP !== '' && $this->normalizePon((string) $this->resolveOdbPonPort($f)) === $normP))));
+                    $connectedCustomers = $portFats->sum(fn (OltOdb $f) => (int) ($customerCounts[$f->id] ?? 0));
+                    $totalDrops = $portFats->sum(fn (OltOdb $f) => $this->odbCapacity($f));
+
+                    return [
+                        'id' => (int) $p->id,
+                        'port_number' => $p->port_number,
+                        'name' => $p->name,
+                        'display_name' => $p->display_name ?: $p->name,
+                        'onu_count' => (int) ($p->authorized_onus ?? 0),
+                        'active_count' => max(0, (int) ($p->authorized_onus ?? 0) - (int) ($p->offline_onus ?? 0)),
+                        'tx_power' => $p->tx_power,
+                        'primary_id' => $portPrim ? (int) $portPrim->id : null,
+                        'primary_code' => $portPrim?->name,
+                        'fats_count' => $portFats->count(),
+                        'connected_customers_count' => (int) $connectedCustomers,
+                        'total_drop_ports' => (int) $totalDrops,
+                    ];
+                })->values(),
+                'primaries' => $primaries->map(function (OltOdb $prim) use ($secondaries, $customerCounts, $summarizeFat) {
                     $fats = $secondaries->filter(fn ($f) => (int) $f->parent_id === (int) $prim->id)->values();
+                    $connectedCustomers = (int) $fats->sum(fn (OltOdb $f) => (int) ($customerCounts[$f->id] ?? 0));
+                    $totalDrops = (int) $fats->sum(fn (OltOdb $f) => $this->odbCapacity($f));
+                    $freeDrops = (int) $fats->sum(fn (OltOdb $f) => max(0, $this->odbCapacity($f) - (int) ($occupiedCounts[$f->id] ?? 0)));
+
                     return [
                         'id' => (int) $prim->id,
                         'code' => $prim->name,
                         'name' => $prim->fat_name ?: $prim->name,
                         'pon_port' => $this->resolveOdbPonPort($prim),
+                        'pon_port_number' => $prim->ponPort ? (int) $prim->ponPort->port_number : null,
                         'olt_port_id' => $prim->pon_port_id ? (int) $prim->pon_port_id : null,
                         'split_ratio' => $prim->splitter_type ?: ('1:' . ($prim->total_ports ?: 16)),
                         'total_ports' => (int) ($prim->total_ports ?: 16),
+                        'fats_count' => $fats->count(),
+                        'connected_customers_count' => $connectedCustomers,
+                        'total_drop_ports' => $totalDrops,
+                        'free_drop_ports' => $freeDrops,
                         'location' => $prim->fat_location ?: $prim->location_notes,
-                        'fats' => $fats->map(fn (OltOdb $fat) => $this->serializeFatSummary($fat, (int) ($occupiedCounts[$fat->id] ?? 0)))->values(),
+                        'fats' => $fats->map($summarizeFat)->values(),
                     ];
                 })->values(),
                 'orphan_fats' => $secondaries->filter(fn ($f) => empty($f->parent_id))
-                    ->map(fn (OltOdb $fat) => $this->serializeFatSummary($fat, (int) ($occupiedCounts[$fat->id] ?? 0)))->values(),
+                    ->map($summarizeFat)->values(),
             ];
         })->values();
 
@@ -859,10 +898,11 @@ class EngineerApiController extends Controller
         return 8;
     }
 
-    private function serializeFatSummary(OltOdb $odb, int $usedCount): array
+    private function serializeFatSummary(OltOdb $odb, int $usedCount, ?int $customerCount = null): array
     {
         $total = $this->odbCapacity($odb);
         $budget = $odb->opticalBudget();
+        $customers = $customerCount ?? $usedCount;
         return [
             'id' => (int) $odb->id,
             'olt_id' => (int) $odb->olt_id,
@@ -876,6 +916,7 @@ class EngineerApiController extends Controller
             'split_ratio' => $odb->splitter_type ?: ('1:' . $total),
             'total_ports' => $total,
             'used_ports' => $usedCount,
+            'connected_customers_count' => $customers,
             'free_ports' => max(0, $total - $usedCount),
             'input_power_dbm' => isset($budget['estimated_output_dbm']) ? (float) $budget['estimated_output_dbm'] : null,
             'location' => $odb->fat_location ?: $odb->location_notes,
@@ -971,7 +1012,7 @@ class EngineerApiController extends Controller
         if (!$user = $this->authenticate($request)) {
             return $this->unauthorized();
         }
-        $odb->loadMissing('olt');
+        $odb->loadMissing('olt', 'ponPort', 'parent.ponPort');
         $allowed = $this->allowedZoneIds($user);
         $effectiveZone = $odb->zone_id ?: $odb->olt?->zone_id;
         if (!$user->is_admin && $effectiveZone && !in_array((int) $effectiveZone, $allowed, true)) {
@@ -979,6 +1020,7 @@ class EngineerApiController extends Controller
         }
 
         $total = $this->odbCapacity($odb);
+        $odbPon = $this->resolveOdbPonPort($odb);
         $occupants = OltDiscoveredOnu::with('subscriber')
             ->where('odb_id', $odb->id)
             ->where('removal_pending', false)
@@ -1004,6 +1046,8 @@ class EngineerApiController extends Controller
                 'label' => $odb->portLabel($i),
                 'state' => $state,
                 'onu_id' => $onu ? (int) $onu->id : null,
+                'ont_id' => $onu?->ont_id ? (int) $onu->ont_id : null,
+                'pon_port' => $onu?->pon_port ?: $odbPon,
                 'onu_model' => $onu?->onu_model,
                 'subscriber_id' => $sub ? (int) $sub->id : ($onu?->subscriber_id ? (int) $onu->subscriber_id : null),
                 'subscriber_name' => $sub?->full_name ?: ($sub?->username ?: ($onu?->name ?: null)),
@@ -1022,16 +1066,20 @@ class EngineerApiController extends Controller
             ];
         }
 
+        $feasibility = $odb->feasibilitySummary();
         return response()->json([
             'status' => 'ok',
             'fat' => [
                 'id' => (int) $odb->id,
+                'olt_name' => $odb->olt?->name,
                 'code' => $odb->name,
                 'name' => $odb->fat_name ?: $odb->name,
-                'pon_port' => $this->resolveOdbPonPort($odb),
+                'pon_port' => $odbPon,
+                'pon_port_number' => $odb->ponPort ? (int) $odb->ponPort->port_number : null,
                 'split_ratio' => $odb->splitter_type ?: ('1:' . $total),
                 'total_ports' => $total,
-                'feasibility' => $odb->feasibilitySummary(),
+                'connected_customers_count' => (int) ($feasibility['used'] ?? 0),
+                'feasibility' => $feasibility,
                 'budget' => $odb->opticalBudget(),
                 'slots' => $slots,
             ],
@@ -1497,10 +1545,12 @@ class EngineerApiController extends Controller
             }
 
             $ponPort = (string) ($odbPon ?: $onu?->pon_port ?: 'GPON 1/1/1/1');
+            $normTargetPon = $this->normalizePon($ponPort);
             $usedIds = OltDiscoveredOnu::where('olt_id', $olt->id)
-                ->where('pon_port', $ponPort)
                 ->where('status', 'authorized')
                 ->whereNotNull('ont_id')
+                ->get(['pon_port', 'ont_id'])
+                ->filter(fn ($o) => $this->normalizePon((string) $o->pon_port) === $normTargetPon)
                 ->pluck('ont_id')->map(fn ($v) => (int) $v)->all();
 
             $ontId = $onu?->ont_id ? (int) $onu->ont_id : 1;
@@ -1541,6 +1591,7 @@ class EngineerApiController extends Controller
                 'dry_run' => (bool) ($cli['dry_run'] ?? false),
                 'simulated' => (bool) ($cli['simulated'] ?? false),
                 'transport' => $cli['transport'] ?? null,
+                'olt_name' => $olt->name,
                 'pon_port' => $ponPort,
                 'ont_id' => $ontId,
                 'vlan' => $vlan,
@@ -1718,6 +1769,18 @@ class EngineerApiController extends Controller
                 } else {
                     OltDiscoveredOnu::create($onuAttrs);
                 }
+
+                $portKey = (string) ((int) $data['odb_port']);
+                $labels = $odb->port_labels ?: [];
+                if (empty($labels[$portKey]) && !empty($sub->full_name)) {
+                    $labels[$portKey] = mb_substr((string) $sub->full_name, 0, 60);
+                    ksort($labels, SORT_NUMERIC);
+                }
+                $odb->update([
+                    'install_status' => 'installed',
+                    'installed_on'   => $odb->installed_on ?: now()->toDateString(),
+                    'port_labels'    => $labels ?: null,
+                ]);
 
                 $this->oltService->recalculatePortCounts($olt->id);
             }

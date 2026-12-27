@@ -45,10 +45,68 @@ class OltPort extends Model
         return $this->description ?: (string) $this->name;
     }
 
-    /** Last numeric segment of the interface name (GPON 1/1/1/7 → 7). */
+    /** Numerical PON port number across Nokia/Huawei/ZTE/VSOL interface formats. */
     public function getPortNumberAttribute(): string
     {
-        return preg_match('/(\d+)\s*$/', (string) $this->name, $m) ? $m[1] : (string) $this->id;
+        $rawName = trim((string) $this->name);
+        if (!preg_match_all('/\d+/', $rawName, $allMatches) || empty($allMatches[0])) {
+            return (string) $this->id;
+        }
+        $parts = $allMatches[0];
+        $segCount = count($parts);
+        $last = end($parts);
+
+        // Load sibling port names for the same OLT once per state signature so formats like
+        // GPON 1/1/1/1 .. GPON 1/1/8/1 resolve to 1..8 while GPON 1/1/1/1 .. GPON 1/1/1/16 resolve to 1..16.
+        if ($segCount >= 2 && $this->olt_id) {
+            static $oltPortsCache = [];
+            $oltId = (int) $this->olt_id;
+
+            if ($this->relationLoaded('olt') && $this->olt && $this->olt->relationLoaded('ports')) {
+                $siblingNames = $this->olt->ports->pluck('name')->all();
+            } else {
+                $sig = static::where('olt_id', $oltId)->count() . ':' . (int) static::where('olt_id', $oltId)->max('id');
+                if (!isset($oltPortsCache[$oltId]) || $oltPortsCache[$oltId]['sig'] !== $sig) {
+                    $oltPortsCache[$oltId] = [
+                        'sig' => $sig,
+                        'names' => static::where('olt_id', $oltId)->orderBy('id')->pluck('name')->all(),
+                    ];
+                }
+                $siblingNames = $oltPortsCache[$oltId]['names'];
+            }
+
+            if (count($siblingNames) >= 2) {
+                $lastIdx = $segCount - 1;
+                $sameLenParts = [];
+                foreach ($siblingNames as $sn) {
+                    if (preg_match_all('/\d+/', trim((string) $sn), $sm) && count($sm[0]) === $segCount) {
+                        $sameLenParts[] = $sm[0];
+                    }
+                }
+                if (count($sameLenParts) >= 2) {
+                    $lastVals = array_values(array_unique(array_column($sameLenParts, $lastIdx)));
+                    $penultIdx = $segCount - 2;
+                    $penultVals = array_values(array_unique(array_column($sameLenParts, $penultIdx)));
+
+                    if (count($lastVals) === 1 && count($penultVals) >= 2) {
+                        return $parts[$penultIdx];
+                    }
+                    if ($last === '1' && count($penultVals) > count($lastVals)) {
+                        $onesPenult = [];
+                        foreach ($sameLenParts as $sp) {
+                            if ($sp[$lastIdx] === '1') {
+                                $onesPenult[] = $sp[$penultIdx];
+                            }
+                        }
+                        if (count(array_unique($onesPenult)) >= 2) {
+                            return $parts[$penultIdx];
+                        }
+                    }
+                }
+            }
+        }
+
+        return (string) $last;
     }
 
     public function zone()

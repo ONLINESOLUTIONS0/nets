@@ -95,6 +95,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
   // Step 4: Activation Output
   InstallJob? _activatedJob;
   Map<String, dynamic>? _credentials;
+  Map<String, dynamic>? _oltResult;
   List<String> _warnings = [];
 
   @override
@@ -408,6 +409,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
       setState(() {
         _activatedJob = InstallJob.fromJson(Map<String, dynamic>.from(res['subscriber'] as Map));
         _credentials = res['credentials'] is Map ? Map<String, dynamic>.from(res['credentials'] as Map) : null;
+        _oltResult = res['olt_result'] is Map ? Map<String, dynamic>.from(res['olt_result'] as Map) : null;
         _warnings = (res['warnings'] as List? ?? []).map((e) => e.toString()).toList();
         _step = 3;
       });
@@ -1105,15 +1107,21 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<PrimarySplitter>(
                   initialValue: primaries.any((p) => p.id == _selectedPrimary?.id) ? _selectedPrimary : null,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Primary Number (1:N) *',
                     prefixIcon: Icon(Icons.account_tree_outlined),
                   ),
                   items: primaries.map((p) {
                     final freeFatCnt = p.fats.where((f) => f.freePorts > 0).length;
+                    final ponTag = p.ponPortNumber != null ? 'PON #${p.ponPortNumber} • ' : '';
                     return DropdownMenuItem(
                       value: p,
-                      child: Text('${p.code} (${p.ponPort ?? 'PON'}) • $freeFatCnt empty FATs'),
+                      child: Text(
+                        '$ponTag${p.code} (${p.ponPort ?? 'PON'}) • $freeFatCnt/${p.fatsCount} FATs • ${p.connectedCustomersCount} Cust',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     );
                   }).toList(),
                   onChanged: _selectPrimary,
@@ -1522,6 +1530,16 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
               if (j?.odbCode != null) ...[
                 const SizedBox(height: 6),
                 Text('FAT Port: ${j!.odbCode} Port #${j.odbPort} • ONT ${j.ontSerial ?? ''}'),
+              ],
+              if (_oltResult != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'OLT Provisioned: ${_oltResult!['olt_name'] ?? _selectedOlt?.name ?? 'OLT'} • '
+                  '${_oltResult!['pon_port'] ?? ''} • ONT #${_oltResult!['ont_id'] ?? '?'} • '
+                  'VLAN ${_oltResult!['vlan'] ?? ''}'
+                  '${_oltResult!['dry_run'] == true ? ' (Dry-Run)' : ''}',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.cyan),
+                ),
               ],
               if (_credentials?['pppoe_username'] != null) ...[
                 const SizedBox(height: 10),

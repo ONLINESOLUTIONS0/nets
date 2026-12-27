@@ -14,16 +14,26 @@ class _PonPrimaryGroup {
   final String title;
   final String? subtitle;
   final String? ponPortName;
+  final String? portNumber;
   final PrimarySplitter? primarySplitter;
   final List<FatBox> fats;
   final int onuCount;
   final int activeCount;
+
+  int get connectedCustomersCount => primarySplitter != null
+      ? primarySplitter!.connectedCustomersCount
+      : fats.fold<int>(0, (s, f) => s + f.connectedCustomersCount);
+
+  int get totalDropPorts => primarySplitter != null && primarySplitter!.totalDropPorts > 0
+      ? primarySplitter!.totalDropPorts
+      : fats.fold<int>(0, (s, f) => s + f.totalPorts);
 
   _PonPrimaryGroup({
     required this.keyId,
     required this.title,
     this.subtitle,
     this.ponPortName,
+    this.portNumber,
     this.primarySplitter,
     required this.fats,
     this.onuCount = 0,
@@ -104,15 +114,17 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
         usedFatIds.add(f.id);
       }
 
-      final primaryNames = matchingPrimaries.map((p) => p.code).join(', ');
+      final primaryNames = matchingPrimaries.map((p) => '${p.code} (${p.splitRatio})').join(', ');
+      final portNumLabel = port.portNumber.isNotEmpty ? 'PON #${port.portNumber}' : port.name;
       groups.add(
         _PonPrimaryGroup(
           keyId: 'pon_${port.id}',
-          title: port.name,
+          title: portNumLabel,
           subtitle: primaryNames.isNotEmpty
-              ? '$primaryNames${port.displayName != port.name ? ' • ${port.displayName}' : ''}'
-              : (port.displayName != port.name ? port.displayName : 'Primary PON'),
+              ? '$primaryNames • ${port.name}'
+              : port.name,
           ponPortName: port.name,
+          portNumber: port.portNumber.isNotEmpty ? port.portNumber : null,
           primarySplitter: matchingPrimaries.isNotEmpty ? matchingPrimaries.first : null,
           fats: fats,
           onuCount: port.onuCount,
@@ -130,9 +142,10 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
       groups.add(
         _PonPrimaryGroup(
           keyId: 'pri_${pr.id}',
-          title: pr.code,
-          subtitle: pr.ponPort ?? pr.splitRatio,
+          title: pr.ponPortNumber != null ? 'PON #${pr.ponPortNumber}' : pr.code,
+          subtitle: '${pr.code} (${pr.splitRatio})${pr.ponPort != null ? ' • ${pr.ponPort}' : ''}',
           ponPortName: pr.ponPort,
+          portNumber: pr.ponPortNumber?.toString(),
           primarySplitter: pr,
           fats: pr.fats,
         ),
@@ -391,13 +404,13 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                       if (_modeTab == 0) ...[
                         if (groups.isNotEmpty) ...[
                           SectionEyebrow(
-                            title: 'PON Ports / Primaries',
-                            badge: '${groups.length}',
+                            title: '1. Select PON / Primary',
+                            badge: '${groups.length} PONs',
                             badgeColor: AppTheme.indigo,
                           ),
                           const SizedBox(height: 8),
                           SizedBox(
-                            height: 68,
+                            height: 84,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: groups.length,
@@ -405,8 +418,12 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                               itemBuilder: (context, idx) {
                                 final g = groups[idx];
                                 final active = activeGroup?.keyId == g.keyId;
-                                final gFree = g.fats.fold<int>(0, (s, f) => s + f.freePorts);
-                                final gTot = g.fats.fold<int>(0, (s, f) => s + f.totalPorts);
+                                final gCust = g.connectedCustomersCount;
+                                final gTot = g.totalDropPorts;
+                                final priCap = g.primarySplitter?.totalPorts;
+                                final fatsLabel = priCap != null
+                                    ? '${g.fats.length}/$priCap FATs'
+                                    : '${g.fats.length} FATs';
                                 return InkWell(
                                   borderRadius: BorderRadius.circular(14),
                                   onTap: () {
@@ -427,20 +444,45 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              g.title,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 13,
+                                                color: active ? AppTheme.indigo : AppTheme.textOf(context),
+                                              ),
+                                            ),
+                                            if (g.primarySplitter != null && g.primarySplitter!.code != g.title) ...[
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                g.primarySplitter!.code,
+                                                style: TextStyle(
+                                                  fontFamily: 'monospace',
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppTheme.mutedOf(context),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
                                         Text(
-                                          g.title,
+                                          '$fatsLabel • $gCust${gTot > 0 ? '/$gTot' : ''} Customers',
                                           style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 13,
-                                            color: active ? AppTheme.indigo : AppTheme.textOf(context),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: gCust > 0 ? AppTheme.cyan : AppTheme.mutedOf(context),
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${g.subtitle != null && g.subtitle!.isNotEmpty ? '${g.subtitle} • ' : ''}'
-                                          '${g.fats.length} FATs${gTot > 0 ? ' • $gFree/$gTot free' : ''}',
-                                          style: TextStyle(fontSize: 10.5, color: AppTheme.mutedOf(context)),
-                                        ),
+                                        if (g.ponPortName != null)
+                                          Text(
+                                            g.ponPortName!,
+                                            style: TextStyle(fontFamily: 'monospace', fontSize: 10, color: AppTheme.mutedOf(context)),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -448,10 +490,38 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          if (activeGroup != null) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: AppTheme.indigo.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppTheme.indigo.withValues(alpha: 0.3)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.account_tree_rounded, color: AppTheme.indigo, size: 18),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${activeGroup.title}${activeGroup.primarySplitter != null ? ' • ${activeGroup.primarySplitter!.code} (${activeGroup.primarySplitter!.splitRatio})' : ''}'
+                                      '${activeGroup.ponPortName != null ? ' • ${activeGroup.ponPortName}' : ''}',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${activeGroup.fats.length} FATs • ${activeGroup.connectedCustomersCount} Customers',
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppTheme.cyan),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
                         ],
                         SectionEyebrow(
-                          title: activeGroup != null ? 'Secondary FATs in ${activeGroup.title}' : 'Secondary FAT Boxes',
+                          title: activeGroup != null ? '2. FATs inside ${activeGroup.title}' : '2. Secondary FAT Boxes',
                           badge: '${visibleFats.length} FATs',
                           badgeColor: AppTheme.cyan,
                         ),
@@ -538,8 +608,8 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                         const SizedBox(height: 3),
                                         Text(
                                           allFree
-                                              ? 'All ${fat.totalPorts} Ports Free • ${fat.splitRatio}'
-                                              : '${fat.usedPorts} Connected • ${fat.freePorts} Free / ${fat.totalPorts} (${fat.splitRatio})',
+                                              ? '0/${fat.totalPorts} Customers • All Ports Free (${fat.splitRatio})'
+                                              : '${fat.connectedCustomersCount}/${fat.totalPorts} Customers • ${fat.freePorts} Free (${fat.splitRatio})',
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
@@ -859,7 +929,9 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    usedCount == 0 ? 'ALL $freeCount FREE' : '$usedCount USED • $freeCount FREE',
+                                    usedCount == 0
+                                        ? '0 Customers • ALL $freeCount FREE'
+                                        : '$usedCount Customers • $freeCount FREE',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,

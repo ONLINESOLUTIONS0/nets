@@ -252,19 +252,27 @@ class OltSettingsController extends Controller
         }
         $odbs = $q->get();
         $zones = OltZone::orderBy('name')->get();
-        $ports = OltPort::with('olt')->orderBy('olt_id')->orderBy('id')->get();
+        $ports = OltPort::with('olt')->orderBy('olt_id')->orderBy('id')->get()
+            ->sortBy(fn (OltPort $p) => sprintf('%06d-%06d-%06d', (int) $p->olt_id, (int) $p->port_number, (int) $p->id))
+            ->values();
         $selectedOltPorts = $selectedOlt
-            ? OltPort::with(['odbs' => fn ($x) => $x->with(['parent', 'children', 'onus.subscriber'])
+            ? OltPort::with(['odbs' => fn ($x) => $x->with([
+                    'parent',
+                    'children' => fn ($c) => $c->with(['onus' => fn ($q) => $q->where('removal_pending', false)]),
+                    'onus' => fn ($q) => $q->where('removal_pending', false)->with('subscriber'),
+                ])
                     ->orderByRaw("CASE WHEN splitter_role = 'primary' THEN 0 ELSE 1 END")
                     ->orderBy('parent_port')
                     ->orderBy('id')])
                 ->where('olt_id', $selectedOlt->id)
                 ->orderBy('id')
                 ->get()
+                ->sortBy(fn (OltPort $p) => sprintf('%06d-%06d', (int) $p->port_number, (int) $p->id))
+                ->values()
             : collect();
         $primaries = OltOdb::with([
                 'olt', 'ponPort', 'zone',
-                'children' => fn ($x) => $x->with(['onus:id,odb_id,odb_port'])->orderBy('parent_port')->orderBy('id'),
+                'children' => fn ($x) => $x->with(['onus' => fn ($q) => $q->where('removal_pending', false)->with('subscriber:id,full_name')])->orderBy('parent_port')->orderBy('id'),
             ])
             ->where('splitter_role', 'primary')
             ->when($selectedOlt && !$showAllOlts, fn ($x) => $x->where('olt_id', $selectedOlt->id))
@@ -273,8 +281,10 @@ class OltSettingsController extends Controller
             ->orderBy('olt_id')
             ->orderBy('pon_port_id')
             ->orderBy('id')
-            ->get();
-        $unlinkedFats = OltOdb::with(['zone', 'olt', 'ponPort', 'onus.subscriber'])
+            ->get()
+            ->sortBy(fn (OltOdb $pr) => sprintf('%06d-%06d-%06d', (int) $pr->olt_id, (int) ($pr->ponPort?->port_number ?? 999999), (int) $pr->id))
+            ->values();
+        $unlinkedFats = OltOdb::with(['zone', 'olt', 'ponPort', 'onus' => fn ($q) => $q->where('removal_pending', false)->with('subscriber')])
             ->where('splitter_role', '!=', 'primary')
             ->whereNull('parent_id')
             ->when($selectedOlt && !$showAllOlts, fn ($x) => $x->where('olt_id', $selectedOlt->id))
@@ -288,7 +298,9 @@ class OltSettingsController extends Controller
             ->orderBy('olt_id')
             ->orderBy('pon_port_id')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->sortBy(fn (OltOdb $pr) => sprintf('%06d-%06d-%06d', (int) $pr->olt_id, (int) ($pr->ponPort?->port_number ?? 999999), (int) $pr->id))
+            ->values();
         $airtelPresets = AirtelFibreArchitecture::presets();
 
         return view('olts.odbs', compact(
@@ -309,7 +321,12 @@ class OltSettingsController extends Controller
 
         $odb->load([
             'olt', 'ponPort', 'zone',
-            'children' => fn ($x) => $x->with(['zone', 'ponPort', 'parent', 'onus.subscriber'])
+            'children' => fn ($x) => $x->with([
+                    'zone',
+                    'ponPort',
+                    'parent',
+                    'onus' => fn ($q) => $q->where('removal_pending', false)->with('subscriber'),
+                ])
                 ->orderBy('parent_port')
                 ->orderBy('id'),
         ]);
@@ -318,7 +335,9 @@ class OltSettingsController extends Controller
             ->where('splitter_role', 'primary')
             ->orderBy('pon_port_id')
             ->orderBy('id')
-            ->get();
+            ->get()
+            ->sortBy(fn (OltOdb $pr) => sprintf('%06d-%06d', (int) ($pr->ponPort?->port_number ?? 999999), (int) $pr->id))
+            ->values();
         $zones = OltZone::orderBy('name')->get();
 
         return view('olts.odb-primary', [
