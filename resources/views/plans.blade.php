@@ -258,6 +258,8 @@
         <button type="button" onclick="hideModal('planModal')" style="flex:1;">Cancel</button>
       </div>
     </form>
+  </div>
+</div>
 @endsection
 
 @section('scripts')

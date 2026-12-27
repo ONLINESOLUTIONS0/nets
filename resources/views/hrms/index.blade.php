@@ -23,7 +23,7 @@
 .hrms-table { width:100%; border-collapse:collapse; font-size:13px; }
 .hrms-table th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--text-secondary); padding:10px 8px; border-bottom:1px solid var(--border-color); white-space:nowrap; }
 .hrms-table td { padding:10px 8px; border-bottom:1px solid rgba(255,255,255,.06); vertical-align:middle; }
-.hrms-input, .hrms-select, .hrms-textarea { background:rgba(15,23,42,.65); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:8px 10px; font-size:13px; width:100%; }
+.hrms-input, .hrms-select, .hrms-textarea { background:rgba(15,23,42,.65); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; }
 .hrms-btn { border:none; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; text-decoration:none; white-space:nowrap; }
 .hrms-btn.primary { background:#0ea5e9; color:#fff; }
 .hrms-btn.green { background:#10b981; color:#fff; }
@@ -31,9 +31,13 @@
 .hrms-btn.amber { background:#f59e0b; color:#0f172a; }
 .hrms-btn.gray { background:rgba(148,163,184,.16); color:var(--text-primary); border:1px solid var(--border-color); }
 .hrms-avatar { width:38px; height:38px; border-radius:10px; object-fit:cover; background:linear-gradient(135deg,#0ea5e9,#6366f1); color:#fff; font-weight:800; font-size:13px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border:1px solid rgba(255,255,255,.15); }
-.hrms-modal-bg { position:fixed; inset:0; background:rgba(2,6,23,.78); backdrop-filter:blur(6px); z-index:9999; display:none; align-items:center; justify-content:center; padding:16px; overflow-y:auto; }
+.hrms-modal-bg { position:fixed; inset:0; background:rgba(2,6,23,.78); backdrop-filter:blur(6px); z-index:99999; display:none; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; box-sizing:border-box; }
 .hrms-modal-bg.open { display:flex; }
-.hrms-modal { background:var(--card-bg); border:1px solid var(--border-color); border-radius:16px; width:100%; max-width:860px; max-height:90vh; overflow-y:auto; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,.6); }
+.hrms-modal { background:var(--card-bg); border:1px solid var(--border-color); border-radius:16px; width:100%; max-width:860px; padding:22px; margin:auto; box-shadow:0 24px 60px rgba(0,0,0,.6); position:relative; box-sizing:border-box; }
+.hrms-split-track { display:grid; grid-template-columns:1.35fr 1fr; gap:16px; align-items:start; }
+.hrms-split-track > *, .hrms-split-2 > * { min-width:0; }
+.hrms-split-2 { display:grid; grid-template-columns:1fr 2fr; gap:16px; align-items:start; }
+@media (max-width:1024px){ .hrms-split-track, .hrms-split-2 { grid-template-columns:1fr; } }
 .hrms-form-grid { display:grid; grid-template-columns:repeat(3,minmax(170px,1fr)); gap:12px; }
 @media (max-width:760px){ .hrms-form-grid { grid-template-columns:1fr; } }
 .hrms-field label { display:block; font-size:11.5px; font-weight:700; color:var(--text-secondary); margin-bottom:4px; }
@@ -88,7 +92,7 @@
 @if(session('success'))
     <div style="padding:10px 14px;border-radius:10px;background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.4);color:#34d399;margin-bottom:14px;font-weight:700;">{{ session('success') }}</div>
 @endif
-@if($errors->any())
+@if(isset($errors) && $errors->any())
     <div style="padding:10px 14px;border-radius:10px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#f87171;margin-bottom:14px;font-weight:700;">
         {{ $errors->first() }}
     </div>
@@ -135,7 +139,7 @@
         <div id="hrmsLiveMap"></div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start;">
+    <div class="hrms-split-track">
         <div class="hrms-card">
             <h3 style="margin:0 0 12px;font-size:15px;font-weight:800;">Employee Live Coordinates &amp; Status</h3>
             <div style="overflow-x:auto;">
@@ -374,7 +378,7 @@
     </div>
 
 @elseif($tab === 'attendance')
-    <div style="display:grid;grid-template-columns:1fr 2fr;gap:16px;align-items:start;">
+    <div class="hrms-split-2">
         <div class="hrms-card">
             <h3 style="margin:0 0 12px;font-size:15px;font-weight:800;">Mark / Adjust Attendance</h3>
             <form method="POST" action="{{ route('hrms.attendance.store') }}" style="display:flex;flex-direction:column;gap:10px;">
@@ -443,7 +447,7 @@
     </div>
 
 @elseif($tab === 'leaves')
-    <div style="display:grid;grid-template-columns:1fr 2fr;gap:16px;align-items:start;">
+    <div class="hrms-split-2">
         <div class="hrms-card">
             <h3 style="margin:0 0 12px;font-size:15px;font-weight:800;">Add Leave Application</h3>
             <form method="POST" action="{{ route('hrms.leaves.store') }}" style="display:flex;flex-direction:column;gap:10px;">
@@ -609,8 +613,10 @@
         </div>
     </div>
 @endif
+@endsection
 
-{{-- Add / Edit Employee Modal (Valid Top-Level Form) --}}
+@section('modals')
+{{-- Add / Edit Employee Modal (Rendered in top-level #spa-page-extras outside .main-content) --}}
 <div id="hrmsEmpModal" class="hrms-modal-bg" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="hrms-modal">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">

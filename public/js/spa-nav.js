@@ -31,6 +31,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         document.body.appendChild(bar);
         document.body.appendChild(ptr);
+        hoistPageModals();
         warmMobileTabs();
     });
 
@@ -173,16 +174,50 @@
         });
     }
 
-    function animateContainer(el, direction) {
+    function clearContainerTransform(el) {
+        if (!el) return;
         el.style.animation = 'none';
+        el.style.transform = '';
+    }
+
+    function animateContainer(el, direction) {
+        clearContainerTransform(el);
         void el.offsetWidth;
+        const onEnd = () => clearContainerTransform(el);
+        el.addEventListener('animationend', onEnd, { once: true });
         if (direction === 'forward') {
-            el.style.animation = 'flutterSlideInLeft 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+            el.style.animation = 'flutterSlideInLeft 0.18s cubic-bezier(0.22, 1, 0.36, 1)';
         } else if (direction === 'back') {
-            el.style.animation = 'flutterSlideInRight 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+            el.style.animation = 'flutterSlideInRight 0.18s cubic-bezier(0.22, 1, 0.36, 1)';
         } else {
-            el.style.animation = 'flutterFadeUp 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards';
+            el.style.animation = 'flutterFadeUp 0.16s cubic-bezier(0.22, 1, 0.36, 1)';
         }
+        setTimeout(onEnd, 220);
+    }
+
+    function hoistPageModals() {
+        const scopes = [
+            document.querySelector('.main-content, main.container'),
+            document.getElementById('spa-page-extras')
+        ].filter(Boolean);
+
+        const selector = '.modal, .hrms-modal-bg, .solt-modal-bg, .acs-modal-backdrop, [id$="Modal"]';
+        scopes.forEach(scope => {
+            scope.querySelectorAll(selector).forEach(el => {
+                if (!el.id && !el.classList.contains('modal') && !el.classList.contains('hrms-modal-bg') && !el.classList.contains('solt-modal-bg') && !el.classList.contains('acs-modal-backdrop')) {
+                    return;
+                }
+                if (el.id === 'appearanceModal') return;
+                // Only hoist true overlay elements (fixed positioning / modal backdrops)
+                const cs = window.getComputedStyle(el);
+                const isOverlay = cs.position === 'fixed' || el.classList.contains('modal') || el.classList.contains('hrms-modal-bg') || el.classList.contains('solt-modal-bg') || el.classList.contains('acs-modal-backdrop');
+                if (!isOverlay) return;
+                el.setAttribute('data-spa-modal', '1');
+                if (el.parentNode !== document.body) {
+                    document.body.appendChild(el);
+                }
+            });
+        });
     }
 
     async function applyHtml(url, html, pushState, direction) {
@@ -211,12 +246,27 @@
         const nextTitle = doc.querySelector('.top-navbar .page-title');
         if (curTitle && nextTitle) curTitle.innerHTML = nextTitle.innerHTML;
 
-        document.querySelectorAll('style[data-spa-page-style]').forEach(el => el.remove());
+        // Remove stale modals hoisted from the previous page
+        document.body.querySelectorAll('[data-spa-modal="1"]').forEach(el => el.remove());
+
+        document.querySelectorAll('style[data-spa-page-style], link[data-spa-page-style]').forEach(el => el.remove());
         Array.from(doc.head.querySelectorAll('style')).forEach(st => {
             if (!st.textContent.includes('#mobileMenuBtn')) {
                 const clone = document.createElement('style');
                 clone.setAttribute('data-spa-page-style', '1');
                 clone.textContent = st.textContent;
+                document.head.appendChild(clone);
+            }
+        });
+        Array.from(doc.head.querySelectorAll('link[rel="stylesheet"]')).forEach(lk => {
+            const href = lk.getAttribute('href');
+            if (!href) return;
+            const exists = Array.from(document.head.querySelectorAll('link[rel="stylesheet"]')).some(x => x.getAttribute('href') === href);
+            if (!exists) {
+                const clone = document.createElement('link');
+                clone.rel = 'stylesheet';
+                clone.href = href;
+                clone.setAttribute('data-spa-page-style', '1');
                 document.head.appendChild(clone);
             }
         });
@@ -231,6 +281,8 @@
         if (curExtras && nextExtras) {
             curExtras.innerHTML = nextExtras.innerHTML;
         }
+
+        hoistPageModals();
 
         document.body.style.overflow = '';
 

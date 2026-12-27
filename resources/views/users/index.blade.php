@@ -23,7 +23,7 @@
 </div>
 @endif
 
-<div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; overflow:hidden;">
+<div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; overflow-x:auto;">
     <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
             <tr style="background:rgba(255,255,255,0.02); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
@@ -115,8 +115,8 @@
 @section('modals')
 
 <!-- View User Modal -->
-<div id="viewUserModal" style="display:none; position:fixed; z-index:100000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px); padding:20px; box-sizing:border-box;">
-    <div style="background:var(--bg-color); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:100%; box-shadow:var(--shadow-lg); position:relative;">
+<div id="viewUserModal" style="display:none; position:fixed; z-index:100000; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:flex-start; justify-content:center; backdrop-filter:blur(3px); padding:24px 16px; overflow-y:auto; box-sizing:border-box;">
+    <div style="background:var(--bg-color); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:460px; max-width:100%; margin:auto; box-shadow:var(--shadow-lg); position:relative;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:12px; margin-bottom:20px;">
             <h3 style="margin:0; color:var(--text-primary); font-size:1.4rem;">User Details</h3>
             <button onclick="closeViewUserModal()" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:1.2rem;"><i class="fas fa-times"></i></button>
@@ -151,8 +151,8 @@
 </div>
 
 <!-- User Modal -->
-<div id="userModal" style="display:none; position:fixed; z-index:100000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:flex-start; justify-content:center; backdrop-filter:blur(3px); padding:40px 20px; overflow-y:auto; box-sizing:border-box;">
-    <div style="background:var(--bg-color); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:100%; box-shadow:var(--shadow-lg); margin:0 auto; position:relative;">
+<div id="userModal" style="display:none; position:fixed; z-index:100000; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:flex-start; justify-content:center; backdrop-filter:blur(3px); padding:24px 16px; overflow-y:auto; box-sizing:border-box;">
+    <div style="background:var(--bg-color); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:680px; max-width:100%; max-height:calc(100vh - 48px); overflow-y:auto; box-shadow:var(--shadow-lg); margin:auto; position:relative;">
         <h3 id="userModalTitle" style="margin-top:0; color:var(--text-primary); font-size:1.4rem; margin-bottom:20px; border-bottom:1px solid var(--border-color); padding-bottom:10px;">Add New User</h3>
         
         <form id="userForm" action="{{ route('users.store') }}" method="POST">

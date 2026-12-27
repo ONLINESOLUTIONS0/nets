@@ -579,8 +579,11 @@
         <button type="submit" id="startSyncBtn" class="primary" style="flex:1;"><i class="fas fa-play"></i> Start Sync</button>
       </div>
     </form>
-  <!-- Import Status Modal -->
-<div id="importStatusModal" class="modal" style="display:none; align-items:center; justify-content:center;">
+  </div>
+</div>
+
+<!-- Import Status Modal -->
+<div id="importStatusModal" class="modal" style="display:none; align-items:flex-start; justify-content:center;">
   <div class="modal-content" style="max-width:560px; width:90%; position:relative; padding:28px; border-radius:var(--radius-lg); backdrop-filter:blur(20px); border:1px solid var(--border-color);">
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; border-bottom:1px solid var(--border-color); padding-bottom:14px;">
       <h2 style="margin:0; font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:10px; color:var(--text-primary);">

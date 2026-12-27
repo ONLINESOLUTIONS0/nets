@@ -89,6 +89,7 @@
 
     </style>
     @yield('head')
+    @stack('styles')
 </head>
 <body>
     <div class="app-wrapper">
@@ -110,7 +111,7 @@
             </div>
             <div style="font-size: 0.72rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; padding: 2px 22px 16px;">Network Monitor Pro</div>
             
-            <div style="flex: 1; overflow-y: auto;">
+            <div style="flex: 1; overflow-y: auto; overflow-x: hidden;">
                 @if(Auth::check())
                     @php $userRole = strtolower(Auth::user()->role); @endphp
                     @if($userRole === 'subscriber')
@@ -657,6 +658,7 @@
             const el = document.getElementById(id);
             if (!el) return;
             if (id === 'appearanceModal') syncAppearanceUI();
+            if (id !== 'appearanceModal') el.setAttribute('data-spa-modal', '1');
             try { if (el.parentNode !== document.body) document.body.appendChild(el); } catch(e) {}
             try { window._ignoreModalClick = true; } catch(e) {}
             setTimeout(() => { window._ignoreModalClick = false; }, 60);
@@ -716,6 +718,7 @@
     <div id="spa-page-extras">
         @yield('modals')
         @yield('scripts')
+        @stack('scripts')
     </div>
     
     <script>
