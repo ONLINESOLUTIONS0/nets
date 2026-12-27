@@ -10,7 +10,7 @@ class AppConfig {
     if (kIsWeb && Uri.base.scheme.startsWith('http')) {
       return Uri.base.origin;
     }
-    return 'http://127.0.0.1:8080';
+    return 'https://user.absnet.in';
   }
 
   static Future<String> getBaseUrl() async {
