@@ -101,6 +101,14 @@
                     <td>
                         <a href="{{ route('olts.show', $item->id) }}" style="font-weight:700;color:var(--text-primary);text-decoration:none;font-size:14px;">{{ $item->name }}</a>
                         <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">{{ $item->vendor }} {{ $item->hardware_model ?? 'GPON Chassis' }} • {{ $item->pon_ports_count }} / {{ $item->pon_port_capacity ?: 16 }} PON Ports</div>
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">
+                            @if($item->zone)
+                                <span class="solt-pill b" style="font-size:10px;padding:1px 7px;">{{ $item->zone->district_label }}{{ $item->zone->name !== $item->zone->district_label ? ' • ' . $item->zone->name : '' }}</span>
+                            @endif
+                            @foreach($item->engineers as $eng)
+                                <span class="solt-pill p" style="font-size:10px;padding:1px 7px;"><i class="fas fa-user-cog" style="margin-right:3px;"></i>{{ $eng->full_name ?: $eng->username }}</span>
+                            @endforeach
+                        </div>
                     </td>
                     <td>
                         <div style="font-family:monospace;font-weight:700;color:#38bdf8;">{{ $item->ip_address }}</div>

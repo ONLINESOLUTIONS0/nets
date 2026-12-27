@@ -47,6 +47,13 @@ class Olt extends Model
         return $this->belongsTo(OltZone::class, 'zone_id');
     }
 
+    public function engineers()
+    {
+        return $this->belongsToMany(User::class, 'olt_user', 'olt_id', 'user_id')
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
+
     protected $casts = [
         'password' => 'encrypted',
         'iptv_enabled' => 'boolean',

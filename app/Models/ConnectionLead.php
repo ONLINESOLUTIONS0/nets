@@ -71,22 +71,24 @@ class ConnectionLead extends Model
     }
 
     /**
-     * Resolve service area (OltZone) from explicit zone_id or free-text area/city/address,
-     * then select the active field engineer assigned to that zone with lightest open lead load.
+     * Resolve service area / District (OltZone) from explicit zone_id or free-text district/area/address,
+     * then select the active field engineer assigned to that zone or to an OLT in that zone.
      */
-    public static function resolveZoneAndEngineer(?int $zoneId, ?string $areaText = null, ?string $address = null): array
+    public static function resolveZoneAndEngineer(?int $zoneId, ?string $areaText = null, ?string $address = null, ?string $districtText = null): array
     {
         $zone = $zoneId ? OltZone::find($zoneId) : null;
-        if (!$zone && ($areaText || $address)) {
-            $needle = mb_strtolower(trim((string) ($areaText ?: $address)));
+        if (!$zone && ($districtText || $areaText || $address)) {
+            $needle = mb_strtolower(trim((string) ($districtText ?: ($areaText ?: $address))));
             $zones = OltZone::orderBy('id')->get();
             foreach ($zones as $z) {
                 $zName = mb_strtolower((string) $z->name);
                 $zCode = mb_strtolower((string) $z->code);
+                $zDist = mb_strtolower((string) ($z->district ?? ''));
                 $zCity = mb_strtolower((string) ($z->city ?? ''));
                 if ($needle !== '' && (
                     str_contains($needle, $zName)
                     || str_contains($zName, $needle)
+                    || ($zDist !== '' && (str_contains($needle, $zDist) || str_contains($zDist, $needle)))
                     || ($zCode !== '' && str_contains($needle, $zCode))
                     || ($zCity !== '' && str_contains($needle, $zCity))
                 )) {
@@ -98,11 +100,18 @@ class ConnectionLead extends Model
 
         $engineer = null;
         if ($zone) {
-            $candidates = $zone->engineers()
+            $zoneCandidates = $zone->engineers()
                 ->where('is_active', true)
                 ->orderByPivot('is_primary', 'desc')
                 ->orderBy('users.id')
                 ->get();
+
+            $oltCandidates = User::where('is_active', true)
+                ->whereHas('olts', fn ($q) => $q->where('olts.zone_id', $zone->id))
+                ->orderBy('id')
+                ->get();
+
+            $candidates = $zoneCandidates->concat($oltCandidates)->unique('id')->values();
 
             if ($candidates->isNotEmpty()) {
                 $openCounts = self::whereIn('assigned_engineer_id', $candidates->pluck('id'))
@@ -132,6 +141,7 @@ class ConnectionLead extends Model
             'email' => $this->email,
             'zone_id' => $this->zone_id ? (int) $this->zone_id : null,
             'zone_name' => $this->zone?->name ?: $this->area_text,
+            'district' => $this->zone?->district ?: $this->zone?->city,
             'area_text' => $this->area_text,
             'address' => $this->address,
             'pin_code' => $this->pin_code,

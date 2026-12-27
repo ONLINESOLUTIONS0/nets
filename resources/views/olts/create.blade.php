@@ -28,18 +28,38 @@
                 <input type="text" name="name" class="solt-input" placeholder="e.g. Pulwama Core OLT" required>
             </div>
             <div>
-                <label class="solt-label">Service Area / Zone</label>
-                <select name="zone_id" class="solt-input">
-                    <option value="">-- Select Service Area --</option>
-                    @foreach(($zones ?? \App\Models\OltZone::orderBy('name')->get()) as $z)
-                        <option value="{{ $z->id }}">{{ $z->name }} ({{ $z->code }})</option>
+                <label class="solt-label">District / Service Zone</label>
+                <select name="zone_id" id="olt-zone-select" class="solt-input">
+                    <option value="">-- Select District / Zone --</option>
+                    @foreach(($zones ?? \App\Models\OltZone::orderBy('district')->orderBy('name')->get()) as $z)
+                        <option value="{{ $z->id }}">{{ $z->district_label }} &bull; {{ $z->name }} ({{ $z->code }})</option>
                     @endforeach
                 </select>
+                <div style="margin-top:5px;">
+                    <a href="javascript:void(0)" onclick="var d=document.getElementById('inline-zone-box');d.style.display=d.style.display==='none'?'grid':'none';" style="font-size:11.5px;color:#38bdf8;text-decoration:none;"><i class="fas fa-plus-circle"></i> Or create new District / Zone here</a>
+                </div>
+                <div id="inline-zone-box" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+                    <input type="text" name="new_zone_district" class="solt-input" placeholder="District (e.g. Pulwama)">
+                    <input type="text" name="new_zone_name" class="solt-input" placeholder="Zone Name (e.g. Pulwama North)">
+                </div>
             </div>
             <div>
                 <label class="solt-label">Management IP Address</label>
                 <input type="text" name="ip_address" class="solt-input" placeholder="e.g. 192.168.77.250" required style="font-family:monospace;">
             </div>
+        </div>
+
+        <div style="padding:12px 14px;border-radius:10px;border:1px solid rgba(192,132,252,.3);background:rgba(168,85,247,.06);">
+            <label class="solt-label" style="color:#c084fc;margin-bottom:8px;">Assign Field Engineers to this OLT (Select 1 or Multiple Engineers)</label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;max-height:130px;overflow-y:auto;">
+                @foreach(($engineers ?? []) as $eng)
+                    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-primary);cursor:pointer;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,.03);">
+                        <input type="checkbox" name="engineer_ids[]" value="{{ $eng->id }}">
+                        <span>{{ $eng->full_name ?: $eng->username }} <small style="color:var(--text-secondary);">({{ $eng->role }})</small></span>
+                    </label>
+                @endforeach
+            </div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:6px;">One engineer can be checked on multiple OLTs so all their assigned OLTs appear directly in their Mobile App.</div>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr 140px 1fr;gap:14px;">

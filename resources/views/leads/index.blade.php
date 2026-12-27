@@ -35,13 +35,22 @@
     </div>
 </div>
 
-<!-- Area Pills Breakdown -->
+<!-- District & Area Pills Breakdown -->
+@if(!empty($districts) && $districts->isNotEmpty())
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
+    <span style="font-size:11.5px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;">Districts:</span>
+    <a href="{{ route('leads.index', ['status' => $status, 'q' => $search]) }}" class="btn btn-sm {{ !$district && !$zoneId ? 'btn-primary' : 'btn-outline-secondary' }}">All Districts</a>
+    @foreach($districts as $dist)
+        <a href="{{ route('leads.index', ['district' => $dist, 'status' => $status, 'q' => $search]) }}" class="btn btn-sm {{ $district === $dist ? 'btn-info text-dark fw-bold' : 'btn-outline-info' }}">{{ $dist }}</a>
+    @endforeach
+</div>
+@endif
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center;">
-    <span style="font-size:11.5px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;">Areas:</span>
-    <a href="{{ route('leads.index', ['status' => $status, 'q' => $search]) }}" class="btn btn-sm {{ !$zoneId ? 'btn-primary' : 'btn-outline-secondary' }}">All Areas</a>
+    <span style="font-size:11.5px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;">Zones:</span>
+    <a href="{{ route('leads.index', ['status' => $status, 'q' => $search]) }}" class="btn btn-sm {{ !$zoneId && !$district ? 'btn-primary' : 'btn-outline-secondary' }}">All Zones</a>
     @foreach($areaBreakdown as $az)
         <a href="{{ route('leads.index', ['zone_id' => $az->id, 'status' => $status, 'q' => $search]) }}" class="btn btn-sm {{ (int) $zoneId === (int) $az->id ? 'btn-primary' : 'btn-outline-secondary' }}">
-            {{ $az->name }} <span style="opacity:.8;">({{ $az->open_leads_count }})</span>
+            {{ $az->district_label !== $az->name ? $az->district_label . ' • ' : '' }}{{ $az->name }} <span style="opacity:.8;">({{ $az->open_leads_count }})</span>
         </a>
     @endforeach
 </div>
@@ -84,6 +93,9 @@
                         <span style="font-size:12px;color:var(--text-secondary);">{{ $lead->phone }}{{ $lead->email ? ' • ' . $lead->email : '' }}</span>
                     </td>
                     <td style="max-width:260px;">
+                        @if($lead->zone && $lead->zone->district_label !== $lead->zone->name)
+                            <span class="badge bg-primary me-1">{{ $lead->zone->district_label }}</span>
+                        @endif
                         <span class="badge bg-info text-dark">{{ $lead->zone?->name ?: ($lead->area_text ?: 'Unmapped Area') }}</span>
                         <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">{{ $lead->address }}</div>
                     </td>

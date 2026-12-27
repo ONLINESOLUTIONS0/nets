@@ -66,6 +66,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
   final _depositCtrl = TextEditingController(text: '0');
 
   // Step 2A: FTTH / OLT -> Primary -> Empty FAT -> Free Port -> ONT Probe
+  bool _includeAllOlts = true;
   OltNode? _selectedOlt;
   PrimarySplitter? _selectedPrimary;
   FatBox? _selectedFat;
@@ -178,7 +179,11 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
       _ctxError = null;
     });
     try {
-      final ctx = await widget.appState.loadInstallContext(zoneId: zoneId, forceRefresh: true);
+      final ctx = await widget.appState.loadInstallContext(
+        zoneId: zoneId,
+        includeAllOlts: _includeAllOlts,
+        forceRefresh: true,
+      );
       if (!mounted) return;
       _ctx = ctx;
       _zoneId = zoneId ?? ctx.selectedZoneId ?? (ctx.zones.isNotEmpty ? ctx.zones.first.id : null);
@@ -190,7 +195,13 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
         _vlanCtrl.text = zone!.defaultVlan.toString();
       }
 
-      _selectedOlt = ctx.olts.isNotEmpty ? ctx.olts.first : null;
+      if (ctx.olts.isEmpty) {
+        _selectedOlt = null;
+      } else if (_zoneId != null && ctx.olts.any((o) => o.zoneId == _zoneId)) {
+        _selectedOlt = ctx.olts.firstWhere((o) => o.zoneId == _zoneId);
+      } else {
+        _selectedOlt = ctx.olts.first;
+      }
       _selectedPrimary = _selectedOlt != null && _selectedOlt!.primaries.isNotEmpty
           ? _selectedOlt!.primaries.first
           : null;
@@ -1079,20 +1090,56 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SectionEyebrow(
-                title: '1. Area OLT & Primary Splitter',
+                title: '1. OLT (${olts.length}) & Primary Splitter',
                 badge: (_selectedOlt?.status ?? 'NO OLT').toUpperCase(),
                 badgeColor: _selectedOlt?.status == 'online' ? AppTheme.emerald : AppTheme.cyan,
+                trailing: (_ctx?.zones.length ?? 0) > 1 || olts.length > 1
+                    ? InkWell(
+                        onTap: () {
+                          setState(() => _includeAllOlts = !_includeAllOlts);
+                          _loadContext(_zoneId);
+                        },
+                        child: Text(
+                          _includeAllOlts ? 'Showing All OLTs' : 'Show All OLTs',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.cyan),
+                        ),
+                      )
+                    : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<OltNode>(
-                initialValue: _selectedOlt,
+                initialValue: olts.any((o) => o.id == _selectedOlt?.id) ? _selectedOlt : null,
+                isExpanded: true,
                 decoration: const InputDecoration(
-                  labelText: 'OLT in Selected Area *',
+                  labelText: 'Select OLT (Multiple Supported) *',
                   prefixIcon: Icon(Icons.router_outlined),
                 ),
-                items: olts
-                    .map((o) => DropdownMenuItem(value: o, child: Text(o.name)))
-                    .toList(),
+                items: olts.map((o) {
+                  final areaTag = (o.district != null && o.district!.isNotEmpty)
+                      ? o.district!
+                      : (o.zoneName ?? '');
+                  return DropdownMenuItem(
+                    value: o,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            o.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (areaTag.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            areaTag,
+                            style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }).toList(),
                 onChanged: _selectOlt,
               ),
               if (olts.isEmpty)

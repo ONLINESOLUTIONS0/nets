@@ -67,15 +67,17 @@ class ConnectionLeadController extends Controller
         ], 201);
     }
 
-    /** Admin CRM console listing all online & manual leads grouped by area. */
+    /** Admin CRM console listing all online & manual leads grouped by district / area. */
     public function index(Request $request)
     {
         $zoneId = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $district = trim((string) $request->input('district', ''));
         $status = $request->input('status');
         $search = trim((string) $request->input('q', ''));
 
         $leads = ConnectionLead::with(['zone', 'plan', 'assignedEngineer', 'subscriber'])
             ->when($zoneId, fn ($q) => $q->where('zone_id', $zoneId))
+            ->when($district !== '', fn ($q) => $q->whereHas('zone', fn ($zq) => $zq->where('district', $district)->orWhere('city', $district)))
             ->when($status && in_array($status, ConnectionLead::STATUSES, true), fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($x) use ($search) {
@@ -90,7 +92,9 @@ class ConnectionLeadController extends Controller
             ->limit(150)
             ->get();
 
-        $zones = OltZone::with(['engineers' => fn ($q) => $q->where('is_active', true)])->orderBy('name')->get();
+        $zones = OltZone::with(['engineers' => fn ($q) => $q->where('is_active', true)])
+            ->orderBy('district')->orderBy('name')->get();
+        $districts = $zones->map(fn ($z) => trim((string) ($z->district ?: $z->city)))->filter()->unique()->values();
         $plans = Plan::where('is_active', true)->orderBy('monthly_price')->get();
         $engineers = User::where('is_active', true)->orderBy('full_name')->orderBy('username')->get();
 
@@ -103,10 +107,10 @@ class ConnectionLeadController extends Controller
 
         $areaBreakdown = OltZone::withCount([
             'leads as open_leads_count' => fn ($q) => $q->whereIn('status', ['new', 'contacted', 'feasible']),
-        ])->orderBy('name')->get();
+        ])->orderBy('district')->orderBy('name')->get();
 
         return view('leads.index', compact(
-            'leads', 'zones', 'plans', 'engineers', 'counts', 'areaBreakdown', 'zoneId', 'status', 'search'
+            'leads', 'zones', 'districts', 'plans', 'engineers', 'counts', 'areaBreakdown', 'zoneId', 'district', 'status', 'search'
         ));
     }
 
@@ -173,6 +177,7 @@ class ConnectionLeadController extends Controller
             'phone' => 'required|string|max:30',
             'email' => 'nullable|email|max:120',
             'zone_id' => 'nullable|exists:olt_zones,id',
+            'district' => 'nullable|string|max:120',
             'area' => 'nullable|string|max:120',
             'area_text' => 'nullable|string|max:120',
             'address' => 'required|string|max:500',
@@ -184,10 +189,12 @@ class ConnectionLeadController extends Controller
         ]);
 
         $areaText = trim((string) ($data['area_text'] ?? $data['area'] ?? ''));
+        $districtText = trim((string) ($data['district'] ?? ''));
         [$zone, $engineer] = ConnectionLead::resolveZoneAndEngineer(
             !empty($data['zone_id']) ? (int) $data['zone_id'] : null,
             $areaText !== '' ? $areaText : null,
-            $data['address']
+            $data['address'],
+            $districtText !== '' ? $districtText : null
         );
 
         $lead = ConnectionLead::create([

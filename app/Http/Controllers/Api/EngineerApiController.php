@@ -91,7 +91,47 @@ class EngineerApiController extends Controller
         if ($user->is_admin) {
             return OltZone::orderBy('id')->pluck('id')->map(fn ($v) => (int) $v)->all();
         }
-        return $user->assignedZoneIds();
+        return $user->effectiveZoneIds();
+    }
+
+    private function allowedOltIds(User $user, ?int $zoneFilter = null, bool $includeAllAssigned = false): array
+    {
+        if ($user->is_admin) {
+            return Olt::when($zoneFilter && !$includeAllAssigned, fn ($q) => $q->where('zone_id', $zoneFilter))
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($v) => (int) $v)
+                ->all();
+        }
+
+        $allAssignedIds = $user->effectiveOltIds();
+        if (empty($allAssignedIds)) {
+            return [];
+        }
+        if (!$zoneFilter || $includeAllAssigned) {
+            return $allAssignedIds;
+        }
+
+        $zoneObj = OltZone::find($zoneFilter);
+        $district = trim((string) ($zoneObj?->district ?: $zoneObj?->city ?: ''));
+        $matchingZoneIds = [$zoneFilter];
+        if ($district !== '') {
+            $sameDistrict = OltZone::where('district', $district)
+                ->orWhere('city', $district)
+                ->pluck('id')
+                ->map(fn ($v) => (int) $v)
+                ->all();
+            $matchingZoneIds = array_values(array_unique(array_merge($matchingZoneIds, $sameDistrict)));
+        }
+
+        return Olt::whereIn('id', $allAssignedIds)
+            ->where(function ($q) use ($matchingZoneIds, $user) {
+                $q->whereIn('zone_id', $matchingZoneIds)
+                    ->orWhereIn('id', $user->olts()->pluck('olts.id')->all());
+            })
+            ->pluck('id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
     }
 
     private function resolveZoneScope(User $user, ?int $requestedZoneId = null): array
@@ -114,23 +154,33 @@ class EngineerApiController extends Controller
 
     private function serializeUser(User $user): array
     {
-        $user->loadMissing('zones');
-        $zones = $user->is_admin && $user->zones->isEmpty()
-            ? OltZone::orderBy('name')->get()->map(fn ($z) => [
-                'id' => (int) $z->id,
-                'name' => $z->name,
-                'code' => $z->code,
-                'city' => $z->city,
-                'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
-                'is_primary' => false,
-            ])->values()->all()
-            : $user->zones->map(fn ($z) => [
-                'id' => (int) $z->id,
-                'name' => $z->name,
-                'code' => $z->code,
-                'city' => $z->city,
-                'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
-                'is_primary' => (bool) ($z->pivot->is_primary ?? false),
+        $user->loadMissing(['zones', 'olts.zone']);
+        $allowedZoneIds = $this->allowedZoneIds($user);
+        $zoneModels = $user->is_admin && $user->zones->isEmpty()
+            ? OltZone::orderBy('district')->orderBy('name')->get()
+            : OltZone::whereIn('id', $allowedZoneIds)->orderBy('district')->orderBy('name')->get();
+
+        $pivotZones = $user->zones->keyBy('id');
+        $zones = $zoneModels->map(fn ($z) => [
+            'id' => (int) $z->id,
+            'name' => $z->name,
+            'code' => $z->code,
+            'city' => $z->city,
+            'district' => $z->district ?: $z->city,
+            'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
+            'is_primary' => (bool) ($pivotZones->get($z->id)?->pivot?->is_primary ?? false),
+        ])->values()->all();
+
+        $assignedOlts = Olt::with('zone')
+            ->whereIn('id', $this->allowedOltIds($user, null, true))
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($o) => [
+                'id' => (int) $o->id,
+                'name' => $o->name,
+                'zone_id' => $o->zone_id ? (int) $o->zone_id : null,
+                'zone_name' => $o->zone?->name,
+                'district' => $o->zone?->district ?: $o->zone?->city,
             ])->values()->all();
 
         return [
@@ -147,6 +197,8 @@ class EngineerApiController extends Controller
             'wallet_balance' => (float) ($user->wallet_balance ?? 0),
             'permissions' => $this->userPermissions($user),
             'zones' => $zones,
+            'assigned_olt_ids' => array_map(fn ($o) => $o['id'], $assignedOlts),
+            'olts' => $assignedOlts,
         ];
     }
 
@@ -460,11 +512,10 @@ class EngineerApiController extends Controller
             ->when(!$user->is_admin, fn ($q) => $q->where('collected_by', $user->id))
             ->sum('amount');
 
-        $oltsQuery = Olt::when(!empty($zoneIds), fn ($q) => $q->whereIn('zone_id', $zoneIds))
-            ->when(!$user->is_admin && empty($zoneIds), fn ($q) => $q->whereRaw('1 = 0'));
-        $oltIds = (clone $oltsQuery)->pluck('id')->all();
+        $oltIds = $this->allowedOltIds($user, $requestedZone, $requestedZone === null);
+        $oltsQuery = Olt::whereIn('id', $oltIds ?: [0]);
         $oltsTotal = count($oltIds);
-        $oltsOnline = (clone $oltsQuery)->where('status', 'online')->count();
+        $oltsOnline = !empty($oltIds) ? (clone $oltsQuery)->where('status', 'online')->count() : 0;
 
         $unprovisionedCount = !empty($oltIds)
             ? OltDiscoveredOnu::whereIn('olt_id', $oltIds)->where('status', 'unauthorized')->count()
@@ -502,7 +553,7 @@ class EngineerApiController extends Controller
             ->get()
             ->map(fn ($t) => $this->serializeTicket($t));
 
-        $zoneModels = OltZone::whereIn('id', $this->allowedZoneIds($user))->orderBy('name')->get();
+        $zoneModels = OltZone::whereIn('id', $this->allowedZoneIds($user))->orderBy('district')->orderBy('name')->get();
 
         return response()->json([
             'status' => 'ok',
@@ -512,6 +563,7 @@ class EngineerApiController extends Controller
                 'name' => $z->name,
                 'code' => $z->code,
                 'city' => $z->city,
+                'district' => $z->district ?: $z->city,
                 'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
             ])->values(),
             'kpis' => [
@@ -675,32 +727,23 @@ class EngineerApiController extends Controller
         }
 
         $allowedZoneIds = $this->allowedZoneIds($user);
-        $zones = OltZone::whereIn('id', $allowedZoneIds)->orderBy('name')->get();
+        $zones = OltZone::whereIn('id', $allowedZoneIds)->orderBy('district')->orderBy('name')->get();
         $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
         $selectedZoneId = ($requestedZone && in_array($requestedZone, $allowedZoneIds, true))
             ? $requestedZone
-            : ($zones->first()?->id ? (int) $zones->first()->id : null);
+            : null;
+        $includeAllOlts = $request->boolean('include_all_olts', false) || $selectedZoneId === null;
 
         $scopeZoneIds = $selectedZoneId ? [$selectedZoneId] : $allowedZoneIds;
 
-        // Area-filtered OLTs ("जो उसका एरिया होगा, उसी एरिया की OLT सेलेक्ट होगी")
-        $oltsQuery = Olt::with([
-            'ports' => fn ($q) => $q->orderBy('name'),
-            'zone',
-        ]);
-        if (!empty($scopeZoneIds)) {
-            if ($user->is_admin && !$requestedZone) {
-                $oltsQuery->where(function ($q) use ($scopeZoneIds) {
-                    $q->whereIn('zone_id', $scopeZoneIds)->orWhereNull('zone_id');
-                });
-            } else {
-                $oltsQuery->whereIn('zone_id', $scopeZoneIds);
-            }
-        } else {
-            $oltsQuery->whereRaw('1 = 0');
-        }
-        $olts = $oltsQuery->orderBy('name')->get();
-        $oltIds = $olts->pluck('id')->all();
+        // Supports multiple OLTs per engineer (direct olt_user assignments + assigned zones / districts)
+        $oltIds = $this->allowedOltIds($user, $selectedZoneId, $includeAllOlts);
+        $olts = !empty($oltIds)
+            ? Olt::with([
+                'ports' => fn ($q) => $q->orderBy('name'),
+                'zone',
+            ])->whereIn('id', $oltIds)->orderBy('name')->get()
+            : collect();
 
         $allOdbs = !empty($oltIds)
             ? OltOdb::with([
@@ -742,6 +785,7 @@ class EngineerApiController extends Controller
                 'status' => $olt->status,
                 'zone_id' => $olt->zone_id ? (int) $olt->zone_id : null,
                 'zone_name' => $olt->zone?->name,
+                'district' => $olt->zone?->district ?: $olt->zone?->city,
                 'pon_port_capacity' => (int) ($olt->pon_port_capacity ?: 16),
                 'ports' => $sortedPorts->map(function ($p) use ($primaries, $secondaries, $customerCounts) {
                     $normP = $this->normalizePon((string) $p->name);
@@ -864,6 +908,7 @@ class EngineerApiController extends Controller
                 'name' => $z->name,
                 'code' => $z->code,
                 'city' => $z->city,
+                'district' => $z->district ?: $z->city,
                 'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
             ])->values(),
             'olts' => $serializedOlts,
@@ -1150,9 +1195,9 @@ class EngineerApiController extends Controller
         if (!$user = $this->authenticate($request)) {
             return $this->unauthorized();
         }
-        $allowed = $this->allowedZoneIds($user);
-        if (!$user->is_admin && $olt->zone_id && !in_array((int) $olt->zone_id, $allowed, true)) {
-            return response()->json(['status' => 'error', 'message' => 'OLT does not belong to your assigned area.'], 403);
+        $allowedOlts = $this->allowedOltIds($user, null, true);
+        if (!$user->is_admin && !in_array((int) $olt->id, $allowedOlts, true)) {
+            return response()->json(['status' => 'error', 'message' => 'OLT does not belong to your assigned OLTs / Districts.'], 403);
         }
 
         $inputSerial = $this->normalizeOntSerial((string) $request->input('serial_number', ''));
@@ -1499,8 +1544,9 @@ class EngineerApiController extends Controller
         // 1. Fiber OLT / ODN / ONT Provisioning
         if ($isFiber || ($request->filled('olt_id') && $request->filled('odb_id') && $request->filled('odb_port') && $request->filled('serial_number'))) {
             $olt = Olt::findOrFail($data['olt_id']);
-            if (!$user->is_admin && $olt->zone_id && (int) $olt->zone_id !== (int) $zone->id) {
-                return response()->json(['status' => 'error', 'message' => 'Selected OLT does not belong to the chosen Area.'], 422);
+            $allowedOlts = $this->allowedOltIds($user, null, true);
+            if (!$user->is_admin && !in_array((int) $olt->id, $allowedOlts, true)) {
+                return response()->json(['status' => 'error', 'message' => 'Selected OLT is not assigned to your Engineer account or Service Zones.'], 422);
             }
             $odb = OltOdb::findOrFail($data['odb_id']);
             if ((int) $odb->olt_id !== (int) $olt->id) {

@@ -49,18 +49,24 @@ class ZoneSelectorBar extends StatelessWidget {
         children: [
           if (allowAll && zones.length > 1)
             _ZonePill(
-              label: 'All Areas',
+              label: 'All Districts & OLTs',
               icon: Icons.public_rounded,
               selected: selectedZoneId == null,
               onTap: () => onChanged(null),
             ),
           ...zones.map(
-            (z) => _ZonePill(
-              label: '${z.name} (${z.code})',
-              icon: Icons.location_on_rounded,
-              selected: selectedZoneId == z.id,
-              onTap: () => onChanged(z.id),
-            ),
+            (z) {
+              final hasDistinctDist = z.district != null &&
+                  z.district!.trim().isNotEmpty &&
+                  z.district!.trim().toLowerCase() != z.name.trim().toLowerCase();
+              final distPrefix = hasDistinctDist ? '${z.district} • ' : '';
+              return _ZonePill(
+                label: '$distPrefix${z.name} (${z.code})',
+                icon: Icons.location_on_rounded,
+                selected: selectedZoneId == z.id,
+                onTap: () => onChanged(z.id),
+              );
+            },
           ),
         ],
       ),

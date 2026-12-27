@@ -697,7 +697,7 @@ void main() {
     expect(find.text('Area Leads'), findsOneWidget);
     expect(find.text('Area Active Users'), findsNothing);
     expect(find.text('48'), findsNothing);
-    expect(find.text('Main Town (TWN-01)'), findsOneWidget);
+    expect(find.text('Pulwama • Main Town (TWN-01)'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Aamir KYC Customer'), 250, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.text('Aamir KYC Customer'), findsOneWidget);
@@ -1208,5 +1208,123 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(captured.lastLinkOnuBody?['subscriber_id'], 77);
+  });
+
+  testWidgets('Multi-OLT Engineer sees Multiple OLTs & District Zones in OdnCheckerScreen', (tester) async {
+    final multiClient = MockClient((http.Request req) async {
+      final path = req.url.path;
+      final zoneParam = req.url.queryParameters['zone_id'];
+      if (path == '/api/engineer/install/context') {
+        final allOlts = [
+          {
+            'id': 1,
+            'name': 'Pulwama-Core-OLT',
+            'ip_address': '10.1.1.1',
+            'vendor': 'Nokia',
+            'status': 'online',
+            'zone_id': 1,
+            'zone_name': 'Pulwama North',
+            'district': 'Pulwama',
+            'pon_port_capacity': 16,
+            'ports': [
+              {'id': 10, 'port_number': '1', 'name': 'GPON 1/1/1/1', 'display_name': 'GPON 1/1/1/1', 'onu_count': 2, 'active_count': 2}
+            ],
+            'primaries': [
+              {'id': 100, 'code': 'ABS0101', 'name': 'ABS0101', 'pon_port': 'GPON 1/1/1/1', 'pon_port_number': 1, 'olt_port_id': 10, 'split_ratio': '1:8', 'total_ports': 8, 'fats': []}
+            ],
+            'orphan_fats': [],
+          },
+          {
+            'id': 2,
+            'name': 'Shopian-Edge-OLT',
+            'ip_address': '10.1.2.1',
+            'vendor': 'Nokia',
+            'status': 'online',
+            'zone_id': 2,
+            'zone_name': 'Shopian Main',
+            'district': 'Shopian',
+            'pon_port_capacity': 8,
+            'ports': [
+              {'id': 20, 'port_number': '1', 'name': 'GPON 1/1/1/1', 'display_name': 'GPON 1/1/1/1', 'onu_count': 1, 'active_count': 1}
+            ],
+            'primaries': [
+              {'id': 200, 'code': 'SHP0101', 'name': 'SHP0101', 'pon_port': 'GPON 1/1/1/1', 'pon_port_number': 1, 'olt_port_id': 20, 'split_ratio': '1:8', 'total_ports': 8, 'fats': []}
+            ],
+            'orphan_fats': [],
+          },
+        ];
+        final filtered = zoneParam != null
+            ? allOlts.where((o) => '${o['zone_id']}' == zoneParam).toList()
+            : allOlts;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'selected_zone_id': zoneParam != null ? int.tryParse(zoneParam) : null,
+            'zones': [
+              {'id': 1, 'name': 'Pulwama North', 'code': 'PUL-N', 'district': 'Pulwama'},
+              {'id': 2, 'name': 'Shopian Main', 'code': 'SHP-M', 'district': 'Shopian'},
+            ],
+            'olts': filtered,
+            'wireless_aps': [],
+            'unprovisioned_onus': [],
+            'plans': [],
+            'routers': [],
+            'vlans': [],
+            'qos_profiles': [],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (path.contains('check-unprovisioned-ont')) {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'match_state': 'list_only',
+            'headline': '0 unprovisioned',
+            'olt': {'live_reachable': true, 'source': 'live_olt'},
+            'unprovisioned_on_olt': [],
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'tok',
+      client: multiClient,
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        assignedOltIds: [1, 2],
+        zones: [
+          ZoneModel(id: 1, name: 'Pulwama North', code: 'PUL-N', district: 'Pulwama'),
+          ZoneModel(id: 2, name: 'Shopian Main', code: 'SHP-M', district: 'Shopian'),
+        ],
+      );
+
+    await tester.pumpWidget(MaterialApp(home: OdnCheckerScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('All Districts & OLTs'), findsOneWidget);
+    expect(find.text('Nokia Network OLT • 2 OLTs Assigned'), findsOneWidget);
+    expect(find.text('Pulwama-Core-OLT'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButtonFormField<OltNode>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shopian-Edge-OLT').last);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('SHP0101'), findsWidgets);
   });
 }

@@ -179,6 +179,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('olts/{olt}/onus/{onu}/link', [OltController::class, 'linkSubscriber'])->name('olts.onus.link');
         Route::post('olts/configured/bulk', [OltController::class, 'bulkOnuAction'])->name('olts.configured.bulk');
         Route::post('olts/settings/zones', [OltSettingsController::class, 'storeZone'])->name('olts.settings.zones.store');
+        Route::post('olts/settings/zones/{zone}/update', [OltSettingsController::class, 'updateZone'])->name('olts.settings.zones.update');
         Route::delete('olts/settings/zones/{zone}', [OltSettingsController::class, 'deleteZone'])->name('olts.settings.zones.destroy');
         Route::post('olts/settings/profiles', [OltSettingsController::class, 'storeProfile'])->name('olts.settings.profiles.store');
         Route::delete('olts/settings/profiles/{profile}', [OltSettingsController::class, 'deleteProfile'])->name('olts.settings.profiles.destroy');

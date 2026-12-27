@@ -23,6 +23,7 @@ class ZoneModel {
   final String name;
   final String code;
   final String? city;
+  final String? district;
   final int? defaultVlan;
   final bool isPrimary;
 
@@ -31,6 +32,7 @@ class ZoneModel {
     required this.name,
     required this.code,
     this.city,
+    this.district,
     this.defaultVlan,
     this.isPrimary = false,
   });
@@ -40,6 +42,7 @@ class ZoneModel {
         name: (j['name'] ?? '').toString(),
         code: (j['code'] ?? '').toString(),
         city: j['city']?.toString(),
+        district: (j['district'] ?? j['city'])?.toString(),
         defaultVlan: _asIntOrNull(j['default_vlan']),
         isPrimary: j['is_primary'] == true,
       );
@@ -57,6 +60,7 @@ class EngineerUser {
   final bool isActive;
   final double walletBalance;
   final List<ZoneModel> zones;
+  final List<int> assignedOltIds;
 
   EngineerUser({
     required this.id,
@@ -70,6 +74,7 @@ class EngineerUser {
     required this.isActive,
     required this.walletBalance,
     required this.zones,
+    this.assignedOltIds = const [],
   });
 
   String? resolvedPhotoUrl(String baseUrl) {
@@ -96,6 +101,10 @@ class EngineerUser {
         walletBalance: _asDouble(j['wallet_balance']),
         zones: (j['zones'] as List? ?? [])
             .map((e) => ZoneModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        assignedOltIds: (j['assigned_olt_ids'] as List? ?? [])
+            .map((e) => _asInt(e))
+            .where((e) => e > 0)
             .toList(),
       );
 }
@@ -471,6 +480,7 @@ class OltNode {
   final String? status;
   final int? zoneId;
   final String? zoneName;
+  final String? district;
   final int ponPortCapacity;
   final List<PonPortNode> ports;
   final List<PrimarySplitter> primaries;
@@ -485,6 +495,7 @@ class OltNode {
     this.status,
     this.zoneId,
     this.zoneName,
+    this.district,
     required this.ponPortCapacity,
     required this.ports,
     required this.primaries,
@@ -500,6 +511,7 @@ class OltNode {
         status: j['status']?.toString(),
         zoneId: _asIntOrNull(j['zone_id']),
         zoneName: j['zone_name']?.toString(),
+        district: j['district']?.toString(),
         ponPortCapacity: _asInt(j['pon_port_capacity'], 16),
         ports: (j['ports'] as List? ?? [])
             .map((e) => PonPortNode.fromJson(Map<String, dynamic>.from(e as Map)))

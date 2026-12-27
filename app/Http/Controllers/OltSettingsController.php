@@ -27,7 +27,12 @@ class OltSettingsController extends Controller
     public function settings(Request $request)
     {
         $tab = $request->query('tab', 'zones');
-        $zones = OltZone::withCount(['odbs', 'onus'])->orderBy('name')->get();
+        $zones = OltZone::with(['olts:id,zone_id,name', 'engineers:id,username,full_name'])
+            ->withCount(['odbs', 'onus'])
+            ->orderBy('district')
+            ->orderBy('name')
+            ->get();
+        $engineers = \App\Models\User::where('is_active', true)->orderBy('full_name')->orderBy('username')->get();
         $speedProfiles = OltTcontProfile::orderBy('eir_kbps')->get();
         $onuTypes = OltOnuType::withCount('onus')->orderBy('vendor')->orderBy('name')->get();
         $vlans = OltVlanProfile::with('olt')->orderBy('vlan_id')->get();
@@ -55,7 +60,7 @@ class OltSettingsController extends Controller
             : collect();
 
         return view('olts.settings', compact(
-            'tab', 'zones', 'speedProfiles', 'onuTypes', 'vlans', 'presets', 'backups', 'olts',
+            'tab', 'zones', 'engineers', 'speedProfiles', 'onuTypes', 'vlans', 'presets', 'backups', 'olts',
             'automation', 'pendingRemovals', 'alertStates', 'commandLog'
         ));
     }
@@ -93,15 +98,73 @@ class OltSettingsController extends Controller
     public function storeZone(Request $request)
     {
         $data = $request->validate([
-            'name'         => 'required|string|max:100',
-            'code'         => 'nullable|string|max:30',
-            'city'         => 'nullable|string|max:100',
-            'default_vlan' => 'nullable|integer|min:1|max:4094',
-            'description'  => 'nullable|string|max:500',
+            'name'           => 'required|string|max:100',
+            'code'           => 'nullable|string|max:30',
+            'city'           => 'nullable|string|max:100',
+            'district'       => 'nullable|string|max:120',
+            'default_vlan'   => 'nullable|integer|min:1|max:4094',
+            'description'    => 'nullable|string|max:500',
+            'olt_ids'        => 'nullable|array',
+            'olt_ids.*'      => 'exists:olts,id',
+            'engineer_ids'   => 'nullable|array',
+            'engineer_ids.*' => 'exists:users,id',
         ]);
-        OltZone::create($data);
-        AuditLog::log('OLT', 'Create Zone', "Created OLT Zone '{$data['name']}'.");
-        return redirect()->route('olts.settings', ['tab' => 'zones'])->with('success', "Zone '{$data['name']}' created.");
+        $district = trim((string) ($data['district'] ?? $data['city'] ?? ''));
+        $city = trim((string) ($data['city'] ?? $district));
+        $zone = OltZone::create([
+            'name'         => $data['name'],
+            'code'         => $data['code'] ?? null,
+            'city'         => $city !== '' ? $city : null,
+            'district'     => $district !== '' ? $district : null,
+            'default_vlan' => $data['default_vlan'] ?? null,
+            'description'  => $data['description'] ?? null,
+        ]);
+        if (!empty($data['olt_ids'])) {
+            Olt::whereIn('id', $data['olt_ids'])->update(['zone_id' => $zone->id]);
+        }
+        if (!empty($data['engineer_ids'])) {
+            $zone->engineers()->sync($data['engineer_ids']);
+        }
+        AuditLog::log('OLT', 'Create Zone', "Created District/Zone '{$zone->name}'" . ($zone->district ? " (District: {$zone->district})" : '') . '.');
+        return redirect()->route('olts.settings', ['tab' => 'zones'])->with('success', "District Zone '{$zone->name}' created.");
+    }
+
+    public function updateZone(Request $request, OltZone $zone)
+    {
+        $data = $request->validate([
+            'name'           => 'required|string|max:100',
+            'code'           => 'nullable|string|max:30',
+            'city'           => 'nullable|string|max:100',
+            'district'       => 'nullable|string|max:120',
+            'default_vlan'   => 'nullable|integer|min:1|max:4094',
+            'description'    => 'nullable|string|max:500',
+            'olt_ids'        => 'nullable|array',
+            'olt_ids.*'      => 'exists:olts,id',
+            'engineer_ids'   => 'nullable|array',
+            'engineer_ids.*' => 'exists:users,id',
+        ]);
+        $district = trim((string) ($data['district'] ?? $data['city'] ?? ''));
+        $city = trim((string) ($data['city'] ?? $district));
+        $zone->update([
+            'name'         => $data['name'],
+            'code'         => $data['code'] ?? null,
+            'city'         => $city !== '' ? $city : null,
+            'district'     => $district !== '' ? $district : null,
+            'default_vlan' => $data['default_vlan'] ?? null,
+            'description'  => $data['description'] ?? null,
+        ]);
+        if ($request->has('olt_ids_submitted') || $request->has('olt_ids')) {
+            $newOltIds = array_values(array_unique(array_map('intval', (array) ($data['olt_ids'] ?? []))));
+            Olt::where('zone_id', $zone->id)->whereNotIn('id', $newOltIds ?: [0])->update(['zone_id' => null]);
+            if (!empty($newOltIds)) {
+                Olt::whereIn('id', $newOltIds)->update(['zone_id' => $zone->id]);
+            }
+        }
+        if ($request->has('engineer_ids_submitted') || $request->has('engineer_ids')) {
+            $zone->engineers()->sync(array_values(array_unique(array_map('intval', (array) ($data['engineer_ids'] ?? [])))));
+        }
+        AuditLog::log('OLT', 'Update Zone', "Updated District/Zone '{$zone->name}'.");
+        return redirect()->route('olts.settings', ['tab' => 'zones'])->with('success', "District Zone '{$zone->name}' updated.");
     }
 
     public function deleteZone(OltZone $zone)

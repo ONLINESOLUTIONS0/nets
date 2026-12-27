@@ -137,10 +137,13 @@ class EngineerApiClient {
         .toList();
   }
 
-  Future<InstallContext> installContext({int? zoneId}) async {
+  Future<InstallContext> installContext({int? zoneId, bool includeAllOlts = false}) async {
+    final params = <String, String>{};
+    if (zoneId != null) params['zone_id'] = '$zoneId';
+    if (includeAllOlts) params['include_all_olts'] = '1';
     final resp = await _http
         .get(
-          _uri('/api/engineer/install/context', zoneId != null ? {'zone_id': '$zoneId'} : null),
+          _uri('/api/engineer/install/context', params.isNotEmpty ? params : null),
           headers: _headers(),
         )
         .timeout(const Duration(seconds: 20));

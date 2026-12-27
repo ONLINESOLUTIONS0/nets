@@ -30,7 +30,7 @@
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">ID</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Username</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Role</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Assigned Areas / Zones</th>
+                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Districts / Zones &amp; Assigned OLTs</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Created</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05); text-align:right;">Actions</th>
             </tr>
@@ -59,16 +59,19 @@
                     @endif
                 </td>
                 <td style="padding:16px;">
-                    @if($user->zones->isNotEmpty())
+                    @if($user->zones->isNotEmpty() || $user->olts->isNotEmpty())
                         <div style="display:flex; flex-wrap:wrap; gap:4px;">
                             @foreach($user->zones as $z)
-                                <span style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:600;">{{ $z->name }}</span>
+                                <span style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:600;">{{ $z->district_label !== $z->name ? $z->district_label . ' • ' : '' }}{{ $z->name }}</span>
+                            @endforeach
+                            @foreach($user->olts as $uo)
+                                <span style="background:rgba(168,85,247,0.16); color:#c084fc; border:1px solid rgba(168,85,247,0.35); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;"><i class="fas fa-server" style="margin-right:3px;font-size:0.68rem;"></i>{{ $uo->name }}</span>
                             @endforeach
                         </div>
                     @elseif($user->is_admin)
-                        <span style="color:#22c55e; font-size:0.8rem; font-weight:600;">All Areas (Admin)</span>
+                        <span style="color:#22c55e; font-size:0.8rem; font-weight:600;">All Districts &amp; OLTs (Admin)</span>
                     @else
-                        <span style="color:var(--text-muted); font-size:0.8rem;">No Area Assigned</span>
+                        <span style="color:var(--text-muted); font-size:0.8rem;">No District / OLT Assigned</span>
                     @endif
                 </td>
                 <td style="padding:16px; color:var(--text-muted); font-size:0.9rem;">
@@ -82,6 +85,7 @@
                         'employee_code' => $user->employee_code,
                         'is_active' => (bool) ($user->is_active ?? true),
                         'zone_ids' => $user->zones->pluck('id')->map(fn($zid) => (int)$zid)->values()->all(),
+                        'olt_ids' => $user->olts->pluck('id')->map(fn($oid) => (int)$oid)->values()->all(),
                     ]) }})" style="background:rgba(56,189,248,0.1); color:var(--accent-blue); border:none; padding:6px 12px; border-radius:6px; cursor:pointer; margin-right:8px; transition:0.2s;"><i class="fas fa-edit"></i> Edit</button>
                     
                     @if($user->id !== 1 && $user->username !== 'admin' && auth()->id() !== $user->id)
@@ -202,20 +206,38 @@
                 </select>
             </div>
 
-            <div style="margin-bottom:24px;">
+            <div style="margin-bottom:18px;">
                 <input type="hidden" name="zones_submitted" value="1">
-                <label style="display:block; font-size:0.95rem; font-weight:600; color:var(--text-primary); margin-bottom:8px;">Assigned Service Areas / Zones</label>
+                <label style="display:block; font-size:0.95rem; font-weight:600; color:var(--text-primary); margin-bottom:8px;">Assigned District / Service Zones</label>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:130px; overflow-y:auto; padding:10px; border:1px solid var(--border-color); border-radius:8px; background:rgba(255,255,255,0.02);">
                     @forelse(($zones ?? []) as $z)
-                        <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; color:var(--text-primary); cursor:pointer;">
+                        <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; color:var(--text-primary); cursor:pointer;">
                             <input type="checkbox" class="zone-checkbox" name="zones[]" value="{{ $z->id }}">
-                            <span>{{ $z->name }} <small style="color:var(--text-muted);">({{ $z->code }})</small></span>
+                            <span>{{ $z->district_label !== $z->name ? $z->district_label . ' • ' : '' }}{{ $z->name }} <small style="color:var(--text-muted);">({{ $z->code }})</small></span>
                         </label>
                     @empty
-                        <span style="color:var(--text-muted); font-size:0.85rem;">No zones configured yet under OLT/ODN Zones.</span>
+                        <span style="color:var(--text-muted); font-size:0.85rem;">No district zones configured yet under OLT/ODN Zones.</span>
                     @endforelse
                 </div>
-                <div style="color:var(--text-muted); font-size:0.8rem; margin-top:6px;">Field Engineers automatically see OLTs, KYC installations, customers, and tickets for their assigned areas.</div>
+            </div>
+
+            <div style="margin-bottom:24px;">
+                <input type="hidden" name="olts_submitted" value="1">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <label style="font-size:0.95rem; font-weight:600; color:var(--text-primary); margin:0;">Assigned OLTs (Select 1 or Multiple OLTs)</label>
+                    <a href="javascript:void(0)" onclick="document.querySelectorAll('.olt-checkbox').forEach(c => c.checked = true);" style="font-size:0.78rem; color:var(--accent-blue); text-decoration:none;">Select All</a>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:140px; overflow-y:auto; padding:10px; border:1px solid rgba(168,85,247,0.35); border-radius:8px; background:rgba(168,85,247,0.04);">
+                    @forelse(($olts ?? []) as $o)
+                        <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; color:var(--text-primary); cursor:pointer;">
+                            <input type="checkbox" class="olt-checkbox" name="olts[]" value="{{ $o->id }}">
+                            <span>{{ $o->name }} @if($o->zone)<small style="color:var(--text-muted);">({{ $o->zone->district_label }})</small>@endif</span>
+                        </label>
+                    @empty
+                        <span style="color:var(--text-muted); font-size:0.85rem;">No OLTs registered yet.</span>
+                    @endforelse
+                </div>
+                <div style="color:var(--text-muted); font-size:0.8rem; margin-top:6px;">Engineers get access to ALL ticked OLTs plus OLTs &amp; Leads in their assigned District Zones.</div>
             </div>
 
             <div style="display:flex; justify-content:flex-end; gap:16px; border-top:1px solid var(--border-color); padding-top:20px;">
@@ -249,6 +271,7 @@ function openUserModal() {
     document.getElementById('empCodeInput').value = '';
     document.getElementById('isActiveInput').checked = true;
     document.querySelectorAll('.zone-checkbox').forEach(cb => cb.checked = false);
+    document.querySelectorAll('.olt-checkbox').forEach(cb => cb.checked = false);
     document.getElementById('passwordInput').value = '';
     document.getElementById('passwordInput').required = true;
     document.getElementById('pwdAsterisk').style.display = 'inline';
@@ -270,6 +293,10 @@ function editUser(id, username, role, meta = {}) {
     const assignedZones = Array.isArray(meta.zone_ids) ? meta.zone_ids.map(Number) : [];
     document.querySelectorAll('.zone-checkbox').forEach(cb => {
         cb.checked = assignedZones.includes(Number(cb.value));
+    });
+    const assignedOlts = Array.isArray(meta.olt_ids) ? meta.olt_ids.map(Number) : [];
+    document.querySelectorAll('.olt-checkbox').forEach(cb => {
+        cb.checked = assignedOlts.includes(Number(cb.value));
     });
     
     document.getElementById('passwordInput').value = '';

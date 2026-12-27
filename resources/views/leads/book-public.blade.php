@@ -127,11 +127,11 @@
 
             <div class="grid-2">
                 <div>
-                    <label>Service Area *</label>
+                    <label>District / Service Area *</label>
                     <select name="zone_id" id="bk-zone">
-                        <option value="">-- Select Nearest Area --</option>
+                        <option value="">-- Select Nearest District / Area --</option>
                         @foreach($zones as $z)
-                            <option value="{{ $z->id }}" {{ (string) old('zone_id') === (string) $z->id ? 'selected' : '' }}>{{ $z->name }}{{ $z->city ? ' — ' . $z->city : '' }}</option>
+                            <option value="{{ $z->id }}" {{ (string) old('zone_id') === (string) $z->id ? 'selected' : '' }}>{{ $z->district_label !== $z->name ? $z->district_label . ' — ' . $z->name : $z->name }}</option>
                         @endforeach
                     </select>
                 </div>

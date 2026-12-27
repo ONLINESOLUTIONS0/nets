@@ -31,9 +31,7 @@ class AppState extends ChangeNotifier {
 
   int? _pickDefaultZoneId(EngineerUser? u) {
     if (u == null || u.zones.isEmpty) return null;
-    for (final z in u.zones) {
-      if (z.isPrimary) return z.id;
-    }
+    if (u.zones.length > 1 || u.assignedOltIds.length > 1) return null;
     return u.zones.first.id;
   }
 
@@ -102,7 +100,7 @@ class AppState extends ChangeNotifier {
     if (!isAuthenticated) return;
     try {
       dashboard = await api.dashboard(zoneId: selectedZoneId);
-      if (selectedZoneId == null && dashboard!.zones.isNotEmpty) {
+      if (selectedZoneId == null && dashboard!.zones.length == 1 && (user?.assignedOltIds.length ?? 0) <= 1) {
         selectedZoneId = dashboard!.zones.first.id;
       }
       notifyListeners();
@@ -115,14 +113,19 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<InstallContext> loadInstallContext({int? zoneId, bool forceRefresh = false}) async {
+  Future<InstallContext> loadInstallContext({
+    int? zoneId,
+    bool includeAllOlts = false,
+    bool forceRefresh = false,
+  }) async {
     final targetZone = zoneId ?? selectedZoneId;
     if (!forceRefresh &&
+        !includeAllOlts &&
         installContext != null &&
         installContext!.selectedZoneId == targetZone) {
       return installContext!;
     }
-    installContext = await api.installContext(zoneId: targetZone);
+    installContext = await api.installContext(zoneId: targetZone, includeAllOlts: includeAllOlts);
     notifyListeners();
     return installContext!;
   }

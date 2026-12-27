@@ -31,33 +31,81 @@
 @if($tab === 'zones')
 <div style="display:grid;grid-template-columns:1fr 2fr;gap:18px;align-items:start;">
     <div class="solt-card-pad">
-        <h3 style="margin:0 0 12px;font-size:15px;font-weight:700;">Add Distribution Zone</h3>
+        <h3 style="margin:0 0 12px;font-size:15px;font-weight:700;">Add District / Distribution Zone</h3>
         <form action="{{ route('olts.settings.zones.store') }}" method="POST" style="display:flex;flex-direction:column;gap:11px;">
             @csrf
-            <div><label class="solt-label">Zone Name</label><input type="text" name="name" class="solt-input" required placeholder="e.g. Pulwama North"></div>
+            <div><label class="solt-label">District Name</label><input type="text" name="district" class="solt-input" placeholder="e.g. Pulwama, Shopian, Anantnag"></div>
+            <div><label class="solt-label">Zone / Area Name</label><input type="text" name="name" class="solt-input" required placeholder="e.g. Pulwama North"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                 <div><label class="solt-label">Code</label><input type="text" name="code" class="solt-input" placeholder="PUL-N"></div>
                 <div><label class="solt-label">Default VLAN</label><input type="number" name="default_vlan" class="solt-input" value="4002"></div>
             </div>
-            <div><label class="solt-label">City / Area</label><input type="text" name="city" class="solt-input" placeholder="Pulwama"></div>
             <div><label class="solt-label">Description</label><input type="text" name="description" class="solt-input"></div>
-            <button type="submit" class="solt-btn primary" style="justify-content:center;">Create Zone</button>
+            <div>
+                <label class="solt-label">Assign OLTs to this District Zone (Optional)</label>
+                <div style="max-height:95px;overflow-y:auto;padding:8px;border:1px solid var(--border-color);border-radius:8px;display:flex;flex-direction:column;gap:5px;">
+                    @foreach($olts as $zo)
+                        <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+                            <input type="checkbox" name="olt_ids[]" value="{{ $zo->id }}">
+                            <span>{{ $zo->name }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+            <div>
+                <label class="solt-label">Assign Engineers (Optional)</label>
+                <div style="max-height:95px;overflow-y:auto;padding:8px;border:1px solid var(--border-color);border-radius:8px;display:flex;flex-direction:column;gap:5px;">
+                    @foreach(($engineers ?? []) as $ze)
+                        <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+                            <input type="checkbox" name="engineer_ids[]" value="{{ $ze->id }}">
+                            <span>{{ $ze->full_name ?: $ze->username }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+            <button type="submit" class="solt-btn primary" style="justify-content:center;">Create District Zone</button>
         </form>
     </div>
     <div class="solt-card">
         <table class="solt-table">
-            <thead><tr><th>Zone</th><th>Code</th><th>City</th><th>Default VLAN</th><th>ODBs</th><th>ONUs</th><th></th></tr></thead>
+            <thead><tr><th>District</th><th>Zone / Area</th><th>OLTs in Zone</th><th>Engineers</th><th>Default VLAN</th><th>ODBs / ONUs</th><th></th></tr></thead>
             <tbody>
                 @foreach($zones as $z)
+                    @php
+                        $zOltIds = $z->olts->pluck('id')->map(fn($v)=>(int)$v)->values()->all();
+                        $zEngIds = $z->engineers->pluck('id')->map(fn($v)=>(int)$v)->values()->all();
+                    @endphp
                     <tr>
-                        <td><strong>{{ $z->name }}</strong></td>
-                        <td style="font-family:monospace;">{{ $z->code ?? 'â€”' }}</td>
-                        <td>{{ $z->city ?? 'â€”' }}</td>
-                        <td style="font-family:monospace;">{{ $z->default_vlan ?? 'â€”' }}</td>
-                        <td>{{ $z->odbs_count }}</td>
-                        <td>{{ $z->onus_count }}</td>
-                        <td style="text-align:right;">
-                            <form action="{{ route('olts.settings.zones.destroy', $z->id) }}" method="POST" onsubmit="return confirm('Delete zone?');">@csrf @method('DELETE')<button class="solt-btn rd" style="padding:4px 8px;"><i class="fas fa-trash"></i></button></form>
+                        <td><span class="solt-pill b">{{ $z->district ?: ($z->city ?: '—') }}</span></td>
+                        <td><strong>{{ $z->name }}</strong><div style="font-size:11px;font-family:monospace;color:var(--text-secondary);">{{ $z->code ?? '—' }}</div></td>
+                        <td>
+                            @forelse($z->olts as $zo)
+                                <span class="solt-pill g" style="font-size:10.5px;padding:1px 7px;">{{ $zo->name }}</span>
+                            @empty
+                                <span style="font-size:11.5px;color:var(--text-secondary);">None</span>
+                            @endforelse
+                        </td>
+                        <td>
+                            @forelse($z->engineers as $ze)
+                                <span class="solt-pill p" style="font-size:10.5px;padding:1px 7px;">{{ $ze->full_name ?: $ze->username }}</span>
+                            @empty
+                                <span style="font-size:11.5px;color:var(--text-secondary);">—</span>
+                            @endforelse
+                        </td>
+                        <td style="font-family:monospace;">{{ $z->default_vlan ?? '—' }}</td>
+                        <td>{{ $z->odbs_count }} / {{ $z->onus_count }}</td>
+                        <td style="text-align:right;white-space:nowrap;">
+                            <button type="button" class="solt-btn gr" style="padding:4px 8px;" title="Edit District Zone"
+                                data-id="{{ $z->id }}"
+                                data-name="{{ $z->name }}"
+                                data-district="{{ $z->district ?: $z->city }}"
+                                data-code="{{ $z->code }}"
+                                data-vlan="{{ $z->default_vlan }}"
+                                data-desc="{{ $z->description }}"
+                                data-olts="{{ json_encode($zOltIds) }}"
+                                data-engineers="{{ json_encode($zEngIds) }}"
+                                onclick="openEditZoneModal(this)"><i class="fas fa-pen"></i></button>
+                            <form action="{{ route('olts.settings.zones.destroy', $z->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Delete zone?');">@csrf @method('DELETE')<button class="solt-btn rd" style="padding:4px 8px;"><i class="fas fa-trash"></i></button></form>
                         </td>
                     </tr>
                 @endforeach
@@ -65,6 +113,73 @@
         </table>
     </div>
 </div>
+
+<div id="editZoneModal" class="solt-modal-bg">
+    <div class="solt-modal" style="width:520px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="margin:0;"><i class="fas fa-map-marked-alt" style="color:#38bdf8;margin-right:7px;"></i>Edit District / Zone</h3>
+            <button type="button" onclick="document.getElementById('editZoneModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="editZoneForm" method="POST" style="display:flex;flex-direction:column;gap:11px;">
+            @csrf
+            <input type="hidden" name="olt_ids_submitted" value="1">
+            <input type="hidden" name="engineer_ids_submitted" value="1">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div><label class="solt-label">District</label><input type="text" name="district" id="ez-district" class="solt-input"></div>
+                <div><label class="solt-label">Zone / Area Name</label><input type="text" name="name" id="ez-name" class="solt-input" required></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div><label class="solt-label">Code</label><input type="text" name="code" id="ez-code" class="solt-input"></div>
+                <div><label class="solt-label">Default VLAN</label><input type="number" name="default_vlan" id="ez-vlan" class="solt-input"></div>
+            </div>
+            <div><label class="solt-label">Description</label><input type="text" name="description" id="ez-desc" class="solt-input"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div>
+                    <label class="solt-label">OLTs in this Zone</label>
+                    <div style="max-height:115px;overflow-y:auto;padding:8px;border:1px solid var(--border-color);border-radius:8px;display:flex;flex-direction:column;gap:5px;">
+                        @foreach($olts as $zo)
+                            <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+                                <input type="checkbox" class="ez-olt-cb" name="olt_ids[]" value="{{ $zo->id }}">
+                                <span>{{ $zo->name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+                <div>
+                    <label class="solt-label">Assigned Engineers</label>
+                    <div style="max-height:115px;overflow-y:auto;padding:8px;border:1px solid var(--border-color);border-radius:8px;display:flex;flex-direction:column;gap:5px;">
+                        @foreach(($engineers ?? []) as $ze)
+                            <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+                                <input type="checkbox" class="ez-eng-cb" name="engineer_ids[]" value="{{ $ze->id }}">
+                                <span>{{ $ze->full_name ?: $ze->username }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+                <button type="button" class="solt-btn gr" onclick="document.getElementById('editZoneModal').classList.remove('show')">Cancel</button>
+                <button type="submit" class="solt-btn primary"><i class="fas fa-save"></i> Save District Zone</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function openEditZoneModal(btn) {
+    var d = btn.dataset;
+    document.getElementById('editZoneForm').action = '{{ url('/olts/settings/zones') }}/' + d.id + '/update';
+    document.getElementById('ez-district').value = d.district || '';
+    document.getElementById('ez-name').value = d.name || '';
+    document.getElementById('ez-code').value = d.code || '';
+    document.getElementById('ez-vlan').value = d.vlan || '';
+    document.getElementById('ez-desc').value = d.desc || '';
+    var olts = []; try { olts = JSON.parse(d.olts || '[]'); } catch(e) {}
+    var engs = []; try { engs = JSON.parse(d.engineers || '[]'); } catch(e) {}
+    document.querySelectorAll('.ez-olt-cb').forEach(function (c) { c.checked = olts.indexOf(Number(c.value)) !== -1; });
+    document.querySelectorAll('.ez-eng-cb').forEach(function (c) { c.checked = engs.indexOf(Number(c.value)) !== -1; });
+    document.getElementById('editZoneModal').classList.add('show');
+}
+</script>
 @elseif($tab === 'profiles')
 <div style="display:grid;grid-template-columns:1fr 2fr;gap:18px;align-items:start;">
     <div class="solt-card-pad">

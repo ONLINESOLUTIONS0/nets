@@ -11,10 +11,11 @@ class UserController extends Controller
 {
     public function index()
     {
-        $users = User::with('zones')->get();
+        $users = User::with(['zones', 'olts.zone'])->get();
         $roles = Role::all();
-        $zones = \App\Models\OltZone::orderBy('name')->get();
-        return view('users.index', compact('users', 'roles', 'zones'));
+        $zones = \App\Models\OltZone::orderBy('district')->orderBy('name')->get();
+        $olts = \App\Models\Olt::with('zone')->orderBy('name')->get();
+        return view('users.index', compact('users', 'roles', 'zones', 'olts'));
     }
 
     public function store(Request $request)
@@ -29,6 +30,8 @@ class UserController extends Controller
             'is_active' => 'nullable|boolean',
             'zones' => 'nullable|array',
             'zones.*' => 'exists:olt_zones,id',
+            'olts' => 'nullable|array',
+            'olts.*' => 'exists:olts,id',
         ]);
 
         $user = User::create([
@@ -43,6 +46,7 @@ class UserController extends Controller
         ]);
 
         $user->zones()->sync($validated['zones'] ?? []);
+        $user->olts()->sync($validated['olts'] ?? []);
 
         return redirect()->route('users.index')->with('success', 'User created successfully.');
     }
@@ -61,6 +65,8 @@ class UserController extends Controller
             'is_active' => 'nullable|boolean',
             'zones' => 'nullable|array',
             'zones.*' => 'exists:olt_zones,id',
+            'olts' => 'nullable|array',
+            'olts.*' => 'exists:olts,id',
         ]);
 
         $user->username = $validated['username'];
@@ -85,6 +91,12 @@ class UserController extends Controller
             $user->zones()->sync($validated['zones'] ?? []);
         } elseif (isset($validated['zones'])) {
             $user->zones()->sync($validated['zones']);
+        }
+
+        if ($request->has('olts_submitted')) {
+            $user->olts()->sync($validated['olts'] ?? []);
+        } elseif (isset($validated['olts'])) {
+            $user->olts()->sync($validated['olts']);
         }
 
         return redirect()->route('users.index')->with('success', 'User updated successfully.');

@@ -57,6 +57,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
   String _fatFilterQuery = '';
 
   InstallContext? _ctx;
+  int? _filterZoneId;
   OltNode? _olt;
   String? _selectedGroupKey;
   final _serialCtrl = TextEditingController();
@@ -66,7 +67,11 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
   @override
   void initState() {
     super.initState();
-    _load(widget.appState.selectedZoneId);
+    // Default to All Assigned OLTs / Districts unless engineer specifically narrowed to one District
+    final zCount = widget.appState.availableZones.length;
+    final oltCount = widget.appState.user?.assignedOltIds.length ?? 0;
+    _filterZoneId = (zCount <= 1 && oltCount <= 1) ? widget.appState.selectedZoneId : null;
+    _load(_filterZoneId);
   }
 
   @override
@@ -187,12 +192,20 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _filterZoneId = zoneId;
     });
     try {
-      final ctx = await widget.appState.api.installContext(zoneId: zoneId);
+      final ctx = await widget.appState.api.installContext(
+        zoneId: zoneId,
+        includeAllOlts: zoneId == null,
+      );
       if (!mounted) return;
       _ctx = ctx;
-      _olt = ctx.olts.isNotEmpty ? ctx.olts.first : null;
+      if (_olt != null && ctx.olts.any((o) => o.id == _olt!.id)) {
+        _olt = ctx.olts.firstWhere((o) => o.id == _olt!.id);
+      } else {
+        _olt = ctx.olts.isNotEmpty ? ctx.olts.first : null;
+      }
       final groups = _buildGroups(_olt);
       _selectedGroupKey = _activeGroup(groups)?.keyId;
       _probeResult = null;
@@ -295,10 +308,9 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                     children: [
                       ZoneSelectorBar(
                         zones: _ctx?.zones ?? [],
-                        selectedZoneId: _ctx?.selectedZoneId,
-                        allowAll: false,
+                        selectedZoneId: _filterZoneId,
+                        allowAll: true,
                         onChanged: (zid) {
-                          widget.appState.selectZone(zid);
                           _load(zid);
                         },
                       ),
@@ -324,7 +336,9 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    _olt != null ? '${_olt!.vendor} Network OLT' : 'Network OLT',
+                                    _olt != null
+                                        ? '${_olt!.vendor} Network OLT • ${olts.length} OLT${olts.length == 1 ? '' : 's'} Assigned'
+                                        : 'Network OLT',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
@@ -353,11 +367,37 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                             const SizedBox(height: 10),
                             DropdownButtonFormField<OltNode>(
                               initialValue: olts.any((o) => o.id == _olt?.id) ? _olt : null,
+                              isExpanded: true,
                               decoration: const InputDecoration(
                                 labelText: 'OLT Node',
                                 prefixIcon: Icon(Icons.router_outlined),
                               ),
-                              items: olts.map((o) => DropdownMenuItem(value: o, child: Text(o.name))).toList(),
+                              items: olts.map((o) {
+                                final areaTag = (o.district != null && o.district!.isNotEmpty)
+                                    ? o.district!
+                                    : (o.zoneName ?? '');
+                                return DropdownMenuItem(
+                                  value: o,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          o.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (areaTag.isNotEmpty) ...[
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          areaTag,
+                                          style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
                               onChanged: (o) async {
                                 final nextGroups = _buildGroups(o);
                                 setState(() {

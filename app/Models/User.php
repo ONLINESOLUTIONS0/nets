@@ -76,6 +76,13 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function olts()
+    {
+        return $this->belongsToMany(Olt::class, 'olt_user', 'user_id', 'olt_id')
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
+
     public function assignedSubscribers()
     {
         return $this->hasMany(Subscriber::class, 'assigned_engineer_id');
@@ -94,6 +101,25 @@ class User extends Authenticatable
     public function assignedZoneIds(): array
     {
         return $this->zones()->pluck('olt_zones.id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** Direct zone assignments + zones of any directly assigned OLTs. */
+    public function effectiveZoneIds(): array
+    {
+        $viaZones = $this->zones()->pluck('olt_zones.id')->map(fn ($id) => (int) $id)->all();
+        $viaOlts = $this->olts()->whereNotNull('olts.zone_id')->pluck('olts.zone_id')->map(fn ($id) => (int) $id)->all();
+        return array_values(array_unique(array_merge($viaZones, $viaOlts)));
+    }
+
+    /** Direct OLT assignments + OLTs residing in assigned service zones. */
+    public function effectiveOltIds(): array
+    {
+        $direct = $this->olts()->pluck('olts.id')->map(fn ($id) => (int) $id)->all();
+        $zoneIds = $this->assignedZoneIds();
+        $viaZone = !empty($zoneIds)
+            ? Olt::whereIn('zone_id', $zoneIds)->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : [];
+        return array_values(array_unique(array_merge($direct, $viaZone)));
     }
 
     public function walletTransactions()

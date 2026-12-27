@@ -13,9 +13,15 @@ class OltZone extends Model
         'name',
         'code',
         'city',
+        'district',
         'default_vlan',
         'description',
     ];
+
+    public function getDistrictLabelAttribute(): string
+    {
+        return (string) ($this->district ?: ($this->city ?: $this->name));
+    }
 
     public function odbs()
     {

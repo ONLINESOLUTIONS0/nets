@@ -61,7 +61,7 @@ class OltController extends Controller
 
     public function index(Request $request)
     {
-        $items = Olt::orderBy('id', 'desc')->paginate(50);
+        $items = Olt::with(['zone', 'engineers:id,username,full_name'])->orderBy('id', 'desc')->paginate(50);
         $validOltIds = Olt::pluck('id')->toArray();
 
         if (!empty($validOltIds)) {
@@ -126,8 +126,9 @@ class OltController extends Controller
 
     public function create()
     {
-        $zones = \App\Models\OltZone::orderBy('name')->get();
-        return view('olts.create', compact('zones'));
+        $zones = \App\Models\OltZone::orderBy('district')->orderBy('name')->get();
+        $engineers = \App\Models\User::where('is_active', true)->orderBy('full_name')->orderBy('username')->get();
+        return view('olts.create', compact('zones', 'engineers'));
     }
 
     public function store(Request $request)
@@ -140,6 +141,17 @@ class OltController extends Controller
             'username', 'password', 'port', 'telnet_port', 'protocol', 'vpn_tunnel_ip', 'tr069_profile',
             'default_qos_profile',
         ]);
+        if (empty($data['zone_id']) && $request->filled('new_zone_name')) {
+            $nzDistrict = trim((string) $request->input('new_zone_district', ''));
+            $nzName = trim((string) $request->input('new_zone_name'));
+            $newZone = \App\Models\OltZone::create([
+                'name'     => $nzName,
+                'district' => $nzDistrict !== '' ? $nzDistrict : $nzName,
+                'city'     => $nzDistrict !== '' ? $nzDistrict : $nzName,
+                'code'     => strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $nzName), 0, 8)) ?: null,
+            ]);
+            $data['zone_id'] = $newZone->id;
+        }
         $data['iptv_enabled'] = $request->boolean('iptv_enabled');
         $data['qos_push'] = $request->boolean('qos_push');
         $data['pon_port_capacity'] = max(1, min(64, (int) ($data['pon_port_capacity'] ?? 16)));
@@ -154,6 +166,10 @@ class OltController extends Controller
         if (empty($data['password'])) $data['password'] = $defPass;
 
         $olt = Olt::create($data);
+        $engIds = array_values(array_unique(array_map('intval', (array) $request->input('engineer_ids', []))));
+        if (!empty($engIds)) {
+            $olt->engineers()->sync($engIds);
+        }
         AuditLog::log('OLT', 'Create OLT', "Registered OLT '{$olt->name}' ({$olt->vendor} @ {$olt->ip_address}, {$olt->pon_port_capacity} PON capacity).");
 
         $syncRes = $this->oltService->syncOltData($olt, false);
@@ -174,8 +190,10 @@ class OltController extends Controller
 
     public function edit(Olt $olt)
     {
-        $zones = \App\Models\OltZone::orderBy('name')->get();
-        return view('olts.edit', compact('olt', 'zones'));
+        $zones = \App\Models\OltZone::orderBy('district')->orderBy('name')->get();
+        $engineers = \App\Models\User::where('is_active', true)->orderBy('full_name')->orderBy('username')->get();
+        $assignedEngineerIds = $olt->engineers()->pluck('users.id')->map(fn ($v) => (int) $v)->all();
+        return view('olts.edit', compact('olt', 'zones', 'engineers', 'assignedEngineerIds'));
     }
 
     public function update(Request $request, Olt $olt)
@@ -188,6 +206,17 @@ class OltController extends Controller
             'username', 'password', 'port', 'telnet_port', 'protocol', 'vpn_tunnel_ip', 'tr069_profile',
             'default_qos_profile',
         ]);
+        if (empty($data['zone_id']) && $request->filled('new_zone_name')) {
+            $nzDistrict = trim((string) $request->input('new_zone_district', ''));
+            $nzName = trim((string) $request->input('new_zone_name'));
+            $newZone = \App\Models\OltZone::create([
+                'name'     => $nzName,
+                'district' => $nzDistrict !== '' ? $nzDistrict : $nzName,
+                'city'     => $nzDistrict !== '' ? $nzDistrict : $nzName,
+                'code'     => strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $nzName), 0, 8)) ?: null,
+            ]);
+            $data['zone_id'] = $newZone->id;
+        }
         $data['iptv_enabled'] = $request->boolean('iptv_enabled');
         $data['qos_push'] = $request->boolean('qos_push');
         $data['default_qos_profile'] = !empty($data['default_qos_profile']) ? $data['default_qos_profile'] : 'HSI';
@@ -206,6 +235,10 @@ class OltController extends Controller
         }
 
         $olt->update($data);
+        if ($request->has('engineers_submitted') || $request->has('engineer_ids')) {
+            $engIds = array_values(array_unique(array_map('intval', (array) $request->input('engineer_ids', []))));
+            $olt->engineers()->sync($engIds);
+        }
         AuditLog::log('OLT', 'Update OLT', "Updated OLT '{$olt->name}' settings.");
 
         return redirect()->route('olts.show', $olt->id)->with('success', 'OLT configuration updated.');
@@ -215,6 +248,10 @@ class OltController extends Controller
     {
         return [
             'zone_id'              => 'nullable|exists:olt_zones,id',
+            'new_zone_name'        => 'nullable|string|max:100',
+            'new_zone_district'    => 'nullable|string|max:100',
+            'engineer_ids'         => 'nullable|array',
+            'engineer_ids.*'       => 'exists:users,id',
             'name'                 => 'required|string|max:255',
             'ip_address'           => 'required|ip',
             'vendor'               => 'required|string|max:80',
