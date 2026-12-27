@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/app_config.dart';
 import '../models/engineer_models.dart';
+import '../services/abs_tune_service.dart';
 import '../services/api_client.dart';
 import '../services/app_update_service.dart';
+import '../services/biometric_service.dart';
 import '../services/precision_location_service.dart';
 
 class AppState extends ChangeNotifier {
@@ -14,6 +16,9 @@ class AppState extends ChangeNotifier {
   bool initialized = false;
   bool loading = false;
   bool isDark = true;
+  bool biometricEnabled = false;
+  bool biometricLocked = false;
+  bool absTuneEnabled = true;
   EngineerUser? user;
   DashboardData? dashboard;
   InstallContext? installContext;
@@ -49,17 +54,21 @@ class AppState extends ChangeNotifier {
     final baseUrl = await AppConfig.getBaseUrl();
     final savedToken = await AppConfig.getToken();
     isDark = await AppConfig.getDarkTheme();
+    biometricEnabled = await AppConfig.getBiometricEnabled();
+    absTuneEnabled = await AppConfig.getAbsTuneEnabled();
     api = EngineerApiClient(baseUrl: baseUrl, token: savedToken);
 
     if (savedToken != null && savedToken.isNotEmpty) {
       try {
         user = await api.me();
         selectedZoneId = _pickDefaultZoneId(user);
+        biometricLocked = biometricEnabled;
         await refreshHome();
       } catch (_) {
         await AppConfig.setToken(null);
         api.token = null;
         user = null;
+        biometricLocked = false;
       }
     }
     initialized = true;
@@ -70,6 +79,70 @@ class AppState extends ChangeNotifier {
     isDark = !isDark;
     await AppConfig.setDarkTheme(isDark);
     notifyListeners();
+  }
+
+  Future<void> toggleAbsTune(bool enabled) async {
+    absTuneEnabled = enabled;
+    await AppConfig.setAbsTuneEnabled(enabled);
+    if (enabled) {
+      await AbsTuneService.ensureNotificationPermission();
+      await AbsTuneService.playTune();
+    }
+    notifyListeners();
+  }
+
+  Future<bool> enableBiometric() async {
+    final supported = await BiometricService.canAuthenticate();
+    if (!supported) {
+      return false;
+    }
+    final ok = await BiometricService.authenticate(
+      title: 'Enable Fingerprint Unlock',
+      subtitle: 'Verify fingerprint or screen lock to protect ABSNET app',
+    );
+    if (!ok) {
+      return false;
+    }
+    biometricEnabled = true;
+    biometricLocked = false;
+    await AppConfig.setBiometricEnabled(true);
+    await AppConfig.setBiometricCredentials(
+      token: api.token,
+      username: user?.username,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> disableBiometric() async {
+    biometricEnabled = false;
+    biometricLocked = false;
+    await AppConfig.setBiometricEnabled(false);
+    await AppConfig.setBiometricCredentials(token: null, username: null);
+    notifyListeners();
+  }
+
+  void lockApp() {
+    if (!isAuthenticated || !biometricEnabled) return;
+    biometricLocked = true;
+    notifyListeners();
+  }
+
+  Future<bool> unlockWithBiometric() async {
+    final ok = await BiometricService.authenticate(
+      title: 'Unlock ABSNET Field Work',
+      subtitle: 'Verify fingerprint or screen lock to continue',
+    );
+    if (ok) {
+      biometricLocked = false;
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  Future<void> signOutForPasswordLogin() async {
+    biometricLocked = false;
+    await logout();
   }
 
   Future<void> setServerUrl(String url) async {
@@ -89,6 +162,13 @@ class AppState extends ChangeNotifier {
       final body = await api.login(username, password);
       await AppConfig.setToken(api.token);
       user = EngineerUser.fromJson(Map<String, dynamic>.from(body['user'] as Map));
+      biometricLocked = false;
+      if (biometricEnabled) {
+        await AppConfig.setBiometricCredentials(
+          token: api.token,
+          username: user?.username,
+        );
+      }
       selectedZoneId = _pickDefaultZoneId(user);
       await refreshHome();
     } catch (e) {
@@ -225,6 +305,7 @@ class AppState extends ChangeNotifier {
   Future<void> logout() async {
     await api.logout();
     await AppConfig.setToken(null);
+    biometricLocked = false;
     user = null;
     dashboard = null;
     installContext = null;

@@ -2,15 +2,27 @@ package `in`.absnet.absnet_engineer
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
@@ -30,9 +42,20 @@ import kotlin.math.sqrt
 class MainActivity : FlutterActivity() {
     private val updaterChannel = "in.absnet.absnet_engineer/updater"
     private val locationChannel = "in.absnet.absnet_engineer/location"
+    private val biometricChannel = "in.absnet.absnet_engineer/biometric"
+    private val deviceChannel = "in.absnet.absnet_engineer/device"
+    private val absAlertChannelId = "absnet_priority_alerts"
     private val locationPermissionReqCode = 4409
+    private val cameraPermissionReqCode = 4410
+    private val notificationPermissionReqCode = 4411
+    private val deviceCredentialReqCode = 4412
 
     private var pendingLocationPermissionResult: MethodChannel.Result? = null
+    private var pendingCameraPermissionResult: MethodChannel.Result? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var pendingBiometricResult: MethodChannel.Result? = null
+    private var biometricCancelSignal: CancellationSignal? = null
+    private var activeTunePlayer: MediaPlayer? = null
     private var locationManager: LocationManager? = null
     private var activeLocationListener: LocationListener? = null
     private val gnssSamples = mutableListOf<Location>()
@@ -41,6 +64,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        createAbsAlertChannel()
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updaterChannel)
             .setMethodCallHandler { call, result ->
@@ -173,6 +197,47 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, biometricChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canAuthenticate" -> result.success(canAuthenticateDevice())
+                    "authenticate" -> {
+                        val title = call.argument<String>("title") ?: "ABSNET Engineer Unlock"
+                        val subtitle = call.argument<String>("subtitle") ?: "Verify fingerprint or device lock"
+                        startBiometricPrompt(title, subtitle, result)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deviceChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "ensureCameraPermission" -> ensureCameraPermission(result)
+                    "openAppSettings" -> {
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SETTINGS_ERROR", e.message, null)
+                        }
+                    }
+                    "ensureNotificationPermission" -> ensureNotificationPermission(result)
+                    "playAbsTune" -> result.success(playAbsTuneInternal())
+                    "showAlertNotification" -> {
+                        val title = call.argument<String>("title") ?: "ABSNET Network Alert"
+                        val body = call.argument<String>("body") ?: ""
+                        val playTune = call.argument<Boolean>("playTune") ?: true
+                        result.success(postAbsAlertNotification(title, body, playTune))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onRequestPermissionsResult(
@@ -181,16 +246,272 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == locationPermissionReqCode) {
-            val granted = hasFineLocationPermission()
-            pendingLocationPermissionResult?.success(granted)
-            pendingLocationPermissionResult = null
+        when (requestCode) {
+            locationPermissionReqCode -> {
+                val granted = hasFineLocationPermission()
+                pendingLocationPermissionResult?.success(granted)
+                pendingLocationPermissionResult = null
+            }
+            cameraPermissionReqCode -> {
+                val granted = ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+                pendingCameraPermissionResult?.success(granted)
+                pendingCameraPermissionResult = null
+            }
+            notificationPermissionReqCode -> {
+                val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                } else {
+                    true
+                }
+                pendingNotificationPermissionResult?.success(granted)
+                pendingNotificationPermissionResult = null
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == deviceCredentialReqCode) {
+            finishBiometricResult(resultCode == Activity.RESULT_OK)
         }
     }
 
     override fun onDestroy() {
         stopTrackingInternal()
+        try {
+            biometricCancelSignal?.cancel()
+            activeTunePlayer?.release()
+            activeTunePlayer = null
+        } catch (_: Exception) {}
         super.onDestroy()
+    }
+
+    private fun ensureCameraPermission(result: MethodChannel.Result) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            result.success(true)
+            return
+        }
+        pendingCameraPermissionResult?.success(false)
+        pendingCameraPermissionResult = result
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), cameraPermissionReqCode)
+    }
+
+    private fun ensureNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(true)
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            result.success(true)
+            return
+        }
+        pendingNotificationPermissionResult?.success(false)
+        pendingNotificationPermissionResult = result
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            notificationPermissionReqCode
+        )
+    }
+
+    private fun canAuthenticateDevice(): Boolean {
+        val kg = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bm = getSystemService(Context.BIOMETRIC_SERVICE) as? BiometricManager
+            if (bm != null) {
+                val res = bm.canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+                if (res == BiometricManager.BIOMETRIC_SUCCESS) {
+                    return true
+                }
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val bm = getSystemService(Context.BIOMETRIC_SERVICE) as? BiometricManager
+            @Suppress("DEPRECATION")
+            if (bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS) {
+                return true
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) {
+                return true
+            }
+        }
+        return kg?.isDeviceSecure == true
+    }
+
+    private fun finishBiometricResult(authenticated: Boolean) {
+        runOnUiThread {
+            val pending = pendingBiometricResult
+            pendingBiometricResult = null
+            biometricCancelSignal = null
+            pending?.success(authenticated)
+        }
+    }
+
+    private fun startBiometricPrompt(title: String, subtitle: String, result: MethodChannel.Result) {
+        pendingBiometricResult?.success(false)
+        pendingBiometricResult = result
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val signal = CancellationSignal()
+                biometricCancelSignal = signal
+                val builder = BiometricPrompt.Builder(this)
+                    .setTitle(title)
+                    .setSubtitle(subtitle)
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    builder.setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    )
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    @Suppress("DEPRECATION")
+                    builder.setDeviceCredentialAllowed(true)
+                } else {
+                    builder.setNegativeButton(
+                        "Cancel",
+                        ContextCompat.getMainExecutor(this)
+                    ) { _, _ -> finishBiometricResult(false) }
+                }
+
+                builder.build().authenticate(
+                    signal,
+                    ContextCompat.getMainExecutor(this),
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(res: BiometricPrompt.AuthenticationResult?) {
+                            finishBiometricResult(true)
+                        }
+
+                        override fun onAuthenticationFailed() {
+                            // Prompt stays open for retry
+                        }
+
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                            finishBiometricResult(false)
+                        }
+                    }
+                )
+                return
+            } catch (_: Exception) {
+                // Fall back to Keyguard confirm credential if OEM BiometricPrompt fails
+            }
+        }
+
+        val kg = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (kg != null && kg.isDeviceSecure) {
+            @Suppress("DEPRECATION")
+            val intent = kg.createConfirmDeviceCredentialIntent(title, subtitle)
+            if (intent != null) {
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, deviceCredentialReqCode)
+                return
+            }
+        }
+        finishBiometricResult(false)
+    }
+
+    private fun absTuneUri(): Uri {
+        return Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://$packageName/${R.raw.absnet_tune}")
+    }
+
+    private fun createAbsAlertChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val existing = nm.getNotificationChannel(absAlertChannelId)
+        if (existing != null) return
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val channel = NotificationChannel(
+            absAlertChannelId,
+            "ABSNET Priority Alerts",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Critical ONT LOS, signal power, lead dispatch, and NOC alerts with ABS tune."
+            enableVibration(true)
+            setSound(absTuneUri(), attrs)
+        }
+        nm.createNotificationChannel(channel)
+    }
+
+    private fun playAbsTuneInternal(): Boolean {
+        return try {
+            activeTunePlayer?.let {
+                try {
+                    if (it.isPlaying) it.stop()
+                    it.release()
+                } catch (_: Exception) {}
+            }
+            val player = MediaPlayer.create(this, R.raw.absnet_tune) ?: return false
+            activeTunePlayer = player
+            player.setOnCompletionListener { mp ->
+                try {
+                    mp.release()
+                } catch (_: Exception) {}
+                if (activeTunePlayer === mp) {
+                    activeTunePlayer = null
+                }
+            }
+            player.start()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun postAbsAlertNotification(title: String, body: String, playTune: Boolean): Boolean {
+        createAbsAlertChannel()
+        if (playTune) {
+            playAbsTuneInternal()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                return playTune
+            }
+        }
+        return try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+            val launchIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+            val pendingIntent = PendingIntent.getActivity(this, 0, launchIntent, pendingFlags)
+
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(this, absAlertChannelId)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(this).setSound(absTuneUri())
+            }
+            val notif = builder
+                .setSmallIcon(applicationInfo.icon)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
+            nm.notify((System.currentTimeMillis() % 100000).toInt(), notif)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun hasFineLocationPermission(): Boolean {

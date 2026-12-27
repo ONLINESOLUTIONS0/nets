@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
+import '../core/validators.dart';
 import '../models/engineer_models.dart';
 import '../services/precision_location_service.dart';
 import '../state/app_state.dart';
@@ -324,12 +325,46 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
 
   void _advanceFromStep1() {
     if (widget.job == null) {
-      if (_nameCtrl.text.trim().isEmpty || _phoneCtrl.text.trim().length < 8) {
-        _showSnack('Enter Customer Full Name and valid Mobile Number first.', isError: true);
+      final nameErr = FormValidators.fullName(_nameCtrl.text);
+      if (nameErr != null) {
+        _showSnack(nameErr, isError: true);
         return;
       }
+      final phoneErr = FormValidators.phone(_phoneCtrl.text, label: 'Mobile number');
+      if (phoneErr != null) {
+        _showSnack(phoneErr, isError: true);
+        return;
+      }
+      if (_showExtraKyc) {
+        final checks = <String?>[
+          FormValidators.phone(_altPhoneCtrl.text, required: false, label: 'Alternate mobile'),
+          FormValidators.email(_emailCtrl.text, required: false, label: 'Email address'),
+          FormValidators.pinCode(_pinCtrl.text, required: false, label: 'PIN code'),
+          if (_nationalIdCtrl.text.trim().isNotEmpty)
+            FormValidators.identityNumber(
+              _nationalIdCtrl.text,
+              _idProofType,
+              required: false,
+              label: 'Identity number',
+            ),
+          if (_poaNumberCtrl.text.trim().isNotEmpty)
+            FormValidators.identityNumber(
+              _poaNumberCtrl.text,
+              _poaType.isNotEmpty ? _poaType : _idProofType,
+              required: false,
+              label: 'Address proof number',
+            ),
+          FormValidators.gst(_gstCtrl.text),
+        ];
+        for (final err in checks) {
+          if (err != null) {
+            _showSnack(err, isError: true);
+            return;
+          }
+        }
+      }
       if (_pppoeUserCtrl.text.trim().isEmpty) {
-        _pppoeUserCtrl.text = _phoneCtrl.text.trim().replaceAll(RegExp(r'[^0-9+]'), '');
+        _pppoeUserCtrl.text = FormValidators.normalizePhone(_phoneCtrl.text);
       }
     }
     setState(() => _step = 1);
@@ -370,6 +405,38 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
       return;
     }
 
+    if (widget.job == null) {
+      final checks = <String?>[
+        FormValidators.fullName(_nameCtrl.text),
+        FormValidators.phone(_phoneCtrl.text, label: 'Mobile number'),
+        FormValidators.phone(_altPhoneCtrl.text, required: false, label: 'Alternate mobile'),
+        FormValidators.email(_emailCtrl.text, required: false, label: 'Email address'),
+        FormValidators.pinCode(_pinCtrl.text, required: false, label: 'PIN code'),
+        if (_nationalIdCtrl.text.trim().isNotEmpty)
+          FormValidators.identityNumber(_nationalIdCtrl.text, _idProofType, required: false),
+        if (_poaNumberCtrl.text.trim().isNotEmpty)
+          FormValidators.identityNumber(
+            _poaNumberCtrl.text,
+            _poaType.isNotEmpty ? _poaType : _idProofType,
+            required: false,
+          ),
+        FormValidators.gst(_gstCtrl.text),
+      ];
+      for (final err in checks) {
+        if (err != null) {
+          _showSnack(err, isError: true);
+          return;
+        }
+      }
+    }
+    if (_connectionType == 'Optical Fiber') {
+      final serialErr = FormValidators.ontSerial(_serialCtrl.text);
+      if (serialErr != null) {
+        _showSnack(serialErr, isError: true);
+        return;
+      }
+    }
+
     setState(() => _activating = true);
     try {
       final payload = <String, dynamic>{
@@ -380,8 +447,8 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
           if (_fatherCtrl.text.trim().isNotEmpty) 'fathers_name': _fatherCtrl.text.trim(),
           if (_dobCtrl.text.trim().isNotEmpty) 'dob': _dobCtrl.text.trim(),
           if (_gender != null && _gender!.isNotEmpty) 'gender': _gender,
-          'phone': _phoneCtrl.text.trim(),
-          if (_altPhoneCtrl.text.trim().isNotEmpty) 'alternate_mobile': _altPhoneCtrl.text.trim(),
+          'phone': FormValidators.normalizePhone(_phoneCtrl.text),
+          if (_altPhoneCtrl.text.trim().isNotEmpty) 'alternate_mobile': FormValidators.normalizePhone(_altPhoneCtrl.text),
           if (_emailCtrl.text.trim().isNotEmpty) 'email': _emailCtrl.text.trim(),
           if (_buildingCtrl.text.trim().isNotEmpty) 'building': _buildingCtrl.text.trim(),
           'address': _addressCtrl.text.trim(),

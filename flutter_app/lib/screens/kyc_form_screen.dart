@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
+import '../core/validators.dart';
 import '../models/engineer_models.dart';
 import '../services/precision_location_service.dart';
 import '../state/app_state.dart';
@@ -336,7 +337,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                           controller: _phoneCtrl,
                           keyboardType: TextInputType.phone,
                           decoration: const InputDecoration(labelText: 'Mobile Number *'),
-                          validator: (v) => (v == null || v.trim().length < 8) ? 'Enter valid mobile' : null,
+                          validator: (v) => FormValidators.phone(v, label: 'Mobile number'),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -345,6 +346,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                           controller: _altPhoneCtrl,
                           keyboardType: TextInputType.phone,
                           decoration: const InputDecoration(labelText: 'Alternate Mobile'),
+                          validator: (v) => FormValidators.phone(v, required: false, label: 'Alternate mobile'),
                         ),
                       ),
                     ],
@@ -354,6 +356,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(labelText: 'Email Address', prefixIcon: Icon(Icons.email_outlined)),
+                    validator: (v) => FormValidators.email(v, required: false),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -410,6 +413,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                           controller: _pinCtrl,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(labelText: 'PIN Code'),
+                          validator: (v) => FormValidators.pinCode(v, required: false),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -479,7 +483,14 @@ class _KycFormScreenState extends State<KycFormScreen> {
                       children: [
                         Expanded(child: TextFormField(controller: _permStateCtrl, decoration: const InputDecoration(labelText: 'Perm State'))),
                         const SizedBox(width: 10),
-                        Expanded(child: TextFormField(controller: _permPinCtrl, decoration: const InputDecoration(labelText: 'Perm PIN'))),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _permPinCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Perm PIN'),
+                            validator: (v) => FormValidators.pinCode(v, required: false, label: 'Permanent PIN'),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -510,8 +521,15 @@ class _KycFormScreenState extends State<KycFormScreen> {
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: _idNumberCtrl,
-                    decoration: const InputDecoration(labelText: 'ID Document Number (Aadhaar / ID) *'),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: 'ID Document Number ($_idProofType) *',
+                    ),
+                    validator: (v) => FormValidators.identityNumber(
+                      v,
+                      _idProofType,
+                      label: '$_idProofType number',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -531,6 +549,12 @@ class _KycFormScreenState extends State<KycFormScreen> {
                     TextFormField(
                       controller: _poaNumberCtrl,
                       decoration: const InputDecoration(labelText: 'Address Proof Document Number'),
+                      validator: (v) => FormValidators.identityNumber(
+                        v,
+                        _poaType,
+                        required: false,
+                        label: '$_poaType number',
+                      ),
                     ),
                   ],
                 ],
@@ -549,7 +573,14 @@ class _KycFormScreenState extends State<KycFormScreen> {
                     children: [
                       Expanded(child: TextFormField(controller: _billingNameCtrl, decoration: const InputDecoration(labelText: 'Billing Name'))),
                       const SizedBox(width: 10),
-                      Expanded(child: TextFormField(controller: _gstCtrl, decoration: const InputDecoration(labelText: 'GST Number'))),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _gstCtrl,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: const InputDecoration(labelText: 'GST Number'),
+                          validator: FormValidators.gst,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),

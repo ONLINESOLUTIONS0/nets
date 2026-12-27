@@ -102,6 +102,9 @@ Route::post('/public/book-connection', [\App\Http\Controllers\ConnectionLeadCont
 // Mobile Field Engineer & Worker App API (Flutter App — Airtel Work / HomeApp style)
 Route::prefix('engineer')->group(function () {
     Route::post('/login', [\App\Http\Controllers\Api\EngineerApiController::class, 'login'])->middleware('throttle:20,1');
+    Route::post('/forgot/username', [\App\Http\Controllers\Api\EngineerApiController::class, 'forgotUsername'])->middleware('throttle:15,1');
+    Route::post('/forgot/send-otp', [\App\Http\Controllers\Api\EngineerApiController::class, 'forgotSendOtp'])->middleware('throttle:15,1');
+    Route::post('/forgot/reset', [\App\Http\Controllers\Api\EngineerApiController::class, 'forgotResetPassword'])->middleware('throttle:15,1');
     Route::post('/logout', [\App\Http\Controllers\Api\EngineerApiController::class, 'logout']);
     Route::get('/me', [\App\Http\Controllers\Api\EngineerApiController::class, 'me']);
     Route::post('/profile', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateProfile']);

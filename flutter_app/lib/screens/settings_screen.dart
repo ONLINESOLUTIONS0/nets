@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/app_config.dart';
 import '../core/app_theme.dart';
+import '../services/abs_tune_service.dart';
 import '../state/app_state.dart';
 import '../widgets/app_update_sheet.dart';
 import '../widgets/native_ui.dart';
@@ -128,6 +129,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       value: widget.appState.isDark,
                       onChanged: (_) => widget.appState.toggleTheme(),
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        Icons.fingerprint_rounded,
+                        color: widget.appState.biometricEnabled ? AppTheme.emerald : AppTheme.cyan,
+                      ),
+                      title: const Text('Fingerprint / Screen Unlock', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        widget.appState.biometricEnabled
+                            ? 'Protected with device biometric / lock on startup'
+                            : 'Require fingerprint when opening ABSNET app',
+                        style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
+                      ),
+                      value: widget.appState.biometricEnabled,
+                      onChanged: (val) async {
+                        if (val) {
+                          final ok = await widget.appState.enableBiometric();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                ok
+                                    ? 'Fingerprint unlock enabled!'
+                                    : 'Set up fingerprint or screen lock in phone Settings first.',
+                              ),
+                              backgroundColor: ok ? AppTheme.emerald : AppTheme.amber,
+                            ),
+                          );
+                        } else {
+                          await widget.appState.disableBiometric();
+                        }
+                      },
+                    ),
+                    if (widget.appState.biometricEnabled && widget.appState.isAuthenticated)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () {
+                            widget.appState.lockApp();
+                            Navigator.of(context).popUntil((r) => r.isFirst);
+                          },
+                          icon: const Icon(Icons.lock_rounded, size: 16),
+                          label: const Text('Lock App Now'),
+                        ),
+                      ),
+                    const Divider(),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      secondary: Icon(
+                        Icons.music_note_rounded,
+                        color: widget.appState.absTuneEnabled ? AppTheme.emerald : AppTheme.mutedOf(context),
+                      ),
+                      title: const Text('ABS Alert Notification Tune', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        widget.appState.absTuneEnabled
+                            ? 'Signature ABS chime plays for urgent ONT & lead alerts'
+                            : 'Silent notifications only',
+                        style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
+                      ),
+                      value: widget.appState.absTuneEnabled,
+                      onChanged: (v) => widget.appState.toggleAbsTune(v),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final played = await AbsTuneService.playTune();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                played
+                                    ? 'Playing ABS Alert Notification Tune'
+                                    : 'ABS Tune channel active on Android devices',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.volume_up_rounded, size: 17),
+                        label: const Text('Test ABS Tune'),
+                      ),
                     ),
                   ],
                 ),

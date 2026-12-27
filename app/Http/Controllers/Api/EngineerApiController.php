@@ -29,10 +29,13 @@ use App\Models\SubscriberDataUsage;
 use App\Models\SubscriberKyc;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\NotificationSetting;
 use App\Services\GenieAcsService;
 use App\Services\MikrotikService;
+use App\Services\NotificationService;
 use App\Services\OltService;
 use App\Services\OltSettings;
+use App\Support\InputValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -311,6 +314,305 @@ class EngineerApiController extends Controller
         ]);
     }
 
+    /**
+     * Find a staff member by identifier (username, phone, email, or employee code).
+     */
+    protected function resolveStaffAccount(string $identifier): ?User
+    {
+        $raw = trim($identifier);
+        if ($raw === '') {
+            return null;
+        }
+        $lower = strtolower($raw);
+        $phone10 = InputValidator::normalizePhone($raw);
+
+        $user = User::query()
+            ->where(function ($q) use ($raw, $lower, $phone10) {
+                $q->whereRaw('LOWER(username) = ?', [$lower])
+                    ->orWhereRaw('LOWER(email) = ?', [$lower])
+                    ->orWhereRaw('LOWER(employee_code) = ?', [$lower])
+                    ->orWhere('phone', $raw);
+                if (strlen($phone10) === 10) {
+                    $q->orWhere('phone', $phone10);
+                }
+            })
+            ->first();
+
+        if (!$user && strlen($phone10) === 10) {
+            $user = User::query()->whereNotNull('phone')->get()->first(function ($u) use ($phone10) {
+                return InputValidator::normalizePhone($u->phone) === $phone10;
+            });
+        }
+
+        return $user;
+    }
+
+    /**
+     * Recover forgotten Field Engineer login username via registered Mobile, Email, or Employee Code.
+     */
+    public function forgotUsername(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'identifier' => 'required|string|max:160',
+        ]);
+
+        $raw = trim((string) $data['identifier']);
+        $phone10 = InputValidator::normalizePhone($raw);
+        if (str_contains($raw, '@')) {
+            if ($err = InputValidator::validateEmail($raw, true, 'Email address')) {
+                return response()->json(['status' => 'error', 'message' => $err], 422);
+            }
+        } elseif (preg_match('/^\+?[0-9\s\-()]{6,}$/', $raw)) {
+            if (!preg_match('/^[6-9]\d{9}$/', $phone10)) {
+                return response()->json(['status' => 'error', 'message' => 'Enter a valid 10-digit registered mobile number or Employee Code (e.g. EMP-001).'], 422);
+            }
+        }
+
+        $user = $this->resolveStaffAccount($raw);
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'No engineer/staff account matched that mobile number, email, or employee code.',
+            ], 404);
+        }
+        if (isset($user->is_active) && !$user->is_active) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This staff account is deactivated. Contact NOC admin.',
+            ], 403);
+        }
+
+        $phoneDigits = preg_replace('/[^0-9]/', '', (string) ($user->phone ?? '')) ?? '';
+        $maskedPhone = strlen($phoneDigits) >= 4 ? ('******' . substr($phoneDigits, -4)) : 'on file';
+
+        try {
+            $svc = app(NotificationService::class);
+            foreach (['whatsapp', 'sms', 'email'] as $provider) {
+                $setting = NotificationSetting::where('provider', $provider)->where('is_active', true)->first();
+                if (!$setting) {
+                    continue;
+                }
+                $cfg = is_array($setting->config) ? $setting->config : [];
+                if ($provider === 'email' && !empty($user->email)) {
+                    $cfg['to_email'] = $user->email;
+                    $svc->sendTest('email', $cfg, "Your ABSNET Field Engineer login username is: {$user->username}");
+                    break;
+                } elseif (in_array($provider, ['sms', 'whatsapp'], true) && !empty($user->phone)) {
+                    $cfg['phone_number'] = $user->phone;
+                    $svc->sendTest($provider, $cfg, "ABSNET Field Engineer login username: {$user->username}");
+                    break;
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::info('Forgot username dispatch skipped: ' . $e->getMessage());
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'username' => $user->username,
+            'full_name' => $user->full_name,
+            'employee_code' => $user->employee_code,
+            'masked_phone' => $maskedPhone,
+            'message' => "Account found! Your login username is '{$user->username}'.",
+        ]);
+    }
+
+    /**
+     * Send 6-digit password reset OTP via SMS, WhatsApp, Email OR verify immediately via Mobile + Employee Code.
+     */
+    public function forgotSendOtp(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'identifier' => 'required|string|max:160',
+            'channel' => 'required|in:sms,whatsapp,email,employee_verify',
+            'phone' => 'nullable|string|max:30',
+            'employee_code' => 'nullable|string|max:40',
+        ]);
+
+        $user = $this->resolveStaffAccount((string) $data['identifier']);
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'No engineer/staff account found matching that Username, Mobile, Email, or Employee Code.',
+            ], 404);
+        }
+        if (isset($user->is_active) && !$user->is_active) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Account is deactivated. Contact NOC admin.',
+            ], 403);
+        }
+
+        $channel = (string) $data['channel'];
+        if ($channel === 'employee_verify') {
+            $inputPhone = InputValidator::normalizePhone($data['phone'] ?? '');
+            $storedPhone = InputValidator::normalizePhone($user->phone ?? '');
+            $inputCode = strtoupper(trim((string) ($data['employee_code'] ?? '')));
+            $storedCode = strtoupper(trim((string) ($user->employee_code ?? '')));
+
+            if ($inputPhone === '' || $storedPhone === '' || $inputPhone !== $storedPhone || $inputCode === '' || $storedCode === '' || $inputCode !== $storedCode) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Registered mobile number or employee code did not match this account.',
+                ], 422);
+            }
+
+            $resetToken = Str::random(40);
+            Cache::put("engineer_pwd_reset:{$resetToken}", [
+                'user_id' => $user->id,
+            ], now()->addMinutes(10));
+
+            return response()->json([
+                'status' => 'ok',
+                'verified' => true,
+                'reset_token' => $resetToken,
+                'username' => $user->username,
+                'message' => 'Identity verified via Employee Code & Mobile. Enter your new password below.',
+            ]);
+        }
+
+        if ($channel === 'email') {
+            if (empty($user->email) || InputValidator::validateEmail($user->email, true) !== null) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'No valid email address is registered on this staff account. Try SMS, WhatsApp, or Employee Code.',
+                ], 422);
+            }
+            $parts = explode('@', (string) $user->email);
+            $masked = substr($parts[0], 0, 2) . '***@' . ($parts[1] ?? 'absnet.in');
+        } else {
+            $storedPhone = InputValidator::normalizePhone($user->phone ?? '');
+            if ($storedPhone === '') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'No registered mobile number found on this staff account. Try Email or Employee Code.',
+                ], 422);
+            }
+            $masked = '******' . substr($storedPhone, -4);
+        }
+
+        $otp = (string) random_int(100000, 999999);
+        $challengeToken = Str::random(40);
+        Cache::put("engineer_pwd_otp:{$challengeToken}", [
+            'user_id' => $user->id,
+            'otp_hash' => Hash::make($otp),
+            'attempts' => 0,
+            'channel' => $channel,
+        ], now()->addMinutes(10));
+
+        try {
+            $setting = NotificationSetting::where('provider', $channel)->first();
+            $config = ($setting && is_array($setting->config)) ? $setting->config : [];
+            if ($channel === 'email') {
+                $config['to_email'] = $user->email;
+            } else {
+                $config['phone_number'] = InputValidator::normalizePhone($user->phone) ?: $user->phone;
+            }
+
+            $svc = app(NotificationService::class);
+            if ($channel === 'email') {
+                $svc->sendPasswordResetOtp($config, $otp, $user->full_name ?: $user->username);
+            } else {
+                $svc->sendTest($channel, $config, "ABSNET Field App password reset OTP: {$otp}. Valid for 10 minutes. Do not share.");
+            }
+        } catch (\Throwable $e) {
+            Cache::forget("engineer_pwd_otp:{$challengeToken}");
+            Log::warning("Engineer OTP dispatch failed via {$channel}: " . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Could not send OTP via ' . strtoupper($channel) . '. Verify via Employee Code + Mobile or contact NOC admin.',
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'step' => 'otp',
+            'challenge_token' => $challengeToken,
+            'username' => $user->username,
+            'masked_target' => $masked,
+            'message' => '6-digit OTP sent via ' . strtoupper($channel) . " to {$masked}. Valid for 10 minutes.",
+        ]);
+    }
+
+    /**
+     * Reset Engineer password using verified reset_token OR OTP challenge_token.
+     */
+    public function forgotResetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'challenge_token' => 'nullable|string|max:80',
+            'otp' => 'nullable|string|max:12',
+            'reset_token' => 'nullable|string|max:80',
+            'new_password' => 'required|string|min:6|max:100|confirmed',
+        ]);
+
+        $userId = null;
+
+        if (!empty($data['reset_token'])) {
+            $cacheKey = 'engineer_pwd_reset:' . trim((string) $data['reset_token']);
+            $record = Cache::get($cacheKey);
+            if (!is_array($record) || empty($record['user_id'])) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Identity verification expired or invalid. Please verify again.',
+                ], 422);
+            }
+            $userId = (int) $record['user_id'];
+            Cache::forget($cacheKey);
+        } else {
+            $challenge = trim((string) ($data['challenge_token'] ?? ''));
+            $otp = trim((string) ($data['otp'] ?? ''));
+            if ($challenge === '' || !preg_match('/^\d{6}$/', $otp)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Enter the 6-digit OTP verification code.',
+                ], 422);
+            }
+            $cacheKey = "engineer_pwd_otp:{$challenge}";
+            $record = Cache::get($cacheKey);
+            if (!is_array($record) || empty($record['user_id']) || empty($record['otp_hash'])) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'OTP expired or invalid. Request a new OTP.',
+                ], 422);
+            }
+            if ((int) ($record['attempts'] ?? 0) >= 5) {
+                Cache::forget($cacheKey);
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Too many incorrect OTP attempts. Request a new OTP.',
+                ], 429);
+            }
+            if (!Hash::check($otp, (string) $record['otp_hash'])) {
+                $record['attempts'] = ((int) ($record['attempts'] ?? 0)) + 1;
+                Cache::put($cacheKey, $record, now()->addMinutes(10));
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Incorrect OTP code. Please check and try again.',
+                ], 422);
+            }
+            $userId = (int) $record['user_id'];
+            Cache::forget($cacheKey);
+        }
+
+        $user = User::find($userId);
+        if (!$user) {
+            return response()->json(['status' => 'error', 'message' => 'Staff account not found.'], 404);
+        }
+
+        $user->password = $data['new_password'];
+        $user->api_token = null;
+        $user->save();
+
+        AuditLog::log('Auth', 'Mobile Password Reset', "Staff {$user->username} reset password via mobile recovery");
+
+        return response()->json([
+            'status' => 'ok',
+            'username' => $user->username,
+            'message' => "Password updated for {$user->username}. Sign in with your new password.",
+        ]);
+    }
+
     public function me(Request $request): JsonResponse
     {
         if (!$user = $this->authenticate($request)) {
@@ -360,8 +662,12 @@ class EngineerApiController extends Controller
         }
 
         if (array_key_exists('phone', $data)) {
-            $cleanPhone = trim((string) $data['phone']);
-            if ($cleanPhone !== '') {
+            $rawPhone = trim((string) $data['phone']);
+            if ($rawPhone !== '') {
+                if ($phoneErr = InputValidator::validateMobile($rawPhone, false, 'Mobile number')) {
+                    return response()->json(['status' => 'error', 'message' => $phoneErr], 422);
+                }
+                $cleanPhone = InputValidator::normalizePhone($rawPhone) ?: $rawPhone;
                 $duplicate = User::where('phone', $cleanPhone)
                     ->where('id', '!=', $user->id)
                     ->exists();
@@ -1839,6 +2145,32 @@ class EngineerApiController extends Controller
             ], 422);
         }
 
+        $isNewSub = empty($data['subscriber_id']);
+        if ($kycErr = InputValidator::validateKycFields($data, $isNewSub, false)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $kycErr,
+            ], 422);
+        }
+        if (!empty($data['serial_number'])) {
+            $cleanSerial = preg_replace('/[^A-Za-z0-9]/', '', (string) $data['serial_number']) ?? '';
+            if (strlen($cleanSerial) < 6) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'ONT serial number must contain at least 6 alphanumeric characters.',
+                ], 422);
+            }
+        }
+        if (!empty($data['phone'])) {
+            $data['phone'] = InputValidator::normalizePhone($data['phone']) ?: $data['phone'];
+        }
+        if (!empty($data['national_id'])) {
+            $data['national_id'] = InputValidator::normalizeIdentity($data['national_id'], $data['identity_proof_type'] ?? 'Aadhaar');
+        }
+        if (!empty($data['gst_number'])) {
+            $data['gst_number'] = strtoupper(trim((string) $data['gst_number']));
+        }
+
         $allowed = $this->allowedZoneIds($user);
         if (!$user->is_admin && !in_array((int) $data['zone_id'], $allowed, true)) {
             return response()->json(['status' => 'error', 'message' => 'Selected area is outside your assigned service zones.'], 403);
@@ -2982,6 +3314,18 @@ class EngineerApiController extends Controller
                 'status' => 'error',
                 'message' => 'GPS accuracy must be 4.0 meters or better when locking GPS coordinates.',
             ], 422);
+        }
+
+        if ($kycErr = InputValidator::validateKycFields($data, true, true)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $kycErr,
+            ], 422);
+        }
+        $data['phone'] = InputValidator::normalizePhone($data['phone']) ?: $data['phone'];
+        $data['national_id'] = InputValidator::normalizeIdentity($data['national_id'], $data['identity_proof_type'] ?? 'Aadhaar');
+        if (!empty($data['gst_number'])) {
+            $data['gst_number'] = strtoupper(trim((string) $data['gst_number']));
         }
 
         $zone = OltZone::findOrFail($data['zone_id']);

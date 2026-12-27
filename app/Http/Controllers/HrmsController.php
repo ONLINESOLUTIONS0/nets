@@ -11,6 +11,7 @@ use App\Models\Olt;
 use App\Models\OltZone;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\InputValidator;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -401,6 +402,13 @@ class HrmsController extends Controller
             'profile_photo' => 'nullable|image|max:4096',
         ]);
 
+        $valErr = $this->validateEmployeeContactsAndBank($data);
+        if ($valErr !== null) {
+            return back()->withErrors(['validation' => $valErr])->withInput();
+        }
+        $cleanPhone = !empty($data['phone']) ? (InputValidator::normalizePhone($data['phone']) ?: trim((string) $data['phone'])) : null;
+        $cleanEmergency = !empty($data['emergency_contact']) ? (InputValidator::normalizePhone($data['emergency_contact']) ?: trim((string) $data['emergency_contact'])) : null;
+
         $photoPath = $this->handlePhotoUpload($request);
         $empCode = trim((string) ($data['employee_code'] ?? ''));
         if ($empCode === '') {
@@ -412,9 +420,9 @@ class HrmsController extends Controller
             'username' => trim($data['username']),
             'password' => Hash::make($data['password']),
             'full_name' => trim($data['full_name']),
-            'phone' => $data['phone'] ?? null,
+            'phone' => $cleanPhone,
             'email' => $data['email'] ?? null,
-            'emergency_contact' => $data['emergency_contact'] ?? null,
+            'emergency_contact' => $cleanEmergency,
             'blood_group' => $data['blood_group'] ?? null,
             'address' => $data['address'] ?? null,
             'id_proof_number' => $data['id_proof_number'] ?? null,
@@ -484,17 +492,29 @@ class HrmsController extends Controller
             'profile_photo' => 'nullable|image|max:4096',
         ]);
 
+        $valErr = $this->validateEmployeeContactsAndBank($data);
+        if ($valErr !== null) {
+            return back()->withErrors(['validation' => $valErr])->withInput();
+        }
+
         $role = $data['role'] ?? $user->role;
         if ((int) $user->id === 1 && strtolower((string) $role) !== 'admin') {
             $role = 'admin';
         }
 
+        $cleanPhone = array_key_exists('phone', $data)
+            ? (!empty($data['phone']) ? (InputValidator::normalizePhone($data['phone']) ?: trim((string) $data['phone'])) : $data['phone'])
+            : $user->phone;
+        $cleanEmergency = array_key_exists('emergency_contact', $data)
+            ? (!empty($data['emergency_contact']) ? (InputValidator::normalizePhone($data['emergency_contact']) ?: trim((string) $data['emergency_contact'])) : $data['emergency_contact'])
+            : $user->emergency_contact;
+
         $updates = [
             'username' => !empty($data['username']) ? trim($data['username']) : $user->username,
             'full_name' => array_key_exists('full_name', $data) && $data['full_name'] !== null ? trim($data['full_name']) : $user->full_name,
-            'phone' => array_key_exists('phone', $data) ? $data['phone'] : $user->phone,
+            'phone' => $cleanPhone,
             'email' => array_key_exists('email', $data) ? $data['email'] : $user->email,
-            'emergency_contact' => array_key_exists('emergency_contact', $data) ? $data['emergency_contact'] : $user->emergency_contact,
+            'emergency_contact' => $cleanEmergency,
             'blood_group' => array_key_exists('blood_group', $data) ? $data['blood_group'] : $user->blood_group,
             'address' => array_key_exists('address', $data) ? $data['address'] : $user->address,
             'id_proof_number' => array_key_exists('id_proof_number', $data) ? $data['id_proof_number'] : $user->id_proof_number,
@@ -545,6 +565,32 @@ class HrmsController extends Controller
         AuditLog::log('HRMS', 'Update Employee HR Profile', "Updated HR profile for {$user->username}");
 
         return redirect()->route('hrms.index', ['tab' => 'employees'])->with('success', "HR profile for {$user->full_name} updated.");
+    }
+
+    protected function validateEmployeeContactsAndBank(array $data): ?string
+    {
+        $checks = [
+            InputValidator::validateMobile($data['phone'] ?? null, false, 'Staff mobile number'),
+            InputValidator::validateMobile($data['emergency_contact'] ?? null, false, 'Emergency contact mobile'),
+            InputValidator::validateEmail($data['email'] ?? null, false, 'Staff email'),
+            InputValidator::validateBankAccount($data['bank_account'] ?? null),
+            InputValidator::validateIfsc($data['ifsc_code'] ?? null),
+            InputValidator::validateUpi($data['upi_id'] ?? null),
+        ];
+        if (!empty($data['id_proof_number'])) {
+            $rawId = strtoupper(preg_replace('/\s+/', '', (string) $data['id_proof_number']) ?? '');
+            if (preg_match('/^\d+$/', $rawId)) {
+                $checks[] = InputValidator::validateIdentityNumber($rawId, 'Aadhaar', false, 'Staff ID proof');
+            } elseif (strlen($rawId) === 10 && preg_match('/^[A-Z]/', $rawId)) {
+                $checks[] = InputValidator::validateIdentityNumber($rawId, 'PAN', false, 'Staff PAN proof');
+            }
+        }
+        foreach ($checks as $err) {
+            if ($err !== null) {
+                return $err;
+            }
+        }
+        return null;
     }
 
     public function storeAttendance(Request $request)

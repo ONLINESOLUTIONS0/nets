@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
+import '../services/abs_tune_service.dart';
 import '../state/app_state.dart';
 import '../widgets/app_update_sheet.dart';
 import '../widgets/native_ui.dart';
@@ -54,6 +55,13 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
     if (items.isEmpty) return;
     final top = items.first;
     final more = items.length > 1 ? ' (+${items.length - 1} more)' : '';
+    if (widget.appState.absTuneEnabled) {
+      AbsTuneService.showAlertNotification(
+        title: top.title,
+        body: '${top.message}$more',
+        playTune: true,
+      );
+    }
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     messenger.showSnackBar(

@@ -72,6 +72,64 @@ class EngineerApiClient {
     return body;
   }
 
+  Future<Map<String, dynamic>> forgotUsername(String identifier) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/forgot/username'),
+          headers: _headers(),
+          body: jsonEncode({'identifier': identifier.trim()}),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> forgotSendOtp({
+    required String identifier,
+    required String channel,
+    String? phone,
+    String? employeeCode,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/forgot/send-otp'),
+          headers: _headers(),
+          body: jsonEncode({
+            'identifier': identifier.trim(),
+            'channel': channel,
+            if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+            if (employeeCode != null && employeeCode.trim().isNotEmpty)
+              'employee_code': employeeCode.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> forgotResetPassword({
+    String? challengeToken,
+    String? otp,
+    String? resetToken,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/forgot/reset'),
+          headers: _headers(),
+          body: jsonEncode({
+            if (challengeToken != null && challengeToken.isNotEmpty)
+              'challenge_token': challengeToken,
+            if (otp != null && otp.trim().isNotEmpty) 'otp': otp.trim(),
+            if (resetToken != null && resetToken.isNotEmpty)
+              'reset_token': resetToken,
+            'new_password': newPassword,
+            'new_password_confirmation': confirmPassword,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
+
   Future<EngineerUser> me() async {
     final resp = await _http
         .get(_uri('/api/engineer/me'), headers: _headers())

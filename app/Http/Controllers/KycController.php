@@ -9,6 +9,7 @@ use App\Models\SubscriberKyc;
 use App\Models\Plan;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Support\InputValidator;
 use Illuminate\Support\Str;
 
 class KycController extends Controller
@@ -124,6 +125,12 @@ class KycController extends Controller
                 'national_id' => 'required',
             ]);
 
+            if ($kycErr = InputValidator::validateKycFields($request->all(), true, true)) {
+                return response()->json(['success' => false, 'message' => $kycErr], 422);
+            }
+            $normalizedPhone = InputValidator::normalizePhone($request->phone) ?: trim((string) $request->phone);
+            $normalizedNationalId = InputValidator::normalizeIdentity($request->national_id, $request->input('identity_proof_type', 'Aadhaar'));
+
             // Create base Subscriber first
             $subscriber = new Subscriber();
             
@@ -139,9 +146,9 @@ class KycController extends Controller
             
             $subscriber->full_name = $request->full_name;
             $subscriber->fathers_name = $request->fathers_name;
-            $subscriber->phone = $request->phone;
+            $subscriber->phone = $normalizedPhone;
             $subscriber->email = $request->email;
-            $subscriber->national_id = $request->national_id;
+            $subscriber->national_id = $normalizedNationalId;
             
             $subscriber->building = $request->building;
             $subscriber->area = $request->area;
@@ -268,12 +275,22 @@ class KycController extends Controller
                 'national_id' => 'required',
             ]);
 
+            if ($kycErr = InputValidator::validateKycFields($request->all(), true, true)) {
+                return back()->withError($kycErr)->withInput();
+            }
+
             $subscriber = $this->getSubscriberQuery()->findOrFail($id);
             $subData = $request->only([
                 'full_name', 'fathers_name', 'phone', 'email', 'national_id',
                 'building', 'area', 'zone_id', 'assigned_engineer_id', 'district', 'state', 'address',
                 'connection_type', 'plan_id', 'notes'
             ]);
+            if (!empty($subData['phone'])) {
+                $subData['phone'] = InputValidator::normalizePhone($subData['phone']) ?: trim((string) $subData['phone']);
+            }
+            if (!empty($subData['national_id'])) {
+                $subData['national_id'] = InputValidator::normalizeIdentity($subData['national_id'], $request->input('identity_proof_type', 'Aadhaar'));
+            }
             if (empty($subData['zone_id']) && !empty($subData['area'])) {
                 $matchedZone = $this->resolveZone(null, $subData['area']);
                 if ($matchedZone) {

@@ -47,9 +47,11 @@ class _AbsnetEngineerAppState extends State<AbsnetEngineerApp> {
           themeMode: _appState.isDark ? ThemeMode.dark : ThemeMode.light,
           home: (_showBrandSplash || !_appState.initialized)
               ? const _BrandedSplashScreen()
-              : (_appState.isAuthenticated
-                  ? EngineerShellScreen(appState: _appState)
-                  : LoginScreen(appState: _appState)),
+              : (!_appState.isAuthenticated
+                  ? LoginScreen(appState: _appState)
+                  : (_appState.biometricLocked
+                      ? _BiometricLockScreen(appState: _appState)
+                      : EngineerShellScreen(appState: _appState))),
         );
       },
     );
@@ -112,6 +114,144 @@ class _BrandedSplashScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BiometricLockScreen extends StatefulWidget {
+  final AppState appState;
+
+  const _BiometricLockScreen({required this.appState});
+
+  @override
+  State<_BiometricLockScreen> createState() => _BiometricLockScreenState();
+}
+
+class _BiometricLockScreenState extends State<_BiometricLockScreen> {
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.appState.biometricLocked) {
+        _unlock();
+      }
+    });
+  }
+
+  Future<void> _unlock() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await widget.appState.unlockWithBiometric();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (!ok) {
+        _error = 'Fingerprint / screen lock not verified. Try again or use Password.';
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.appState.user;
+    return Scaffold(
+      backgroundColor: AppTheme.bgOf(context),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardOf(context),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: AppTheme.cyan.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cyan.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.fingerprint_rounded,
+                        size: 46,
+                        color: AppTheme.cyan,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'App Locked with Fingerprint',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      user != null
+                          ? 'Verify biometric or device PIN for ${user.fullName} (${user.username})'
+                          : 'Verify fingerprint or device lock to continue',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.mutedOf(context),
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppTheme.crimson,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _busy ? null : _unlock,
+                        icon: _busy
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.fingerprint_rounded),
+                        label: const Text('Unlock with Fingerprint'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _busy ? null : widget.appState.signOutForPasswordLogin,
+                      icon: const Icon(Icons.password_rounded, size: 17),
+                      label: const Text('Use Username & Password Instead'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -8,17 +8,23 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:absnet_engineer/app.dart';
+import 'package:absnet_engineer/core/validators.dart';
 import 'package:absnet_engineer/models/engineer_models.dart';
 import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
 import 'package:absnet_engineer/screens/customers_screen.dart';
 import 'package:absnet_engineer/screens/hr_screen.dart';
+import 'package:absnet_engineer/screens/login_screen.dart';
 import 'package:absnet_engineer/screens/odn_checker_screen.dart';
 import 'package:absnet_engineer/screens/ont_alerts_screen.dart';
 import 'package:absnet_engineer/screens/profile_screen.dart';
+import 'package:absnet_engineer/screens/settings_screen.dart';
+import 'package:absnet_engineer/services/abs_tune_service.dart';
 import 'package:absnet_engineer/services/api_client.dart';
 import 'package:absnet_engineer/services/app_update_service.dart';
+import 'package:absnet_engineer/services/biometric_service.dart';
 import 'package:absnet_engineer/services/precision_location_service.dart';
 import 'package:absnet_engineer/state/app_state.dart';
+import 'package:absnet_engineer/widgets/qr_scanner_sheet.dart';
 
 class _CapturedRequests {
   Map<String, dynamic>? lastProbeBody;
@@ -2078,5 +2084,197 @@ void main() {
     expect(syncedPing?['event_type'], 'ping');
     expect(syncedPing?['note'], 'Auto Duty Sync');
     expect(syncedPing?['accuracy_m'], 2.9);
+  });
+
+  test('FormValidators enforces strict Indian mobile, email, Aadhaar, PAN, PIN, GST & ONT rules', () {
+    expect(FormValidators.phone('9906112233'), isNull);
+    expect(FormValidators.phone('+91 99061-12233'), isNull);
+    expect(FormValidators.phone('1234567890'), isNotNull);
+    expect(FormValidators.phone('99061'), isNotNull);
+    expect(FormValidators.email('tech@absnet.in'), isNull);
+    expect(FormValidators.email('invalid-email'), isNotNull);
+    expect(FormValidators.aadhaar('1234 5678 9012'), isNull);
+    expect(FormValidators.aadhaar('000000000000'), isNotNull);
+    expect(FormValidators.aadhaar('12345'), isNotNull);
+    expect(FormValidators.pan('abcde1234f'), isNull);
+    expect(FormValidators.pan('BADPAN123'), isNotNull);
+    expect(FormValidators.pinCode('192301'), isNull);
+    expect(FormValidators.pinCode('092301'), isNotNull);
+    expect(FormValidators.gst('01AAAAA0000A1Z5'), isNull);
+    expect(FormValidators.gst('INVALID'), isNotNull);
+    expect(FormValidators.ontSerial('ALCLB1234567'), isNull);
+    expect(FormValidators.ontSerial('AB12'), isNotNull);
+  });
+
+  testWidgets('LoginScreen hides Server URL/Update button & supports Forgot Username/Password modal', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    Map<String, dynamic>? resetPayload;
+    final mockHttp = MockClient((http.Request req) async {
+      if (req.url.path == '/api/engineer/forgot/username') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'username': 'tariq_eng',
+            'message': "Account found! Your login username is 'tariq_eng'.",
+          }),
+          200,
+        );
+      }
+      if (req.url.path == '/api/engineer/forgot/send-otp') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'verified': true,
+            'reset_token': 'reset_tok_999',
+            'username': 'tariq_eng',
+            'message': 'Identity verified via Employee Code & Mobile.',
+          }),
+          200,
+        );
+      }
+      if (req.url.path == '/api/engineer/forgot/reset') {
+        resetPayload = jsonDecode(req.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'username': 'tariq_eng',
+            'message': 'Password updated for tariq_eng.',
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(baseUrl: 'https://user.absnet.in', client: mockHttp);
+    final appState = AppState(apiClient: api)..initialized = true;
+
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    // Server URL and Check for App Update must NOT be on LoginScreen
+    expect(find.textContaining('Server:'), findsNothing);
+    expect(find.text('ISP Server Base URL'), findsNothing);
+    expect(find.textContaining('Check for App Update'), findsNothing);
+    expect(find.text('Forgot Username?'), findsOneWidget);
+    expect(find.text('Forgot Password?'), findsOneWidget);
+
+    // Recover username flow
+    await tester.tap(find.text('Forgot Username?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Registered Mobile, Email or Emp Code'), '9906112233');
+    await tester.tap(find.text('Find My Username'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tariq_eng'), findsWidgets);
+
+    // Switch to Forgot Password -> Employee Code + Mobile verification -> reset
+    await tester.tap(find.text('Forgot Password'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Username / Registered Mobile / Email / Emp Code'), 'tariq_eng');
+    await tester.tap(find.text('SMS OTP (Registered Mobile)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mobile + Employee Code').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Registered 10-digit Mobile *'), '9906112233');
+    await tester.enterText(find.widgetWithText(TextField, 'Employee Code * (e.g. EMP-001)'), 'EMP-009');
+    await tester.tap(find.text('Verify Staff Identity'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextField, 'New Password (min 6 chars) *'), 'NewPass@123');
+    await tester.enterText(find.widgetWithText(TextField, 'Confirm New Password *'), 'NewPass@123');
+    await tester.tap(find.text('Reset Password'));
+    await tester.pumpAndSettle();
+
+    expect(resetPayload?['reset_token'], 'reset_tok_999');
+    expect(resetPayload?['new_password'], 'NewPass@123');
+  });
+
+  testWidgets('SettingsScreen Fingerprint Unlock + Lock Screen & ABS Notification Tune controls work', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() {
+      BiometricService.availableOverride = null;
+      BiometricService.authOverride = null;
+      AbsTuneService.playTuneOverride = null;
+    });
+    BiometricService.availableOverride = () async => true;
+    BiometricService.authOverride = (t, s) async => true;
+    var tunePlayedCount = 0;
+    AbsTuneService.playTuneOverride = () async {
+      tunePlayedCount++;
+      return true;
+    };
+
+    final api = EngineerApiClient(baseUrl: 'http://127.0.0.1:8080', token: 'tok', client: _buildMockHttp());
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 12,
+        username: 'eng_bio',
+        fullName: 'Bio Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: const [],
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(appState: appState),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fingerprint / Screen Unlock'), findsOneWidget);
+    expect(find.text('ABS Alert Notification Tune'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Test ABS Tune'), 200);
+    await tester.tap(find.text('Test ABS Tune'));
+    await tester.pumpAndSettle();
+    expect(tunePlayedCount, 1);
+
+    await tester.tap(find.text('Fingerprint / Screen Unlock'));
+    await tester.pumpAndSettle();
+    expect(appState.biometricEnabled, isTrue);
+
+    // Verify AbsnetEngineerApp renders BiometricLockScreen when biometricLocked = true & unlocks
+    appState.lockApp();
+    await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(appState.biometricLocked, isFalse);
+  });
+
+  testWidgets('QrScannerSheet handles denied camera permission cleanly and accepts manual serial entry', (WidgetTester tester) async {
+    addTearDown(() {
+      AbsTuneService.cameraPermissionOverride = null;
+    });
+    AbsTuneService.cameraPermissionOverride = () async => false;
+
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => ElevatedButton(
+              onPressed: () async {
+                result = await QrScannerSheet.open(ctx);
+              },
+              child: const Text('Scan'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Scan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Grant / Retry Camera'), findsOneWidget);
+    expect(find.text('App Settings'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'HWTC1234ABCD');
+    await tester.tap(find.text('Use'));
+    await tester.pumpAndSettle();
+    expect(result, 'HWTC1234ABCD');
   });
 }

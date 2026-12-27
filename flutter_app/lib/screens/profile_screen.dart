@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
+import '../core/validators.dart';
 import '../state/app_state.dart';
 import '../widgets/native_ui.dart';
 
@@ -118,7 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final photoB64 = _pickedBytes != null ? base64Encode(_pickedBytes!) : null;
       await widget.appState.updateProfile(
         fullName: _nameCtrl.text.trim(),
-        phone: _phoneCtrl.text.trim(),
+        phone: FormValidators.normalizePhone(_phoneCtrl.text.trim()),
         currentPassword: newPass.isNotEmpty ? currPass : null,
         newPassword: newPass.isNotEmpty ? newPass : null,
         confirmPassword: newPass.isNotEmpty ? confPass : null,
@@ -245,7 +246,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       labelText: 'Full Name *',
                       prefixIcon: Icon(Icons.person_outline_rounded),
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter full name' : null,
+                    validator: (v) => FormValidators.fullName(v),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -255,7 +256,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       labelText: 'Mobile Number *',
                       prefixIcon: Icon(Icons.phone_android_rounded),
                     ),
-                    validator: (v) => (v == null || v.trim().length < 8) ? 'Enter valid mobile number' : null,
+                    validator: (v) => FormValidators.phone(v, label: 'Mobile number'),
                   ),
                 ],
               ),
