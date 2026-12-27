@@ -152,6 +152,11 @@
             <div><strong>Installation Date:</strong><div>{{ $sub->installation_date ?? '—' }}</div></div>
             <div><strong>Expiry Date:</strong><div>{{ $sub->expiry_date ?? '—' }}</div></div>
             <div><strong>Balance:</strong><div style="color:{{ $sub->balance > 0 ? '#ef4444' : '#22c55e' }};">₹{{ number_format($sub->balance ?? 0, 2) }}</div></div>
+            @php
+                $subGps = $sub->kyc?->gps_coordinates ?: (($sub->latitude && $sub->longitude) ? (number_format((float)$sub->latitude, 6) . ', ' . number_format((float)$sub->longitude, 6)) : null);
+                $subMapQ = ($sub->latitude && $sub->longitude) ? ($sub->latitude . ',' . $sub->longitude) : ($subGps ? preg_replace('/\s+/', '', $subGps) : null);
+            @endphp
+            <div><strong>Google GPS Location:</strong><div>@if($subMapQ)<a href="https://maps.google.com/?q={{ $subMapQ }}" target="_blank" style="color:#38bdf8;font-family:monospace;text-decoration:none;"><i class="fas fa-location-crosshairs"></i> {{ $subGps }}</a>@if($sub->gps_accuracy_m) <span style="font-size:.75rem;color:#4ade80;">(&plusmn;{{ number_format((float)$sub->gps_accuracy_m, 1) }}m)</span>@endif@else — @endif</div></div>
         </div>
     </div>
 

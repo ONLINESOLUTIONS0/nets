@@ -291,6 +291,29 @@ class EngineerApiClient {
     return _decode(resp);
   }
 
+  Future<CustomerSummary> updateCustomerLocation({
+    required int subscriberId,
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+    String? landmark,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/customers/$subscriberId/location'),
+          headers: _headers(),
+          body: jsonEncode({
+            'latitude': latitude,
+            'longitude': longitude,
+            'accuracy_m': accuracyM,
+            if (landmark != null && landmark.trim().isNotEmpty) 'landmark': landmark.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return CustomerSummary.fromJson(Map<String, dynamic>.from(body['customer'] as Map));
+  }
+
   Future<InstallJob> submitKyc(Map<String, dynamic> fields, {Map<String, String>? filePaths}) async {
     final req = http.MultipartRequest('POST', _uri('/api/engineer/customers/kyc'));
     req.headers.addAll({

@@ -10,12 +10,16 @@ class Subscriber extends Authenticatable
     use Notifiable;
     
     protected $fillable = [
-        'username', 'password', 'router_id', 'plan_name', 'status', 'expires_at', 'full_name', 'phone', 'email', 'address', 'national_id', 'package', 'acs_device_id', 'notes', 'installation_notes', 'happy_code', 'plan_id', 'pppoe_username', 'pppoe_password', 'connection_type', 'wireless_ap_id', 'wireless_cpe_mac', 'wireless_cpe_ip', 'wireless_signal', 'static_ip', 'mac_address', 'mikrotik_profile', 'mikrotik_queue', 'installation_date', 'expiry_date', 'monthly_price', 'due_day', 'balance', 'area', 'zone_id', 'assigned_engineer_id', 'installed_by', 'building', 'mikrotik_id', 'isp_route', 'public_ip', 'nat_out_interface', 'fathers_name', 'district', 'state', 'user_id', 'kyc_submitted_at', 'installed_at'
+        'username', 'password', 'router_id', 'plan_name', 'status', 'expires_at', 'full_name', 'phone', 'email', 'address', 'national_id', 'package', 'acs_device_id', 'notes', 'installation_notes', 'happy_code', 'plan_id', 'pppoe_username', 'pppoe_password', 'connection_type', 'wireless_ap_id', 'wireless_cpe_mac', 'wireless_cpe_ip', 'wireless_signal', 'static_ip', 'mac_address', 'mikrotik_profile', 'mikrotik_queue', 'installation_date', 'expiry_date', 'monthly_price', 'due_day', 'balance', 'area', 'zone_id', 'assigned_engineer_id', 'installed_by', 'building', 'mikrotik_id', 'isp_route', 'public_ip', 'nat_out_interface', 'fathers_name', 'district', 'state', 'latitude', 'longitude', 'gps_accuracy_m', 'gps_locked_at', 'gps_locked_by', 'user_id', 'kyc_submitted_at', 'installed_at'
     ];
 
     protected $casts = [
         'kyc_submitted_at' => 'datetime',
         'installed_at' => 'datetime',
+        'gps_locked_at' => 'datetime',
+        'latitude' => 'float',
+        'longitude' => 'float',
+        'gps_accuracy_m' => 'float',
     ];
 
     protected static function boot()

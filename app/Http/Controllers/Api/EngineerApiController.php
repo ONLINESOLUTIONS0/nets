@@ -870,7 +870,14 @@ class EngineerApiController extends Controller
             'gst_number' => $kyc?->gst_number,
             'zone_id' => $sub->zone_id ? (int) $sub->zone_id : null,
             'zone_name' => $sub->zone?->name ?: $sub->area,
-            'gps_coordinates' => $kyc?->gps_coordinates,
+            'gps_coordinates' => $kyc?->gps_coordinates ?: (($sub->latitude !== null && $sub->longitude !== null) ? sprintf('%.6f, %.6f', (float) $sub->latitude, (float) $sub->longitude) : null),
+            'latitude' => $sub->latitude !== null ? (float) $sub->latitude : null,
+            'longitude' => $sub->longitude !== null ? (float) $sub->longitude : null,
+            'gps_accuracy_m' => $sub->gps_accuracy_m !== null ? (float) $sub->gps_accuracy_m : null,
+            'gps_locked_at' => $sub->gps_locked_at?->toIso8601String(),
+            'google_maps_url' => ($sub->latitude !== null && $sub->longitude !== null)
+                ? ('https://maps.google.com/?q=' . (float) $sub->latitude . ',' . (float) $sub->longitude)
+                : null,
             'connection_type' => $sub->connection_type ?: 'Optical Fiber',
             'status' => $sub->status,
             'plan_id' => $sub->plan_id ? (int) $sub->plan_id : null,
@@ -1777,6 +1784,9 @@ class EngineerApiController extends Controller
             'state' => 'nullable|string|max:120',
             'pin_code' => 'nullable|string|max:20',
             'gps_coordinates' => 'nullable|string|max:100',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'gps_accuracy_m' => 'nullable|numeric|min:0.01|max:500',
             'permanent_address_same' => 'nullable|boolean',
             'perm_house_no' => 'nullable|string|max:120',
             'perm_street' => 'nullable|string|max:255',
@@ -1796,6 +1806,13 @@ class EngineerApiController extends Controller
             'security_deposit' => 'nullable|numeric|min:0',
             'defer_activation_until_payment' => 'nullable|boolean',
         ]);
+
+        if (isset($data['gps_accuracy_m']) && (float) $data['gps_accuracy_m'] >= 2.0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'GPS accuracy must be below 2.0 meters when locking GPS coordinates.',
+            ], 422);
+        }
 
         $allowed = $this->allowedZoneIds($user);
         if (!$user->is_admin && !in_array((int) $data['zone_id'], $allowed, true)) {
@@ -2039,9 +2056,13 @@ class EngineerApiController extends Controller
             if (!$deferActivation && empty($sub->expiry_date)) {
                 $sub->expiry_date = now()->addMonths((int) ($plan->duration_months ?: 1))->toDateString();
             }
+            $this->syncSubscriberGpsFields($sub, $data, $user->id);
             $sub->save();
 
             // Ensure KYC row exists / sync walk-in KYC fields
+            $gpsString = !empty($data['gps_coordinates'])
+                ? trim((string) $data['gps_coordinates'])
+                : (($sub->latitude !== null && $sub->longitude !== null) ? sprintf('%.6f, %.6f', (float) $sub->latitude, (float) $sub->longitude) : null);
             $kycAttrs = array_filter([
                 'dob' => $data['dob'] ?? null,
                 'gender' => $data['gender'] ?? null,
@@ -2052,7 +2073,7 @@ class EngineerApiController extends Controller
                 'landmark' => $data['landmark'] ?? null,
                 'village_city' => $zone->name,
                 'pin_code' => $data['pin_code'] ?? null,
-                'gps_coordinates' => $data['gps_coordinates'] ?? null,
+                'gps_coordinates' => $gpsString,
                 'permanent_address_same' => array_key_exists('permanent_address_same', $data) ? (bool) $data['permanent_address_same'] : null,
                 'perm_house_no' => $data['perm_house_no'] ?? null,
                 'perm_street' => $data['perm_street'] ?? null,
@@ -2630,7 +2651,14 @@ class EngineerApiController extends Controller
                 'district' => $sub->district,
                 'state' => $sub->state,
                 'pin_code' => $kyc?->pin_code,
-                'gps_coordinates' => $kyc?->gps_coordinates,
+                'gps_coordinates' => $kyc?->gps_coordinates ?: (($sub->latitude !== null && $sub->longitude !== null) ? sprintf('%.6f, %.6f', (float) $sub->latitude, (float) $sub->longitude) : null),
+                'latitude' => $sub->latitude !== null ? (float) $sub->latitude : null,
+                'longitude' => $sub->longitude !== null ? (float) $sub->longitude : null,
+                'gps_accuracy_m' => $sub->gps_accuracy_m !== null ? (float) $sub->gps_accuracy_m : null,
+                'gps_locked_at' => $sub->gps_locked_at?->toIso8601String(),
+                'google_maps_url' => ($sub->latitude !== null && $sub->longitude !== null)
+                    ? ('https://maps.google.com/?q=' . (float) $sub->latitude . ',' . (float) $sub->longitude)
+                    : null,
                 'billing_name' => $kyc?->billing_name,
                 'gst_number' => $kyc?->gst_number,
                 'installation_charges' => (float) ($kyc?->installation_charges ?? 0),
@@ -2785,6 +2813,89 @@ class EngineerApiController extends Controller
         ]);
     }
 
+    public function updateCustomerLocation(Request $request, Subscriber $subscriber): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && $subscriber->zone_id && !in_array((int) $subscriber->zone_id, $allowed, true) && (int) $subscriber->assigned_engineer_id !== (int) $user->id) {
+            return response()->json(['status' => 'error', 'message' => 'Customer is outside your assigned area.'], 403);
+        }
+
+        $data = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'accuracy_m' => 'required|numeric|min:0.01|max:500',
+            'landmark' => 'nullable|string|max:255',
+        ]);
+
+        $accuracy = round((float) $data['accuracy_m'], 2);
+        if ($accuracy >= 2.0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "GPS accuracy must be below 2.0 meters (current: {$accuracy}m). Wait for tighter GNSS satellite lock before saving.",
+            ], 422);
+        }
+
+        $lat = round((float) $data['latitude'], 7);
+        $lng = round((float) $data['longitude'], 7);
+        $gpsText = sprintf('%.6f, %.6f', $lat, $lng);
+        $landmark = trim((string) ($data['landmark'] ?? ''));
+
+        $subscriber->update([
+            'latitude' => $lat,
+            'longitude' => $lng,
+            'gps_accuracy_m' => $accuracy,
+            'gps_locked_at' => now(),
+            'gps_locked_by' => $user->id,
+        ]);
+
+        $kyc = $subscriber->kyc;
+        if ($kyc) {
+            $kyc->gps_coordinates = $gpsText;
+            if ($landmark !== '') {
+                $kyc->landmark = $landmark;
+            }
+            $kyc->save();
+        } else {
+            SubscriberKyc::create([
+                'subscriber_id' => $subscriber->id,
+                'caf_number' => 'CAF-' . strtoupper(Str::random(6)) . '-' . random_int(1000, 9999),
+                'gps_coordinates' => $gpsText,
+                'landmark' => $landmark !== '' ? $landmark : null,
+            ]);
+        }
+
+        $subscriber->refresh();
+        AuditLog::log('Subscriber', 'Update Customer Location', "Pinned customer {$subscriber->full_name} at {$gpsText} (±{$accuracy}m) via Field App.");
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => sprintf('Customer location locked (±%.2fm).', $accuracy),
+            'customer' => $this->customerDetail($request, $subscriber)->getData(true)['customer'],
+        ]);
+    }
+
+    private function syncSubscriberGpsFields(Subscriber $sub, array $data, int $userId): void
+    {
+        $lat = isset($data['latitude']) && is_numeric($data['latitude']) ? (float) $data['latitude'] : null;
+        $lng = isset($data['longitude']) && is_numeric($data['longitude']) ? (float) $data['longitude'] : null;
+        if (($lat === null || $lng === null) && !empty($data['gps_coordinates'])) {
+            if (preg_match('/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/', (string) $data['gps_coordinates'], $m)) {
+                $lat = (float) $m[1];
+                $lng = (float) $m[2];
+            }
+        }
+        if ($lat !== null && $lng !== null && abs($lat) <= 90 && abs($lng) <= 180) {
+            $sub->latitude = round($lat, 7);
+            $sub->longitude = round($lng, 7);
+            $sub->gps_accuracy_m = isset($data['gps_accuracy_m']) ? round((float) $data['gps_accuracy_m'], 2) : $sub->gps_accuracy_m;
+            $sub->gps_locked_at = now();
+            $sub->gps_locked_by = $userId;
+        }
+    }
+
     public function submitKyc(Request $request): JsonResponse
     {
         if (!$user = $this->authenticate($request)) {
@@ -2823,6 +2934,9 @@ class EngineerApiController extends Controller
             'perm_pin_code' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'gps_coordinates' => 'nullable|string|max:100',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'gps_accuracy_m' => 'nullable|numeric|min:0.01|max:500',
             'billing_name' => 'nullable|string|max:255',
             'gst_number' => 'nullable|string|max:40',
             'installation_charges' => 'nullable|numeric|min:0',
@@ -2837,9 +2951,16 @@ class EngineerApiController extends Controller
             'customer_photo' => 'nullable|file|max:5120',
         ]);
 
+        if (isset($data['gps_accuracy_m']) && (float) $data['gps_accuracy_m'] >= 2.0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'GPS accuracy must be below 2.0 meters when locking GPS coordinates.',
+            ], 422);
+        }
+
         $zone = OltZone::findOrFail($data['zone_id']);
         $sub = DB::transaction(function () use ($request, $data, $zone, $user) {
-            $sub = Subscriber::create([
+            $sub = new Subscriber([
                 'full_name' => $data['full_name'],
                 'fathers_name' => $data['fathers_name'] ?? null,
                 'phone' => $data['phone'],
@@ -2861,6 +2982,12 @@ class EngineerApiController extends Controller
                 'kyc_submitted_at' => now(),
                 'happy_code' => (string) random_int(100000, 999999),
             ]);
+            $this->syncSubscriberGpsFields($sub, $data, $user->id);
+            $sub->save();
+
+            $gpsString = !empty($data['gps_coordinates'])
+                ? trim((string) $data['gps_coordinates'])
+                : (($sub->latitude !== null && $sub->longitude !== null) ? sprintf('%.6f, %.6f', (float) $sub->latitude, (float) $sub->longitude) : null);
 
             $kycAttrs = [
                 'subscriber_id' => $sub->id,
@@ -2874,7 +3001,7 @@ class EngineerApiController extends Controller
                 'landmark' => $data['landmark'] ?? null,
                 'village_city' => $zone->name,
                 'pin_code' => $data['pin_code'] ?? null,
-                'gps_coordinates' => $data['gps_coordinates'] ?? null,
+                'gps_coordinates' => $gpsString,
                 'permanent_address_same' => array_key_exists('permanent_address_same', $data) ? (bool) $data['permanent_address_same'] : true,
                 'perm_house_no' => $data['perm_house_no'] ?? null,
                 'perm_street' => $data['perm_street'] ?? null,

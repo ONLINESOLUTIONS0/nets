@@ -1,14 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
+import '../services/precision_location_service.dart';
 import '../state/app_state.dart';
 import '../widgets/native_ui.dart';
+import '../widgets/precision_gps_sheet.dart';
 
 class KycFormScreen extends StatefulWidget {
   final AppState appState;
   final LeadItem? initialLead;
+  final PrecisionLocationService? locationService;
 
-  const KycFormScreen({super.key, required this.appState, this.initialLead});
+  const KycFormScreen({
+    super.key,
+    required this.appState,
+    this.initialLead,
+    this.locationService,
+  });
 
   @override
   State<KycFormScreen> createState() => _KycFormScreenState();
@@ -37,6 +45,9 @@ class _KycFormScreenState extends State<KycFormScreen> {
   final _stateCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
   final _gpsCtrl = TextEditingController();
+  double? _lockedLat;
+  double? _lockedLng;
+  double? _lockedAccuracyM;
 
   // Permanent Address
   bool _permSame = true;
@@ -174,6 +185,9 @@ class _KycFormScreenState extends State<KycFormScreen> {
         if (_stateCtrl.text.trim().isNotEmpty) 'state': _stateCtrl.text.trim(),
         if (_pinCtrl.text.trim().isNotEmpty) 'pin_code': _pinCtrl.text.trim(),
         if (_gpsCtrl.text.trim().isNotEmpty) 'gps_coordinates': _gpsCtrl.text.trim(),
+        if (_lockedLat != null) 'latitude': _lockedLat,
+        if (_lockedLng != null) 'longitude': _lockedLng,
+        if (_lockedAccuracyM != null) 'gps_accuracy_m': _lockedAccuracyM,
         'permanent_address_same': _permSame,
         if (!_permSame) ...{
           if (_permHouseCtrl.text.trim().isNotEmpty) 'perm_house_no': _permHouseCtrl.text.trim(),
@@ -391,6 +405,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                   Row(
                     children: [
                       Expanded(
+                        flex: 3,
                         child: TextFormField(
                           controller: _pinCtrl,
                           keyboardType: TextInputType.number,
@@ -399,9 +414,38 @@ class _KycFormScreenState extends State<KycFormScreen> {
                       ),
                       const SizedBox(width: 10),
                       Expanded(
+                        flex: 5,
                         child: TextFormField(
                           controller: _gpsCtrl,
-                          decoration: const InputDecoration(labelText: 'GPS Coordinates', hintText: '33.87, 74.89'),
+                          decoration: InputDecoration(
+                            labelText: 'Google GPS Coordinates',
+                            hintText: 'Auto lock (<2m)',
+                            suffixIcon: IconButton(
+                              tooltip: 'Auto Lock Google GPS (< 2.0m)',
+                              icon: Icon(
+                                _lockedAccuracyM != null ? Icons.gps_fixed_rounded : Icons.my_location_rounded,
+                                color: _lockedAccuracyM != null ? AppTheme.emerald : AppTheme.cyan,
+                              ),
+                              onPressed: () async {
+                                final res = await PrecisionGpsSheet.open<PrecisionGpsLockResult>(
+                                  context,
+                                  title: 'Lock Customer Google Coordinates',
+                                  subtitle: 'Customer premises GPS • Accuracy < 2.0m required',
+                                  showLandmarkField: false,
+                                  locationService: widget.locationService,
+                                  onComplete: (r) async => r,
+                                );
+                                if (res != null && mounted) {
+                                  setState(() {
+                                    _gpsCtrl.text = res.coordinatesText;
+                                    _lockedLat = res.latitude;
+                                    _lockedLng = res.longitude;
+                                    _lockedAccuracyM = res.accuracyMeters;
+                                  });
+                                }
+                              },
+                            ),
+                          ),
                         ),
                       ),
                     ],

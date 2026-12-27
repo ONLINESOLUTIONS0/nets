@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
+import '../services/precision_location_service.dart';
 import '../state/app_state.dart';
 import '../widgets/fat_port_grid.dart';
 import '../widgets/native_ui.dart';
 import '../widgets/ont_probe_card.dart';
+import '../widgets/precision_gps_sheet.dart';
 import '../widgets/qr_scanner_sheet.dart';
 import 'customers_screen.dart';
 import 'online_payment_screen.dart';
@@ -15,6 +17,7 @@ class ActivationWizardScreen extends StatefulWidget {
   final InstallJob? job;
   final LeadItem? initialLead;
   final String? initialConnectionType;
+  final PrecisionLocationService? locationService;
 
   const ActivationWizardScreen({
     super.key,
@@ -22,6 +25,7 @@ class ActivationWizardScreen extends StatefulWidget {
     this.job,
     this.initialLead,
     this.initialConnectionType,
+    this.locationService,
   });
 
   @override
@@ -56,6 +60,10 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
   final _districtCtrl = TextEditingController();
   final _stateCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
+  final _gpsCtrl = TextEditingController();
+  double? _lockedLat;
+  double? _lockedLng;
+  double? _lockedAccuracyM;
   String _idProofType = 'Aadhaar';
   final _nationalIdCtrl = TextEditingController();
   String _poaType = '';
@@ -115,6 +123,10 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
       _addressCtrl.text = j.address ?? '';
       _pppoeUserCtrl.text = j.phone.replaceAll(RegExp(r'[^0-9+]'), '');
       _installChargeCtrl.text = j.installationCharges.toStringAsFixed(0);
+      if ((j.gpsCoordinates ?? '').trim().isNotEmpty) _gpsCtrl.text = j.gpsCoordinates!.trim();
+      _lockedLat = j.latitude;
+      _lockedLng = j.longitude;
+      _lockedAccuracyM = j.gpsAccuracyM;
       if (j.ontSerial != null) _serialCtrl.text = j.ontSerial!;
       if (j.installedAt != null) {
         _activatedJob = j;
@@ -145,6 +157,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
     _districtCtrl.dispose();
     _stateCtrl.dispose();
     _pinCtrl.dispose();
+    _gpsCtrl.dispose();
     _nationalIdCtrl.dispose();
     _poaNumberCtrl.dispose();
     _billingNameCtrl.dispose();
@@ -413,6 +426,10 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
         },
         if (_happyCodeCtrl.text.trim().isNotEmpty) 'happy_code': _happyCodeCtrl.text.trim(),
         if (_notesCtrl.text.trim().isNotEmpty) 'installation_notes': _notesCtrl.text.trim(),
+        if (_gpsCtrl.text.trim().isNotEmpty) 'gps_coordinates': _gpsCtrl.text.trim(),
+        if (_lockedLat != null) 'latitude': _lockedLat,
+        if (_lockedLng != null) 'longitude': _lockedLng,
+        if (_lockedAccuracyM != null) 'gps_accuracy_m': _lockedAccuracyM,
       };
 
       final res = await widget.appState.api.activateInstall(payload);
@@ -844,6 +861,45 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
               _loadContext(val);
             }
           },
+        ),
+        const SizedBox(height: 14),
+        const SectionEyebrow(title: 'Customer Google Coordinates (< 2m Target)'),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _gpsCtrl,
+          decoration: InputDecoration(
+            prefixIcon: Icon(
+              _lockedAccuracyM != null ? Icons.gps_fixed_rounded : Icons.place_outlined,
+              color: _lockedAccuracyM != null ? AppTheme.emerald : AppTheme.cyan,
+            ),
+            labelText: 'Customer GPS Coordinates (Google Maps)',
+            hintText: 'Tap target icon to auto-lock (< 2.0m)',
+            suffixIcon: IconButton(
+              tooltip: 'Auto Lock Customer GPS (< 2.0m)',
+              icon: Icon(
+                Icons.my_location_rounded,
+                color: _lockedAccuracyM != null ? AppTheme.emerald : AppTheme.cyan,
+              ),
+              onPressed: () async {
+                final res = await PrecisionGpsSheet.open<PrecisionGpsLockResult>(
+                  context,
+                  title: 'Lock Customer Google Coordinates',
+                  subtitle: 'Automatic Google GPS • Target < 2.0m accuracy',
+                  showLandmarkField: false,
+                  locationService: widget.locationService,
+                  onComplete: (r) async => r,
+                );
+                if (res != null && mounted) {
+                  setState(() {
+                    _gpsCtrl.text = res.coordinatesText;
+                    _lockedLat = res.latitude;
+                    _lockedLng = res.longitude;
+                    _lockedAccuracyM = res.accuracyMeters;
+                  });
+                }
+              },
+            ),
+          ),
         ),
         const SizedBox(height: 18),
         const SectionEyebrow(title: 'Connection Technology'),

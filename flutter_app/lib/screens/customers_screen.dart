@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
+import '../services/precision_location_service.dart';
 import '../state/app_state.dart';
 import '../widgets/native_ui.dart';
+import '../widgets/precision_gps_sheet.dart';
 import '../widgets/zone_selector_bar.dart';
 import 'kyc_form_screen.dart';
 import 'online_payment_screen.dart';
@@ -10,8 +13,14 @@ import 'online_payment_screen.dart';
 class CustomersScreen extends StatefulWidget {
   final AppState appState;
   final VoidCallback? onBackToHome;
+  final PrecisionLocationService? locationService;
 
-  const CustomersScreen({super.key, required this.appState, this.onBackToHome});
+  const CustomersScreen({
+    super.key,
+    required this.appState,
+    this.onBackToHome,
+    this.locationService,
+  });
 
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
@@ -188,6 +197,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                                 ),
                                               ),
                                             ],
+                                            if (c.hasCoordinates)
+                                              Padding(
+                                                padding: const EdgeInsets.only(top: 3),
+                                                child: Row(
+                                                  children: [
+                                                    const Icon(Icons.gps_fixed_rounded, size: 13, color: AppTheme.emerald),
+                                                    const SizedBox(width: 4),
+                                                    Flexible(
+                                                      child: Text(
+                                                        '${c.coordinatesText}${c.gpsAccuracyM != null ? ' (±${c.gpsAccuracyM!.toStringAsFixed(1)}m)' : ''}',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          fontFamily: 'monospace',
+                                                          fontWeight: FontWeight.w700,
+                                                          color: AppTheme.emerald,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
                                           ],
                                         ),
                                       ),
@@ -206,7 +238,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   Future<void> _openCustomerSheet(CustomerSummary c) async {
-    await CustomerDetailSheet.open(context, appState: widget.appState, customer: c);
+    await CustomerDetailSheet.open(
+      context,
+      appState: widget.appState,
+      customer: c,
+      locationService: widget.locationService,
+    );
     _load();
   }
 }
@@ -214,8 +251,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
 class CustomerDetailSheet extends StatefulWidget {
   final AppState appState;
   final CustomerSummary customer;
+  final PrecisionLocationService? locationService;
 
-  const CustomerDetailSheet({super.key, required this.appState, required this.customer});
+  const CustomerDetailSheet({
+    super.key,
+    required this.appState,
+    required this.customer,
+    this.locationService,
+  });
 
   static Future<void> open(
     BuildContext context, {
@@ -224,6 +267,7 @@ class CustomerDetailSheet extends StatefulWidget {
     int? subscriberId,
     String? initialName,
     String? initialPhone,
+    PrecisionLocationService? locationService,
   }) {
     final target = customer ??
         CustomerSummary(
@@ -237,7 +281,11 @@ class CustomerDetailSheet extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => CustomerDetailSheet(appState: appState, customer: target),
+      builder: (_) => CustomerDetailSheet(
+        appState: appState,
+        customer: target,
+        locationService: locationService,
+      ),
     );
   }
 
@@ -307,6 +355,46 @@ class _CustomerDetailSheetState extends State<CustomerDetailSheet> {
       }
     } finally {
       if (mounted) setState(() => _paying = false);
+    }
+  }
+
+  Future<void> _openCustomerGpsCapture() async {
+    final updated = await PrecisionGpsSheet.open<CustomerSummary>(
+      context,
+      title: _c.hasCoordinates ? 'Update Customer Location' : 'Add Customer Location',
+      subtitle: '${_c.fullName} • Target < 2.0m Google GPS accuracy',
+      landmarkLabel: 'House / Pole Landmark (Optional)',
+      landmarkHint: 'e.g. Near Main Chowk, Blue Gate',
+      initialLandmark: _c.landmark,
+      locationService: widget.locationService,
+      onComplete: (res) => widget.appState.api.updateCustomerLocation(
+        subscriberId: _c.id,
+        latitude: res.latitude,
+        longitude: res.longitude,
+        accuracyM: res.accuracyMeters,
+        landmark: res.landmark,
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _c = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Locked ${_c.fullName}: ${_c.coordinatesText}'
+            '${_c.gpsAccuracyM != null ? ' (±${_c.gpsAccuracyM!.toStringAsFixed(2)}m)' : ''}',
+          ),
+          backgroundColor: AppTheme.emerald,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openCustomerMaps() async {
+    final url = _c.resolvedMapsUrl;
+    if (url == null) return;
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -510,7 +598,39 @@ class _CustomerDetailSheetState extends State<CustomerDetailSheet> {
                   _kv('Landmark', c.landmark),
                   _kv('District / State', [c.district, c.state].where((e) => e != null && e.isNotEmpty).join(', ')),
                   _kv('PIN Code', c.pinCode),
-                  _kv('GPS Coordinates', c.gpsCoordinates, mono: true),
+                  _kv('GPS Coordinates', c.hasCoordinates ? '${c.coordinatesText}${c.gpsAccuracyM != null ? ' (±${c.gpsAccuracyM!.toStringAsFixed(1)}m)' : ''}' : null, mono: true),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      if (c.resolvedMapsUrl != null) ...[
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: _openCustomerMaps,
+                          icon: const Icon(Icons.map_rounded, size: 15),
+                          label: const Text('Maps', style: TextStyle(fontSize: 11.5)),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        onPressed: _openCustomerGpsCapture,
+                        icon: Icon(
+                          c.hasCoordinates ? Icons.edit_location_alt_outlined : Icons.add_location_alt_rounded,
+                          size: 16,
+                        ),
+                        label: Text(
+                          c.hasCoordinates ? 'Update Location' : 'Add Location',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
                   if (!c.permanentAddressSame)
                     _kv(
                       'Permanent Address',

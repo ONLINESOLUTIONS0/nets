@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:absnet_engineer/app.dart';
 import 'package:absnet_engineer/models/engineer_models.dart';
 import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
+import 'package:absnet_engineer/screens/customers_screen.dart';
 import 'package:absnet_engineer/screens/odn_checker_screen.dart';
 import 'package:absnet_engineer/screens/ont_alerts_screen.dart';
 import 'package:absnet_engineer/screens/profile_screen.dart';
@@ -1668,5 +1669,150 @@ void main() {
     expect(savedGpsBody?['latitude'], 33.871234);
     expect(find.text('Update Location'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
+  });
+
+  testWidgets('CustomerDetailSheet locks Customer Google coordinates only when accuracy < 2.0m', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var currentReading = const PrecisionGpsReading(
+      hasPermission: true,
+      gpsEnabled: true,
+      hasFix: true,
+      latitude: 33.881234,
+      longitude: 74.901234,
+      accuracyMeters: 3.1,
+      sampleCount: 2,
+    );
+    Map<String, dynamic>? savedCustomerGpsBody;
+
+    final client = MockClient((http.Request req) async {
+      final path = req.url.path;
+      if (path == '/api/engineer/customers/901') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'customer': {
+              'id': 901,
+              'full_name': 'Fayaz Customer',
+              'phone': '9906554433',
+              'status': 'Active',
+              'connection_type': 'Optical Fiber',
+              'monthly_price': 799,
+              'balance': 0,
+              'latitude': savedCustomerGpsBody?['latitude'],
+              'longitude': savedCustomerGpsBody?['longitude'],
+              'gps_accuracy_m': savedCustomerGpsBody?['accuracy_m'],
+              'gps_coordinates': savedCustomerGpsBody != null ? '33.881234, 74.901234' : null,
+              'google_maps_url': savedCustomerGpsBody != null
+                  ? 'https://maps.google.com/?q=33.881234,74.901234'
+                  : null,
+              'usage': {'data_used_gb': 12.4, 'download_gb': 10.0, 'upload_gb': 2.4, 'today_used_gb': 1.2},
+              'live_speed': {'line_status': 'online', 'plan_download_mbps': 100, 'plan_upload_mbps': 100, 'current_download_mbps': 24.5, 'current_upload_mbps': 8.2, 'utilization_percent': 25},
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (path == '/api/engineer/customers/901/location' && req.method == 'POST') {
+        savedCustomerGpsBody = jsonDecode(req.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'customer': {
+              'id': 901,
+              'full_name': 'Fayaz Customer',
+              'phone': '9906554433',
+              'status': 'Active',
+              'connection_type': 'Optical Fiber',
+              'monthly_price': 799,
+              'balance': 0,
+              'latitude': savedCustomerGpsBody!['latitude'],
+              'longitude': savedCustomerGpsBody!['longitude'],
+              'gps_accuracy_m': savedCustomerGpsBody!['accuracy_m'],
+              'gps_coordinates': '33.881234, 74.901234',
+              'google_maps_url': 'https://maps.google.com/?q=33.881234,74.901234',
+              'usage': {'data_used_gb': 12.4, 'download_gb': 10.0, 'upload_gb': 2.4, 'today_used_gb': 1.2},
+              'live_speed': {'line_status': 'online', 'plan_download_mbps': 100, 'plan_upload_mbps': 100, 'current_download_mbps': 24.5, 'current_upload_mbps': 8.2, 'utilization_percent': 25},
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(baseUrl: 'http://127.0.0.1:8080', token: 'tok', client: client);
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        assignedOltIds: [1],
+        zones: [ZoneModel(id: 2, name: 'Pulwama Town', code: 'PUL-01', district: 'Pulwama')],
+      );
+    final mockGps = PrecisionLocationService(pollOverride: () async => currentReading);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => ElevatedButton(
+              onPressed: () => CustomerDetailSheet.open(
+                ctx,
+                appState: appState,
+                subscriberId: 901,
+                initialName: 'Fayaz Customer',
+                initialPhone: '9906554433',
+                locationService: mockGps,
+              ),
+              child: const Text('Open Customer'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open Customer'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Add Location'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('Add Location'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Location'));
+    await tester.pumpAndSettle();
+
+    // Initially 3.1m: Save blocked until < 2.0m
+    expect(find.text('Waiting < 2.0m (±3.1m)'), findsOneWidget);
+    expect(find.text('33.881234, 74.901234'), findsOneWidget);
+
+    // Next GPS fix locks under 2.0m (1.20m)
+    currentReading = const PrecisionGpsReading(
+      hasPermission: true,
+      gpsEnabled: true,
+      hasFix: true,
+      latitude: 33.881234,
+      longitude: 74.901234,
+      accuracyMeters: 1.20,
+      sampleCount: 4,
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save Coordinates (±1.20m)'), findsOneWidget);
+    await tester.tap(find.text('Save Coordinates (±1.20m)'));
+    await tester.pumpAndSettle();
+
+    expect(savedCustomerGpsBody?['accuracy_m'], 1.2);
+    expect(find.text('Update Location'), findsOneWidget);
+    expect(find.text('Maps'), findsOneWidget);
   });
 }

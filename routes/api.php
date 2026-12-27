@@ -122,6 +122,7 @@ Route::prefix('engineer')->group(function () {
 
     Route::get('/customers', [\App\Http\Controllers\Api\EngineerApiController::class, 'customers']);
     Route::get('/customers/{subscriber}', [\App\Http\Controllers\Api\EngineerApiController::class, 'customerDetail']);
+    Route::post('/customers/{subscriber}/location', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateCustomerLocation']);
     Route::post('/customers/kyc', [\App\Http\Controllers\Api\EngineerApiController::class, 'submitKyc']);
 
     Route::post('/customers/{subscriber}/payment-order', [\App\Http\Controllers\Api\EngineerApiController::class, 'createPaymentOrder']);

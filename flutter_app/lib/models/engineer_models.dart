@@ -154,6 +154,11 @@ class InstallJob {
   final int? zoneId;
   final String? zoneName;
   final String? gpsCoordinates;
+  final double? latitude;
+  final double? longitude;
+  final double? gpsAccuracyM;
+  final String? gpsLockedAt;
+  final String? googleMapsUrl;
   final String connectionType;
   final String status;
   final int? planId;
@@ -219,6 +224,11 @@ class InstallJob {
     this.zoneId,
     this.zoneName,
     this.gpsCoordinates,
+    this.latitude,
+    this.longitude,
+    this.gpsAccuracyM,
+    this.gpsLockedAt,
+    this.googleMapsUrl,
     required this.connectionType,
     required this.status,
     this.planId,
@@ -285,6 +295,11 @@ class InstallJob {
         zoneId: _asIntOrNull(j['zone_id']),
         zoneName: j['zone_name']?.toString(),
         gpsCoordinates: j['gps_coordinates']?.toString(),
+        latitude: _asDoubleOrNull(j['latitude']),
+        longitude: _asDoubleOrNull(j['longitude']),
+        gpsAccuracyM: _asDoubleOrNull(j['gps_accuracy_m']),
+        gpsLockedAt: j['gps_locked_at']?.toString(),
+        googleMapsUrl: j['google_maps_url']?.toString(),
         connectionType: (j['connection_type'] ?? 'Optical Fiber').toString(),
         status: (j['status'] ?? 'Not Activated').toString(),
         planId: _asIntOrNull(j['plan_id']),
@@ -945,6 +960,11 @@ class CustomerSummary {
   final String? permState;
   final String? permPinCode;
   final String? gpsCoordinates;
+  final double? latitude;
+  final double? longitude;
+  final double? gpsAccuracyM;
+  final String? gpsLockedAt;
+  final String? googleMapsUrl;
   final String? billingName;
   final String? gstNumber;
   final double installationCharges;
@@ -1015,6 +1035,11 @@ class CustomerSummary {
     this.permState,
     this.permPinCode,
     this.gpsCoordinates,
+    this.latitude,
+    this.longitude,
+    this.gpsAccuracyM,
+    this.gpsLockedAt,
+    this.googleMapsUrl,
     this.billingName,
     this.gstNumber,
     this.installationCharges = 0,
@@ -1052,6 +1077,30 @@ class CustomerSummary {
     this.currentUploadMbps = 0,
     this.utilizationPercent = 0,
   });
+
+  bool get hasCoordinates =>
+      (latitude != null && longitude != null) ||
+      ((gpsCoordinates ?? '').trim().isNotEmpty &&
+          RegExp(r'-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+').hasMatch(gpsCoordinates!));
+
+  String get coordinatesText {
+    if (latitude != null && longitude != null) {
+      return '${latitude!.toStringAsFixed(6)}, ${longitude!.toStringAsFixed(6)}';
+    }
+    return (gpsCoordinates ?? '').trim();
+  }
+
+  String? get resolvedMapsUrl {
+    if (googleMapsUrl != null && googleMapsUrl!.trim().isNotEmpty) return googleMapsUrl;
+    if (latitude != null && longitude != null) {
+      return 'https://maps.google.com/?q=$latitude,$longitude';
+    }
+    final clean = (gpsCoordinates ?? '').replaceAll(' ', '');
+    if (clean.isNotEmpty && RegExp(r'^-?\d+\.\d+,-?\d+\.\d+$').hasMatch(clean)) {
+      return 'https://maps.google.com/?q=$clean';
+    }
+    return null;
+  }
 
   factory CustomerSummary.fromJson(Map<String, dynamic> j) {
     final onuMap = j['onu'] is Map ? Map<String, dynamic>.from(j['onu'] as Map) : null;
@@ -1091,6 +1140,11 @@ class CustomerSummary {
       permState: j['perm_state']?.toString(),
       permPinCode: j['perm_pin_code']?.toString(),
       gpsCoordinates: j['gps_coordinates']?.toString(),
+      latitude: _asDoubleOrNull(j['latitude']),
+      longitude: _asDoubleOrNull(j['longitude']),
+      gpsAccuracyM: _asDoubleOrNull(j['gps_accuracy_m']),
+      gpsLockedAt: j['gps_locked_at']?.toString(),
+      googleMapsUrl: j['google_maps_url']?.toString(),
       billingName: j['billing_name']?.toString(),
       gstNumber: j['gst_number']?.toString(),
       installationCharges: _asDouble(j['installation_charges']),
