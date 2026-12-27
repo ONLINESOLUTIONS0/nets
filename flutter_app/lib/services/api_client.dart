@@ -513,4 +513,97 @@ class EngineerApiClient {
         .timeout(const Duration(seconds: 25));
     _decode(resp);
   }
+
+  Future<Map<String, dynamic>> hrStatus() async {
+    final resp = await _http
+        .get(_uri('/api/engineer/hr/status'), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> hrCheckIn({
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+    String? notes,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/hr/check-in'),
+          headers: _headers(),
+          body: jsonEncode({
+            'latitude': latitude,
+            'longitude': longitude,
+            'accuracy_m': accuracyM,
+            if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> hrCheckOut({
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+    String? notes,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/hr/check-out'),
+          headers: _headers(),
+          body: jsonEncode({
+            'latitude': latitude,
+            'longitude': longitude,
+            'accuracy_m': accuracyM,
+            if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> hrPingLocation({
+    required double latitude,
+    required double longitude,
+    double? accuracyM,
+    String eventType = 'ping',
+    String? note,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/hr/location'),
+          headers: _headers(),
+          body: jsonEncode({
+            'latitude': latitude,
+            'longitude': longitude,
+            'accuracy_m': ?accuracyM,
+            'event_type': eventType,
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> hrSubmitLeave({
+    required String leaveType,
+    required String startDate,
+    required String endDate,
+    required String reason,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/hr/leaves'),
+          headers: _headers(),
+          body: jsonEncode({
+            'leave_type': leaveType,
+            'start_date': startDate,
+            'end_date': endDate,
+            'reason': reason.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
 }

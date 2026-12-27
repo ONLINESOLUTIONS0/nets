@@ -296,10 +296,22 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('payments', App\Http\Controllers\PaymentController::class);
     });
 
-    // System Administration
+    // System Administration & HRMS
     Route::middleware('permission:manage_users')->group(function () {
         Route::resource('users', UserController::class)->except(['create', 'edit', 'show']);
         Route::resource('roles', RoleController::class)->except(['create', 'edit', 'show']);
+
+        Route::prefix('hrms')->name('hrms.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\HrmsController::class, 'index'])->name('index');
+            Route::get('/live-locations', [\App\Http\Controllers\HrmsController::class, 'liveLocations'])->name('live-locations');
+            Route::get('/employees/{user}/route', [\App\Http\Controllers\HrmsController::class, 'employeeRoute'])->name('employee-route');
+            Route::post('/employees/{user}', [\App\Http\Controllers\HrmsController::class, 'updateEmployee'])->name('employees.update');
+            Route::post('/attendance', [\App\Http\Controllers\HrmsController::class, 'storeAttendance'])->name('attendance.store');
+            Route::post('/leaves', [\App\Http\Controllers\HrmsController::class, 'storeLeave'])->name('leaves.store');
+            Route::post('/leaves/{leave}/review', [\App\Http\Controllers\HrmsController::class, 'reviewLeave'])->name('leaves.review');
+            Route::post('/payroll/generate', [\App\Http\Controllers\HrmsController::class, 'generatePayroll'])->name('payroll.generate');
+            Route::post('/payroll/{payroll}/pay', [\App\Http\Controllers\HrmsController::class, 'markPayrollPaid'])->name('payroll.pay');
+        });
     });
 
     Route::middleware('permission:support_tickets')->group(function () {

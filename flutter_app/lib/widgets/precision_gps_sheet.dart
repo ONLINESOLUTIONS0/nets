@@ -38,7 +38,7 @@ class PrecisionGpsSheet<T> extends StatefulWidget {
   const PrecisionGpsSheet({
     super.key,
     required this.title,
-    this.subtitle = 'Automatic Google GPS coordinates • Target < 2.0m accuracy',
+    this.subtitle = 'Automatic Google GPS coordinates • Target ≤ 4.0m accuracy',
     this.landmarkLabel = 'Landmark / Street Name (Optional)',
     this.landmarkHint = 'e.g. Electric Pole #4, Main Road Pulwama',
     this.initialLandmark,
@@ -52,7 +52,7 @@ class PrecisionGpsSheet<T> extends StatefulWidget {
   static Future<T?> open<T>(
     BuildContext context, {
     required String title,
-    String subtitle = 'Automatic Google GPS coordinates • Target < 2.0m accuracy',
+    String subtitle = 'Automatic Google GPS coordinates • Target ≤ 4.0m accuracy',
     String landmarkLabel = 'Landmark / Street Name (Optional)',
     String landmarkHint = 'e.g. Electric Pole #4, Main Road Pulwama',
     String? initialLandmark,
@@ -125,7 +125,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
       if (!granted) {
         setState(() {
           _starting = false;
-          _error = 'Fine GPS location permission is required to lock Google coordinates under 2.0 meters.';
+          _error = 'Fine GPS location permission is required to lock Google coordinates within 4.0 meters.';
         });
         return;
       }
@@ -201,7 +201,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
     final acc = r?.accuracyMeters;
     final locked = r?.isLockedBelowTarget == true;
     final gpsDisabled = r != null && !r.gpsEnabled;
-    final color = locked ? AppTheme.emerald : (acc != null && acc <= 5.0 ? AppTheme.amber : AppTheme.crimson);
+    final color = locked ? AppTheme.emerald : (acc != null && acc <= 8.0 ? AppTheme.amber : AppTheme.crimson);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, MediaQuery.of(context).viewInsets.bottom + 24),
@@ -247,7 +247,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Enable High-Accuracy GPS in Android settings so Google coordinates can lock under 2 meters.',
+                      'Enable High-Accuracy GPS in Android settings so Google coordinates can lock within 4 meters.',
                       style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
                     ),
                     const SizedBox(height: 8),
@@ -289,8 +289,8 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
                               : r == null || !r.hasFix
                                   ? 'Searching Google GNSS satellites...'
                                   : locked
-                                      ? 'Precision Locked • ±${acc!.toStringAsFixed(2)}m (< 2.0m OK)'
-                                      : 'Refining Accuracy • ±${acc!.toStringAsFixed(2)}m (Need < 2.0m)',
+                                      ? 'Precision Locked • ±${acc!.toStringAsFixed(2)}m (≤ 4.0m OK)'
+                                      : 'Refining Accuracy • ±${acc!.toStringAsFixed(2)}m (Need ≤ 4.0m)',
                           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: color),
                         ),
                       ),
@@ -336,7 +336,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
                     if (!locked) ...[
                       const SizedBox(height: 6),
                       Text(
-                        'Stand outdoors with clear sky view until accuracy drops below 2.0m.',
+                        'Stand outdoors with clear sky view until accuracy reaches 4.0m or better.',
                         style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
                       ),
                     ],
@@ -344,7 +344,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
                     const LinearProgressIndicator(),
                     const SizedBox(height: 8),
                     Text(
-                      'Acquiring Google GPS coordinates (< 2.0m target)...',
+                      'Acquiring Google GPS coordinates (≤ 4.0m target)...',
                       style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
                     ),
                   ],
@@ -410,7 +410,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
                           : locked
                               ? 'Save Coordinates (±${acc!.toStringAsFixed(2)}m)'
                               : acc != null
-                                  ? 'Waiting < 2.0m (±${acc.toStringAsFixed(1)}m)'
+                                  ? 'Waiting ≤ 4.0m (±${acc.toStringAsFixed(1)}m)'
                                   : 'Waiting for GPS Fix...',
                     ),
                   ),

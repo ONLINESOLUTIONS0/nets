@@ -7,6 +7,10 @@ use App\Models\AcsDevice;
 use App\Models\AuditLog;
 use App\Models\ConnectionLead;
 use App\Models\Device;
+use App\Models\EmployeeLocation;
+use App\Models\HrAttendance;
+use App\Models\HrLeave;
+use App\Models\HrPayroll;
 use App\Models\Invoice;
 use App\Models\MikrotikRouter;
 use App\Models\Olt;
@@ -192,6 +196,13 @@ class EngineerApiController extends Controller
             'profile_photo_url' => $user->profile_photo_url,
             'employee_code' => $user->employee_code,
             'role' => $user->role,
+            'designation' => $user->designation,
+            'department' => $user->department,
+            'duty_status' => $user->duty_status ?: 'off_duty',
+            'last_latitude' => $user->last_latitude !== null ? (float) $user->last_latitude : null,
+            'last_longitude' => $user->last_longitude !== null ? (float) $user->last_longitude : null,
+            'last_gps_accuracy_m' => $user->last_gps_accuracy_m !== null ? (float) $user->last_gps_accuracy_m : null,
+            'last_location_at' => $user->last_location_at?->toIso8601String(),
             'is_admin' => (bool) $user->is_admin,
             'is_active' => (bool) ($user->is_active ?? true),
             'wallet_balance' => (float) ($user->wallet_balance ?? 0),
@@ -555,6 +566,7 @@ class EngineerApiController extends Controller
 
         $zoneModels = OltZone::whereIn('id', $this->allowedZoneIds($user))->orderBy('district')->orderBy('name')->get();
         $ontAlertData = $this->collectEngineerOntAlerts($user, $requestedZone);
+        $todayAtt = HrAttendance::where('user_id', $user->id)->whereDate('work_date', today())->first();
 
         return response()->json([
             'status' => 'ok',
@@ -586,6 +598,12 @@ class EngineerApiController extends Controller
             'urgent_installs' => $urgentInstalls,
             'urgent_tickets' => $urgentTickets,
             'urgent_alerts' => array_slice($ontAlertData['alerts'], 0, 8),
+            'today_attendance' => $todayAtt ? [
+                'status' => $todayAtt->status,
+                'check_in_at' => $todayAtt->check_in_at?->toIso8601String(),
+                'check_out_at' => $todayAtt->check_out_at?->toIso8601String(),
+                'work_minutes' => $todayAtt->work_minutes,
+            ] : null,
         ]);
     }
 
@@ -1399,10 +1417,10 @@ class EngineerApiController extends Controller
         ]);
 
         $accuracy = round((float) $data['accuracy_m'], 2);
-        if ($accuracy >= 2.0) {
+        if ($accuracy > 4.0) {
             return response()->json([
                 'status' => 'error',
-                'message' => "GPS accuracy must be below 2.0 meters (current: {$accuracy}m). Wait for tighter GNSS satellite lock before saving.",
+                'message' => "GPS accuracy must be 4.0 meters or better (current: {$accuracy}m). Wait for tighter GNSS satellite lock before saving.",
             ], 422);
         }
 
@@ -1429,6 +1447,7 @@ class EngineerApiController extends Controller
 
         $odb->update($updates);
         $odb->refresh();
+        $this->recordEmployeeGpsPoint($user, $lat, $lng, $accuracy, 'fat_gps', "Pinned FAT {$odb->name}");
         $feasibility = $odb->feasibilitySummary();
         AuditLog::log('ODN', 'Update FAT Location', "Pinned FAT {$odb->name} at {$lat}, {$lng} (±{$accuracy}m) via Field App.");
 
@@ -1807,10 +1826,10 @@ class EngineerApiController extends Controller
             'defer_activation_until_payment' => 'nullable|boolean',
         ]);
 
-        if (isset($data['gps_accuracy_m']) && (float) $data['gps_accuracy_m'] >= 2.0) {
+        if (isset($data['gps_accuracy_m']) && (float) $data['gps_accuracy_m'] > 4.0) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'GPS accuracy must be below 2.0 meters when locking GPS coordinates.',
+                'message' => 'GPS accuracy must be 4.0 meters or better when locking GPS coordinates.',
             ], 422);
         }
 
@@ -2831,10 +2850,10 @@ class EngineerApiController extends Controller
         ]);
 
         $accuracy = round((float) $data['accuracy_m'], 2);
-        if ($accuracy >= 2.0) {
+        if ($accuracy > 4.0) {
             return response()->json([
                 'status' => 'error',
-                'message' => "GPS accuracy must be below 2.0 meters (current: {$accuracy}m). Wait for tighter GNSS satellite lock before saving.",
+                'message' => "GPS accuracy must be 4.0 meters or better (current: {$accuracy}m). Wait for tighter GNSS satellite lock before saving.",
             ], 422);
         }
 
@@ -2868,6 +2887,7 @@ class EngineerApiController extends Controller
         }
 
         $subscriber->refresh();
+        $this->recordEmployeeGpsPoint($user, $lat, $lng, $accuracy, 'customer_gps', "Pinned Customer {$subscriber->full_name}");
         AuditLog::log('Subscriber', 'Update Customer Location', "Pinned customer {$subscriber->full_name} at {$gpsText} (±{$accuracy}m) via Field App.");
 
         return response()->json([
@@ -2951,10 +2971,10 @@ class EngineerApiController extends Controller
             'customer_photo' => 'nullable|file|max:5120',
         ]);
 
-        if (isset($data['gps_accuracy_m']) && (float) $data['gps_accuracy_m'] >= 2.0) {
+        if (isset($data['gps_accuracy_m']) && (float) $data['gps_accuracy_m'] > 4.0) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'GPS accuracy must be below 2.0 meters when locking GPS coordinates.',
+                'message' => 'GPS accuracy must be 4.0 meters or better when locking GPS coordinates.',
             ], 422);
         }
 
@@ -3442,5 +3462,277 @@ class EngineerApiController extends Controller
         } catch (\Throwable $e) {
             return response()->json(['status' => 'error', 'message' => 'ACS error: ' . $e->getMessage()], 502);
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Mobile HRMS: Shift Check-In/Out, Employee Live GPS Tracing & Leaves
+    // -------------------------------------------------------------------------
+
+    private function recordEmployeeGpsPoint(
+        User $user,
+        float $lat,
+        float $lng,
+        ?float $accuracyM = null,
+        string $eventType = 'ping',
+        ?string $note = null,
+        ?float $speedMps = null
+    ): EmployeeLocation {
+        $latR = round($lat, 7);
+        $lngR = round($lng, 7);
+        $accR = $accuracyM !== null ? round($accuracyM, 2) : null;
+
+        $point = EmployeeLocation::create([
+            'user_id' => $user->id,
+            'latitude' => $latR,
+            'longitude' => $lngR,
+            'accuracy_m' => $accR,
+            'speed_mps' => $speedMps,
+            'event_type' => $eventType,
+            'note' => $note,
+            'recorded_at' => now(),
+        ]);
+
+        $user->update([
+            'last_latitude' => $latR,
+            'last_longitude' => $lngR,
+            'last_gps_accuracy_m' => $accR,
+            'last_location_at' => now(),
+            'last_location_note' => $note ?: ucwords(str_replace('_', ' ', $eventType)),
+        ]);
+
+        return $point;
+    }
+
+    public function hrStatus(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $todayAtt = HrAttendance::where('user_id', $user->id)->whereDate('work_date', today())->first();
+        $recentAtt = HrAttendance::where('user_id', $user->id)->orderByDesc('work_date')->limit(14)->get();
+        $leaves = HrLeave::where('user_id', $user->id)->orderByDesc('id')->limit(15)->get();
+        $payrolls = HrPayroll::where('user_id', $user->id)->orderByDesc('pay_month')->limit(6)->get();
+        $todayPointsCount = EmployeeLocation::where('user_id', $user->id)->whereDate('recorded_at', today())->count();
+
+        return response()->json([
+            'status' => 'ok',
+            'user' => $this->serializeUser($user->fresh()),
+            'duty_status' => $user->duty_status ?: 'off_duty',
+            'today_points_count' => $todayPointsCount,
+            'today_attendance' => $todayAtt ? [
+                'id' => (int) $todayAtt->id,
+                'work_date' => $todayAtt->work_date?->toDateString(),
+                'status' => $todayAtt->status,
+                'check_in_at' => $todayAtt->check_in_at?->toIso8601String(),
+                'check_out_at' => $todayAtt->check_out_at?->toIso8601String(),
+                'check_in_lat' => $todayAtt->check_in_lat,
+                'check_in_lng' => $todayAtt->check_in_lng,
+                'check_in_accuracy_m' => $todayAtt->check_in_accuracy_m,
+                'work_minutes' => $todayAtt->work_minutes,
+            ] : null,
+            'recent_attendance' => $recentAtt->map(fn ($a) => [
+                'work_date' => $a->work_date?->toDateString(),
+                'status' => $a->status,
+                'check_in_at' => $a->check_in_at?->format('H:i'),
+                'check_out_at' => $a->check_out_at?->format('H:i'),
+                'work_minutes' => $a->work_minutes,
+            ])->values(),
+            'leaves' => $leaves->map(fn ($l) => [
+                'id' => (int) $l->id,
+                'leave_type' => $l->leave_type,
+                'start_date' => $l->start_date?->toDateString(),
+                'end_date' => $l->end_date?->toDateString(),
+                'days_count' => (int) $l->days_count,
+                'reason' => $l->reason,
+                'status' => $l->status,
+                'review_note' => $l->review_note,
+            ])->values(),
+            'payrolls' => $payrolls->map(fn ($p) => [
+                'id' => (int) $p->id,
+                'pay_month' => $p->pay_month,
+                'base_salary' => (float) $p->base_salary,
+                'present_days' => (int) $p->present_days,
+                'leave_days' => (int) $p->leave_days,
+                'overtime_bonus' => (float) $p->overtime_bonus,
+                'deductions' => (float) $p->deductions,
+                'net_salary' => (float) $p->net_salary,
+                'status' => $p->status,
+                'payment_reference' => $p->payment_reference,
+            ])->values(),
+        ]);
+    }
+
+    public function hrCheckIn(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'accuracy_m' => 'required|numeric|min:0.01|max:500',
+            'notes' => 'nullable|string|max:255',
+        ]);
+        $accuracy = round((float) $data['accuracy_m'], 2);
+        if ($accuracy > 4.0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "GPS accuracy must be 4.0 meters or better for Check-In (current: {$accuracy}m).",
+            ], 422);
+        }
+
+        $lat = round((float) $data['latitude'], 7);
+        $lng = round((float) $data['longitude'], 7);
+        $today = today()->toDateString();
+
+        $att = HrAttendance::where('user_id', $user->id)->whereDate('work_date', $today)->first();
+        if ($att && $att->check_in_at) {
+            $att->update(['notes' => $data['notes'] ?? $att->notes]);
+        } else {
+            $att = HrAttendance::updateOrCreate(
+                ['user_id' => $user->id, 'work_date' => $today],
+                [
+                    'status' => 'present',
+                    'check_in_at' => now(),
+                    'check_in_lat' => $lat,
+                    'check_in_lng' => $lng,
+                    'check_in_accuracy_m' => $accuracy,
+                    'notes' => $data['notes'] ?? 'Mobile Shift Check-In',
+                ]
+            );
+        }
+
+        $user->duty_status = 'on_duty';
+        $user->save();
+        $this->recordEmployeeGpsPoint($user, $lat, $lng, $accuracy, 'check_in', $data['notes'] ?? 'Shift Check-In');
+        AuditLog::log('HRMS', 'Employee Check-In', "{$user->username} checked in at {$lat}, {$lng} (±{$accuracy}m)");
+
+        return $this->hrStatus($request);
+    }
+
+    public function hrCheckOut(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'accuracy_m' => 'required|numeric|min:0.01|max:500',
+            'notes' => 'nullable|string|max:255',
+        ]);
+        $accuracy = round((float) $data['accuracy_m'], 2);
+        if ($accuracy > 4.0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "GPS accuracy must be 4.0 meters or better for Check-Out (current: {$accuracy}m).",
+            ], 422);
+        }
+
+        $lat = round((float) $data['latitude'], 7);
+        $lng = round((float) $data['longitude'], 7);
+        $today = today()->toDateString();
+
+        $att = HrAttendance::where('user_id', $user->id)->whereDate('work_date', $today)->first();
+        $workMinutes = ($att && $att->check_in_at) ? max(1, (int) $att->check_in_at->diffInMinutes(now())) : null;
+        if ($att) {
+            $att->update([
+                'check_out_at' => now(),
+                'check_out_lat' => $lat,
+                'check_out_lng' => $lng,
+                'check_out_accuracy_m' => $accuracy,
+                'work_minutes' => $workMinutes,
+                'notes' => $data['notes'] ?? $att->notes,
+            ]);
+        } else {
+            HrAttendance::create([
+                'user_id' => $user->id,
+                'work_date' => $today,
+                'status' => 'present',
+                'check_out_at' => now(),
+                'check_out_lat' => $lat,
+                'check_out_lng' => $lng,
+                'check_out_accuracy_m' => $accuracy,
+                'notes' => $data['notes'] ?? 'Mobile Shift Check-Out',
+            ]);
+        }
+
+        $user->duty_status = 'off_duty';
+        $user->save();
+        $this->recordEmployeeGpsPoint($user, $lat, $lng, $accuracy, 'check_out', $data['notes'] ?? 'Shift Check-Out');
+        AuditLog::log('HRMS', 'Employee Check-Out', "{$user->username} checked out at {$lat}, {$lng} (±{$accuracy}m)");
+
+        return $this->hrStatus($request);
+    }
+
+    public function hrPingLocation(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'accuracy_m' => 'nullable|numeric|min:0.01|max:500',
+            'speed_mps' => 'nullable|numeric|min:0|max:100',
+            'event_type' => 'nullable|string|max:32',
+            'note' => 'nullable|string|max:255',
+        ]);
+
+        $pt = $this->recordEmployeeGpsPoint(
+            $user,
+            (float) $data['latitude'],
+            (float) $data['longitude'],
+            isset($data['accuracy_m']) ? (float) $data['accuracy_m'] : null,
+            $data['event_type'] ?? 'ping',
+            $data['note'] ?? 'Live Field Tracking',
+            isset($data['speed_mps']) ? (float) $data['speed_mps'] : null
+        );
+
+        return response()->json([
+            'status' => 'ok',
+            'point' => [
+                'id' => (int) $pt->id,
+                'latitude' => (float) $pt->latitude,
+                'longitude' => (float) $pt->longitude,
+                'accuracy_m' => $pt->accuracy_m,
+                'recorded_at' => $pt->recorded_at?->toIso8601String(),
+            ],
+        ]);
+    }
+
+    public function hrSubmitLeave(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'leave_type' => 'required|in:casual,sick,earned,unpaid',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $start = \Carbon\Carbon::parse($data['start_date'])->startOfDay();
+        $end = \Carbon\Carbon::parse($data['end_date'])->startOfDay();
+        $days = max(1, (int) $start->diffInDays($end) + 1);
+
+        $leave = HrLeave::create([
+            'user_id' => $user->id,
+            'leave_type' => $data['leave_type'],
+            'start_date' => $start->toDateString(),
+            'end_date' => $end->toDateString(),
+            'days_count' => $days,
+            'reason' => $data['reason'],
+            'status' => 'pending',
+        ]);
+
+        AuditLog::log('HRMS', 'Apply Leave', "{$user->username} requested {$days}d {$data['leave_type']} leave");
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Leave application submitted for approval.',
+            'leave_id' => (int) $leave->id,
+        ]);
     }
 }

@@ -62,6 +62,13 @@ class EngineerUser {
   final String? profilePhotoUrl;
   final String? employeeCode;
   final String role;
+  final String? designation;
+  final String? department;
+  final String dutyStatus;
+  final double? lastLatitude;
+  final double? lastLongitude;
+  final double? lastGpsAccuracyM;
+  final String? lastLocationAt;
   final bool isAdmin;
   final bool isActive;
   final double walletBalance;
@@ -76,12 +83,21 @@ class EngineerUser {
     this.profilePhotoUrl,
     this.employeeCode,
     required this.role,
+    this.designation,
+    this.department,
+    this.dutyStatus = 'off_duty',
+    this.lastLatitude,
+    this.lastLongitude,
+    this.lastGpsAccuracyM,
+    this.lastLocationAt,
     required this.isAdmin,
     required this.isActive,
     required this.walletBalance,
     required this.zones,
     this.assignedOltIds = const [],
   });
+
+  bool get isOnDuty => dutyStatus == 'on_duty';
 
   String? resolvedPhotoUrl(String baseUrl) {
     final raw = (profilePhotoUrl ?? '').trim();
@@ -102,6 +118,13 @@ class EngineerUser {
         profilePhotoUrl: (j['profile_photo_url'] ?? j['profile_photo'])?.toString(),
         employeeCode: j['employee_code']?.toString(),
         role: (j['role'] ?? 'Field Engineer').toString(),
+        designation: j['designation']?.toString(),
+        department: j['department']?.toString(),
+        dutyStatus: (j['duty_status'] ?? 'off_duty').toString(),
+        lastLatitude: _asDoubleOrNull(j['last_latitude']),
+        lastLongitude: _asDoubleOrNull(j['last_longitude']),
+        lastGpsAccuracyM: _asDoubleOrNull(j['last_gps_accuracy_m']),
+        lastLocationAt: j['last_location_at']?.toString(),
         isAdmin: j['is_admin'] == true,
         isActive: j['is_active'] != false,
         walletBalance: _asDouble(j['wallet_balance']),

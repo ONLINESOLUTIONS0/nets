@@ -419,9 +419,9 @@ class _KycFormScreenState extends State<KycFormScreen> {
                           controller: _gpsCtrl,
                           decoration: InputDecoration(
                             labelText: 'Google GPS Coordinates',
-                            hintText: 'Auto lock (<2m)',
+                            hintText: 'Auto lock (≤ 4m)',
                             suffixIcon: IconButton(
-                              tooltip: 'Auto Lock Google GPS (< 2.0m)',
+                              tooltip: 'Auto Lock Google GPS (≤ 4.0m)',
                               icon: Icon(
                                 _lockedAccuracyM != null ? Icons.gps_fixed_rounded : Icons.my_location_rounded,
                                 color: _lockedAccuracyM != null ? AppTheme.emerald : AppTheme.cyan,
@@ -430,7 +430,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
                                 final res = await PrecisionGpsSheet.open<PrecisionGpsLockResult>(
                                   context,
                                   title: 'Lock Customer Google Coordinates',
-                                  subtitle: 'Customer premises GPS • Accuracy < 2.0m required',
+                                  subtitle: 'Customer premises GPS • Accuracy ≤ 4.0m required',
                                   showLandmarkField: false,
                                   locationService: widget.locationService,
                                   onComplete: (r) async => r,

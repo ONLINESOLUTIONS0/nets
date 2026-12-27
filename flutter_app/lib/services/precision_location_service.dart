@@ -24,14 +24,14 @@ class PrecisionGpsReading {
     this.sampleCount = 0,
   });
 
-  static const double maxAllowedAccuracyMeters = 2.0;
+  static const double maxAllowedAccuracyMeters = 4.0;
 
   bool get isLockedBelowTarget =>
       hasFix &&
       latitude != null &&
       longitude != null &&
       accuracyMeters != null &&
-      accuracyMeters! < maxAllowedAccuracyMeters;
+      accuracyMeters! <= maxAllowedAccuracyMeters;
 
   String get coordinatesText =>
       (latitude != null && longitude != null)

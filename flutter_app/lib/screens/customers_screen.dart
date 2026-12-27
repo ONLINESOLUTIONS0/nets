@@ -362,7 +362,7 @@ class _CustomerDetailSheetState extends State<CustomerDetailSheet> {
     final updated = await PrecisionGpsSheet.open<CustomerSummary>(
       context,
       title: _c.hasCoordinates ? 'Update Customer Location' : 'Add Customer Location',
-      subtitle: '${_c.fullName} • Target < 2.0m Google GPS accuracy',
+      subtitle: '${_c.fullName} • Target ≤ 4.0m Google GPS accuracy',
       landmarkLabel: 'House / Pole Landmark (Optional)',
       landmarkHint: 'e.g. Near Main Chowk, Blue Gate',
       initialLandmark: _c.landmark,

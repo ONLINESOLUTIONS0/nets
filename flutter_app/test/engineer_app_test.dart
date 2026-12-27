@@ -11,6 +11,7 @@ import 'package:absnet_engineer/app.dart';
 import 'package:absnet_engineer/models/engineer_models.dart';
 import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
 import 'package:absnet_engineer/screens/customers_screen.dart';
+import 'package:absnet_engineer/screens/hr_screen.dart';
 import 'package:absnet_engineer/screens/odn_checker_screen.dart';
 import 'package:absnet_engineer/screens/ont_alerts_screen.dart';
 import 'package:absnet_engineer/screens/profile_screen.dart';
@@ -1488,7 +1489,7 @@ void main() {
     expect(find.text('Aamir LOS Customer'), findsNothing);
   });
 
-  testWidgets('ODN Checker locks FAT Google coordinates only when accuracy < 2.0m', (tester) async {
+  testWidgets('ODN Checker locks FAT Google coordinates when accuracy <= 4.0m', (tester) async {
     SharedPreferences.setMockInitialValues({});
     var currentReading = const PrecisionGpsReading(
       hasPermission: true,
@@ -1496,7 +1497,7 @@ void main() {
       hasFix: true,
       latitude: 33.871234,
       longitude: 74.892345,
-      accuracyMeters: 3.4,
+      accuracyMeters: 5.4,
       sampleCount: 1,
     );
     Map<String, dynamic>? savedGpsBody;
@@ -1641,37 +1642,37 @@ void main() {
     await tester.tap(find.text('Add Location'));
     await tester.pumpAndSettle();
 
-    // Initially 3.4m (>= 2.0m target): save button stays disabled & shows waiting message
-    expect(find.textContaining('Refining Accuracy • ±3.40m (Need < 2.0m)'), findsOneWidget);
-    expect(find.text('Waiting < 2.0m (±3.4m)'), findsOneWidget);
+    // Initially 5.4m (> 4.0m target): save button stays disabled & shows waiting message
+    expect(find.textContaining('Refining Accuracy • ±5.40m (Need ≤ 4.0m)'), findsOneWidget);
+    expect(find.text('Waiting ≤ 4.0m (±5.4m)'), findsOneWidget);
     expect(find.text('33.871234, 74.892345'), findsOneWidget);
 
-    // Next GPS poll tightens below 2.0m (1.35m): unlocks save automatically
+    // Next GPS poll tightens <= 4.0m (3.20m): unlocks save automatically
     currentReading = const PrecisionGpsReading(
       hasPermission: true,
       gpsEnabled: true,
       hasFix: true,
       latitude: 33.871234,
       longitude: 74.892345,
-      accuracyMeters: 1.35,
+      accuracyMeters: 3.20,
       sampleCount: 5,
     );
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Precision Locked • ±1.35m (< 2.0m OK)'), findsOneWidget);
-    expect(find.text('Save Coordinates (±1.35m)'), findsOneWidget);
+    expect(find.textContaining('Precision Locked • ±3.20m (≤ 4.0m OK)'), findsOneWidget);
+    expect(find.text('Save Coordinates (±3.20m)'), findsOneWidget);
 
-    await tester.tap(find.text('Save Coordinates (±1.35m)'));
+    await tester.tap(find.text('Save Coordinates (±3.20m)'));
     await tester.pumpAndSettle();
 
-    expect(savedGpsBody?['accuracy_m'], 1.35);
+    expect(savedGpsBody?['accuracy_m'], 3.2);
     expect(savedGpsBody?['latitude'], 33.871234);
     expect(find.text('Update Location'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
   });
 
-  testWidgets('CustomerDetailSheet locks Customer Google coordinates only when accuracy < 2.0m', (tester) async {
+  testWidgets('CustomerDetailSheet locks Customer Google coordinates when accuracy <= 4.0m', (tester) async {
     SharedPreferences.setMockInitialValues({});
     var currentReading = const PrecisionGpsReading(
       hasPermission: true,
@@ -1679,7 +1680,7 @@ void main() {
       hasFix: true,
       latitude: 33.881234,
       longitude: 74.901234,
-      accuracyMeters: 3.1,
+      accuracyMeters: 6.1,
       sampleCount: 2,
     );
     Map<String, dynamic>? savedCustomerGpsBody;
@@ -1790,29 +1791,184 @@ void main() {
     await tester.tap(find.text('Add Location'));
     await tester.pumpAndSettle();
 
-    // Initially 3.1m: Save blocked until < 2.0m
-    expect(find.text('Waiting < 2.0m (±3.1m)'), findsOneWidget);
+    // Initially 6.1m: Save blocked until <= 4.0m
+    expect(find.text('Waiting ≤ 4.0m (±6.1m)'), findsOneWidget);
     expect(find.text('33.881234, 74.901234'), findsOneWidget);
 
-    // Next GPS fix locks under 2.0m (1.20m)
+    // Next GPS fix locks within 4.0m (2.80m)
     currentReading = const PrecisionGpsReading(
       hasPermission: true,
       gpsEnabled: true,
       hasFix: true,
       latitude: 33.881234,
       longitude: 74.901234,
-      accuracyMeters: 1.20,
+      accuracyMeters: 2.80,
       sampleCount: 4,
     );
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
 
-    expect(find.text('Save Coordinates (±1.20m)'), findsOneWidget);
-    await tester.tap(find.text('Save Coordinates (±1.20m)'));
+    expect(find.text('Save Coordinates (±2.80m)'), findsOneWidget);
+    await tester.tap(find.text('Save Coordinates (±2.80m)'));
     await tester.pumpAndSettle();
 
-    expect(savedCustomerGpsBody?['accuracy_m'], 1.2);
+    expect(savedCustomerGpsBody?['accuracy_m'], 2.8);
     expect(find.text('Update Location'), findsOneWidget);
     expect(find.text('Maps'), findsOneWidget);
+  });
+
+  testWidgets('HrScreen checks in with <= 4.0m GPS lock and submits leave cleanly', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var currentReading = const PrecisionGpsReading(
+      hasPermission: true,
+      gpsEnabled: true,
+      hasFix: true,
+      latitude: 33.875001,
+      longitude: 74.895001,
+      accuracyMeters: 5.5,
+      sampleCount: 1,
+    );
+    String dutyStatus = 'off_duty';
+    Map<String, dynamic>? lastCheckInBody;
+    Map<String, dynamic>? lastLeaveBody;
+
+    final client = MockClient((http.Request req) async {
+      final path = req.url.path;
+      if (path == '/api/engineer/hr/status') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'duty_status': dutyStatus,
+            'today_points_count': dutyStatus == 'on_duty' ? 1 : 0,
+            'user': {
+              'id': 5,
+              'username': 'tariq_eng',
+              'full_name': 'Tariq Engineer',
+              'role': 'Field Engineer',
+              'duty_status': dutyStatus,
+              'is_admin': false,
+              'is_active': true,
+              'wallet_balance': 0,
+              'zones': [],
+            },
+            'today_attendance': dutyStatus == 'on_duty'
+                ? {'status': 'present', 'check_in_at': '2026-12-27T09:00:00Z'}
+                : null,
+            'recent_attendance': [],
+            'leaves': lastLeaveBody != null
+                ? [
+                    {
+                      'id': 11,
+                      'leave_type': lastLeaveBody!['leave_type'],
+                      'start_date': lastLeaveBody!['start_date'],
+                      'end_date': lastLeaveBody!['end_date'],
+                      'days_count': 1,
+                      'reason': lastLeaveBody!['reason'],
+                      'status': 'pending',
+                    }
+                  ]
+                : [],
+            'payrolls': [],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (path == '/api/engineer/hr/check-in' && req.method == 'POST') {
+        lastCheckInBody = jsonDecode(req.body) as Map<String, dynamic>;
+        dutyStatus = 'on_duty';
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'duty_status': 'on_duty',
+            'today_points_count': 1,
+            'user': {
+              'id': 5,
+              'username': 'tariq_eng',
+              'full_name': 'Tariq Engineer',
+              'role': 'Field Engineer',
+              'duty_status': 'on_duty',
+              'is_admin': false,
+              'is_active': true,
+              'wallet_balance': 0,
+              'zones': [],
+            },
+            'today_attendance': {'status': 'present', 'check_in_at': '2026-12-27T09:00:00Z'},
+            'recent_attendance': [
+              {'work_date': '2026-12-27', 'status': 'present', 'check_in_at': '09:00'}
+            ],
+            'leaves': [],
+            'payrolls': [],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (path == '/api/engineer/hr/leaves' && req.method == 'POST') {
+        lastLeaveBody = jsonDecode(req.body) as Map<String, dynamic>;
+        return http.Response(jsonEncode({'status': 'ok', 'leave_id': 11}), 200);
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(baseUrl: 'http://127.0.0.1:8080', token: 'tok', client: client);
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        dutyStatus: 'off_duty',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: const [],
+      );
+    final mockGps = PrecisionLocationService(pollOverride: () async => currentReading);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HrScreen(appState: appState, locationService: mockGps),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('OFF DUTY'), findsOneWidget);
+    await tester.tap(find.text('Shift Check-In'));
+    await tester.pumpAndSettle();
+
+    // 5.5m blocked until <= 4.0m
+    expect(find.text('Waiting ≤ 4.0m (±5.5m)'), findsOneWidget);
+
+    currentReading = const PrecisionGpsReading(
+      hasPermission: true,
+      gpsEnabled: true,
+      hasFix: true,
+      latitude: 33.875001,
+      longitude: 74.895001,
+      accuracyMeters: 3.0,
+      sampleCount: 3,
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save Coordinates (±3.00m)'), findsOneWidget);
+    await tester.tap(find.text('Save Coordinates (±3.00m)'));
+    await tester.pumpAndSettle();
+
+    expect(lastCheckInBody?['accuracy_m'], 3.0);
+    expect(find.text('ON DUTY • GPS Tracked'), findsOneWidget);
+    expect(find.text('Shift Check-Out'), findsOneWidget);
+
+    // Apply Leave flow
+    await tester.tap(find.text('Apply Leave'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Reason *'), 'Medical checkup');
+    await tester.tap(find.text('Submit Leave Request'));
+    await tester.pumpAndSettle();
+
+    expect(lastLeaveBody?['reason'], 'Medical checkup');
+    expect(find.textContaining('Medical checkup'), findsOneWidget);
   });
 }

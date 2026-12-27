@@ -28,6 +28,16 @@ class User extends Authenticatable
         'is_admin',
         'is_active',
         'role',
+        'designation',
+        'department',
+        'joining_date',
+        'base_salary',
+        'duty_status',
+        'last_latitude',
+        'last_longitude',
+        'last_gps_accuracy_m',
+        'last_location_at',
+        'last_location_note',
         'wallet_balance'
     ];
 
@@ -63,6 +73,12 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'joining_date' => 'date',
+            'base_salary' => 'float',
+            'last_latitude' => 'float',
+            'last_longitude' => 'float',
+            'last_gps_accuracy_m' => 'float',
+            'last_location_at' => 'datetime',
         ];
     }
     
@@ -96,6 +112,26 @@ class User extends Authenticatable
     public function collectedPayments()
     {
         return $this->hasMany(Payment::class, 'collected_by');
+    }
+
+    public function attendances()
+    {
+        return $this->hasMany(HrAttendance::class);
+    }
+
+    public function locations()
+    {
+        return $this->hasMany(EmployeeLocation::class)->orderByDesc('recorded_at');
+    }
+
+    public function leaves()
+    {
+        return $this->hasMany(HrLeave::class)->orderByDesc('id');
+    }
+
+    public function payrolls()
+    {
+        return $this->hasMany(HrPayroll::class)->orderByDesc('pay_month');
     }
 
     public function assignedZoneIds(): array

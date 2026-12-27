@@ -7,6 +7,7 @@ import '../widgets/native_ui.dart';
 import '../widgets/zone_selector_bar.dart';
 import 'activation_wizard_screen.dart';
 import 'customers_screen.dart';
+import 'hr_screen.dart';
 import 'installations_screen.dart';
 import 'kyc_form_screen.dart';
 import 'leads_screen.dart';
@@ -305,7 +306,9 @@ class _HomeCommandTab extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -333,7 +336,6 @@ class _HomeCommandTab extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
@@ -343,6 +345,38 @@ class _HomeCommandTab extends StatelessWidget {
                           child: Text(
                             '${dash?.unprovisionedOnus ?? 0} Waiting ONT',
                             style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => HrScreen(appState: appState)),
+                          ).then((_) => appState.refreshHome()),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: (user?.isOnDuty == true ? AppTheme.emerald : AppTheme.amber).withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: (user?.isOnDuty == true ? AppTheme.emerald : AppTheme.amber).withValues(alpha: 0.55),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  user?.isOnDuty == true ? Icons.gps_fixed_rounded : Icons.fingerprint_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  user?.isOnDuty == true ? 'ON DUTY • Tracked' : 'Duty / HRMS',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],

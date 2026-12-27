@@ -136,4 +136,11 @@ Route::prefix('engineer')->group(function () {
 
     Route::get('/subscribers/{subscriber}/diagnostics', [\App\Http\Controllers\Api\EngineerApiController::class, 'subscriberDiagnostics']);
     Route::post('/subscribers/{subscriber}/wifi', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateWifi']);
+
+    // Mobile HRMS: Attendance Punch In/Out (<=4m GPS), Live Route Pings & Leave Applications
+    Route::get('/hr/status', [\App\Http\Controllers\Api\EngineerApiController::class, 'hrStatus']);
+    Route::post('/hr/check-in', [\App\Http\Controllers\Api\EngineerApiController::class, 'hrCheckIn']);
+    Route::post('/hr/check-out', [\App\Http\Controllers\Api\EngineerApiController::class, 'hrCheckOut']);
+    Route::post('/hr/location', [\App\Http\Controllers\Api\EngineerApiController::class, 'hrPingLocation']);
+    Route::post('/hr/leaves', [\App\Http\Controllers\Api\EngineerApiController::class, 'hrSubmitLeave']);
 });

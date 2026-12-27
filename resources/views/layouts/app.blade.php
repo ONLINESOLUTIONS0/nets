@@ -223,6 +223,21 @@
                             <a href="{{ url('/firmwares') }}" class="nav-link {{ request()->is('firmwares*') ? 'active' : '' }}"><i class="fas fa-file-archive"></i> Firmware Manager</a>
                         @endif
 
+                        @if(Auth::user()->hasPermission('manage_users'))
+                        <div class="nav-group">
+                            <button class="nav-link" onclick="document.getElementById('hrmsMenu').style.display = document.getElementById('hrmsMenu').style.display === 'none' ? 'block' : 'none'">
+                                <i class="fas fa-id-badge"></i> HRMS &amp; Tracking <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
+                            </button>
+                            <div id="hrmsMenu" style="display: {{ request()->is('hrms*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                                <a href="{{ route('hrms.index', ['tab' => 'tracking']) }}" class="nav-link {{ request()->is('hrms*') && request('tab', 'tracking') === 'tracking' ? 'active' : '' }}"><i class="fas fa-map-marked-alt"></i> Live Staff Location</a>
+                                <a href="{{ route('hrms.index', ['tab' => 'employees']) }}" class="nav-link {{ request()->is('hrms*') && request('tab') === 'employees' ? 'active' : '' }}"><i class="fas fa-users"></i> Employees &amp; Salary</a>
+                                <a href="{{ route('hrms.index', ['tab' => 'attendance']) }}" class="nav-link {{ request()->is('hrms*') && request('tab') === 'attendance' ? 'active' : '' }}"><i class="fas fa-fingerprint"></i> Attendance</a>
+                                <a href="{{ route('hrms.index', ['tab' => 'leaves']) }}" class="nav-link {{ request()->is('hrms*') && request('tab') === 'leaves' ? 'active' : '' }}"><i class="fas fa-calendar-minus"></i> Leave Requests</a>
+                                <a href="{{ route('hrms.index', ['tab' => 'payroll']) }}" class="nav-link {{ request()->is('hrms*') && request('tab') === 'payroll' ? 'active' : '' }}"><i class="fas fa-money-bill-wave"></i> Payroll</a>
+                            </div>
+                        </div>
+                        @endif
+
                         @if(Auth::user()->hasPermission('manage_settings') || Auth::user()->hasPermission('manage_users'))
                         <div class="nav-group">
                             <button class="nav-link" onclick="document.getElementById('settingsMenu').style.display = document.getElementById('settingsMenu').style.display === 'none' ? 'block' : 'none'">

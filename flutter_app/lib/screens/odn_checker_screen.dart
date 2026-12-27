@@ -1197,7 +1197,7 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                                           ),
                                         )
                                       : Text(
-                                          'Add high-precision GPS coordinates (< 2m) to trace this FAT.',
+                                          'Add high-precision GPS coordinates (≤ 4m) to trace this FAT.',
                                           style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
                                         ),
                                 ),

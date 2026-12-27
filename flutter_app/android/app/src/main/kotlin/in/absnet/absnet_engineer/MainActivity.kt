@@ -308,7 +308,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        if (isGnss && loc.accuracy <= 4.5f) {
+        if (isGnss && loc.accuracy <= 6.5f) {
             val cutoffMs = System.currentTimeMillis() - 25_000L
             gnssSamples.removeAll { it.time < cutoffMs }
             // Reset cluster if engineer walked > 6m away from earlier spot
@@ -327,7 +327,7 @@ class MainActivity : FlutterActivity() {
         val status = buildStatusMap()
         val best = bestFix ?: latestFix
 
-        if (best != null && best.accuracy < 2.0f) {
+        if (best != null && best.accuracy <= 4.0f) {
             return status + mapOf(
                 "hasFix" to true,
                 "latitude" to best.latitude,
@@ -339,8 +339,8 @@ class MainActivity : FlutterActivity() {
             )
         }
 
-        // Stationary weighted GNSS averaging when >= 4 tight fixes cluster within 2.5m
-        if (gnssSamples.size >= 4) {
+        // Stationary weighted GNSS averaging when >= 3 tight fixes cluster within 3.5m
+        if (gnssSamples.size >= 3) {
             var sumW = 0.0
             var sumLat = 0.0
             var sumLng = 0.0
@@ -361,7 +361,7 @@ class MainActivity : FlutterActivity() {
                     val d = haversineMeters(meanLat, meanLng, s.latitude, s.longitude)
                     if (d > maxSpreadM) maxSpreadM = d
                 }
-                if (maxSpreadM <= 2.5) {
+                if (maxSpreadM <= 3.5) {
                     val combinedSigma = maxOf(minRawAcc * 0.55, 1.0 / sqrt(sumW))
                     return status + mapOf(
                         "hasFix" to true,

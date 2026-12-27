@@ -863,7 +863,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
           },
         ),
         const SizedBox(height: 14),
-        const SectionEyebrow(title: 'Customer Google Coordinates (< 2m Target)'),
+        const SectionEyebrow(title: 'Customer Google Coordinates (≤ 4m Target)'),
         const SizedBox(height: 8),
         TextField(
           controller: _gpsCtrl,
@@ -873,9 +873,9 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
               color: _lockedAccuracyM != null ? AppTheme.emerald : AppTheme.cyan,
             ),
             labelText: 'Customer GPS Coordinates (Google Maps)',
-            hintText: 'Tap target icon to auto-lock (< 2.0m)',
+            hintText: 'Tap target icon to auto-lock (≤ 4.0m)',
             suffixIcon: IconButton(
-              tooltip: 'Auto Lock Customer GPS (< 2.0m)',
+              tooltip: 'Auto Lock Customer GPS (≤ 4.0m)',
               icon: Icon(
                 Icons.my_location_rounded,
                 color: _lockedAccuracyM != null ? AppTheme.emerald : AppTheme.cyan,
@@ -884,7 +884,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                 final res = await PrecisionGpsSheet.open<PrecisionGpsLockResult>(
                   context,
                   title: 'Lock Customer Google Coordinates',
-                  subtitle: 'Automatic Google GPS • Target < 2.0m accuracy',
+                  subtitle: 'Automatic Google GPS • Target ≤ 4.0m accuracy',
                   showLandmarkField: false,
                   locationService: widget.locationService,
                   onComplete: (r) async => r,
