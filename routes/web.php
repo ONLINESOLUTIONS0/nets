@@ -18,6 +18,9 @@ Route::match(['get', 'post'], '/customer/pay/{orderToken}/callback', [\App\Http\
 Route::get('/customer/invoice/{invoice}', [\App\Http\Controllers\Api\CustomerApiController::class, 'printableInvoice'])->name('customer.invoice.print');
 Route::get('/customer/receipt/{payment}', [\App\Http\Controllers\Api\CustomerApiController::class, 'printableReceipt'])->name('customer.receipt.print');
 
+// Public Official Mobile Apps Download Hub (Customer & Engineer APKs)
+Route::view('/apps', 'mobile-apps')->name('apps.hub');
+
 // Public Online Connection Booking (Website -> Auto-distributed Area Leads)
 Route::get('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicForm'])->name('leads.book');
 Route::post('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicStore'])->name('leads.book.store')->middleware('throttle:30,1');

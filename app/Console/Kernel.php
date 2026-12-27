@@ -22,17 +22,21 @@ class Kernel extends ConsoleKernel
         $jobsList = [
             'devices:check-status' => 'device-status.log',
             'subscribers:expire' => 'subscriber-expire.log',
+            'subscribers:expiry-reminders' => 'expiry-reminders.log',
             'mikrotik:poll-sessions' => 'mikrotik-sessions.log',
             'billing:check-overdue' => 'billing-overdue.log',
-            'billing:generate-monthly' => 'billing-monthly.log'
+            'billing:generate-monthly' => 'billing-monthly.log',
+            'infrastructure:backup-daily' => 'infrastructure-backup.log'
         ];
 
         $defaultFrequencies = [
             'devices:check-status' => 'everyTwoMinutes',
             'subscribers:expire' => 'everyFiveMinutes',
+            'subscribers:expiry-reminders' => 'daily',
             'mikrotik:poll-sessions' => 'everyMinute',
             'billing:check-overdue' => 'daily',
-            'billing:generate-monthly' => 'monthly'
+            'billing:generate-monthly' => 'monthly',
+            'infrastructure:backup-daily' => 'daily'
         ];
 
         foreach ($jobsList as $job => $logFile) {

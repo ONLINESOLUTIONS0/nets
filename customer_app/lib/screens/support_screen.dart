@@ -51,7 +51,11 @@ class _SupportScreenState extends State<SupportScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Ticket #${created.id} submitted!'),
+        content: Text(
+          created.happyCode != null
+              ? 'Ticket #${created.id} submitted! Happy Code: ${created.happyCode}'
+              : 'Ticket #${created.id} submitted!',
+        ),
         backgroundColor: AppTheme.emerald,
       ),
     );
@@ -136,9 +140,21 @@ class _SupportScreenState extends State<SupportScreen> {
                                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
                               ),
                             ),
-                            StatusPill(
-                              label: t.status,
-                              color: AppTheme.statusColor(t.status),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                StatusPill(
+                                  label: t.status,
+                                  color: AppTheme.statusColor(t.status),
+                                ),
+                                if (t.happyCode != null && !t.isResolvedOrClosed) ...[
+                                  const SizedBox(width: 6),
+                                  StatusPill(
+                                    label: 'Code ${t.happyCode}',
+                                    color: AppTheme.emerald,
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
                         ),
@@ -333,9 +349,11 @@ class TicketChatScreen extends StatefulWidget {
 
 class _TicketChatScreenState extends State<TicketChatScreen> {
   final _replyCtrl = TextEditingController();
+  late CustomerTicket _ticket;
   List<TicketChatMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
+  bool _reopening = false;
   String? _replyAttachmentB64;
 
   static final RegExp _attachRx = RegExp(r'\[attachment:(https?://[^\]]+)\]', caseSensitive: false);
@@ -343,6 +361,7 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
   @override
   void initState() {
     super.initState();
+    _ticket = widget.ticket;
     _load();
   }
 
@@ -355,14 +374,65 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final msgs = await widget.state.api.fetchTicketMessages(widget.ticket.id);
+      final thread = await widget.state.api.fetchTicketThread(_ticket.id);
       if (!mounted) return;
       setState(() {
-        _messages = msgs;
+        if (thread.ticket != null && thread.ticket!.id > 0) {
+          _ticket = thread.ticket!;
+        }
+        _messages = thread.messages;
         _loading = false;
       });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _confirmReopen() async {
+    if (_reopening) return;
+    final reason = await showDialog<String?>(
+      context: context,
+      builder: (_) => _ReopenTicketDialog(ticketId: _ticket.id),
+    );
+    if (reason == null || !mounted) return;
+
+    setState(() => _reopening = true);
+    try {
+      final reopened = await widget.state.api.reopenTicket(_ticket.id, reason: reason);
+      if (!mounted) return;
+      setState(() {
+        _ticket = reopened.id > 0
+            ? reopened
+            : CustomerTicket(
+                id: _ticket.id,
+                subject: _ticket.subject,
+                description: _ticket.description,
+                status: 'Open',
+                priority: _ticket.priority,
+                category: _ticket.category,
+                commentsCount: _ticket.commentsCount + 1,
+                happyCode: _ticket.happyCode,
+                opmDbm: _ticket.opmDbm,
+                closureNotes: _ticket.closureNotes,
+                updatedHuman: 'Just now',
+              );
+        _reopening = false;
+      });
+      await widget.state.refreshTickets().catchError((_) {});
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ticket reopened and assigned back to support.'),
+          backgroundColor: AppTheme.emerald,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _reopening = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.crimson),
+      );
     }
   }
 
@@ -411,16 +481,19 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final happyCode = _ticket.happyCode;
+    final hasClosureTelemetry = _ticket.opmDbm != null || (_ticket.closureNotes?.isNotEmpty ?? false);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text('Ticket #${widget.ticket.id}'),
+        title: Text('Ticket #${_ticket.id}'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(
               child: StatusPill(
-                label: widget.ticket.status,
-                color: AppTheme.statusColor(widget.ticket.status),
+                label: _ticket.status,
+                color: AppTheme.statusColor(_ticket.status),
               ),
             ),
           ),
@@ -432,9 +505,79 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: AppTheme.surfaceOf(context),
-            child: Text(
-              widget.ticket.subject,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _ticket.subject,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                ),
+                if (happyCode != null && !_ticket.isResolvedOrClosed) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    key: const ValueKey('ticket_happy_code_banner'),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.emerald.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.emerald.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.verified_user_rounded, size: 18, color: AppTheme.emerald),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Happy Code: $happyCode  •  Share only after your issue is resolved',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.emerald,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (hasClosureTelemetry) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    key: const ValueKey('ticket_closure_summary_banner'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cyan.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.3)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_ticket.opmDbm != null)
+                          Text(
+                            'Engineer Optical Reading: ${_ticket.opmDbm!.toStringAsFixed(2)} dBm',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.cyan,
+                            ),
+                          ),
+                        if (_ticket.closureNotes?.isNotEmpty ?? false) ...[
+                          if (_ticket.opmDbm != null) const SizedBox(height: 3),
+                          Text(
+                            'Resolution Notes: ${_ticket.closureNotes}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textOf(context),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Expanded(
@@ -539,7 +682,7 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
                     ),
                   ),
           ),
-          if (!widget.ticket.isClosed)
+          if (!_ticket.isResolvedOrClosed)
             SafeArea(
               top: false,
               child: Container(
@@ -575,9 +718,82 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
                   ],
                 ),
               ),
+            )
+          else
+            SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOf(context),
+                  border: Border(top: BorderSide(color: AppTheme.borderOf(context))),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Issue still persisting?',
+                        style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      key: const ValueKey('reopen_ticket_btn'),
+                      onPressed: _reopening ? null : _confirmReopen,
+                      icon: const Icon(Icons.lock_open_rounded, size: 17),
+                      label: Text(_reopening ? 'Reopening...' : 'Reopen Ticket'),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
+    );
+  }
+}
+
+class _ReopenTicketDialog extends StatefulWidget {
+  final int ticketId;
+
+  const _ReopenTicketDialog({required this.ticketId});
+
+  @override
+  State<_ReopenTicketDialog> createState() => _ReopenTicketDialogState();
+}
+
+class _ReopenTicketDialogState extends State<_ReopenTicketDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Reopen Ticket #${widget.ticketId}?'),
+      content: TextField(
+        key: const ValueKey('reopen_reason_input'),
+        controller: _ctrl,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          labelText: 'Reason (Optional)',
+          hintText: 'Issue still persisting after visit...',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          key: const ValueKey('confirm_reopen_ticket_btn'),
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: const Text('Reopen Ticket'),
+        ),
+      ],
     );
   }
 }

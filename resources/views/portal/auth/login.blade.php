@@ -453,6 +453,11 @@
                 <button type="submit" class="btn-login">
                     Login to Portal <i class="fas fa-arrow-right"></i>
                 </button>
+                <div style="text-align: center; margin-top: 16px;">
+                    <a href="{{ route('apps.hub') }}" style="color: #38bdf8; text-decoration: none; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fab fa-android"></i> Download ABSNET Customer Android App
+                    </a>
+                </div>
             </form>
         </div>
     </div>

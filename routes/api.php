@@ -180,4 +180,9 @@ Route::prefix('customer')->group(function () {
     Route::post('/tickets', [\App\Http\Controllers\Api\CustomerApiController::class, 'createTicket']);
     Route::get('/tickets/{ticket}/messages', [\App\Http\Controllers\Api\CustomerApiController::class, 'ticketMessages']);
     Route::post('/tickets/{ticket}/reply', [\App\Http\Controllers\Api\CustomerApiController::class, 'replyTicket']);
+    Route::post('/tickets/{ticket}/reopen', [\App\Http\Controllers\Api\CustomerApiController::class, 'reopenTicket']);
 });
+
+// Signed Server-to-Server Payment Gateway Webhooks
+Route::post('/webhooks/razorpay', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleRazorpay']);
+Route::post('/webhooks/cashfree', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleCashfree']);

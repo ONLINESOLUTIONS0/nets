@@ -2703,6 +2703,10 @@ class EngineerApiController extends Controller
         ];
 
         Cache::put("eng_pay_{$orderToken}", $orderPayload, now()->addMinutes(45));
+        Cache::put("pay_order_idx:{$gateway}:{$gatewayOrderId}", [
+            'scope' => 'engineer',
+            'token' => $orderToken,
+        ], now()->addHours(2));
 
         return response()->json([
             'status' => 'ok',
@@ -2710,6 +2714,27 @@ class EngineerApiController extends Controller
             'key_id' => $gateway === 'razorpay' ? ($raw['razorpay_key_id'] ?? null) : null,
             'checkout_url' => url("/engineer/pay/{$orderToken}"),
         ]);
+    }
+
+    public function settleOrderFromWebhook(string $orderToken, string $gatewayPaymentId): array
+    {
+        $order = Cache::get("eng_pay_{$orderToken}");
+        if (!$order) {
+            return ['ok' => false, 'message' => 'Engineer order expired or missing.'];
+        }
+        $result = $this->recordVerifiedPayment($order, $gatewayPaymentId);
+        $updated = array_merge($order, [
+            'status' => 'paid',
+            'payment_id' => $gatewayPaymentId,
+            'receipt_number' => $result['payment']->receipt_number,
+        ]);
+        Cache::put("eng_pay_{$orderToken}", $updated, now()->addMinutes(45));
+
+        return [
+            'ok' => true,
+            'receipt_number' => $result['payment']->receipt_number,
+            'order' => $updated,
+        ];
     }
 
     public function checkoutPage(string $orderToken)

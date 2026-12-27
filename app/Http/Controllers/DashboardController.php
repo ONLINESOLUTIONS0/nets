@@ -11,6 +11,9 @@ use App\Models\SubscriberDataUsage;
 use App\Models\Olt;
 use App\Models\MikrotikRouter;
 use App\Models\AcsDevice;
+use App\Models\ConnectionLead;
+use App\Models\HrAttendance;
+use App\Models\OltDiscoveredOnu;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -133,6 +136,31 @@ class DashboardController extends Controller
         $analyticsData = \App\Http\Controllers\Api\DeviceApiController::getAnalyticsData();
         $outagesData = \App\Http\Controllers\Api\DeviceApiController::getStatusData();
 
+        // Live Field Operations, Online Leads & Optical Health
+        $pendingLeadsCount = ConnectionLead::whereIn('status', ['new', 'contacted', 'feasible'])->count();
+        $recentPendingLeads = ConnectionLead::with(['zone', 'assignedEngineer'])
+            ->whereIn('status', ['new', 'contacted', 'feasible'])
+            ->orderByDesc('id')
+            ->take(4)
+            ->get();
+
+        $onDutyStaffQuery = HrAttendance::with('user')
+            ->whereDate('work_date', $now)
+            ->whereNotNull('check_in_at')
+            ->whereNull('check_out_at');
+        $onDutyStaffCount = (clone $onDutyStaffQuery)->count();
+        $onDutyStaff = $onDutyStaffQuery->orderByDesc('check_in_at')->take(4)->get();
+
+        $criticalOnuQuery = OltDiscoveredOnu::with(['olt', 'subscriber'])
+            ->where(function ($q) {
+                $q->where('los_alarm', true)
+                    ->orWhere('dying_gasp', true)
+                    ->orWhereIn('oper_status', ['los', 'offline', 'down', 'dying_gasp'])
+                    ->orWhereIn('status', ['los', 'offline']);
+            });
+        $criticalOpticalCount = (clone $criticalOnuQuery)->count();
+        $criticalOpticalOnus = $criticalOnuQuery->orderByDesc('updated_at')->take(5)->get();
+
         return view('dashboard', compact(
             'totalDevicesCount', 'onlineCount', 'offlineCount', 
             'totalActiveSubscribers', 'totalSubscribersCount', 'suspendedSubscribersCount',
@@ -143,7 +171,10 @@ class DashboardController extends Controller
             'planDistribution', 'expiringSoon',
             'hardwareOlt', 'hardwareMikrotik', 'acsDevicesCount',
             'trendMonths', 'trendSubscribers', 'trendRevenue',
-            'analyticsData', 'outagesData'
+            'analyticsData', 'outagesData',
+            'pendingLeadsCount', 'recentPendingLeads',
+            'onDutyStaffCount', 'onDutyStaff',
+            'criticalOpticalCount', 'criticalOpticalOnus'
         ));
     }
 }

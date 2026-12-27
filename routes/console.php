@@ -11,9 +11,11 @@ try {
         'olts:poll' => 'everyFiveMinutes',
         'olts:process-removals' => 'everyTenMinutes',
         'subscribers:expire' => 'everyFiveMinutes',
+        'subscribers:expiry-reminders' => 'daily',
         'mikrotik:poll-sessions' => 'everyMinute',
         'billing:check-overdue' => 'daily',
         'billing:generate-monthly' => 'monthly',
+        'infrastructure:backup-daily' => 'daily',
     ];
 
     foreach ($jobsList as $command => $defaultFreq) {
@@ -51,4 +53,6 @@ try {
     Schedule::command('olts:poll')->everyFiveMinutes();
     Schedule::command('olts:process-removals')->everyTenMinutes();
     Schedule::command('subscribers:expire')->everyFiveMinutes();
+    Schedule::command('subscribers:expiry-reminders')->daily();
+    Schedule::command('infrastructure:backup-daily')->daily();
 }

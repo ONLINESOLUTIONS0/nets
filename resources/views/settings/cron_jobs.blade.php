@@ -38,7 +38,9 @@
                 ['id' => 'olts:poll', 'name' => 'SmartOLT Optical & ONU Poller', 'desc' => 'Polls OLTs (read-only) for PON optics, ONU state/signal, pending ONUs, then raises outage alerts.', 'default_freq' => 'everyFiveMinutes'],
                 ['id' => 'olts:process-removals', 'name' => 'ONT Removal Queue', 'desc' => 'Removes ONTs of deleted subscribers from the OLT (verified, capped, obeys OLT dry-run mode).', 'default_freq' => 'everyTenMinutes'],
                 ['id' => 'subscribers:expire', 'name' => 'Subscriber Expiration', 'desc' => 'Suspends subscribers whose expiry date has passed.', 'default_freq' => 'everyFiveMinutes'],
+                ['id' => 'subscribers:expiry-reminders', 'name' => 'Pre-Expiry Renewal Reminders', 'desc' => 'Sends SMS / WhatsApp renewal reminders 48 hours before plan expiry.', 'default_freq' => 'daily'],
                 ['id' => 'mikrotik:poll-sessions', 'name' => 'Mikrotik Session Poller', 'desc' => 'Polls routers for active sessions and data usage.', 'default_freq' => 'everyMinute'],
+                ['id' => 'infrastructure:backup-daily', 'name' => 'Automated Router Backups', 'desc' => 'Captures daily MikroTik snapshots and retains the latest 14 backups per router.', 'default_freq' => 'daily'],
                 ['id' => 'billing:check-overdue', 'name' => 'Overdue Invoice Checker', 'desc' => 'Marks unpaid invoices as overdue and applies late fees.', 'default_freq' => 'daily'],
                 ['id' => 'billing:generate-monthly', 'name' => 'Monthly Invoice Generator', 'desc' => 'Generates monthly recurring invoices.', 'default_freq' => 'monthly'],
             ];

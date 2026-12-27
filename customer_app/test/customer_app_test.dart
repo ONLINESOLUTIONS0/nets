@@ -27,9 +27,11 @@ class _CapturedApiCalls {
   String? lastWifiCommand;
   Map<String, dynamic>? lastWifiPayload;
   String? lastTicketReply;
+  String? lastReopenedReason;
 }
 
 MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
+  var ticket402Reopened = false;
   return MockClient((http.Request req) async {
     final path = req.url.path;
 
@@ -334,8 +336,21 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
               'description': 'Checking fiber signal',
               'status': 'Open',
               'priority': 'Medium',
+              'happy_code': '654321',
               'comments_count': 1,
               'updated_human': '5m ago',
+            },
+            {
+              'id': 402,
+              'subject': 'Line Disconnect at Drop Box',
+              'description': 'Optical signal drop',
+              'status': ticket402Reopened ? 'Open' : 'Closed',
+              'priority': 'High',
+              'happy_code': '998877',
+              'opm_dbm': -18.42,
+              'closure_notes': 'Replaced patch cord and verified signal.',
+              'comments_count': ticket402Reopened ? 2 : 1,
+              'updated_human': '1h ago',
             },
           ],
         }),
@@ -347,7 +362,13 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
       return http.Response(
         jsonEncode({
           'status': 'ok',
-          'ticket': {'id': 401, 'subject': 'ONT Optical Check', 'status': 'Open', 'priority': 'Medium'},
+          'ticket': {
+            'id': 401,
+            'subject': 'ONT Optical Check',
+            'status': 'Open',
+            'priority': 'Medium',
+            'happy_code': '654321',
+          },
           'messages': [
             {
               'id': 'orig_401',
@@ -358,6 +379,53 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
             },
             {'id': '1', 'is_staff': true, 'sender_name': 'NOC Support', 'comment': 'Signal looks healthy at -19 dBm.', 'time': '10:05 AM'},
           ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/tickets/402/messages') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'ticket': {
+            'id': 402,
+            'subject': 'Line Disconnect at Drop Box',
+            'description': 'Optical signal drop',
+            'status': ticket402Reopened ? 'Open' : 'Closed',
+            'priority': 'High',
+            'happy_code': '998877',
+            'opm_dbm': -18.42,
+            'closure_notes': 'Replaced patch cord and verified signal.',
+          },
+          'messages': [
+            {'id': '10', 'is_staff': true, 'sender_name': 'Field Engineer', 'comment': 'Resolved after splicing drop cable.', 'time': '09:30 AM'},
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/tickets/402/reopen') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      ticket402Reopened = true;
+      captured?.lastReopenedReason = body['reason']?.toString();
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'message': 'Ticket reopened.',
+          'ticket': {
+            'id': 402,
+            'subject': 'Line Disconnect at Drop Box',
+            'description': 'Optical signal drop',
+            'status': 'Open',
+            'priority': 'High',
+            'happy_code': '998877',
+            'opm_dbm': -18.42,
+            'closure_notes': 'Replaced patch cord and verified signal.',
+            'comments_count': 2,
+            'updated_human': 'Just now',
+          },
         }),
         200,
       );
@@ -518,13 +586,46 @@ void main() {
     await tester.tap(find.text('Support').last);
     await tester.pumpAndSettle();
     expect(find.text('#401 • ONT Optical Check'), findsOneWidget);
+    expect(find.text('Code 654321'), findsOneWidget);
     await tester.tap(find.text('#401 • ONT Optical Check'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ticket_happy_code_banner')), findsOneWidget);
+    expect(find.textContaining('654321'), findsOneWidget);
     expect(find.textContaining('-19 dBm'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Thank you NOC');
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
     expect(captured.lastTicketReply, 'Thank you NOC');
+  });
+
+  testWidgets('SupportScreen renders OPM telemetry and allows reopening closed tickets', (tester) async {
+    final captured = _CapturedApiCalls();
+    final state = await _loggedInState(captured);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SupportScreen(state: state))));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Closed'));
+    await tester.pumpAndSettle();
+    expect(find.text('#402 • Line Disconnect at Drop Box'), findsOneWidget);
+
+    await tester.tap(find.text('#402 • Line Disconnect at Drop Box'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('ticket_closure_summary_banner')), findsOneWidget);
+    expect(find.textContaining('-18.42 dBm'), findsOneWidget);
+    expect(find.textContaining('Replaced patch cord and verified signal.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reopen_ticket_btn')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('reopen_ticket_btn')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('reopen_reason_input')), 'LOS came back');
+    await tester.tap(find.byKey(const ValueKey('confirm_reopen_ticket_btn')));
+    await tester.pumpAndSettle();
+
+    expect(captured.lastReopenedReason, 'LOS came back');
+    expect(find.byKey(const ValueKey('reopen_ticket_btn')), findsNothing);
+    expect(find.text('Write a reply to support...'), findsOneWidget);
   });
 
   testWidgets('Settings toggles Biometric Lock Screen, ABS Tune & OTA Update sheet', (tester) async {

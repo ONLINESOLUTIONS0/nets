@@ -407,6 +407,72 @@
 
 </div>
 
+<!-- Field Force, Online Leads & Optical Alert Center -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 25px;">
+    <!-- Pending Online Leads -->
+    <div class="noc-card" style="--card-accent: #06b6d4;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+                <i class="fas fa-bolt" style="color: #06b6d4; margin-right: 7px;"></i> Pending Area Leads ({{ $pendingLeadsCount ?? 0 }})
+            </h3>
+            <a href="{{ url('/leads') }}" style="color: #38bdf8; font-size: 0.78rem; font-weight: 700; text-decoration: none;">Open Leads &rarr;</a>
+        </div>
+        @forelse(($recentPendingLeads ?? collect()) as $lead)
+            <div style="background: rgba(128,128,128,0.08); padding: 9px 12px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <div style="min-width: 0;">
+                    <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-primary);">{{ $lead->full_name }}</div>
+                    <div style="font-size: 0.74rem; color: var(--text-secondary);">{{ $lead->zone?->name ?: ($lead->area_text ?: 'Unassigned Zone') }} &bull; {{ $lead->phone }}</div>
+                </div>
+                <span class="stat-badge badge-info" style="margin:0;">{{ strtoupper($lead->status) }}</span>
+            </div>
+        @empty
+            <div style="color: var(--text-secondary); font-size: 0.82rem; padding: 12px 0;">All online connection bookings assigned &amp; handled.</div>
+        @endforelse
+    </div>
+
+    <!-- On-Duty HRMS Field Staff -->
+    <div class="noc-card" style="--card-accent: #10b981;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+                <i class="fas fa-user-check" style="color: #10b981; margin-right: 7px;"></i> Active Staff On-Duty ({{ $onDutyStaffCount ?? 0 }})
+            </h3>
+            <a href="{{ route('hrms.index', ['tab' => 'tracking']) }}" style="color: #34d399; font-size: 0.78rem; font-weight: 700; text-decoration: none;">Live Map &rarr;</a>
+        </div>
+        @forelse(($onDutyStaff ?? collect()) as $att)
+            <div style="background: rgba(128,128,128,0.08); padding: 9px 12px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <div style="min-width: 0;">
+                    <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-primary);">{{ $att->user?->full_name ?: ($att->user?->username ?? 'Staff') }}</div>
+                    <div style="font-size: 0.74rem; color: var(--text-secondary);">In: {{ $att->check_in_at?->format('h:i A') ?? 'Active' }}</div>
+                </div>
+                <span class="stat-badge badge-success" style="margin:0;"><span class="pulse-dot"></span> ON DUTY</span>
+            </div>
+        @empty
+            <div style="color: var(--text-secondary); font-size: 0.82rem; padding: 12px 0;">No active field check-ins recorded yet today.</div>
+        @endforelse
+    </div>
+
+    <!-- Critical Optical / ONT LOS Alerts -->
+    <div class="noc-card" style="--card-accent: #f43f5e;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+                <i class="fas fa-exclamation-circle" style="color: #f43f5e; margin-right: 7px;"></i> Fiber Optical / LOS Alerts ({{ $criticalOpticalCount ?? 0 }})
+            </h3>
+            <a href="{{ route('olts.diagnostics') }}" style="color: #fb7185; font-size: 0.78rem; font-weight: 700; text-decoration: none;">Diagnostics &rarr;</a>
+        </div>
+        @forelse(($criticalOpticalOnus ?? collect()) as $onu)
+            <div style="background: rgba(244,63,94,0.08); border-left: 3px solid #f43f5e; padding: 9px 12px; border-radius: 8px; margin-bottom: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <strong style="font-size: 0.84rem; color: var(--text-primary);">{{ $onu->subscriber?->full_name ?: $onu->serial_number }}</strong>
+                    <span class="stat-badge badge-danger" style="margin:0;">{{ strtoupper($onu->oper_status ?: $onu->status ?: 'LOS') }}</span>
+                </div>
+                <div style="font-size: 0.73rem; color: var(--text-secondary); margin-top: 2px;">{{ $onu->olt?->name ?? 'OLT' }} &bull; Port {{ $onu->pon_port }} &bull; RX: {{ $onu->rx_power ?? 'N/A' }}</div>
+            </div>
+        @empty
+            <div style="color: #4ade80; font-size: 0.82rem; padding: 12px 0;">All optical ONUs reporting healthy signal levels.</div>
+        @endforelse
+    </div>
+</div>
+
 <!-- Active Outages & Incident Command -->
 <div class="noc-card" style="--card-accent: #ef4444; padding: 0;">
     <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: rgba(239, 68, 68, 0.05);">

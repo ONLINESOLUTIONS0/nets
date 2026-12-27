@@ -339,12 +339,30 @@ class CustomerApiClient {
     return CustomerTicket.fromJson((map['ticket'] as Map<String, dynamic>?) ?? const {});
   }
 
-  Future<List<TicketChatMessage>> fetchTicketMessages(int ticketId) async {
+  Future<({CustomerTicket? ticket, List<TicketChatMessage> messages})> fetchTicketThread(int ticketId) async {
     final map = await _get('/api/customer/tickets/$ticketId/messages');
-    return ((map['messages'] as List?) ?? const [])
+    final ticketRaw = map['ticket'];
+    final messages = ((map['messages'] as List?) ?? const [])
         .whereType<Map<String, dynamic>>()
         .map(TicketChatMessage.fromJson)
         .toList();
+    return (
+      ticket: ticketRaw is Map<String, dynamic> ? CustomerTicket.fromJson(ticketRaw) : null,
+      messages: messages,
+    );
+  }
+
+  Future<List<TicketChatMessage>> fetchTicketMessages(int ticketId) async {
+    final thread = await fetchTicketThread(ticketId);
+    return thread.messages;
+  }
+
+  Future<CustomerTicket> reopenTicket(int ticketId, {String? reason}) async {
+    final trimmedReason = reason?.trim();
+    final map = await _post('/api/customer/tickets/$ticketId/reopen', {
+      if (trimmedReason != null && trimmedReason.isNotEmpty) 'reason': trimmedReason,
+    });
+    return CustomerTicket.fromJson((map['ticket'] as Map<String, dynamic>?) ?? const {});
   }
 
   Future<TicketChatMessage> replyTicket(

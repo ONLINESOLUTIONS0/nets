@@ -283,7 +283,9 @@ class SettingController extends Controller{
             'olts:poll',
             'olts:process-removals',
             'subscribers:expire',
+            'subscribers:expiry-reminders',
             'mikrotik:poll-sessions',
+            'infrastructure:backup-daily',
             'billing:check-overdue',
             'billing:generate-monthly'
         ];
@@ -313,7 +315,7 @@ class SettingController extends Controller{
         $job = $request->input('job');
         try {
             if ($job === 'all') {
-                $jobs = ['devices:check-status', 'olts:poll', 'olts:process-removals', 'subscribers:expire', 'mikrotik:poll-sessions', 'billing:check-overdue', 'billing:generate-monthly'];
+                $jobs = ['devices:check-status', 'olts:poll', 'olts:process-removals', 'subscribers:expire', 'subscribers:expiry-reminders', 'mikrotik:poll-sessions', 'infrastructure:backup-daily', 'billing:check-overdue', 'billing:generate-monthly'];
                 $out = [];
                 foreach ($jobs as $j) {
                     \Illuminate\Support\Facades\Artisan::call($j);

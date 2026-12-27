@@ -20,6 +20,14 @@ double _asDouble(dynamic v, [double fallback = 0.0]) {
   return fallback;
 }
 
+double? _asNullableDouble(dynamic v) {
+  if (v == null) return null;
+  if (v is double) return v;
+  if (v is num) return v.toDouble();
+  if (v is String) return double.tryParse(v.trim());
+  return null;
+}
+
 bool _asBool(dynamic v, [bool fallback = false]) {
   if (v is bool) return v;
   if (v is num) return v != 0;
@@ -709,6 +717,9 @@ class CustomerTicket {
   final String priority;
   final String? category;
   final int commentsCount;
+  final String? happyCode;
+  final double? opmDbm;
+  final String? closureNotes;
   final String? updatedHuman;
 
   const CustomerTicket({
@@ -719,10 +730,14 @@ class CustomerTicket {
     required this.priority,
     this.category,
     required this.commentsCount,
+    this.happyCode,
+    this.opmDbm,
+    this.closureNotes,
     this.updatedHuman,
   });
 
   bool get isClosed => status.toLowerCase() == 'closed';
+  bool get isResolvedOrClosed => isClosed || status.toLowerCase() == 'resolved';
 
   factory CustomerTicket.fromJson(Map<String, dynamic> j) => CustomerTicket(
         id: _asInt(j['id']),
@@ -732,6 +747,9 @@ class CustomerTicket {
         priority: _asString(j['priority'], 'Medium'),
         category: _asNullableString(j['category']),
         commentsCount: _asInt(j['comments_count']),
+        happyCode: _asNullableString(j['happy_code']),
+        opmDbm: _asNullableDouble(j['opm_dbm']),
+        closureNotes: _asNullableString(j['closure_notes']),
         updatedHuman: _asNullableString(j['updated_human']),
       );
 }

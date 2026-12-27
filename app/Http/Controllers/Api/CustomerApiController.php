@@ -1025,12 +1025,37 @@ class CustomerApiController extends Controller
             'created_at' => now()->toIso8601String(),
         ];
         Cache::put("cust_pay_{$orderToken}", $order, now()->addMinutes(45));
+        Cache::put("pay_order_idx:{$gateway}:{$gatewayOrderId}", [
+            'scope' => 'customer',
+            'token' => $orderToken,
+        ], now()->addHours(2));
 
         return response()->json([
             'status' => 'ok',
             'order' => $order,
             'checkout_url' => url("/customer/pay/{$orderToken}"),
         ]);
+    }
+
+    public function settleOrderFromWebhook(string $orderToken, string $gatewayPaymentId): array
+    {
+        $order = Cache::get("cust_pay_{$orderToken}");
+        if (!$order) {
+            return ['ok' => false, 'message' => 'Customer order expired or missing.'];
+        }
+        $result = $this->recordVerifiedCustomerPayment($order, $gatewayPaymentId);
+        $updated = array_merge($order, [
+            'status' => 'paid',
+            'payment_id' => $gatewayPaymentId,
+            'receipt_number' => $result['payment']->receipt_number,
+        ]);
+        Cache::put("cust_pay_{$orderToken}", $updated, now()->addMinutes(45));
+
+        return [
+            'ok' => true,
+            'receipt_number' => $result['payment']->receipt_number,
+            'order' => $updated,
+        ];
     }
 
     public function checkoutPage(string $orderToken)
@@ -1355,6 +1380,9 @@ class CustomerApiController extends Controller
                 'status' => (string) $t->status,
                 'priority' => (string) $t->priority,
                 'category' => $t->category,
+                'happy_code' => $t->happy_code,
+                'opm_dbm' => $t->opm_dbm !== null ? (float) $t->opm_dbm : null,
+                'closure_notes' => $t->closure_notes,
                 'comments_count' => $t->comments->count(),
                 'created_at' => $t->created_at?->toIso8601String(),
                 'updated_at' => $t->updated_at?->toIso8601String(),
@@ -1389,6 +1417,7 @@ class CustomerApiController extends Controller
             'description' => $description,
             'status' => 'Open',
             'priority' => $data['priority'] ?? 'Medium',
+            'happy_code' => (string) random_int(100000, 999999),
         ]);
 
         try {
@@ -1405,6 +1434,7 @@ class CustomerApiController extends Controller
                 'description' => $ticket->description,
                 'status' => $ticket->status,
                 'priority' => $ticket->priority,
+                'happy_code' => $ticket->happy_code,
                 'updated_human' => $ticket->updated_at?->diffForHumans(),
             ],
         ]);
@@ -1447,8 +1477,54 @@ class CustomerApiController extends Controller
                 'subject' => $ticket->subject,
                 'status' => $ticket->status,
                 'priority' => $ticket->priority,
+                'happy_code' => $ticket->happy_code,
+                'opm_dbm' => $ticket->opm_dbm !== null ? (float) $ticket->opm_dbm : null,
+                'closure_notes' => $ticket->closure_notes,
             ],
             'messages' => $messages,
+        ]);
+    }
+
+    public function reopenTicket(Request $request, Ticket $ticket): JsonResponse
+    {
+        if (!$sub = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        if ((int) $ticket->subscriber_id !== (int) $sub->id) {
+            return response()->json(['status' => 'error', 'message' => 'Ticket not accessible.'], 403);
+        }
+        $data = $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+        $ticket->status = 'Open';
+        $ticket->closed_at = null;
+        if (empty($ticket->happy_code)) {
+            $ticket->happy_code = (string) random_int(100000, 999999);
+        }
+        $ticket->save();
+
+        if (!empty($data['reason'])) {
+            TicketComment::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => null,
+                'comment' => 'Reopened by Customer: ' . trim((string) $data['reason']),
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => "Ticket #{$ticket->id} reopened.",
+            'ticket' => [
+                'id' => (int) $ticket->id,
+                'subject' => $ticket->subject,
+                'description' => $ticket->description,
+                'status' => $ticket->status,
+                'priority' => $ticket->priority,
+                'happy_code' => $ticket->happy_code,
+                'opm_dbm' => $ticket->opm_dbm !== null ? (float) $ticket->opm_dbm : null,
+                'closure_notes' => $ticket->closure_notes,
+                'updated_human' => $ticket->updated_at?->diffForHumans(),
+            ],
         ]);
     }
 

@@ -63,6 +63,12 @@
             </div>
 
             <div style="grid-column:1/-1;">
+                <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Webhook Secret (optional — falls back to Secret Key if blank)</label>
+                <input type="password" name="cashfree_webhook_secret" value="{{ $settings['cashfree_webhook_secret'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Cashfree Webhook Secret">
+                <div style="font-size:0.78rem; color:#38bdf8; margin-top:6px; font-family:monospace;">Webhook URL: {{ url('/api/webhooks/cashfree') }}</div>
+            </div>
+
+            <div style="grid-column:1/-1;">
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">
                     Callback Base URL
                     <span style="color:var(--text-muted); font-weight:400;"> — must be HTTPS for production (e.g. https://yourdomain.com)</span>
@@ -153,6 +159,12 @@
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Key Secret</label>
                 <input type="password" name="razorpay_key_secret" value="{{ $settings['razorpay_key_secret'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Razorpay Key Secret">
+            </div>
+
+            <div style="grid-column:1/-1;">
+                <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:8px;">Webhook Secret (Required for Auto Capture &amp; Mobile App Sync)</label>
+                <input type="password" name="razorpay_webhook_secret" value="{{ $settings['razorpay_webhook_secret'] ?? '' }}" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:.9rem; outline:none;" placeholder="Enter Razorpay Webhook Secret">
+                <div style="font-size:0.78rem; color:#38bdf8; margin-top:6px; font-family:monospace;">Webhook URL (events: payment.captured, order.paid): {{ url('/api/webhooks/razorpay') }}</div>
             </div>
         </div>
     </div>

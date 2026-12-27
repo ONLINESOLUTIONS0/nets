@@ -277,6 +277,7 @@
                         @endif
                     @endif
                 @endif
+                <a href="{{ route('apps.hub') }}" target="_blank" class="nav-link"><i class="fab fa-android" style="color: #34d399;"></i> Mobile Apps (APK)</a>
             </div>
             
             <div style="margin-top: 10px;">
