@@ -50,6 +50,7 @@ class EngineerUser {
   final String username;
   final String fullName;
   final String? phone;
+  final String? profilePhotoUrl;
   final String? employeeCode;
   final String role;
   final bool isAdmin;
@@ -62,6 +63,7 @@ class EngineerUser {
     required this.username,
     required this.fullName,
     this.phone,
+    this.profilePhotoUrl,
     this.employeeCode,
     required this.role,
     required this.isAdmin,
@@ -70,11 +72,23 @@ class EngineerUser {
     required this.zones,
   });
 
+  String? resolvedPhotoUrl(String baseUrl) {
+    final raw = (profilePhotoUrl ?? '').trim();
+    if (raw.isEmpty) return null;
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
+      return raw;
+    }
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final rel = raw.replaceAll(RegExp(r'^/+'), '');
+    return cleanBase.isEmpty ? '/$rel' : '$cleanBase/$rel';
+  }
+
   factory EngineerUser.fromJson(Map<String, dynamic> j) => EngineerUser(
         id: _asInt(j['id']),
         username: (j['username'] ?? '').toString(),
         fullName: (j['full_name'] ?? j['username'] ?? '').toString(),
         phone: j['phone']?.toString(),
+        profilePhotoUrl: (j['profile_photo_url'] ?? j['profile_photo'])?.toString(),
         employeeCode: j['employee_code']?.toString(),
         role: (j['role'] ?? 'Field Engineer').toString(),
         isAdmin: j['is_admin'] == true,

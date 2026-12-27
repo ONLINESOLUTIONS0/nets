@@ -138,6 +138,8 @@ class EngineerApiController extends Controller
             'username' => $user->username,
             'full_name' => $user->full_name ?: $user->username,
             'phone' => $user->phone,
+            'profile_photo' => $user->profile_photo,
+            'profile_photo_url' => $user->profile_photo_url,
             'employee_code' => $user->employee_code,
             'role' => $user->role,
             'is_admin' => (bool) $user->is_admin,
@@ -266,6 +268,132 @@ class EngineerApiController extends Controller
         }
         $user->forceFill(['api_token' => null])->save();
         return response()->json(['status' => 'ok', 'message' => 'Logged out.']);
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $data = $request->validate([
+            'full_name' => 'nullable|string|max:120',
+            'phone' => 'nullable|string|max:30',
+            'current_password' => 'nullable|string',
+            'new_password' => 'nullable|string|min:6|max:100|confirmed',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'photo_base64' => 'nullable|string',
+            'remove_photo' => 'nullable|boolean',
+        ]);
+
+        if (array_key_exists('full_name', $data) && trim((string) $data['full_name']) !== '') {
+            $user->full_name = trim((string) $data['full_name']);
+        }
+
+        if (array_key_exists('phone', $data)) {
+            $cleanPhone = trim((string) $data['phone']);
+            if ($cleanPhone !== '') {
+                $duplicate = User::where('phone', $cleanPhone)
+                    ->where('id', '!=', $user->id)
+                    ->exists();
+                if ($duplicate) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'This mobile number is already linked to another staff account.',
+                    ], 422);
+                }
+                $user->phone = $cleanPhone;
+            }
+        }
+
+        if (!empty($data['new_password'])) {
+            $current = (string) ($data['current_password'] ?? '');
+            if ($current === '' || !Hash::check($current, $user->password)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Current password does not match.',
+                ], 422);
+            }
+            $user->password = $data['new_password'];
+        }
+
+        $uploadDir = public_path('uploads/profiles');
+        if ($request->boolean('remove_photo') && !empty($user->profile_photo)) {
+            $oldFile = public_path(ltrim((string) $user->profile_photo, '/'));
+            if (is_file($oldFile)) {
+                @unlink($oldFile);
+            }
+            $user->profile_photo = null;
+        }
+
+        if ($request->hasFile('photo')) {
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0755, true);
+            }
+            $file = $request->file('photo');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $ext = 'jpg';
+            }
+            $filename = 'eng_' . $user->id . '_' . time() . '_' . Str::random(6) . '.' . $ext;
+            $file->move($uploadDir, $filename);
+            if (!empty($user->profile_photo)) {
+                $oldFile = public_path(ltrim((string) $user->profile_photo, '/'));
+                if (is_file($oldFile)) {
+                    @unlink($oldFile);
+                }
+            }
+            $user->profile_photo = 'uploads/profiles/' . $filename;
+        } elseif (!empty($data['photo_base64'])) {
+            $rawB64 = trim((string) $data['photo_base64']);
+            $ext = 'jpg';
+            if (preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,/i', $rawB64, $m)) {
+                $ext = strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+                $rawB64 = substr($rawB64, strpos($rawB64, ',') + 1);
+            }
+            $binary = base64_decode($rawB64, true);
+            if ($binary === false || strlen($binary) === 0 || strlen($binary) > 4 * 1024 * 1024) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Invalid profile photo image (max 4 MB).',
+                ], 422);
+            }
+            $imgInfo = @getimagesizefromstring($binary);
+            if ($imgInfo === false) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Uploaded file is not a valid image.',
+                ], 422);
+            }
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0755, true);
+            }
+            $filename = 'eng_' . $user->id . '_' . time() . '_' . Str::random(6) . '.' . $ext;
+            file_put_contents($uploadDir . DIRECTORY_SEPARATOR . $filename, $binary);
+            if (!empty($user->profile_photo)) {
+                $oldFile = public_path(ltrim((string) $user->profile_photo, '/'));
+                if (is_file($oldFile)) {
+                    @unlink($oldFile);
+                }
+            }
+            $user->profile_photo = 'uploads/profiles/' . $filename;
+        }
+
+        $user->save();
+
+        try {
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'engineer_profile_updated',
+                'description' => "Engineer {$user->username} updated profile details via Field App.",
+            ]);
+        } catch (\Throwable $e) {}
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Profile updated successfully.',
+            'user' => $this->serializeUser($user->fresh()),
+        ]);
     }
 
     public function dashboard(Request $request): JsonResponse

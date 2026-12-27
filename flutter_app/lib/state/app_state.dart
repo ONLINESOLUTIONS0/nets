@@ -139,6 +139,29 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<EngineerUser> updateProfile({
+    String? fullName,
+    String? phone,
+    String? currentPassword,
+    String? newPassword,
+    String? confirmPassword,
+    String? photoBase64,
+    bool removePhoto = false,
+  }) async {
+    final updated = await api.updateProfile(
+      fullName: fullName,
+      phone: phone,
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+      photoBase64: photoBase64,
+      removePhoto: removePhoto,
+    );
+    user = updated;
+    notifyListeners();
+    return updated;
+  }
+
   Future<void> logout() async {
     await api.logout();
     await AppConfig.setToken(null);

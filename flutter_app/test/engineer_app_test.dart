@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +11,7 @@ import 'package:absnet_engineer/app.dart';
 import 'package:absnet_engineer/models/engineer_models.dart';
 import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
 import 'package:absnet_engineer/screens/odn_checker_screen.dart';
+import 'package:absnet_engineer/screens/profile_screen.dart';
 import 'package:absnet_engineer/services/api_client.dart';
 import 'package:absnet_engineer/services/app_update_service.dart';
 import 'package:absnet_engineer/state/app_state.dart';
@@ -16,6 +19,7 @@ import 'package:absnet_engineer/state/app_state.dart';
 class _CapturedRequests {
   Map<String, dynamic>? lastProbeBody;
   Map<String, dynamic>? lastActivateBody;
+  Map<String, dynamic>? lastProfileBody;
 }
 
 MockClient _buildMockHttp([_CapturedRequests? captured]) {
@@ -304,6 +308,34 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
 
     if (path == '/api/engineer/installations') {
       return http.Response(jsonEncode({'status': 'ok', 'installations': []}), 200);
+    }
+
+    if (path == '/api/engineer/profile') {
+      final body = req.body.isNotEmpty ? Map<String, dynamic>.from(jsonDecode(req.body) as Map) : <String, dynamic>{};
+      captured?.lastProfileBody = body;
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'message': 'Profile updated successfully.',
+          'user': {
+            'id': 5,
+            'username': 'tariq_eng',
+            'full_name': body['full_name'] ?? 'Tariq Engineer',
+            'phone': body['phone'] ?? '9906000111',
+            'profile_photo': 'uploads/profiles/eng_5_mock.png',
+            'profile_photo_url': 'http://127.0.0.1:8080/uploads/profiles/eng_5_mock.png',
+            'employee_code': 'ENG-05',
+            'role': 'Field Engineer',
+            'is_admin': false,
+            'is_active': true,
+            'wallet_balance': 0,
+            'zones': [
+              {'id': 2, 'name': 'Main Town', 'code': 'TWN-01', 'city': 'Pulwama', 'default_vlan': 200, 'is_primary': true}
+            ],
+          },
+        }),
+        200,
+      );
     }
 
     if (path == '/api/engineer/customers') {
@@ -752,6 +784,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('App Settings'), findsOneWidget);
+    expect(find.text('Connected ISP Server'), findsNothing);
+    expect(find.text('http://127.0.0.1:8080'), findsNothing);
     await tester.tap(find.text('App Update (GitHub Release)'));
     await tester.pumpAndSettle();
 
@@ -926,5 +960,62 @@ void main() {
     await tester.tap(find.byTooltip('Back to Home'));
     await tester.pumpAndSettle();
     expect(tester.widget<PopScope>(shellPopFinder()).canPop, isTrue);
+  });
+
+  testWidgets('Profile screen updates Engineer Name, Photo, Mobile and Password cleanly', (tester) async {
+    final captured = _CapturedRequests();
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'mock_bearer_token_123',
+      client: _buildMockHttp(captured),
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        phone: '9906000111',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: [ZoneModel(id: 2, name: 'Main Town', code: 'TWN-01', defaultVlan: 200, isPrimary: true)],
+      )
+      ..selectedZoneId = 2;
+
+    final fakePng = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfileScreen(
+          appState: appState,
+          pickPhotoOverride: (ImageSource src) async => Uint8List.fromList(fakePng),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Profile'), findsOneWidget);
+    await tester.tap(find.text('Gallery'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full Name *'), 'Tariq Field Lead');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Mobile Number *'), '9906778899');
+    await tester.scrollUntilVisible(find.text('Save Profile Changes'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Current Password'), 'oldpass');
+    await tester.enterText(find.widgetWithText(TextFormField, 'New Password (min 6 chars)'), 'newpass123');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Confirm New Password'), 'newpass123');
+
+    await tester.tap(find.text('Save Profile Changes'));
+    await tester.pumpAndSettle();
+
+    expect(captured.lastProfileBody?['full_name'], 'Tariq Field Lead');
+    expect(captured.lastProfileBody?['phone'], '9906778899');
+    expect(captured.lastProfileBody?['current_password'], 'oldpass');
+    expect(captured.lastProfileBody?['new_password'], 'newpass123');
+    expect(captured.lastProfileBody?['new_password_confirmation'], 'newpass123');
+    expect(captured.lastProfileBody?['photo_base64'], isNotEmpty);
+    expect(appState.user?.fullName, 'Tariq Field Lead');
+    expect(appState.user?.phone, '9906778899');
   });
 }

@@ -80,6 +80,31 @@ class EngineerApiClient {
     return EngineerUser.fromJson(Map<String, dynamic>.from(body['user'] as Map));
   }
 
+  Future<EngineerUser> updateProfile({
+    String? fullName,
+    String? phone,
+    String? currentPassword,
+    String? newPassword,
+    String? confirmPassword,
+    String? photoBase64,
+    bool removePhoto = false,
+  }) async {
+    final payload = <String, dynamic>{
+      if (fullName != null) 'full_name': fullName.trim(),
+      if (phone != null) 'phone': phone.trim(),
+      if (currentPassword != null && currentPassword.isNotEmpty) 'current_password': currentPassword,
+      if (newPassword != null && newPassword.isNotEmpty) 'new_password': newPassword,
+      if (confirmPassword != null && confirmPassword.isNotEmpty) 'new_password_confirmation': confirmPassword,
+      if (photoBase64 != null && photoBase64.isNotEmpty) 'photo_base64': photoBase64,
+      if (removePhoto) 'remove_photo': true,
+    };
+    final resp = await _http
+        .post(_uri('/api/engineer/profile'), headers: _headers(), body: jsonEncode(payload))
+        .timeout(const Duration(seconds: 25));
+    final body = _decode(resp);
+    return EngineerUser.fromJson(Map<String, dynamic>.from(body['user'] as Map));
+  }
+
   Future<void> logout() async {
     try {
       await _http

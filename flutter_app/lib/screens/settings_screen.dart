@@ -4,6 +4,7 @@ import '../core/app_theme.dart';
 import '../state/app_state.dart';
 import '../widgets/app_update_sheet.dart';
 import '../widgets/native_ui.dart';
+import 'profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppState appState;
@@ -128,19 +129,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: widget.appState.isDark,
                       onChanged: (_) => widget.appState.toggleTheme(),
                     ),
-                    const Divider(),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.dns_outlined, color: AppTheme.cyan),
-                      title: const Text('Connected ISP Server', style: TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(widget.appState.api.baseUrl, style: const TextStyle(color: AppTheme.cyan, fontSize: 12.5)),
-                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
 
-              // 3. Account & Assigned Areas
+              // 3. Profile, Areas & Account
               if (user != null) ...[
                 const SectionEyebrow(title: 'Engineer Profile'),
                 const SizedBox(height: 8),
@@ -148,11 +142,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(user.fullName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${user.role}${user.employeeCode != null ? ' • ${user.employeeCode}' : ''}${user.phone != null ? ' • ${user.phone}' : ''}',
-                        style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                      Row(
+                        children: [
+                          _SettingsAvatar(
+                            name: user.fullName,
+                            photoUrl: user.resolvedPhotoUrl(widget.appState.api.baseUrl),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(user.fullName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${user.role}${user.employeeCode != null ? ' • ${user.employeeCode}' : ''}${user.phone != null ? ' • ${user.phone}' : ''}',
+                                  style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                       if (user.zones.isNotEmpty) ...[
                         const SizedBox(height: 10),
@@ -164,7 +174,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               .toList(),
                         ),
                       ],
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
+                      ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => ProfileScreen(appState: widget.appState)),
+                        ),
+                        icon: const Icon(Icons.manage_accounts_rounded, size: 19),
+                        label: const Text('My Profile (Photo, Mobile & Password)'),
+                      ),
+                      const SizedBox(height: 10),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.crimson,
@@ -185,6 +204,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _SettingsAvatar extends StatelessWidget {
+  final String name;
+  final String? photoUrl;
+
+  const _SettingsAvatar({required this.name, this.photoUrl});
+
+  String _initials() {
+    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.isEmpty) return 'FE';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final init = _initials();
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        gradient: AppTheme.accentGradient,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: photoUrl != null
+          ? Image.network(
+              photoUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Center(
+                child: Text(init, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+              ),
+            )
+          : Center(
+              child: Text(init, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+            ),
     );
   }
 }

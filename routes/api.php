@@ -104,6 +104,7 @@ Route::prefix('engineer')->group(function () {
     Route::post('/login', [\App\Http\Controllers\Api\EngineerApiController::class, 'login'])->middleware('throttle:20,1');
     Route::post('/logout', [\App\Http\Controllers\Api\EngineerApiController::class, 'logout']);
     Route::get('/me', [\App\Http\Controllers\Api\EngineerApiController::class, 'me']);
+    Route::post('/profile', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateProfile']);
     Route::get('/dashboard', [\App\Http\Controllers\Api\EngineerApiController::class, 'dashboard']);
 
     Route::get('/leads', [\App\Http\Controllers\Api\EngineerApiController::class, 'leads']);

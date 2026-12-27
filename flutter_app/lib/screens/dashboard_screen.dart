@@ -12,6 +12,7 @@ import 'kyc_form_screen.dart';
 import 'leads_screen.dart';
 import 'odn_checker_screen.dart';
 import 'payments_screen.dart';
+import 'profile_screen.dart';
 import 'settings_screen.dart';
 import 'tickets_screen.dart';
 
@@ -173,18 +174,37 @@ class _HomeCommandTab extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            gradient: AppTheme.accentGradient,
-                            borderRadius: BorderRadius.circular(14),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => ProfileScreen(appState: appState)),
                           ),
-                          child: Center(
-                            child: Text(
-                              _initials(engName),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              gradient: AppTheme.accentGradient,
+                              borderRadius: BorderRadius.circular(14),
                             ),
+                            clipBehavior: Clip.antiAlias,
+                            child: user?.resolvedPhotoUrl(appState.api.baseUrl) != null
+                                ? Image.network(
+                                    user!.resolvedPhotoUrl(appState.api.baseUrl)!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Center(
+                                      child: Text(
+                                        _initials(engName),
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                                      ),
+                                    ),
+                                  )
+                                : Center(
+                                    child: Text(
+                                      _initials(engName),
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                                    ),
+                                  ),
                           ),
                         ),
                         const SizedBox(width: 12),

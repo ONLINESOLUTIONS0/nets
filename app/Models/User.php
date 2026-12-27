@@ -22,6 +22,7 @@ class User extends Authenticatable
         'username',
         'full_name',
         'phone',
+        'profile_photo',
         'employee_code',
         'password',
         'is_admin',
@@ -29,6 +30,18 @@ class User extends Authenticatable
         'role',
         'wallet_balance'
     ];
+
+    public function getProfilePhotoUrlAttribute(): ?string
+    {
+        $path = trim((string) ($this->profile_photo ?? ''));
+        if ($path === '') {
+            return null;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, 'data:')) {
+            return $path;
+        }
+        return asset(ltrim($path, '/'));
+    }
 
     /**
      * The attributes that should be hidden for serialization.
