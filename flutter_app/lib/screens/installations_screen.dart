@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
 import '../state/app_state.dart';
+import '../widgets/native_ui.dart';
 import '../widgets/zone_selector_bar.dart';
 import 'activation_wizard_screen.dart';
 import 'kyc_form_screen.dart';
@@ -51,7 +52,7 @@ class _InstallationsScreenState extends State<InstallationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('KYC Installation Queue', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('KYC Installation Queue'),
         actions: [
           IconButton(
             tooltip: 'Mobile New KYC',
@@ -66,7 +67,7 @@ class _InstallationsScreenState extends State<InstallationsScreen> {
             },
             icon: const Icon(Icons.person_add_alt_1_outlined),
           ),
-          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
       body: Column(
@@ -108,7 +109,7 @@ class _InstallationsScreenState extends State<InstallationsScreen> {
             child: TextField(
               decoration: const InputDecoration(
                 hintText: 'Search customer, CAF#, phone, address...',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(Icons.search_rounded),
               ),
               onChanged: (val) {
                 _search = val;
@@ -124,77 +125,91 @@ class _InstallationsScreenState extends State<InstallationsScreen> {
                   : _error != null
                       ? Center(child: Text(_error!, style: const TextStyle(color: AppTheme.crimson)))
                       : _jobs.isEmpty
-                          ? const Center(child: Text('No installations in this queue.'))
+                          ? Center(
+                              child: Text(
+                                'No installations in this queue.',
+                                style: TextStyle(color: AppTheme.mutedOf(context)),
+                              ),
+                            )
                           : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 94),
                               itemCount: _jobs.length,
                               itemBuilder: (context, idx) {
                                 final job = _jobs[idx];
                                 final stColor = AppTheme.statusColor(job.status);
-                                return Card(
+                                return TactileCard(
                                   margin: const EdgeInsets.only(bottom: 12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(job.fullName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: AppTheme.cyan.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(11),
                                             ),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: stColor.withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(999),
-                                              ),
-                                              child: Text(job.status, style: TextStyle(color: stColor, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                            child: Icon(
+                                              job.connectionType == 'Wireless'
+                                                  ? Icons.cell_tower_rounded
+                                                  : Icons.settings_input_component_rounded,
+                                              color: AppTheme.cyan,
+                                              size: 18,
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(job.fullName, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                                          ),
+                                          StatusPill(label: job.status, color: stColor),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        '${job.connectionType} • ${job.zoneName ?? job.area ?? 'Area'} • CAF ${job.cafNumber ?? '-'}',
+                                        style: const TextStyle(color: AppTheme.cyan, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${job.phone} • ${job.address ?? 'No address'}',
+                                        style: TextStyle(fontSize: 13, color: AppTheme.mutedOf(context)),
+                                      ),
+                                      if (job.planName != null) ...[
                                         const SizedBox(height: 6),
                                         Text(
-                                          '${job.connectionType} • ${job.zoneName ?? job.area ?? 'Area'} • CAF ${job.cafNumber ?? '-'}',
-                                          style: const TextStyle(color: AppTheme.cyan, fontSize: 12.5, fontWeight: FontWeight.w600),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text('${job.phone} • ${job.address ?? 'No address'}', style: const TextStyle(fontSize: 13)),
-                                        if (job.planName != null) ...[
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'Plan: ${job.planName} • Total Due: ₹${job.totalPayable.toStringAsFixed(0)} (${job.paymentStatus.toUpperCase()})',
-                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                        const SizedBox(height: 12),
-                                        Row(
-                                          children: [
-                                            if (job.happyCode != null)
-                                              Chip(
-                                                avatar: const Icon(Icons.key, size: 15, color: AppTheme.amber),
-                                                label: Text('Happy Code', style: const TextStyle(fontSize: 11.5)),
-                                              ),
-                                            const Spacer(),
-                                            ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(minimumSize: const Size(140, 40)),
-                                              onPressed: () async {
-                                                await Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (_) => ActivationWizardScreen(appState: widget.appState, job: job),
-                                                  ),
-                                                );
-                                                await _load();
-                                                await widget.appState.refreshHome();
-                                              },
-                                              icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                                              label: Text(job.installedAt == null ? 'Configure & Install' : 'View / Pay'),
-                                            ),
-                                          ],
+                                          'Plan: ${job.planName} • Due: ₹${job.totalPayable.toStringAsFixed(0)} (${job.paymentStatus.toUpperCase()})',
+                                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                                         ),
                                       ],
-                                    ),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          if (job.happyCode != null)
+                                            const StatusPill(
+                                              label: 'Happy Code',
+                                              color: AppTheme.amber,
+                                              icon: Icons.key_rounded,
+                                            ),
+                                          const Spacer(),
+                                          ElevatedButton.icon(
+                                            style: ElevatedButton.styleFrom(minimumSize: const Size(150, 40)),
+                                            onPressed: () async {
+                                              await Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) => ActivationWizardScreen(appState: widget.appState, job: job),
+                                                ),
+                                              );
+                                              await _load();
+                                              await widget.appState.refreshHome();
+                                            },
+                                            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                                            label: Text(job.installedAt == null ? 'Configure & Install' : 'View / Pay'),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 );
                               },

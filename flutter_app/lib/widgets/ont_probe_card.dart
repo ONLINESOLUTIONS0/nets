@@ -4,6 +4,8 @@ import '../models/engineer_models.dart';
 
 class OntProbeCard extends StatelessWidget {
   final OltNode olt;
+  final PrimarySplitter? primary;
+  final String? selectedSerial;
   final OntProbeResult? result;
   final bool loading;
   final VoidCallback onRefreshProbe;
@@ -12,6 +14,8 @@ class OntProbeCard extends StatelessWidget {
   const OntProbeCard({
     super.key,
     required this.olt,
+    this.primary,
+    this.selectedSerial,
     required this.result,
     required this.loading,
     required this.onRefreshProbe,
@@ -21,55 +25,70 @@ class OntProbeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final match = result?.matchState ?? 'idle';
+    final ponScope = primary?.ponPort ?? result?.primaryPonPort;
     Color accent = AppTheme.cyan;
     IconData icon = Icons.router_outlined;
 
     if (match == 'unprovisioned_connected') {
       accent = AppTheme.emerald;
-      icon = Icons.verified_outlined;
-    } else if (match == 'already_provisioned' || match == 'connected_other_olt') {
+      icon = Icons.verified_rounded;
+    } else if (match == 'already_provisioned' || match == 'connected_other_olt' || match == 'wrong_pon_port') {
       accent = AppTheme.amber;
       icon = Icons.warning_amber_rounded;
     } else if (match == 'not_found') {
       accent = AppTheme.crimson;
-      icon = Icons.search_off;
+      icon = Icons.search_off_rounded;
     }
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: accent.withValues(alpha: 0.45)),
+        color: AppTheme.cardOf(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.2),
+        boxShadow: AppTheme.cardShadow(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: accent, size: 20),
-              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: accent, size: 18),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Live OLT Check (${olt.name})',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: accent, fontSize: 13.5),
+                  primary != null
+                      ? 'OLT Check (${olt.name} • ${primary!.code}${ponScope != null ? ' • $ponScope' : ''})'
+                      : 'Live OLT Check (${olt.name})',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: accent, fontSize: 13),
                 ),
               ),
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: accent,
+                ),
                 onPressed: loading ? null : onRefreshProbe,
                 icon: loading
                     ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.radar, size: 16),
+                    : const Icon(Icons.radar_rounded, size: 16),
                 label: Text(loading ? 'Scanning...' : 'Scan OLT'),
               ),
             ],
           ),
           if (result != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               result!.headline,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
             if (result!.detectedOnt != null) ...[
               const SizedBox(height: 8),
@@ -102,15 +121,16 @@ class OntProbeCard extends StatelessWidget {
             if (result!.warning != null && result!.warning!.isNotEmpty) ...[
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppTheme.amber.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppTheme.amber.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.amber.withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.warning_amber, color: AppTheme.amber, size: 16),
-                    const SizedBox(width: 6),
+                    const Icon(Icons.warning_amber_rounded, color: AppTheme.amber, size: 17),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         result!.warning!,
@@ -122,29 +142,95 @@ class OntProbeCard extends StatelessWidget {
               ),
             ],
             if (result!.unprovisionedOnOlt.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                primary != null
+                    ? 'Unprovisioned ONTs on ${primary!.code} (${ponScope ?? 'PON'}) — tap to select & provision:'
+                    : 'Unprovisioned ONTs on ${olt.name} — tap to select & provision:',
+                style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context), fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              ...result!.unprovisionedOnOlt.map((u) {
+                final picked = (selectedSerial ?? '').trim().toUpperCase() == u.serialNumber.trim().toUpperCase();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => onPickUnprovisioned(u),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: picked ? AppTheme.emerald.withValues(alpha: 0.14) : AppTheme.surfaceOf(context),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: picked ? AppTheme.emerald : AppTheme.borderOf(context),
+                          width: picked ? 1.6 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              color: AppTheme.emerald,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  u.serialNumber,
+                                  style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 13.5),
+                                ),
+                                Text(
+                                  '${u.ponPort}${u.signalStrength != null && u.signalStrength != 'N/A' ? ' • Signal ${u.signalStrength}' : ''}',
+                                  style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: picked ? AppTheme.emerald : AppTheme.cyan.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              picked ? 'Selected' : 'Select',
+                              style: TextStyle(
+                                color: picked ? Colors.white : AppTheme.cyan,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ] else ...[
               const SizedBox(height: 10),
               Text(
-                'Unprovisioned ONTs on ${olt.name} (tap to select):',
-                style: TextStyle(fontSize: 11.5, color: Theme.of(context).textTheme.bodySmall?.color, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: result!.unprovisionedOnOlt.map((u) {
-                  return ActionChip(
-                    avatar: const Icon(Icons.fiber_manual_record, color: AppTheme.emerald, size: 12),
-                    label: Text('${u.serialNumber} (${u.ponPort})', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-                    onPressed: () => onPickUnprovisioned(u),
-                  );
-                }).toList(),
+                ponScope != null
+                    ? 'No unprovisioned ONTs currently waiting on $ponScope.'
+                    : 'No unprovisioned ONTs detected on ${olt.name}.',
+                style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
               ),
             ],
           ] else ...[
-            const SizedBox(height: 4),
-            const Text(
-              'Enter ONT serial number and tap "Check OLT" to verify live unprovisioned connection on this OLT.',
-              style: TextStyle(fontSize: 12.5),
+            const SizedBox(height: 6),
+            Text(
+              ponScope != null
+                  ? 'Tap "Check OLT" or "Scan OLT" to detect unprovisioned ONTs connected on $ponScope.'
+                  : 'Enter ONT serial number and tap "Check OLT" to verify live unprovisioned connection on this OLT.',
+              style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
             ),
           ],
         ],

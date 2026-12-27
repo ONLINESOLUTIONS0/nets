@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
 import '../state/app_state.dart';
+import '../widgets/native_ui.dart';
 import '../widgets/zone_selector_bar.dart';
 
 class TicketsScreen extends StatefulWidget {
@@ -47,8 +48,8 @@ class _TicketsScreenState extends State<TicketsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Complaints & Fault Jobs', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+        title: const Text('Complaints & Fault Jobs'),
+        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: Column(
         children: [
@@ -88,38 +89,51 @@ class _TicketsScreenState extends State<TicketsScreen> {
                   : _error != null
                       ? Center(child: Text(_error!, style: const TextStyle(color: AppTheme.crimson)))
                       : _tickets.isEmpty
-                          ? const Center(child: Text('No tickets in this view.'))
+                          ? Center(child: Text('No tickets in this view.', style: TextStyle(color: AppTheme.mutedOf(context))))
                           : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 94),
                               itemCount: _tickets.length,
                               itemBuilder: (context, idx) {
                                 final t = _tickets[idx];
                                 final stCol = AppTheme.statusColor(t.status);
-                                return Card(
+                                return TactileCard(
                                   margin: const EdgeInsets.only(bottom: 10),
-                                  child: ListTile(
-                                    onTap: () => _openTicketActionSheet(t),
-                                    leading: CircleAvatar(
-                                      backgroundColor: stCol.withValues(alpha: 0.14),
-                                      child: Text('#${t.id}', style: TextStyle(color: stCol, fontSize: 12, fontWeight: FontWeight.w800)),
-                                    ),
-                                    title: Text(t.subject, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    subtitle: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('${t.subscriberName ?? ''} • ${t.subscriberPhone ?? ''}'),
-                                        Text('${t.category.toUpperCase()} • ${t.priority} • ${t.zoneName ?? ''}',
-                                            style: const TextStyle(fontSize: 11.5, color: AppTheme.cyan)),
-                                      ],
-                                    ),
-                                    trailing: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: stCol.withValues(alpha: 0.14),
-                                        borderRadius: BorderRadius.circular(999),
+                                  onTap: () => _openTicketActionSheet(t),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                          color: stCol.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(13),
+                                        ),
+                                        child: Center(
+                                          child: Text('#${t.id}', style: TextStyle(color: stCol, fontSize: 12, fontWeight: FontWeight.w800)),
+                                        ),
                                       ),
-                                      child: Text(t.status, style: TextStyle(color: stCol, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                    ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(t.subject, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${t.subscriberName ?? ''} • ${t.subscriberPhone ?? ''}',
+                                              style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${t.category.toUpperCase()} • ${t.priority} • ${t.zoneName ?? ''}',
+                                              style: const TextStyle(fontSize: 11.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      StatusPill(label: t.status, color: stCol),
+                                    ],
                                   ),
                                 );
                               },
@@ -199,8 +213,8 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        top: 8,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -209,8 +223,18 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
           children: [
             Text('#${t.id} • ${t.subject}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text('${t.subscriberName ?? ''} • ${t.subscriberPhone ?? ''} • ${t.subscriberAddress ?? ''}'),
-            if (t.ontSerial != null) Text('ONT ${t.ontSerial} • FAT ${t.odbCode ?? ''}:${t.odbPort ?? ''} • Rx ${t.ontRxPower ?? '-'}'),
+            Text(
+              '${t.subscriberName ?? ''} • ${t.subscriberPhone ?? ''} • ${t.subscriberAddress ?? ''}',
+              style: TextStyle(color: AppTheme.mutedOf(context)),
+            ),
+            if (t.ontSerial != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'ONT ${t.ontSerial} • FAT ${t.odbCode ?? ''}:${t.odbPort ?? ''} • Rx ${t.ontRxPower ?? '-'}',
+                  style: const TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+              ),
             const SizedBox(height: 10),
             Text(t.description, style: const TextStyle(fontSize: 13)),
             const Divider(height: 22),
@@ -239,7 +263,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
               maxLines: 2,
               decoration: const InputDecoration(labelText: 'Resolution / Fault Work Notes'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(

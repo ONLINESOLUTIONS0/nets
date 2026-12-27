@@ -136,7 +136,9 @@ class EngineerApiClient {
   Future<OntProbeResult> checkUnprovisionedOnt({
     required int oltId,
     required String serialNumber,
+    int? primaryId,
     int? odbId,
+    String? ponPort,
     bool forceLiveProbe = true,
   }) async {
     final resp = await _http
@@ -145,7 +147,10 @@ class EngineerApiClient {
           headers: _headers(),
           body: jsonEncode({
             'serial_number': serialNumber.trim(),
+            'primary_id': ?primaryId,
             'odb_id': ?odbId,
+            'pon_port': ?ponPort,
+            'filter_by_pon': (primaryId != null || odbId != null || (ponPort != null && ponPort.isNotEmpty)),
             'force_live_probe': forceLiveProbe,
           }),
         )

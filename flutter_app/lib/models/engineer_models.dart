@@ -481,6 +481,7 @@ class OntProbeResult {
   final bool liveReachable;
   final String source;
   final String? probeError;
+  final String? primaryPonPort;
   final Map<String, dynamic>? detectedOnt;
   final bool? ponMatchesFat;
   final String? warning;
@@ -492,6 +493,7 @@ class OntProbeResult {
     required this.liveReachable,
     required this.source,
     this.probeError,
+    this.primaryPonPort,
     this.detectedOnt,
     this.ponMatchesFat,
     this.warning,
@@ -506,6 +508,7 @@ class OntProbeResult {
       liveReachable: oltMap['live_reachable'] == true,
       source: (oltMap['source'] ?? 'cached_olt_db').toString(),
       probeError: oltMap['probe_error']?.toString(),
+      primaryPonPort: j['primary_pon_port']?.toString(),
       detectedOnt: j['detected_ont'] is Map ? Map<String, dynamic>.from(j['detected_ont'] as Map) : null,
       ponMatchesFat: j['pon_matches_fat'] is bool ? j['pon_matches_fat'] as bool : null,
       warning: j['warning']?.toString(),

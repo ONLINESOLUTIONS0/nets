@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../state/app_state.dart';
+import '../widgets/native_ui.dart';
 
 class KycFormScreen extends StatefulWidget {
   final AppState appState;
@@ -79,59 +80,94 @@ class _KycFormScreenState extends State<KycFormScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            DropdownButtonFormField<int>(
-              initialValue: _zoneId,
-              decoration: const InputDecoration(labelText: 'Service Area / Zone *'),
-              items: zones.map((z) => DropdownMenuItem(value: z.id, child: Text('${z.name} (${z.code})'))).toList(),
-              onChanged: (v) => setState(() => _zoneId = v),
-              validator: (v) => v == null ? 'Select zone' : null,
+            TactileCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionEyebrow(title: 'Area & Technology'),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _zoneId,
+                    decoration: const InputDecoration(
+                      labelText: 'Service Area / Zone *',
+                      prefixIcon: Icon(Icons.location_on_outlined),
+                    ),
+                    items: zones.map((z) => DropdownMenuItem(value: z.id, child: Text('${z.name} (${z.code})'))).toList(),
+                    onChanged: (v) => setState(() => _zoneId = v),
+                    validator: (v) => v == null ? 'Select zone' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  const SectionEyebrow(title: 'Connection Technology'),
+                  const SizedBox(height: 8),
+                  ConnectionTechToggle(
+                    selected: _connectionType,
+                    compact: true,
+                    onChanged: (ct) => setState(() => _connectionType = ct),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _connectionType,
-              decoration: const InputDecoration(labelText: 'Connection Type'),
-              items: ['Optical Fiber', 'Wireless', 'PPPoE', 'Static']
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
-              onChanged: (v) => setState(() => _connectionType = v ?? 'Optical Fiber'),
+            const SizedBox(height: 14),
+            TactileCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionEyebrow(title: 'Subscriber KYC Information'),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Customer Full Name *',
+                      prefixIcon: Icon(Icons.person_outline_rounded),
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Mobile Number *',
+                      prefixIcon: Icon(Icons.phone_outlined),
+                    ),
+                    validator: (v) => (v == null || v.trim().length < 8) ? 'Enter valid mobile' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _aadhaarCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Aadhaar / ID Number *',
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _addressCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Installation Address',
+                      prefixIcon: Icon(Icons.home_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _otcCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Installation Charges (₹)',
+                      prefixIcon: Icon(Icons.currency_rupee_rounded),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Customer Full Name *'),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Mobile Number *'),
-              validator: (v) => (v == null || v.trim().length < 8) ? 'Enter valid mobile' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _aadhaarCtrl,
-              decoration: const InputDecoration(labelText: 'Aadhaar / ID Number *'),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _addressCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Installation Address'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _otcCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Installation Charges (₹)'),
-            ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             ElevatedButton.icon(
               onPressed: _submitting ? null : _submit,
-              icon: const Icon(Icons.save_alt),
+              icon: const Icon(Icons.save_alt_rounded),
               label: Text(_submitting ? 'Submitting KYC...' : 'Submit KYC & Proceed to Install'),
             ),
           ],

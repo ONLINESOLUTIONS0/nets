@@ -527,17 +527,18 @@ class EngineerApiController extends Controller
         $oltIds = $olts->pluck('id')->all();
 
         $allOdbs = !empty($oltIds)
-            ? OltOdb::with(['zone', 'ponPort', 'parent.ponPort'])->whereIn('olt_id', $oltIds)->orderBy('name')->get()
+            ? OltOdb::with([
+                'zone',
+                'ponPort',
+                'parent.ponPort',
+                'onus' => fn ($q) => $q->where('removal_pending', false),
+            ])->whereIn('olt_id', $oltIds)->orderBy('name')->get()
             : collect();
 
-        $occupiedCounts = !empty($oltIds)
-            ? OltDiscoveredOnu::whereNotNull('odb_id')
-                ->whereIn('odb_id', $allOdbs->pluck('id')->all())
-                ->where('removal_pending', false)
-                ->selectRaw('odb_id, COUNT(*) as cnt')
-                ->groupBy('odb_id')
-                ->pluck('cnt', 'odb_id')
-            : collect();
+        $occupiedCounts = $allOdbs->mapWithKeys(function (OltOdb $odb) {
+            $summary = $odb->feasibilitySummary();
+            return [$odb->id => (int) ($summary['used'] + $summary['reserved'] + $summary['faulty'])];
+        });
 
         $serializedOlts = $olts->map(function (Olt $olt) use ($allOdbs, $occupiedCounts) {
             $oltOdbs = $allOdbs->where('olt_id', $olt->id);
@@ -792,6 +793,9 @@ class EngineerApiController extends Controller
 
         $inputSerial = $this->normalizeOntSerial((string) $request->input('serial_number', ''));
         $odb = $request->filled('odb_id') ? OltOdb::find($request->integer('odb_id')) : null;
+        $primaryOdb = $request->filled('primary_id') ? OltOdb::find($request->integer('primary_id')) : $odb?->parent;
+        $targetPon = trim((string) ($request->input('pon_port') ?: $this->resolveOdbPonPort($odb) ?: $this->resolveOdbPonPort($primaryOdb)));
+        $filterByPon = $request->boolean('filter_by_pon', $targetPon !== '');
         $forceLive = $request->boolean('force_live_probe', true);
 
         $liveReachable = false;
@@ -859,7 +863,7 @@ class EngineerApiController extends Controller
             }
         }
 
-        $cachedUnprov = OltDiscoveredOnu::where('olt_id', $olt->id)
+        $allCachedUnprov = OltDiscoveredOnu::where('olt_id', $olt->id)
             ->where('status', 'unauthorized')
             ->orderBy('pon_port')
             ->orderBy('serial_number')
@@ -877,8 +881,18 @@ class EngineerApiController extends Controller
                 'live_verified' => collect($liveUnprovisioned)->contains('serial_number', $this->normalizeOntSerial((string) $o->serial_number)),
             ])->values()->all();
 
+        $cachedUnprov = ($filterByPon && $targetPon !== '')
+            ? collect($allCachedUnprov)->filter(
+                fn ($o) => $this->normalizePon((string) ($o['pon_port'] ?? '')) === $this->normalizePon($targetPon)
+            )->values()->all()
+            : $allCachedUnprov;
+
+        $scopeLabel = $primaryOdb
+            ? "Primary {$primaryOdb->name}" . ($targetPon !== '' ? " ({$targetPon})" : '')
+            : ($targetPon !== '' ? $targetPon : "OLT {$olt->name}");
+
         $matchState = 'list_only';
-        $headline = count($cachedUnprov) . ' unprovisioned ONT(s) detected on OLT ' . $olt->name . '.';
+        $headline = count($cachedUnprov) . " unprovisioned ONT(s) detected on {$scopeLabel}.";
         $detectedOnt = null;
         $ponMatchesFat = null;
         $warning = null;
@@ -892,66 +906,81 @@ class EngineerApiController extends Controller
             if ($matchUnprov) {
                 $matchState = 'unprovisioned_connected';
                 $detectedOnt = $matchUnprov;
-                $headline = "Unprovisioned ONT {$matchUnprov['serial_number']} is connected to OLT {$olt->name} ({$matchUnprov['pon_port']}).";
-                $odbPon = $this->resolveOdbPonPort($odb);
-                if ($odb && !empty($odbPon) && !empty($matchUnprov['pon_port'])) {
+                $headline = "Unprovisioned ONT {$matchUnprov['serial_number']} is connected on {$scopeLabel} of OLT {$olt->name}.";
+                $odbPon = $this->resolveOdbPonPort($odb) ?: $targetPon;
+                if (!empty($odbPon) && !empty($matchUnprov['pon_port'])) {
                     $ponMatchesFat = $this->normalizePon((string) $odbPon) === $this->normalizePon((string) $matchUnprov['pon_port']);
                     if (!$ponMatchesFat) {
-                        $warning = "PON port mismatch: FAT {$odb->name} is fed by {$odbPon}, but this ONT is connected on {$matchUnprov['pon_port']}.";
+                        $warning = "PON port mismatch: Selected Primary/FAT uses {$odbPon}, but this ONT is connected on {$matchUnprov['pon_port']}.";
                     }
                 }
             } else {
-                $alreadyAuth = OltDiscoveredOnu::with('subscriber', 'odb')
-                    ->where('olt_id', $olt->id)
-                    ->where('status', 'authorized')
-                    ->get()
-                    ->first(function ($o) use ($inputSerial) {
-                        $s = $this->normalizeOntSerial((string) $o->serial_number);
-                        return $s === $inputSerial || str_ends_with($s, $inputSerial);
-                    });
+                $otherPonUnprov = ($filterByPon && $targetPon !== '')
+                    ? collect($allCachedUnprov)->first(function ($item) use ($inputSerial) {
+                        $s = $item['serial_number'];
+                        return $s === $inputSerial || str_ends_with($s, $inputSerial) || str_contains($s, $inputSerial);
+                    })
+                    : null;
 
-                if ($alreadyAuth) {
-                    $matchState = 'already_provisioned';
-                    $detectedOnt = [
-                        'id' => (int) $alreadyAuth->id,
-                        'olt_id' => (int) $olt->id,
-                        'pon_port' => $alreadyAuth->pon_port,
-                        'serial_number' => $alreadyAuth->serial_number,
-                        'vendor' => $alreadyAuth->vendor,
-                        'rx_power' => $alreadyAuth->rx_power,
-                        'status' => $alreadyAuth->status,
-                        'oper_status' => $alreadyAuth->oper_status,
-                        'ont_id' => $alreadyAuth->ont_id,
-                        'subscriber_name' => $alreadyAuth->subscriber?->full_name ?: $alreadyAuth->name,
-                        'odb_code' => $alreadyAuth->odb?->name,
-                        'odb_port' => $alreadyAuth->odb_port,
-                    ];
-                    $headline = "ONT {$alreadyAuth->serial_number} is ALREADY provisioned on OLT {$olt->name} ({$alreadyAuth->pon_port}, ONT-ID {$alreadyAuth->ont_id}).";
+                if ($otherPonUnprov) {
+                    $matchState = 'wrong_pon_port';
+                    $detectedOnt = $otherPonUnprov;
+                    $ponMatchesFat = false;
+                    $headline = "ONT {$otherPonUnprov['serial_number']} is connected on {$otherPonUnprov['pon_port']}, NOT on {$scopeLabel}.";
+                    $warning = "PON port mismatch: Selected Primary uses {$targetPon}, while this ONT is on {$otherPonUnprov['pon_port']}.";
                 } else {
-                    $otherOltOnu = OltDiscoveredOnu::with('olt')
-                        ->where('olt_id', '!=', $olt->id)
+                    $alreadyAuth = OltDiscoveredOnu::with('subscriber', 'odb')
+                        ->where('olt_id', $olt->id)
+                        ->where('status', 'authorized')
                         ->get()
                         ->first(function ($o) use ($inputSerial) {
                             $s = $this->normalizeOntSerial((string) $o->serial_number);
                             return $s === $inputSerial || str_ends_with($s, $inputSerial);
                         });
 
-                    if ($otherOltOnu) {
-                        $matchState = 'connected_other_olt';
+                    if ($alreadyAuth) {
+                        $matchState = 'already_provisioned';
                         $detectedOnt = [
-                            'olt_id' => (int) $otherOltOnu->olt_id,
-                            'olt_name' => $otherOltOnu->olt?->name,
-                            'pon_port' => $otherOltOnu->pon_port,
-                            'serial_number' => $otherOltOnu->serial_number,
-                            'status' => $otherOltOnu->status,
+                            'id' => (int) $alreadyAuth->id,
+                            'olt_id' => (int) $olt->id,
+                            'pon_port' => $alreadyAuth->pon_port,
+                            'serial_number' => $alreadyAuth->serial_number,
+                            'vendor' => $alreadyAuth->vendor,
+                            'rx_power' => $alreadyAuth->rx_power,
+                            'status' => $alreadyAuth->status,
+                            'oper_status' => $alreadyAuth->oper_status,
+                            'ont_id' => $alreadyAuth->ont_id,
+                            'subscriber_name' => $alreadyAuth->subscriber?->full_name ?: $alreadyAuth->name,
+                            'odb_code' => $alreadyAuth->odb?->name,
+                            'odb_port' => $alreadyAuth->odb_port,
                         ];
-                        $headline = "ONT {$otherOltOnu->serial_number} was detected on OLT " . ($otherOltOnu->olt?->name ?: "#{$otherOltOnu->olt_id}") . " ({$otherOltOnu->pon_port}), not {$olt->name}.";
-                        $warning = 'Verify fiber patch cord / selected OLT.';
+                        $headline = "ONT {$alreadyAuth->serial_number} is ALREADY provisioned on OLT {$olt->name} ({$alreadyAuth->pon_port}, ONT-ID {$alreadyAuth->ont_id}).";
                     } else {
-                        $matchState = 'not_found';
-                        $headline = $liveReachable
-                            ? "Serial {$inputSerial} not yet seen as connected on OLT {$olt->name}."
-                            : "Could not detect {$inputSerial} yet (OLT live probe offline; check optical power/patch cord).";
+                        $otherOltOnu = OltDiscoveredOnu::with('olt')
+                            ->where('olt_id', '!=', $olt->id)
+                            ->get()
+                            ->first(function ($o) use ($inputSerial) {
+                                $s = $this->normalizeOntSerial((string) $o->serial_number);
+                                return $s === $inputSerial || str_ends_with($s, $inputSerial);
+                            });
+
+                        if ($otherOltOnu) {
+                            $matchState = 'connected_other_olt';
+                            $detectedOnt = [
+                                'olt_id' => (int) $otherOltOnu->olt_id,
+                                'olt_name' => $otherOltOnu->olt?->name,
+                                'pon_port' => $otherOltOnu->pon_port,
+                                'serial_number' => $otherOltOnu->serial_number,
+                                'status' => $otherOltOnu->status,
+                            ];
+                            $headline = "ONT {$otherOltOnu->serial_number} was detected on OLT " . ($otherOltOnu->olt?->name ?: "#{$otherOltOnu->olt_id}") . " ({$otherOltOnu->pon_port}), not {$olt->name}.";
+                            $warning = 'Verify fiber patch cord / selected OLT.';
+                        } else {
+                            $matchState = 'not_found';
+                            $headline = $liveReachable
+                                ? "Serial {$inputSerial} not yet seen on {$scopeLabel}."
+                                : "Could not detect {$inputSerial} on {$scopeLabel} (OLT live probe offline; check optical power/patch cord).";
+                        }
                     }
                 }
             }
@@ -970,9 +999,11 @@ class EngineerApiController extends Controller
                 'source' => $source,
                 'probe_error' => $probeError,
             ],
+            'primary_pon_port' => $targetPon !== '' ? $targetPon : null,
             'detected_ont' => $detectedOnt,
             'pon_matches_fat' => $ponMatchesFat,
             'warning' => $warning,
+            'unprovisioned_total_on_olt' => count($allCachedUnprov),
             'unprovisioned_on_olt' => $cachedUnprov,
         ]);
     }
@@ -1000,6 +1031,7 @@ class EngineerApiController extends Controller
             'mac_address' => 'nullable|string|max:64',
             // Optical Fiber fields
             'olt_id' => 'nullable|exists:olts,id',
+            'primary_id' => 'nullable|exists:olt_odbs,id',
             'odb_id' => 'nullable|exists:olt_odbs,id',
             'odb_port' => 'nullable|integer|min:1|max:64',
             'serial_number' => 'nullable|string|max:40',
@@ -1081,6 +1113,9 @@ class EngineerApiController extends Controller
             if ((int) $odb->olt_id !== (int) $olt->id) {
                 return response()->json(['status' => 'error', 'message' => 'Selected FAT does not belong to the chosen OLT.'], 422);
             }
+            if (!empty($data['primary_id']) && $odb->parent_id && (int) $odb->parent_id !== (int) $data['primary_id']) {
+                return response()->json(['status' => 'error', 'message' => 'Selected FAT does not belong to the chosen Primary splitter.'], 422);
+            }
             $portNum = (int) $data['odb_port'];
             $maxPorts = $this->odbCapacity($odb);
             if ($portNum > $maxPorts) {
@@ -1107,7 +1142,16 @@ class EngineerApiController extends Controller
                 ->get()
                 ->first(fn ($o) => $this->normalizeOntSerial((string) $o->serial_number) === $serial);
 
-            $ponPort = (string) ($this->resolveOdbPonPort($odb) ?: $onu?->pon_port ?: 'GPON 1/1/1/1');
+            $odbPon = $this->resolveOdbPonPort($odb);
+            if ($onu && $onu->status === 'unauthorized' && !empty($odbPon) && !empty($onu->pon_port) &&
+                $this->normalizePon((string) $onu->pon_port) !== $this->normalizePon((string) $odbPon)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "ONT {$serial} is connected on {$onu->pon_port}, but selected Primary/FAT {$odb->name} uses {$odbPon}. Select the matching Primary/FAT or patch the fiber into {$odbPon}.",
+                ], 422);
+            }
+
+            $ponPort = (string) ($odbPon ?: $onu?->pon_port ?: 'GPON 1/1/1/1');
             $usedIds = OltDiscoveredOnu::where('olt_id', $olt->id)
                 ->where('pon_port', $ponPort)
                 ->where('status', 'authorized')

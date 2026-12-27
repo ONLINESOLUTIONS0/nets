@@ -66,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF070B16), Color(0xFF0F1B33), Color(0xFF091224)],
+            colors: [Color(0xFF050914), Color(0xFF0C1A36), Color(0xFF081022)],
           ),
         ),
         child: SafeArea(
@@ -80,129 +80,174 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Center(
                       child: Container(
-                        width: 72,
-                        height: 72,
+                        width: 78,
+                        height: 78,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [AppTheme.cyan, AppTheme.indigo]),
-                          borderRadius: BorderRadius.circular(20),
+                          gradient: AppTheme.accentGradient,
+                          borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.cyan.withValues(alpha: 0.35),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
+                              color: AppTheme.cyan.withValues(alpha: 0.42),
+                              blurRadius: 28,
+                              offset: const Offset(0, 10),
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.cell_tower_rounded, color: Colors.white, size: 38),
+                        child: const Icon(Icons.cell_tower_rounded, color: Colors.white, size: 40),
                       ),
                     ),
                     const SizedBox(height: 18),
                     const Text(
                       'ABSNET Field Work',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white),
+                      style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.4),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'FTTH & Wireless Engineer Activation • OLT Check • Tickets • Online Pay',
+                      'FTTH & Wireless Provisioning • Live OLT • Online Pay',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: Colors.blueGrey.shade300),
+                      style: TextStyle(fontSize: 13, color: Colors.blueGrey.shade300, fontWeight: FontWeight.w500),
                     ),
-                    const SizedBox(height: 28),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextFormField(
-                                controller: _userCtrl,
-                                textInputAction: TextInputAction.next,
-                                autocorrect: false,
-                                enableSuggestions: false,
-                                textCapitalization: TextCapitalization.none,
-                                autofillHints: const [AutofillHints.username],
-                                decoration: const InputDecoration(
-                                  labelText: 'Username / Phone / Emp Code',
-                                  prefixIcon: Icon(Icons.person_outline),
-                                ),
-                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter username or phone' : null,
+                    const SizedBox(height: 26),
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkCard.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppTheme.darkBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            blurRadius: 30,
+                            offset: const Offset(0, 16),
+                          ),
+                        ],
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'ENGINEER PORTAL SIGN IN',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1,
+                                color: Colors.blueGrey.shade300,
                               ),
-                              const SizedBox(height: 14),
-                              TextFormField(
-                                controller: _passCtrl,
-                                obscureText: _obscure,
-                                onFieldSubmitted: (_) => _submit(),
-                                decoration: InputDecoration(
-                                  labelText: 'Password',
-                                  prefixIcon: const Icon(Icons.lock_outline),
-                                  suffixIcon: IconButton(
-                                    onPressed: () => setState(() => _obscure = !_obscure),
-                                    icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
-                                  ),
-                                ),
-                                validator: (v) => (v == null || v.isEmpty) ? 'Enter password' : null,
+                            ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _userCtrl,
+                              style: const TextStyle(color: Colors.white),
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              textCapitalization: TextCapitalization.none,
+                              autofillHints: const [AutofillHints.username],
+                              decoration: const InputDecoration(
+                                labelText: 'Username / Phone / Emp Code',
+                                prefixIcon: Icon(Icons.person_outline_rounded),
                               ),
-                              const SizedBox(height: 10),
-                              InkWell(
-                                onTap: () => setState(() => _showServer = !_showServer),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 6),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.dns_outlined, size: 16, color: AppTheme.cyan),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          'Server: ${_urlCtrl.text}',
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 12, color: AppTheme.cyan, fontWeight: FontWeight.w600),
-                                        ),
+                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter username or phone' : null,
+                            ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _passCtrl,
+                              style: const TextStyle(color: Colors.white),
+                              obscureText: _obscure,
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(() => _obscure = !_obscure),
+                                  icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                                ),
+                              ),
+                              validator: (v) => (v == null || v.isEmpty) ? 'Enter password' : null,
+                            ),
+                            const SizedBox(height: 12),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => setState(() => _showServer = !_showServer),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.cyan.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.dns_outlined, size: 15, color: AppTheme.cyan),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Server: ${_urlCtrl.text}',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, color: AppTheme.cyan, fontWeight: FontWeight.w700),
                                       ),
-                                      Icon(_showServer ? Icons.expand_less : Icons.expand_more, size: 18, color: AppTheme.cyan),
-                                    ],
-                                  ),
+                                    ),
+                                    Icon(_showServer ? Icons.expand_less : Icons.expand_more, size: 18, color: AppTheme.cyan),
+                                  ],
                                 ),
                               ),
-                              if (_showServer) ...[
-                                const SizedBox(height: 8),
-                                TextFormField(
-                                  controller: _urlCtrl,
-                                  keyboardType: TextInputType.url,
-                                  decoration: const InputDecoration(
-                                    labelText: 'ISP Server Base URL',
-                                    hintText: 'https://user.absnet.in',
-                                    prefixIcon: Icon(Icons.link),
-                                  ),
+                            ),
+                            if (_showServer) ...[
+                              const SizedBox(height: 10),
+                              TextFormField(
+                                controller: _urlCtrl,
+                                style: const TextStyle(color: Colors.white),
+                                keyboardType: TextInputType.url,
+                                decoration: const InputDecoration(
+                                  labelText: 'ISP Server Base URL',
+                                  hintText: 'https://user.absnet.in',
+                                  prefixIcon: Icon(Icons.link_rounded),
                                 ),
-                              ],
-                              if (_error != null) ...[
-                                const SizedBox(height: 12),
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.crimson.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: AppTheme.crimson.withValues(alpha: 0.4)),
-                                  ),
-                                  child: Text(
-                                    '$_error\nServer: ${_urlCtrl.text.trim()}',
-                                    style: const TextStyle(color: AppTheme.crimson, fontSize: 13, fontWeight: FontWeight.w600),
-                                  ),
+                              ),
+                            ],
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.crimson.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: AppTheme.crimson.withValues(alpha: 0.4)),
                                 ),
-                              ],
-                              const SizedBox(height: 18),
-                              ElevatedButton.icon(
+                                child: Text(
+                                  '$_error\nServer: ${_urlCtrl.text.trim()}',
+                                  style: const TextStyle(color: AppTheme.crimson, fontSize: 12.5, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 18),
+                            Container(
+                              decoration: BoxDecoration(
+                                gradient: AppTheme.accentGradient,
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.cyan.withValues(alpha: 0.28),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  shadowColor: Colors.transparent,
+                                ),
                                 onPressed: _submitting ? null : _submit,
                                 icon: _submitting
                                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                                     : const Icon(Icons.login_rounded),
                                 label: Text(_submitting ? 'Signing In...' : 'Sign In to Field App'),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
 import '../state/app_state.dart';
+import '../widgets/native_ui.dart';
 
 class PaymentsScreen extends StatefulWidget {
   final AppState appState;
@@ -48,41 +49,44 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Online Collection Ledger', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+        title: const Text('Online Collection Ledger'),
+        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.emerald.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.account_balance_wallet_outlined, color: AppTheme.emerald),
+            child: TactileCard(
+              gradient: AppTheme.heroGradient,
+              borderColor: AppTheme.emerald.withValues(alpha: 0.4),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: AppTheme.emerald.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('TODAY ONLINE COLLECTION', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                          Text(
-                            '₹${_todayTotal.toStringAsFixed(2)}',
-                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppTheme.emerald),
-                          ),
-                        ],
-                      ),
+                    child: const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.emerald, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'TODAY ONLINE COLLECTION',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.blueGrey.shade200, letterSpacing: 0.8),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '₹${_todayTotal.toStringAsFixed(2)}',
+                          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Colors.white),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -92,25 +96,44 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 : _error != null
                     ? Center(child: Text(_error!, style: const TextStyle(color: AppTheme.crimson)))
                     : _payments.isEmpty
-                        ? const Center(child: Text('No payments recorded yet.'))
+                        ? Center(child: Text('No payments recorded yet.', style: TextStyle(color: AppTheme.mutedOf(context))))
                         : ListView.builder(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                             itemCount: _payments.length,
                             itemBuilder: (context, idx) {
                               final p = _payments[idx];
-                              return Card(
+                              return TactileCard(
                                 margin: const EdgeInsets.only(bottom: 10),
-                                child: ListTile(
-                                  leading: const CircleAvatar(
-                                    backgroundColor: Color(0x2210B981),
-                                    child: Icon(Icons.receipt_long, color: AppTheme.emerald),
-                                  ),
-                                  title: Text(p.subscriberName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                  subtitle: Text('${p.receiptNumber} • ${p.gateway ?? p.paymentMethod} • ${p.date}'),
-                                  trailing: Text(
-                                    '₹${p.amount.toStringAsFixed(0)}',
-                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.emerald),
-                                  ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 42,
+                                      height: 42,
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.emerald.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Icon(Icons.receipt_long_rounded, color: AppTheme.emerald, size: 20),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(p.subscriberName, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${p.receiptNumber} • ${p.gateway ?? p.paymentMethod} • ${p.date}',
+                                            style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      '₹${p.amount.toStringAsFixed(0)}',
+                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.emerald),
+                                    ),
+                                  ],
                                 ),
                               );
                             },

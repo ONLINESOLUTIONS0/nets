@@ -24,7 +24,7 @@ class ZoneSelectorBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: AppTheme.amber.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppTheme.amber.withValues(alpha: 0.4)),
         ),
         child: const Row(
@@ -48,30 +48,73 @@ class ZoneSelectorBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         children: [
           if (allowAll && zones.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: const Text('All Areas'),
-                selected: selectedZoneId == null,
-                onSelected: (_) => onChanged(null),
-              ),
+            _ZonePill(
+              label: 'All Areas',
+              icon: Icons.public_rounded,
+              selected: selectedZoneId == null,
+              onTap: () => onChanged(null),
             ),
           ...zones.map(
-            (z) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                avatar: Icon(
-                  Icons.location_on,
-                  size: 16,
-                  color: selectedZoneId == z.id ? Colors.white : AppTheme.cyan,
-                ),
-                label: Text('${z.name} (${z.code})'),
-                selected: selectedZoneId == z.id,
-                onSelected: (_) => onChanged(z.id),
-              ),
+            (z) => _ZonePill(
+              label: '${z.name} (${z.code})',
+              icon: Icons.location_on_rounded,
+              selected: selectedZoneId == z.id,
+              onTap: () => onChanged(z.id),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ZonePill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ZonePill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: selected ? AppTheme.accentGradient : null,
+            color: selected ? null : AppTheme.cardOf(context),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppTheme.cyan : AppTheme.borderOf(context),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: selected ? Colors.white : AppTheme.cyan),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppTheme.textOf(context),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

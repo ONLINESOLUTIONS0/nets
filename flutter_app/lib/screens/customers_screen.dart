@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
 import '../state/app_state.dart';
+import '../widgets/native_ui.dart';
 import '../widgets/zone_selector_bar.dart';
 import 'kyc_form_screen.dart';
 import 'online_payment_screen.dart';
@@ -51,7 +52,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Area Customers', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Area Customers'),
         actions: [
           IconButton(
             tooltip: 'New Customer KYC',
@@ -64,7 +65,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             },
             icon: const Icon(Icons.person_add_alt_1_outlined),
           ),
-          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
       body: Column(
@@ -88,7 +89,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   child: TextField(
                     decoration: const InputDecoration(
                       hintText: 'Search name, mobile, PPPoE ID...',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: Icon(Icons.search_rounded),
                     ),
                     onChanged: (v) {
                       _search = v;
@@ -123,39 +124,60 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   : _error != null
                       ? Center(child: Text(_error!, style: const TextStyle(color: AppTheme.crimson)))
                       : _customers.isEmpty
-                          ? const Center(child: Text('No subscribers in this area.'))
+                          ? Center(child: Text('No subscribers in this area.', style: TextStyle(color: AppTheme.mutedOf(context))))
                           : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 94),
                               itemCount: _customers.length,
                               itemBuilder: (context, idx) {
                                 final c = _customers[idx];
                                 final stColor = AppTheme.statusColor(c.status);
-                                return Card(
+                                return TactileCard(
                                   margin: const EdgeInsets.only(bottom: 10),
-                                  child: ListTile(
-                                    onTap: () => _openCustomerSheet(c),
-                                    leading: CircleAvatar(
-                                      backgroundColor: stColor.withValues(alpha: 0.14),
-                                      child: Icon(
-                                        c.connectionType == 'Wireless' ? Icons.wifi : Icons.settings_input_component,
-                                        color: stColor,
+                                  onTap: () => _openCustomerSheet(c),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                          color: stColor.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(13),
+                                        ),
+                                        child: Icon(
+                                          c.connectionType == 'Wireless' ? Icons.cell_tower_rounded : Icons.settings_input_component_rounded,
+                                          color: stColor,
+                                        ),
                                       ),
-                                    ),
-                                    title: Text(c.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    subtitle: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('${c.phone} • ${c.planName ?? 'No Plan'} • ${c.zoneName ?? ''}'),
-                                        if (c.ontSerial != null || c.wirelessApName != null)
-                                          Text(
-                                            c.ontSerial != null
-                                                ? 'ONT: ${c.ontSerial} (${c.odbCode ?? ''}:${c.odbPort ?? ''}) • Rx ${c.ontRxPower ?? '-'}'
-                                                : 'AP: ${c.wirelessApName} • ${c.wirelessSignal ?? ''}',
-                                            style: TextStyle(fontSize: 11.5, color: AppTheme.opticalColor(c.ontRxPower), fontWeight: FontWeight.w600),
-                                          ),
-                                      ],
-                                    ),
-                                    trailing: Text(c.status, style: TextStyle(color: stColor, fontWeight: FontWeight.w700, fontSize: 12)),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(c.fullName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${c.phone} • ${c.planName ?? 'No Plan'} • ${c.zoneName ?? ''}',
+                                              style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
+                                            ),
+                                            if (c.ontSerial != null || c.wirelessApName != null) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                c.ontSerial != null
+                                                    ? 'ONT: ${c.ontSerial} (${c.odbCode ?? ''}:${c.odbPort ?? ''}) • Rx ${c.ontRxPower ?? '-'}'
+                                                    : 'AP: ${c.wirelessApName} • ${c.wirelessSignal ?? ''}',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: AppTheme.opticalColor(c.ontRxPower),
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      StatusPill(label: c.status, color: stColor),
+                                    ],
                                   ),
                                 );
                               },
@@ -233,18 +255,24 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
   Widget build(BuildContext context) {
     final c = widget.customer;
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(context).viewInsets.bottom + 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(c.fullName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          Row(
+            children: [
+              Expanded(child: Text(c.fullName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+              StatusPill(label: c.status, color: AppTheme.statusColor(c.status)),
+            ],
+          ),
           const SizedBox(height: 4),
-          Text('${c.phone} • ${c.address ?? c.zoneName ?? ''}', style: const TextStyle(fontSize: 13)),
+          Text('${c.phone} • ${c.address ?? c.zoneName ?? ''}', style: TextStyle(fontSize: 13, color: AppTheme.mutedOf(context))),
           const Divider(height: 22),
-          Text('Plan: ${c.planName ?? 'N/A'} (₹${c.monthlyPrice.toStringAsFixed(0)}/mo)'),
+          Text('Plan: ${c.planName ?? 'N/A'} (₹${c.monthlyPrice.toStringAsFixed(0)}/mo)', style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
           Text('Expiry: ${c.expiryDate ?? 'Not Activated'} • Balance: ₹${c.balance.toStringAsFixed(2)}'),
-          if (c.pppoeUsername != null) Text('PPPoE: ${c.pppoeUsername}', style: const TextStyle(fontFamily: 'monospace')),
+          if (c.pppoeUsername != null) Text('PPPoE: ${c.pppoeUsername}', style: const TextStyle(fontFamily: 'monospace', color: AppTheme.cyan)),
           if (c.staticIp != null) Text('Static IP: ${c.staticIp}', style: const TextStyle(fontFamily: 'monospace')),
           if (_diag != null) ...[
             const SizedBox(height: 12),
@@ -252,24 +280,25 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.cyan.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Live Line & Wi-Fi Diagnostics', style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.cyan)),
+                  const Text('Live Line & Wi-Fi Diagnostics', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.cyan)),
+                  const SizedBox(height: 4),
                   if (_diag!['onu'] is Map) ...[
                     Text('ONT Rx Power: ${(_diag!['onu'] as Map)['rx_power'] ?? 'N/A'} • Tx: ${(_diag!['onu'] as Map)['tx_power'] ?? 'N/A'}'),
                     Text('FAT: ${(_diag!['onu'] as Map)['odb_code'] ?? ''} Port ${(_diag!['onu'] as Map)['odb_port'] ?? ''} • Status: ${(_diag!['onu'] as Map)['oper_status'] ?? ''}'),
                   ],
-                  if (_diag!['acs'] is Map) ...[
+                  if (_diag!['acs'] is Map)
                     Text('TR-069 Wi-Fi 2.4G SSID: ${(_diag!['acs'] as Map)['ssid_2g'] ?? 'N/A'}'),
-                  ],
                 ],
               ),
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Row(
             children: [
               Expanded(
@@ -277,7 +306,7 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
                   onPressed: _loadingDiag ? null : _runDiagnostics,
                   icon: _loadingDiag
                       ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.network_check),
+                      : const Icon(Icons.network_check_rounded),
                   label: const Text('Live Signal'),
                 ),
               ),
@@ -286,7 +315,7 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emerald),
                   onPressed: _paying ? null : _collectPayment,
-                  icon: const Icon(Icons.payment),
+                  icon: const Icon(Icons.payment_rounded),
                   label: Text(_paying ? 'Creating...' : 'Pay / Renew Online'),
                 ),
               ),

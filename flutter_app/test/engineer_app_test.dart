@@ -11,7 +11,12 @@ import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
 import 'package:absnet_engineer/services/api_client.dart';
 import 'package:absnet_engineer/state/app_state.dart';
 
-MockClient _buildMockHttp() {
+class _CapturedRequests {
+  Map<String, dynamic>? lastProbeBody;
+  Map<String, dynamic>? lastActivateBody;
+}
+
+MockClient _buildMockHttp([_CapturedRequests? captured]) {
   return MockClient((http.Request req) async {
     final path = req.url.path;
 
@@ -126,6 +131,19 @@ MockClient _buildMockHttp() {
                   'total_ports': 16,
                   'fats': [
                     {
+                      'id': 19,
+                      'olt_id': 2,
+                      'parent_odb_id': 10,
+                      'pon_port': 'GPON 1/1/1/2',
+                      'zone_id': 2,
+                      'code': 'FAT-FULL-02',
+                      'name': 'FAT FULL 02',
+                      'split_ratio': '1:8',
+                      'total_ports': 8,
+                      'used_ports': 8,
+                      'free_ports': 0,
+                    },
+                    {
                       'id': 20,
                       'olt_id': 2,
                       'parent_odb_id': 10,
@@ -137,9 +155,32 @@ MockClient _buildMockHttp() {
                       'total_ports': 8,
                       'used_ports': 1,
                       'free_ports': 7,
-                    }
+                    },
                   ],
-                }
+                },
+                {
+                  'id': 11,
+                  'code': 'PRI-TWN-02',
+                  'name': 'Primary TWN 02',
+                  'pon_port': 'GPON 1/1/1/4',
+                  'split_ratio': '1:16',
+                  'total_ports': 16,
+                  'fats': [
+                    {
+                      'id': 21,
+                      'olt_id': 2,
+                      'parent_odb_id': 11,
+                      'pon_port': 'GPON 1/1/1/4',
+                      'zone_id': 2,
+                      'code': 'FAT-TWN-03',
+                      'name': 'FAT TWN 03',
+                      'split_ratio': '1:8',
+                      'total_ports': 8,
+                      'used_ports': 0,
+                      'free_ports': 8,
+                    },
+                  ],
+                },
               ],
               'orphan_fats': [],
             }
@@ -198,24 +239,33 @@ MockClient _buildMockHttp() {
     }
 
     if (path == '/api/engineer/olts/2/check-unprovisioned-ont') {
+      final body = req.body.isNotEmpty ? Map<String, dynamic>.from(jsonDecode(req.body) as Map) : <String, dynamic>{};
+      captured?.lastProbeBody = body;
+      final pon = body['pon_port']?.toString() ?? 'GPON 1/1/1/2';
+      final serial = body['serial_number']?.toString() ?? '';
       return http.Response(
         jsonEncode({
           'status': 'ok',
-          'match_state': 'unprovisioned_connected',
-          'headline': 'Unprovisioned ONT ALCL99887766 is connected to OLT MainTown-OLT (GPON 1/1/1/2).',
+          'match_state': serial.isNotEmpty ? 'unprovisioned_connected' : 'list_only',
+          'headline': serial.isNotEmpty
+              ? 'Unprovisioned ONT ALCL99887766 is connected on Primary PRI-TWN-01 ($pon) of OLT MainTown-OLT.'
+              : '1 unprovisioned ONT(s) detected on Primary PRI-TWN-01 ($pon).',
           'olt': {'id': 2, 'name': 'MainTown-OLT', 'live_reachable': true, 'source': 'live_olt'},
-          'detected_ont': {
-            'serial_number': 'ALCL99887766',
-            'pon_port': 'GPON 1/1/1/2',
-            'signal_strength': '-18.4 dBm',
-          },
-          'pon_matches_fat': true,
+          'primary_pon_port': pon,
+          'detected_ont': serial.isNotEmpty
+              ? {
+                  'serial_number': 'ALCL99887766',
+                  'pon_port': pon,
+                  'signal_strength': '-18.4 dBm',
+                }
+              : null,
+          'pon_matches_fat': serial.isNotEmpty ? true : null,
           'warning': null,
           'unprovisioned_on_olt': [
             {
               'id': 1,
               'olt_id': 2,
-              'pon_port': 'GPON 1/1/1/2',
+              'pon_port': pon,
               'serial_number': 'ALCL99887766',
               'signal_strength': '-18.4 dBm',
               'status': 'unauthorized',
@@ -228,6 +278,8 @@ MockClient _buildMockHttp() {
     }
 
     if (path == '/api/engineer/install/activate') {
+      final body = req.body.isNotEmpty ? Map<String, dynamic>.from(jsonDecode(req.body) as Map) : <String, dynamic>{};
+      captured?.lastActivateBody = body;
       return http.Response(
         jsonEncode({
           'status': 'ok',
@@ -294,10 +346,12 @@ void main() {
       'match_state': 'unprovisioned_connected',
       'headline': 'Unprovisioned ONT ALCL99887766 is connected to OLT MainTown-OLT.',
       'olt': {'live_reachable': true, 'source': 'live_olt'},
+      'primary_pon_port': 'GPON 1/1/1/2',
       'pon_matches_fat': true,
       'unprovisioned_on_olt': [],
     });
     expect(probe.matchState, 'unprovisioned_connected');
+    expect(probe.primaryPonPort, 'GPON 1/1/1/2');
     expect(probe.ponMatchesFat, isTrue);
     expect(probe.liveReachable, isTrue);
   });
@@ -325,11 +379,12 @@ void main() {
     expect(find.text('Aamir KYC Customer'), findsOneWidget);
   });
 
-  testWidgets('Activation Wizard checks live unprovisioned ONT on OLT and provisions Fiber install', (tester) async {
+  testWidgets('Activation Wizard filters Empty FATs under Primary, probes Primary PON ONT, and provisions', (tester) async {
+    final captured = _CapturedRequests();
     final api = EngineerApiClient(
       baseUrl: 'http://127.0.0.1:8080',
       token: 'mock_bearer_token_123',
-      client: _buildMockHttp(),
+      client: _buildMockHttp(captured),
     );
     final appState = AppState(apiClient: api)
       ..initialized = true
@@ -374,18 +429,38 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Only Optical Fiber & Wireless technologies exist
+    expect(find.text('Optical Fiber'), findsOneWidget);
+    expect(find.text('Wireless'), findsOneWidget);
+    expect(find.text('PPPoE'), findsNothing);
+
     expect(find.textContaining('Aamir KYC Customer'), findsWidgets);
     await tester.tap(find.text('Next: Select OLT, FAT & Check ONT'));
     await tester.pumpAndSettle();
 
-    // Area OLT & FAT slots loaded
+    // Hardware toggle sits at top of Hardware step; toggling Wireless hides Fiber cascade
+    await tester.tap(find.text('Wireless'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Area Base Station / Wireless AP'), findsOneWidget);
+    expect(find.text('FAT FAT-TWN-01 (1:8) • GPON 1/1/1/2'), findsNothing);
+
+    await tester.tap(find.text('Optical Fiber'));
+    await tester.pumpAndSettle();
+
+    // Full FAT under PRI-TWN-01 (FAT-FULL-02) is filtered out; only empty FAT-TWN-01 shows!
+    expect(find.text('1 full hidden'), findsOneWidget);
+    expect(find.text('FAT-FULL-02'), findsNothing);
     expect(find.text('FAT FAT-TWN-01 (1:8) • GPON 1/1/1/2'), findsOneWidget);
     expect(find.text('P2'), findsOneWidget);
 
-    await tester.ensureVisible(find.widgetWithText(TextField, 'ONT Serial Number *'));
-    await tester.enterText(find.widgetWithText(TextField, 'ONT Serial Number *'), 'ALCL99887766');
-    await tester.ensureVisible(find.text('Check OLT'));
-    await tester.tap(find.text('Check OLT'));
+    // Primary PON auto-probed with primary_id=10 & pon_port=GPON 1/1/1/2
+    expect(captured.lastProbeBody?['primary_id'], 10);
+    expect(captured.lastProbeBody?['pon_port'], 'GPON 1/1/1/2');
+    expect(find.text('ALCL99887766'), findsOneWidget);
+
+    // Tap the detected unprovisioned ONT card to select & verify it
+    await tester.ensureVisible(find.text('ALCL99887766'));
+    await tester.tap(find.text('ALCL99887766'));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.textContaining('Unprovisioned ONT ALCL99887766 is connected'));
@@ -399,6 +474,11 @@ void main() {
     await tester.ensureVisible(find.text('Activate Customer Now'));
     await tester.tap(find.text('Activate Customer Now'));
     await tester.pumpAndSettle();
+
+    expect(captured.lastActivateBody?['primary_id'], 10);
+    expect(captured.lastActivateBody?['odb_id'], 20);
+    expect(captured.lastActivateBody?['odb_port'], 2);
+    expect(captured.lastActivateBody?['serial_number'], 'ALCL99887766');
 
     expect(find.text('Installation Provisioned'), findsOneWidget);
     expect(find.textContaining('Collect Online Payment'), findsOneWidget);
