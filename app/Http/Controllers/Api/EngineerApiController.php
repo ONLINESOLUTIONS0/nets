@@ -192,12 +192,18 @@ class EngineerApiController extends Controller
             'username' => $user->username,
             'full_name' => $user->full_name ?: $user->username,
             'phone' => $user->phone,
+            'email' => $user->email,
             'profile_photo' => $user->profile_photo,
             'profile_photo_url' => $user->profile_photo_url,
             'employee_code' => $user->employee_code,
             'role' => $user->role,
             'designation' => $user->designation,
             'department' => $user->department,
+            'employment_type' => $user->employment_type ?: 'full_time',
+            'shift_start' => $user->shift_start ?: '09:30',
+            'shift_end' => $user->shift_end ?: '18:30',
+            'casual_leave_quota' => (int) ($user->casual_leave_quota ?? 12),
+            'sick_leave_quota' => (int) ($user->sick_leave_quota ?? 8),
             'duty_status' => $user->duty_status ?: 'off_duty',
             'last_latitude' => $user->last_latitude !== null ? (float) $user->last_latitude : null,
             'last_longitude' => $user->last_longitude !== null ? (float) $user->last_longitude : null,
@@ -3513,12 +3519,25 @@ class EngineerApiController extends Controller
         $leaves = HrLeave::where('user_id', $user->id)->orderByDesc('id')->limit(15)->get();
         $payrolls = HrPayroll::where('user_id', $user->id)->orderByDesc('pay_month')->limit(6)->get();
         $todayPointsCount = EmployeeLocation::where('user_id', $user->id)->whereDate('recorded_at', today())->count();
+        $year = now()->year;
+        $clQuota = (int) ($user->casual_leave_quota ?? 12);
+        $slQuota = (int) ($user->sick_leave_quota ?? 8);
+        $clUsed = (int) HrLeave::where('user_id', $user->id)->where('status', 'approved')->where('leave_type', 'casual')->whereYear('start_date', $year)->sum('days_count');
+        $slUsed = (int) HrLeave::where('user_id', $user->id)->where('status', 'approved')->where('leave_type', 'sick')->whereYear('start_date', $year)->sum('days_count');
 
         return response()->json([
             'status' => 'ok',
             'user' => $this->serializeUser($user->fresh()),
             'duty_status' => $user->duty_status ?: 'off_duty',
             'today_points_count' => $todayPointsCount,
+            'leave_balance' => [
+                'casual_quota' => $clQuota,
+                'casual_used' => $clUsed,
+                'casual_remaining' => max(0, $clQuota - $clUsed),
+                'sick_quota' => $slQuota,
+                'sick_used' => $slUsed,
+                'sick_remaining' => max(0, $slQuota - $slUsed),
+            ],
             'today_attendance' => $todayAtt ? [
                 'id' => (int) $todayAtt->id,
                 'work_date' => $todayAtt->work_date?->toDateString(),
@@ -3551,13 +3570,19 @@ class EngineerApiController extends Controller
                 'id' => (int) $p->id,
                 'pay_month' => $p->pay_month,
                 'base_salary' => (float) $p->base_salary,
+                'working_days' => (int) $p->working_days,
                 'present_days' => (int) $p->present_days,
                 'leave_days' => (int) $p->leave_days,
+                'allowances' => (float) ($p->allowances ?? 0),
                 'overtime_bonus' => (float) $p->overtime_bonus,
                 'deductions' => (float) $p->deductions,
+                'advance_deduction' => (float) ($p->advance_deduction ?? 0),
                 'net_salary' => (float) $p->net_salary,
                 'status' => $p->status,
+                'payment_mode' => $p->payment_mode,
                 'payment_reference' => $p->payment_reference,
+                'paid_at' => $p->paid_at?->toIso8601String(),
+                'notes' => $p->notes,
             ])->values(),
         ]);
     }

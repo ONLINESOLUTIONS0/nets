@@ -305,12 +305,15 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/', [\App\Http\Controllers\HrmsController::class, 'index'])->name('index');
             Route::get('/live-locations', [\App\Http\Controllers\HrmsController::class, 'liveLocations'])->name('live-locations');
             Route::get('/employees/{user}/route', [\App\Http\Controllers\HrmsController::class, 'employeeRoute'])->name('employee-route');
+            Route::get('/employees/{user}/profile', [\App\Http\Controllers\HrmsController::class, 'employeeProfile'])->name('employees.show');
+            Route::post('/employees', [\App\Http\Controllers\HrmsController::class, 'storeEmployee'])->name('employees.store');
             Route::post('/employees/{user}', [\App\Http\Controllers\HrmsController::class, 'updateEmployee'])->name('employees.update');
             Route::post('/attendance', [\App\Http\Controllers\HrmsController::class, 'storeAttendance'])->name('attendance.store');
             Route::post('/leaves', [\App\Http\Controllers\HrmsController::class, 'storeLeave'])->name('leaves.store');
             Route::post('/leaves/{leave}/review', [\App\Http\Controllers\HrmsController::class, 'reviewLeave'])->name('leaves.review');
             Route::post('/payroll/generate', [\App\Http\Controllers\HrmsController::class, 'generatePayroll'])->name('payroll.generate');
             Route::post('/payroll/{payroll}/pay', [\App\Http\Controllers\HrmsController::class, 'markPayrollPaid'])->name('payroll.pay');
+            Route::get('/payroll/{payroll}/slip', [\App\Http\Controllers\HrmsController::class, 'payrollSlip'])->name('payroll.slip');
         });
     });
 

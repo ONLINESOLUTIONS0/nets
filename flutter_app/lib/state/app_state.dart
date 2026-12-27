@@ -3,10 +3,14 @@ import '../core/app_config.dart';
 import '../models/engineer_models.dart';
 import '../services/api_client.dart';
 import '../services/app_update_service.dart';
+import '../services/precision_location_service.dart';
 
 class AppState extends ChangeNotifier {
   EngineerApiClient api;
   AppUpdateService updateService;
+  PrecisionLocationService? locationService;
+  bool enableAutoDutySync;
+  DateTime? _lastAutoGpsSyncAt;
   bool initialized = false;
   bool loading = false;
   bool isDark = true;
@@ -19,8 +23,12 @@ class AppState extends ChangeNotifier {
   final Set<String> _announcedAlertKeys = {};
   List<OntAlertItem> pendingAlertBanners = const [];
 
-  AppState({EngineerApiClient? apiClient, AppUpdateService? updateClient})
-      : api = apiClient ?? EngineerApiClient(baseUrl: AppConfig.defaultBaseUrl),
+  AppState({
+    EngineerApiClient? apiClient,
+    AppUpdateService? updateClient,
+    this.locationService,
+    this.enableAutoDutySync = false,
+  })  : api = apiClient ?? EngineerApiClient(baseUrl: AppConfig.defaultBaseUrl),
         updateService = updateClient ?? AppUpdateService();
 
   bool get isAuthenticated => user != null && (api.token?.isNotEmpty ?? false);
@@ -123,6 +131,36 @@ class AppState extends ChangeNotifier {
     if (availableUpdate == null) {
       checkAppUpdate(silent: true);
     }
+    if (enableAutoDutySync && (user?.isOnDuty ?? false)) {
+      await syncLiveDutyLocationIfDue();
+    }
+  }
+
+  Future<void> syncLiveDutyLocationIfDue({bool force = false}) async {
+    if (!isAuthenticated || !(user?.isOnDuty ?? false)) return;
+    final now = DateTime.now();
+    if (!force &&
+        _lastAutoGpsSyncAt != null &&
+        now.difference(_lastAutoGpsSyncAt!) < const Duration(minutes: 4)) {
+      return;
+    }
+    _lastAutoGpsSyncAt = now;
+    try {
+      final svc = locationService ?? PrecisionLocationService();
+      final reading = await svc.getCurrentSample();
+      if (reading.hasFix &&
+          reading.latitude != null &&
+          reading.longitude != null &&
+          (reading.accuracyMeters ?? 999) <= 25.0) {
+        await api.hrPingLocation(
+          latitude: reading.latitude!,
+          longitude: reading.longitude!,
+          accuracyM: reading.accuracyMeters,
+          eventType: 'ping',
+          note: 'Auto Duty Sync',
+        );
+      }
+    } catch (_) {}
   }
 
   List<OntAlertItem> takePendingAlertBanners() {

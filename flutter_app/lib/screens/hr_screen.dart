@@ -138,7 +138,11 @@ class _HrScreenState extends State<HrScreen> {
     final payrolls = (_data['payrolls'] as List? ?? [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
+    final leaveBalance = _data['leave_balance'] is Map
+        ? Map<String, dynamic>.from(_data['leave_balance'] as Map)
+        : null;
     final pointsCount = _data['today_points_count'] ?? 0;
+    final shiftLabel = '${widget.appState.user?.shiftStart ?? '09:30'} - ${widget.appState.user?.shiftEnd ?? '18:30'}';
 
     return Scaffold(
       appBar: AppBar(
@@ -202,8 +206,8 @@ class _HrScreenState extends State<HrScreen> {
                                       ),
                                       Text(
                                         todayAtt != null && todayAtt['check_in_at'] != null
-                                            ? 'Checked in today • $pointsCount GPS points logged'
-                                            : 'Punch In with Google GPS (≤ 4.0m) to start duty tracking',
+                                            ? 'Checked in today • $pointsCount GPS pts • Shift $shiftLabel'
+                                            : 'Shift $shiftLabel • Punch In with GPS (≤ 4.0m)',
                                         style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
                                       ),
                                     ],
@@ -241,6 +245,32 @@ class _HrScreenState extends State<HrScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      if (leaveBalance != null) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TactileCard(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                child: Text(
+                                  'Casual Leave Left: ${leaveBalance['casual_remaining'] ?? 0}/${leaveBalance['casual_quota'] ?? 12}',
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: AppTheme.cyan),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TactileCard(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                child: Text(
+                                  'Sick Leave Left: ${leaveBalance['sick_remaining'] ?? 0}/${leaveBalance['sick_quota'] ?? 8}',
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: AppTheme.emerald),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       SectionEyebrow(
                         title: 'Leave Applications',
                         badge: '${leaves.length}',
@@ -326,13 +356,14 @@ class _HrScreenState extends State<HrScreen> {
                         ...payrolls.map((p) => TactileCard(
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(12),
+                              onTap: () => _showPayslipSheet(p),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text('Month: ${p['pay_month']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                                        Text('Month: ${p['pay_month']} • Tap for Slip', style: const TextStyle(fontWeight: FontWeight.w800)),
                                         Text(
                                           'Net: ₹${p['net_salary']} • ${p['present_days']}P / ${p['leave_days']}L',
                                           style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
@@ -353,6 +384,57 @@ class _HrScreenState extends State<HrScreen> {
                 ),
     );
   }
+
+  void _showPayslipSheet(Map<String, dynamic> p) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Salary Slip — ${p['pay_month']}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 10),
+            _slipRow('Basic Salary', '₹${p['base_salary'] ?? 0}'),
+            _slipRow('Allowances', '+₹${p['allowances'] ?? 0}'),
+            _slipRow('Overtime / Bonus', '+₹${p['overtime_bonus'] ?? 0}'),
+            _slipRow('Absence Deductions', '-₹${p['deductions'] ?? 0}'),
+            _slipRow('Advance Recovery', '-₹${p['advance_deduction'] ?? 0}'),
+            const Divider(height: 18),
+            _slipRow('Net Salary', '₹${p['net_salary'] ?? 0}', bold: true),
+            if ((p['payment_mode'] ?? '').toString().isNotEmpty)
+              _slipRow('Mode', p['payment_mode'].toString().toUpperCase()),
+            if ((p['payment_reference'] ?? '').toString().isNotEmpty)
+              _slipRow('Reference', p['payment_reference'].toString()),
+            if ((p['notes'] ?? '').toString().isNotEmpty)
+              _slipRow('Notes', p['notes'].toString()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _slipRow(String label, String val, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500)),
+            Text(
+              val,
+              style: TextStyle(
+                fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+                color: bold ? AppTheme.emerald : null,
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _ApplyLeaveSheet extends StatefulWidget {

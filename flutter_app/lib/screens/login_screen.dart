@@ -82,20 +82,33 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Center(
                       child: Container(
-                        width: 78,
-                        height: 78,
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         decoration: BoxDecoration(
-                          gradient: AppTheme.accentGradient,
-                          borderRadius: BorderRadius.circular(24),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.cyan.withValues(alpha: 0.42),
+                              color: AppTheme.cyan.withValues(alpha: 0.34),
                               blurRadius: 28,
                               offset: const Offset(0, 10),
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.cell_tower_rounded, color: Colors.white, size: 40),
+                        child: Image.asset(
+                          'assets/branding/absnet_logo.gif',
+                          height: 68,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Image.asset(
+                            'assets/branding/absnet_icon.png',
+                            height: 62,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.cell_tower_rounded,
+                              color: Color(0xFF0A2463),
+                              size: 40,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 18),

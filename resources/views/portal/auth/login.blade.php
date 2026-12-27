@@ -14,11 +14,14 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
     @php
-        $faviconPath = 'favicon.ico';
+        $faviconPath = 'branding/absnet-icon.png';
         try {
-            $faviconPath = \Illuminate\Support\Facades\Cache::remember('company_logo', 3600, function () {
-                return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+            $storedLogo = \Illuminate\Support\Facades\Cache::remember('company_logo', 3600, function () {
+                return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value');
             });
+            if ($storedLogo && !str_contains($storedLogo, 'ABS NET Logo Design')) {
+                $faviconPath = $storedLogo;
+            }
         } catch (\Exception $e) {
             // fallback
         }
@@ -114,16 +117,24 @@
             }
         }
 
+        .brand-logo-wrap {
+            background: #ffffff;
+            padding: 10px 18px;
+            border-radius: 18px;
+            display: inline-block;
+            margin: 0 auto 14px auto;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.85);
+        }
+
         .brand-logo {
-            max-height: 85px;
-            max-width: 250px;
+            max-height: 76px;
+            max-width: 235px;
             width: auto;
             height: auto;
             object-fit: contain;
-            margin: 0 auto 14px auto;
+            margin: 0 auto;
             display: block;
-            filter: drop-shadow(0 8px 18px rgba(0,0,0,0.6));
-            border-radius: 10px;
+            border-radius: 8px;
         }
 
         @media (max-width: 576px) {
@@ -382,13 +393,21 @@
                 @php
                     $companyName = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_name')->value('value') ?? 'ABS NET';
                     $companyLogo = \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value');
-                    if (!$companyLogo && file_exists(public_path('uploads/company/1782825597_ABS NET Logo Design.png'))) {
-                        $companyLogo = 'uploads/company/1782825597_ABS NET Logo Design.png';
-                    }
+                    $useAnimatedBrand = file_exists(public_path('branding/absnet-logo.mp4'))
+                        && (!$companyLogo || str_contains($companyLogo, 'ABS NET Logo Design'));
                 @endphp
                 
-                @if($companyLogo)
-                    <img src="{{ asset($companyLogo) }}" alt="{{ $companyName }} Logo" class="brand-logo" onerror="this.onerror=null; this.style.display='none'; document.getElementById('fallbackLogoIcon').style.display='inline-block';">
+                @if($useAnimatedBrand)
+                    <div class="brand-logo-wrap">
+                        <video autoplay loop muted playsinline poster="{{ asset('branding/absnet-logo.png') }}" class="brand-logo">
+                            <source src="{{ asset('branding/absnet-logo.mp4') }}" type="video/mp4">
+                            <img src="{{ asset('branding/absnet-logo.gif') }}" alt="{{ $companyName }} Logo" class="brand-logo">
+                        </video>
+                    </div>
+                @elseif($companyLogo)
+                    <div class="brand-logo-wrap">
+                        <img src="{{ asset($companyLogo) }}" alt="{{ $companyName }} Logo" class="brand-logo" onerror="this.onerror=null; this.style.display='none'; document.getElementById('fallbackLogoIcon').style.display='inline-block';">
+                    </div>
                     <i id="fallbackLogoIcon" class="fas fa-network-wired" style="display:none; font-size: 48px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 16px; filter: drop-shadow(0 10px 15px rgba(56, 189, 248, 0.3));"></i>
                 @else
                     <i class="fas fa-network-wired" style="font-size: 48px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 16px; display: inline-block; filter: drop-shadow(0 10px 15px rgba(56, 189, 248, 0.3));"></i>

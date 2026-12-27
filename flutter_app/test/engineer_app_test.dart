@@ -1851,6 +1851,14 @@ void main() {
               'wallet_balance': 0,
               'zones': [],
             },
+            'leave_balance': {
+              'casual_quota': 12,
+              'casual_used': 2,
+              'casual_remaining': 10,
+              'sick_quota': 8,
+              'sick_used': 0,
+              'sick_remaining': 8,
+            },
             'today_attendance': dutyStatus == 'on_duty'
                 ? {'status': 'present', 'check_in_at': '2026-12-27T09:00:00Z'}
                 : null,
@@ -1868,7 +1876,23 @@ void main() {
                     }
                   ]
                 : [],
-            'payrolls': [],
+            'payrolls': [
+              {
+                'id': 1,
+                'pay_month': '2026-12',
+                'base_salary': 22000,
+                'allowances': 500,
+                'overtime_bonus': 1500,
+                'deductions': 0,
+                'advance_deduction': 0,
+                'net_salary': 24000,
+                'present_days': 26,
+                'leave_days': 1,
+                'status': 'paid',
+                'payment_mode': 'upi',
+                'payment_reference': 'PAY-ABS123',
+              }
+            ],
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
@@ -1970,5 +1994,89 @@ void main() {
 
     expect(lastLeaveBody?['reason'], 'Medical checkup');
     expect(find.textContaining('Medical checkup'), findsOneWidget);
+    expect(find.text('Casual Leave Left: 10/12'), findsOneWidget);
+    expect(find.text('Sick Leave Left: 8/8'), findsOneWidget);
+
+    // Scroll to and tap Payroll Slip breakdown card
+    await tester.drag(find.byType(ListView), const Offset(0, -350));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2026-12'), findsWidgets);
+    await tester.tap(find.textContaining('Tap for Slip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salary Slip — 2026-12'), findsOneWidget);
+    expect(find.text('+₹500'), findsOneWidget);
+    expect(find.text('PAY-ABS123'), findsOneWidget);
+  });
+
+  testWidgets('Branded LoginScreen loads ABSNet logo & AppState syncs auto GPS when on duty', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    Map<String, dynamic>? syncedPing;
+    final mockHttp = MockClient((http.Request req) async {
+      if (req.url.path == '/api/engineer/dashboard') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'zones': [],
+            'kpis': {'active_subscribers': 10, 'online_subscribers': 9, 'open_tickets': 0, 'open_leads': 0, 'new_leads': 0, 'olts_online': 1, 'olts_total': 1, 'unprovisioned_onus': 0, 'ont_alerts': 0},
+            'urgent_alerts': [],
+            'olts': [],
+            'recent_tickets': [],
+          }),
+          200,
+        );
+      }
+      if (req.url.path == '/api/engineer/hr/location' && req.method == 'POST') {
+        syncedPing = jsonDecode(req.body) as Map<String, dynamic>;
+        return http.Response(jsonEncode({'status': 'ok'}), 200);
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(baseUrl: 'http://127.0.0.1:8080', token: 'tok', client: mockHttp);
+    final gps = PrecisionLocationService(
+      pollOverride: () async => const PrecisionGpsReading(
+        hasPermission: true,
+        gpsEnabled: true,
+        hasFix: true,
+        latitude: 33.876543,
+        longitude: 74.891234,
+        accuracyMeters: 2.9,
+        sampleCount: 2,
+      ),
+    );
+    final appState = AppState(apiClient: api, locationService: gps, enableAutoDutySync: true)
+      ..initialized = true
+      ..availableUpdate = const AppUpdateInfo(
+        currentVersion: '1.0.21',
+        currentBuildNumber: 21,
+        currentCommitSha: 'local',
+        latestVersion: '1.0.21',
+        latestBuildNumber: 21,
+        latestCommitSha: 'local',
+        apkUrl: 'https://github.com/ONLINESOLUTIONS0/nets/releases/download/field-app-latest/absnet-field-engineer.apk',
+        apkSizeBytes: 0,
+        releaseNotes: 'Up to date',
+        hasUpdate: false,
+      );
+
+    await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+
+    appState.user = EngineerUser(
+      id: 9,
+      username: 'eng_auto',
+      fullName: 'Auto Sync Eng',
+      role: 'Field Engineer',
+      dutyStatus: 'on_duty',
+      isAdmin: false,
+      isActive: true,
+      walletBalance: 0,
+      zones: const [],
+    );
+    await appState.refreshHome();
+    expect(syncedPing?['event_type'], 'ping');
+    expect(syncedPing?['note'], 'Auto Duty Sync');
+    expect(syncedPing?['accuracy_m'], 2.9);
   });
 }

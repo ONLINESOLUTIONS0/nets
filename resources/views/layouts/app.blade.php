@@ -6,11 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'NetMon Pro Dashboard')</title>
     @php
-        $faviconPath = 'favicon.ico';
+        $faviconPath = 'branding/absnet-icon.png';
         try {
-            $faviconPath = \Illuminate\Support\Facades\Cache::remember('company_logo', 3600, function() {
-                return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value') ?? 'favicon.ico';
+            $storedLogo = \Illuminate\Support\Facades\Cache::remember('company_logo', 3600, function() {
+                return \Illuminate\Support\Facades\DB::table('settings')->where('key', 'company_logo')->value('value');
             });
+            if ($storedLogo && !str_contains($storedLogo, 'ABS NET Logo Design')) {
+                $faviconPath = $storedLogo;
+            }
         } catch (\Exception $e) {
             // fallback
         }
@@ -92,13 +95,20 @@
         <div id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
         <!-- Floating Sidebar -->
         <div class="nav-sidebar">
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 4px 24px;">
-                <h2 class="logo-large" style="font-size: 1.65rem; text-align: left; margin: 0; padding: 0;">ABS NET</h2>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 8px 20px;">
+                <a href="{{ route('dashboard') }}" data-spa-nav="1" style="text-decoration: none; display: flex; align-items: center; flex: 1; min-width: 0;">
+                    <div style="background: #ffffff; border-radius: 12px; padding: 5px 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.85); width: 100%; max-width: 176px;">
+                        <video autoplay loop muted playsinline poster="{{ asset('branding/absnet-logo.png') }}" style="width: 100%; height: 42px; object-fit: contain; display: block;">
+                            <source src="{{ asset('branding/absnet-logo.mp4') }}" type="video/mp4">
+                            <img src="{{ asset('branding/absnet-logo.gif') }}" alt="ABSNet Logo" style="width: 100%; height: 42px; object-fit: contain; display: block;">
+                        </video>
+                    </div>
+                </a>
                 <button id="mobileSidebarClose" type="button" onclick="toggleSidebar(false)" aria-label="Close Menu">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <div style="font-size: 0.75rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; padding: 2px 24px 18px;">Network Monitor Pro</div>
+            <div style="font-size: 0.72rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; padding: 2px 22px 16px;">Network Monitor Pro</div>
             
             <div style="flex: 1; overflow-y: auto;">
                 @if(Auth::check())

@@ -64,6 +64,10 @@ class EngineerUser {
   final String role;
   final String? designation;
   final String? department;
+  final String? shiftStart;
+  final String? shiftEnd;
+  final int casualLeaveQuota;
+  final int sickLeaveQuota;
   final String dutyStatus;
   final double? lastLatitude;
   final double? lastLongitude;
@@ -85,6 +89,10 @@ class EngineerUser {
     required this.role,
     this.designation,
     this.department,
+    this.shiftStart,
+    this.shiftEnd,
+    this.casualLeaveQuota = 12,
+    this.sickLeaveQuota = 8,
     this.dutyStatus = 'off_duty',
     this.lastLatitude,
     this.lastLongitude,
@@ -120,6 +128,10 @@ class EngineerUser {
         role: (j['role'] ?? 'Field Engineer').toString(),
         designation: j['designation']?.toString(),
         department: j['department']?.toString(),
+        shiftStart: j['shift_start']?.toString(),
+        shiftEnd: j['shift_end']?.toString(),
+        casualLeaveQuota: _asInt(j['casual_leave_quota'], 12),
+        sickLeaveQuota: _asInt(j['sick_leave_quota'], 8),
         dutyStatus: (j['duty_status'] ?? 'off_duty').toString(),
         lastLatitude: _asDoubleOrNull(j['last_latitude']),
         lastLongitude: _asDoubleOrNull(j['last_longitude']),
