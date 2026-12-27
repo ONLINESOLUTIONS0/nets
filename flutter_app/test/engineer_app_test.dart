@@ -21,6 +21,31 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
   return MockClient((http.Request req) async {
     final path = req.url.path;
 
+    if (path == '/api/engineer/leads') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'counts': {'new': 2, 'contacted': 0, 'feasible': 0, 'converted': 0, 'cancelled': 0},
+          'leads': [
+            {
+              'id': 301,
+              'booking_code': 'LD-20261227-1001',
+              'full_name': 'Online Web Customer',
+              'phone': '9906887766',
+              'zone_id': 2,
+              'zone_name': 'Main Town',
+              'address': 'Main Bazar Lane 2',
+              'connection_type': 'Optical Fiber',
+              'plan_name': 'Fiber 100M',
+              'source': 'web_booking',
+              'status': 'new',
+            }
+          ],
+        }),
+        200,
+      );
+    }
+
     if (path == '/api/engineer/login') {
       return http.Response(
         jsonEncode({
@@ -55,6 +80,7 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
           'kpis': {
             'pending_kyc_installs': 2,
             'open_tickets': 1,
+            'open_leads': 2,
             'active_customers': 48,
             'expiring_soon': 3,
             'today_online_collected': 1598,
@@ -63,6 +89,21 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
             'olts_total': 1,
             'unprovisioned_onus': 1,
           },
+          'urgent_leads': [
+            {
+              'id': 301,
+              'booking_code': 'LD-20261227-1001',
+              'full_name': 'Online Web Customer',
+              'phone': '9906887766',
+              'zone_id': 2,
+              'zone_name': 'Main Town',
+              'address': 'Main Bazar Lane 2',
+              'connection_type': 'Optical Fiber',
+              'plan_name': 'Fiber 100M',
+              'source': 'web_booking',
+              'status': 'new',
+            }
+          ],
           'urgent_installs': [
             {
               'subscriber_id': 91,
@@ -374,10 +415,20 @@ void main() {
 
     expect(find.text('Tariq Engineer'), findsOneWidget);
     expect(find.text('Pending KYC Installs'), findsOneWidget);
+    expect(find.text('Area Leads'), findsOneWidget);
+    expect(find.text('Area Active Users'), findsNothing);
+    expect(find.text('48'), findsNothing);
     expect(find.text('Main Town (TWN-01)'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Aamir KYC Customer'), 250, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.text('Aamir KYC Customer'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Area Leads'), -250, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Area Leads'));
+    await tester.pumpAndSettle();
+    expect(find.text('LD-20261227-1001'), findsOneWidget);
+    expect(find.text('Online Web Customer'), findsOneWidget);
   });
 
   testWidgets('Activation Wizard filters Empty FATs under Primary, probes Primary PON ONT, and provisions', (tester) async {

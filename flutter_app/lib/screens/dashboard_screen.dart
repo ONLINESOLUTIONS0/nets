@@ -9,6 +9,7 @@ import 'activation_wizard_screen.dart';
 import 'customers_screen.dart';
 import 'installations_screen.dart';
 import 'kyc_form_screen.dart';
+import 'leads_screen.dart';
 import 'odn_checker_screen.dart';
 import 'payments_screen.dart';
 import 'settings_screen.dart';
@@ -329,12 +330,15 @@ class _HomeCommandTab extends StatelessWidget {
                     onTap: () => onNavigateTab(3),
                   ),
                   _KpiCard(
-                    title: 'Area Active Users',
-                    value: '${dash?.activeCustomers ?? 0}',
-                    subtitle: '${dash?.expiringSoon ?? 0} expiring soon',
-                    icon: Icons.router_outlined,
+                    title: 'Area Leads',
+                    value: '${dash?.openLeads ?? 0}',
+                    subtitle: 'Online web bookings',
+                    icon: Icons.bolt_rounded,
                     accent: AppTheme.cyan,
-                    onTap: () => onNavigateTab(2),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => LeadsScreen(appState: appState)),
+                    ).then((_) => appState.refreshHome()),
                   ),
                   _KpiCard(
                     title: 'Today Online Pay',
@@ -428,6 +432,72 @@ class _HomeCommandTab extends StatelessWidget {
                   ),
                 ],
               ),
+
+              if ((dash?.urgentLeads ?? []).isNotEmpty) ...[
+                const SizedBox(height: 22),
+                SectionEyebrow(
+                  title: 'Online Area Leads',
+                  badge: '${dash!.urgentLeads.length}',
+                  badgeColor: AppTheme.cyan,
+                  trailing: TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => LeadsScreen(appState: appState)),
+                    ).then((_) => appState.refreshHome()),
+                    child: const Text('All Leads'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...dash.urgentLeads.map((lead) => TactileCard(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      borderColor: AppTheme.cyan.withValues(alpha: 0.35),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppTheme.cyan.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: const Icon(Icons.bolt_rounded, color: AppTheme.cyan),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(lead.fullName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${lead.bookingCode} • ${lead.zoneName ?? lead.areaText ?? 'Area'} • ${lead.phone}',
+                                  style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(76, 38),
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                            ),
+                            onPressed: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ActivationWizardScreen(appState: appState, initialLead: lead),
+                                ),
+                              );
+                              appState.refreshHome();
+                            },
+                            child: const Text('Install', style: TextStyle(fontSize: 12.5)),
+                          ),
+                        ],
+                      ),
+                    )),
+              ],
 
               if ((dash?.urgentInstalls ?? []).isNotEmpty) ...[
                 const SizedBox(height: 22),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AcsDevice;
 use App\Models\AuditLog;
+use App\Models\ConnectionLead;
 use App\Models\Device;
 use App\Models\Invoice;
 use App\Models\MikrotikRouter;
@@ -308,6 +309,19 @@ class EngineerApiController extends Controller
             ->when(!$user->is_admin && empty($zoneIds), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
+        $leadsQuery = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+            ->whereIn('status', ['new', 'contacted', 'feasible'])
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($lq) use ($zoneIds, $user) {
+                    $lq->where('assigned_engineer_id', $user->id);
+                    if (!empty($zoneIds)) {
+                        $lq->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q);
+        $openLeadsCount = (clone $leadsQuery)->count();
+        $urgentLeads = (clone $leadsQuery)->orderByDesc('id')->limit(5)->get()->map(fn ($l) => $l->toApiArray());
+
         $todayOnlineCollected = (float) Payment::whereDate('date', today())
             ->when(!$user->is_admin, fn ($q) => $q->where('collected_by', $user->id))
             ->whereIn('gateway', ['razorpay', 'cashfree', 'payu', 'upi'])
@@ -374,6 +388,7 @@ class EngineerApiController extends Controller
             'kpis' => [
                 'pending_kyc_installs' => $pendingInstallCount,
                 'open_tickets' => $openTicketsCount,
+                'open_leads' => $openLeadsCount,
                 'active_customers' => $activeSubsCount,
                 'expiring_soon' => $expiringSoonCount,
                 'today_online_collected' => $todayOnlineCollected,
@@ -382,6 +397,7 @@ class EngineerApiController extends Controller
                 'olts_total' => $oltsTotal,
                 'unprovisioned_onus' => $unprovisionedCount,
             ],
+            'urgent_leads' => $urgentLeads,
             'urgent_installs' => $urgentInstalls,
             'urgent_tickets' => $urgentTickets,
         ]);
@@ -1056,6 +1072,7 @@ class EngineerApiController extends Controller
 
         $data = $request->validate([
             'subscriber_id' => 'nullable|exists:subscribers,id',
+            'lead_id' => 'nullable|exists:connection_leads,id',
             'zone_id' => 'required|exists:olt_zones,id',
             'connection_type' => 'required|in:Optical Fiber,Wireless,PPPoE,Static',
             'plan_id' => 'required|exists:plans,id',
@@ -1448,6 +1465,15 @@ class EngineerApiController extends Controller
                     'closure_notes' => 'Activated via Field App (' . $data['connection_type'] . ') by ' . ($user->full_name ?: $user->username),
                     'closed_at' => now(),
                 ]);
+
+            if (!empty($data['lead_id'])) {
+                ConnectionLead::where('id', $data['lead_id'])->update([
+                    'status' => 'converted',
+                    'subscriber_id' => $sub->id,
+                    'assigned_engineer_id' => $user->id,
+                    'converted_at' => now(),
+                ]);
+            }
         });
 
         // 3. Non-blocking MikroTik Router Sync
@@ -2013,6 +2039,7 @@ class EngineerApiController extends Controller
             return $this->unauthorized();
         }
         $data = $request->validate([
+            'lead_id' => 'nullable|exists:connection_leads,id',
             'full_name' => 'required|string|max:255',
             'fathers_name' => 'nullable|string|max:255',
             'dob' => 'nullable|string|max:40',
@@ -2134,6 +2161,15 @@ class EngineerApiController extends Controller
                 'happy_code' => $sub->happy_code,
             ]);
 
+            if (!empty($data['lead_id'])) {
+                ConnectionLead::where('id', $data['lead_id'])->update([
+                    'status' => 'converted',
+                    'subscriber_id' => $sub->id,
+                    'assigned_engineer_id' => $user->id,
+                    'converted_at' => now(),
+                ]);
+            }
+
             return $sub;
         });
 
@@ -2141,6 +2177,108 @@ class EngineerApiController extends Controller
             'status' => 'ok',
             'message' => 'Mobile KYC registered & queued for activation.',
             'job' => $this->serializeInstallJob($sub),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Area-Wise Online Connection Leads (Web Bookings -> Area Engineer Queue)
+    // -------------------------------------------------------------------------
+
+    public function leads(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $zoneIds = $this->resolveZoneScope($user, $requestedZone);
+        $status = trim((string) $request->input('status', ''));
+        $search = trim((string) $request->input('q', ''));
+
+        $baseQuery = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($lq) use ($zoneIds, $user) {
+                    $lq->where('assigned_engineer_id', $user->id);
+                    if (!empty($zoneIds)) {
+                        $lq->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q);
+
+        $list = (clone $baseQuery)
+            ->when($status !== '' && in_array($status, ConnectionLead::STATUSES, true), fn ($q) => $q->where('status', $status))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($x) use ($search) {
+                    $x->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhere('booking_code', 'like', "%{$search}%")
+                        ->orWhere('address', 'like', "%{$search}%")
+                        ->orWhere('area_text', 'like', "%{$search}%");
+                });
+            })
+            ->orderByRaw("CASE status WHEN 'new' THEN 0 WHEN 'feasible' THEN 1 WHEN 'contacted' THEN 2 WHEN 'converted' THEN 3 ELSE 4 END")
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        $allCounts = (clone $baseQuery)
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
+        return response()->json([
+            'status' => 'ok',
+            'counts' => [
+                'new' => (int) ($allCounts['new'] ?? 0),
+                'contacted' => (int) ($allCounts['contacted'] ?? 0),
+                'feasible' => (int) ($allCounts['feasible'] ?? 0),
+                'converted' => (int) ($allCounts['converted'] ?? 0),
+                'cancelled' => (int) ($allCounts['cancelled'] ?? 0),
+            ],
+            'leads' => $list->map(fn ($l) => $l->toApiArray())->values(),
+        ]);
+    }
+
+    public function updateLeadStatus(Request $request, ConnectionLead $lead): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && $lead->zone_id && !in_array((int) $lead->zone_id, $allowed, true) && (int) $lead->assigned_engineer_id !== (int) $user->id) {
+            return response()->json(['status' => 'error', 'message' => 'Lead is outside your assigned service area.'], 403);
+        }
+
+        $data = $request->validate([
+            'status' => 'required|in:' . implode(',', ConnectionLead::STATUSES),
+            'notes' => 'nullable|string|max:1000',
+            'subscriber_id' => 'nullable|exists:subscribers,id',
+        ]);
+
+        $updates = [
+            'status' => $data['status'],
+            'assigned_engineer_id' => $lead->assigned_engineer_id ?: $user->id,
+        ];
+        if (array_key_exists('notes', $data) && $data['notes'] !== null) {
+            $updates['notes'] = $data['notes'];
+        }
+        if (!empty($data['subscriber_id'])) {
+            $updates['subscriber_id'] = (int) $data['subscriber_id'];
+        }
+        if ($data['status'] === 'contacted' && !$lead->contacted_at) {
+            $updates['contacted_at'] = now();
+        }
+        if ($data['status'] === 'converted' && !$lead->converted_at) {
+            $updates['converted_at'] = now();
+        }
+
+        $lead->update($updates);
+        AuditLog::log('FieldApp', 'Update Lead Status', "Lead {$lead->booking_code} set to {$data['status']} by " . $user->username);
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => "Lead #{$lead->booking_code} updated to {$data['status']}.",
+            'lead' => $lead->fresh(['zone', 'plan', 'assignedEngineer'])->toApiArray(),
         ]);
     }
 

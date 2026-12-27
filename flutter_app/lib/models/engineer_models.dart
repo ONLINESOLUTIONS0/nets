@@ -984,10 +984,77 @@ class TicketItem {
       );
 }
 
+class LeadItem {
+  final int id;
+  final String bookingCode;
+  final String fullName;
+  final String phone;
+  final String? email;
+  final int? zoneId;
+  final String? zoneName;
+  final String? areaText;
+  final String address;
+  final String? pinCode;
+  final String connectionType;
+  final int? planId;
+  final String? planName;
+  final String source;
+  final String status;
+  final String? assignedEngineerName;
+  final String? notes;
+  final String? createdAt;
+  final int? subscriberId;
+
+  LeadItem({
+    required this.id,
+    required this.bookingCode,
+    required this.fullName,
+    required this.phone,
+    this.email,
+    this.zoneId,
+    this.zoneName,
+    this.areaText,
+    required this.address,
+    this.pinCode,
+    required this.connectionType,
+    this.planId,
+    this.planName,
+    required this.source,
+    required this.status,
+    this.assignedEngineerName,
+    this.notes,
+    this.createdAt,
+    this.subscriberId,
+  });
+
+  factory LeadItem.fromJson(Map<String, dynamic> j) => LeadItem(
+        id: _asInt(j['id']),
+        bookingCode: (j['booking_code'] ?? '').toString(),
+        fullName: (j['full_name'] ?? '').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        email: j['email']?.toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        zoneName: j['zone_name']?.toString(),
+        areaText: j['area_text']?.toString(),
+        address: (j['address'] ?? '').toString(),
+        pinCode: j['pin_code']?.toString(),
+        connectionType: (j['connection_type'] ?? 'Optical Fiber').toString(),
+        planId: _asIntOrNull(j['plan_id']),
+        planName: j['plan_name']?.toString(),
+        source: (j['source'] ?? 'web_booking').toString(),
+        status: (j['status'] ?? 'new').toString(),
+        assignedEngineerName: j['assigned_engineer_name']?.toString(),
+        notes: j['notes']?.toString(),
+        createdAt: j['created_at']?.toString(),
+        subscriberId: _asIntOrNull(j['subscriber_id']),
+      );
+}
+
 class DashboardData {
   final List<ZoneModel> zones;
   final int pendingKycInstalls;
   final int openTickets;
+  final int openLeads;
   final int activeCustomers;
   final int expiringSoon;
   final double todayOnlineCollected;
@@ -995,6 +1062,7 @@ class DashboardData {
   final int oltsOnline;
   final int oltsTotal;
   final int unprovisionedOnus;
+  final List<LeadItem> urgentLeads;
   final List<InstallJob> urgentInstalls;
   final List<TicketItem> urgentTickets;
 
@@ -1002,6 +1070,7 @@ class DashboardData {
     required this.zones,
     required this.pendingKycInstalls,
     required this.openTickets,
+    required this.openLeads,
     required this.activeCustomers,
     required this.expiringSoon,
     required this.todayOnlineCollected,
@@ -1009,6 +1078,7 @@ class DashboardData {
     required this.oltsOnline,
     required this.oltsTotal,
     required this.unprovisionedOnus,
+    required this.urgentLeads,
     required this.urgentInstalls,
     required this.urgentTickets,
   });
@@ -1021,6 +1091,7 @@ class DashboardData {
           .toList(),
       pendingKycInstalls: _asInt(k['pending_kyc_installs']),
       openTickets: _asInt(k['open_tickets']),
+      openLeads: _asInt(k['open_leads']),
       activeCustomers: _asInt(k['active_customers']),
       expiringSoon: _asInt(k['expiring_soon']),
       todayOnlineCollected: _asDouble(k['today_online_collected']),
@@ -1028,6 +1099,9 @@ class DashboardData {
       oltsOnline: _asInt(k['olts_online']),
       oltsTotal: _asInt(k['olts_total']),
       unprovisionedOnus: _asInt(k['unprovisioned_onus']),
+      urgentLeads: (j['urgent_leads'] as List? ?? [])
+          .map((e) => LeadItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
       urgentInstalls: (j['urgent_installs'] as List? ?? [])
           .map((e) => InstallJob.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),

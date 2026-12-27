@@ -6,8 +6,9 @@ import '../widgets/native_ui.dart';
 
 class KycFormScreen extends StatefulWidget {
   final AppState appState;
+  final LeadItem? initialLead;
 
-  const KycFormScreen({super.key, required this.appState});
+  const KycFormScreen({super.key, required this.appState, this.initialLead});
 
   @override
   State<KycFormScreen> createState() => _KycFormScreenState();
@@ -73,8 +74,19 @@ class _KycFormScreenState extends State<KycFormScreen> {
   @override
   void initState() {
     super.initState();
-    _zoneId = widget.appState.selectedZoneId ??
+    final l = widget.initialLead;
+    _zoneId = l?.zoneId ??
+        widget.appState.selectedZoneId ??
         (widget.appState.availableZones.isNotEmpty ? widget.appState.availableZones.first.id : null);
+    if (l != null) {
+      _nameCtrl.text = l.fullName;
+      _phoneCtrl.text = l.phone;
+      _emailCtrl.text = l.email ?? '';
+      _addressCtrl.text = l.address;
+      _pinCtrl.text = l.pinCode ?? '';
+      _notesCtrl.text = l.notes ?? '';
+      _connectionType = l.connectionType == 'Wireless' ? 'Wireless' : 'Optical Fiber';
+    }
     _loadPlans();
   }
 
@@ -141,6 +153,7 @@ class _KycFormScreenState extends State<KycFormScreen> {
     setState(() => _submitting = true);
     try {
       final job = await widget.appState.api.submitKyc({
+        if (widget.initialLead != null) 'lead_id': widget.initialLead!.id,
         'zone_id': _zoneId,
         'connection_type': _connectionType,
         if (_selectedPlan != null) 'plan_id': _selectedPlan!.id,

@@ -340,6 +340,48 @@ class EngineerApiClient {
     return _decode(resp);
   }
 
+  Future<Map<String, dynamic>> leads({int? zoneId, String? status, String? q}) async {
+    final params = <String, String>{};
+    if (zoneId != null) params['zone_id'] = '$zoneId';
+    if (status != null && status.isNotEmpty) params['status'] = status;
+    if (q != null && q.trim().isNotEmpty) params['q'] = q.trim();
+
+    final resp = await _http
+        .get(_uri('/api/engineer/leads', params), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    final rawCounts = Map<String, dynamic>.from(body['counts'] as Map? ?? {});
+    final counts = <String, int>{};
+    rawCounts.forEach((k, v) => counts[k] = v is int ? v : int.tryParse(v.toString()) ?? 0);
+    return {
+      'counts': counts,
+      'leads': (body['leads'] as List? ?? [])
+          .map((e) => LeadItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    };
+  }
+
+  Future<LeadItem> updateLeadStatus({
+    required int leadId,
+    required String status,
+    String? notes,
+    int? subscriberId,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/leads/$leadId/status'),
+          headers: _headers(),
+          body: jsonEncode({
+            'status': status,
+            'notes': ?notes,
+            'subscriber_id': ?subscriberId,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return LeadItem.fromJson(Map<String, dynamic>.from(body['lead'] as Map));
+  }
+
   Future<void> updateWifi(int subscriberId, {int bandIndex = 1, String? ssid, String? password}) async {
     final resp = await _http
         .post(

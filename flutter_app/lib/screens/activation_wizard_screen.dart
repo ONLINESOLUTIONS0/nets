@@ -12,12 +12,14 @@ import 'online_payment_screen.dart';
 class ActivationWizardScreen extends StatefulWidget {
   final AppState appState;
   final InstallJob? job;
+  final LeadItem? initialLead;
   final String? initialConnectionType;
 
   const ActivationWizardScreen({
     super.key,
     required this.appState,
     this.job,
+    this.initialLead,
     this.initialConnectionType,
   });
 
@@ -98,11 +100,12 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
   void initState() {
     super.initState();
     final j = widget.job;
-    final rawType = widget.initialConnectionType ?? j?.connectionType ?? 'Optical Fiber';
+    final l = widget.initialLead;
+    final rawType = widget.initialConnectionType ?? l?.connectionType ?? j?.connectionType ?? 'Optical Fiber';
     _connectionType = rawType == 'Wireless' ? 'Wireless' : 'Optical Fiber';
     _authMode = rawType == 'Static' ? 'static' : 'pppoe';
     _wanMode = _authMode == 'static' ? 'Static' : 'PPPoE';
-    _zoneId = j?.zoneId ?? widget.appState.selectedZoneId;
+    _zoneId = l?.zoneId ?? j?.zoneId ?? widget.appState.selectedZoneId;
     if (j != null) {
       _nameCtrl.text = j.fullName;
       _phoneCtrl.text = j.phone;
@@ -113,6 +116,14 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
       if (j.installedAt != null) {
         _activatedJob = j;
       }
+    } else if (l != null) {
+      _nameCtrl.text = l.fullName;
+      _phoneCtrl.text = l.phone;
+      _emailCtrl.text = l.email ?? '';
+      _addressCtrl.text = l.address;
+      _pinCtrl.text = l.pinCode ?? '';
+      _notesCtrl.text = l.notes ?? '';
+      _pppoeUserCtrl.text = l.phone.replaceAll(RegExp(r'[^0-9+]'), '');
     }
     _loadContext(_zoneId);
   }
@@ -337,6 +348,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
     try {
       final payload = <String, dynamic>{
         if (widget.job != null) 'subscriber_id': widget.job!.subscriberId,
+        if (widget.initialLead != null) 'lead_id': widget.initialLead!.id,
         if (widget.job == null) ...{
           'full_name': _nameCtrl.text.trim(),
           if (_fatherCtrl.text.trim().isNotEmpty) 'fathers_name': _fatherCtrl.text.trim(),

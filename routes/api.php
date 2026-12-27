@@ -95,12 +95,19 @@ Route::get('/installer/lookups', [InstallerApiController::class, 'lookups']);
 Route::get('/installer/fats/{odb}/ports', [InstallerApiController::class, 'fatPorts']);
 Route::post('/installer/install', [InstallerApiController::class, 'install']);
 
+// Public Website Connection Booking API (auto-routed by Service Area to Field App)
+Route::get('/public/booking-options', [\App\Http\Controllers\ConnectionLeadController::class, 'publicOptions']);
+Route::post('/public/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicApiBook'])->middleware('throttle:30,1');
+
 // Mobile Field Engineer & Worker App API (Flutter App — Airtel Work / HomeApp style)
 Route::prefix('engineer')->group(function () {
     Route::post('/login', [\App\Http\Controllers\Api\EngineerApiController::class, 'login'])->middleware('throttle:20,1');
     Route::post('/logout', [\App\Http\Controllers\Api\EngineerApiController::class, 'logout']);
     Route::get('/me', [\App\Http\Controllers\Api\EngineerApiController::class, 'me']);
     Route::get('/dashboard', [\App\Http\Controllers\Api\EngineerApiController::class, 'dashboard']);
+
+    Route::get('/leads', [\App\Http\Controllers\Api\EngineerApiController::class, 'leads']);
+    Route::post('/leads/{lead}/status', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateLeadStatus']);
 
     Route::get('/installations', [\App\Http\Controllers\Api\EngineerApiController::class, 'installations']);
     Route::get('/install/context', [\App\Http\Controllers\Api\EngineerApiController::class, 'installContext']);

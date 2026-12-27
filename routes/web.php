@@ -14,6 +14,10 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/engineer/pay/{orderToken}', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkoutPage'])->name('engineer.pay.checkout');
 Route::match(['get', 'post'], '/engineer/pay/{orderToken}/callback', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkoutCallback'])->name('engineer.pay.callback');
 
+// Public Online Connection Booking (Website -> Auto-distributed Area Leads)
+Route::get('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicForm'])->name('leads.book');
+Route::post('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicStore'])->name('leads.book.store')->middleware('throttle:30,1');
+
 use App\Http\Controllers\SubscriberController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\RoleController;
@@ -126,6 +130,12 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/kyc/{id}', [\App\Http\Controllers\KycController::class, 'destroy'])->name('kyc.destroy');
         Route::get('/kyc/{id}/print-pdf', [\App\Http\Controllers\KycController::class, 'printPdf'])->name('kyc.print_pdf');
     });
+
+    // Area-wise Online Connection Leads Manager
+    Route::get('/leads', [\App\Http\Controllers\ConnectionLeadController::class, 'index'])->name('leads.index');
+    Route::post('/leads', [\App\Http\Controllers\ConnectionLeadController::class, 'store'])->name('leads.store');
+    Route::post('/leads/{lead}/assign', [\App\Http\Controllers\ConnectionLeadController::class, 'assign'])->name('leads.assign');
+    Route::post('/leads/{lead}/status', [\App\Http\Controllers\ConnectionLeadController::class, 'updateStatus'])->name('leads.status');
 
     // Network & Inventory
     Route::middleware('permission:manage_routers')->group(function () {

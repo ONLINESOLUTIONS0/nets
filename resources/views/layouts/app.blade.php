@@ -116,12 +116,13 @@
                             <button class="nav-link" onclick="document.getElementById('customerPortalMenu').style.display = document.getElementById('customerPortalMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-user-circle"></i> Customer Portal <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="customerPortalMenu" style="display: {{ request()->is('subscribers*') || request()->is('kyc*') || request()->is('plans*') || request()->is('mikrotik-routers*') || request()->is('tickets*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="customerPortalMenu" style="display: {{ request()->is('subscribers*') || request()->is('kyc*') || request()->is('leads*') || request()->is('plans*') || request()->is('mikrotik-routers*') || request()->is('tickets*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
                                 @if(Auth::user()->hasPermission('manage_subscribers') || Auth::user()->hasPermission('view_subscribers'))
                                     <a href="{{ url('/subscribers') }}" class="nav-link {{ request()->is('subscribers*') ? 'active' : '' }}"><i class="fas fa-users"></i> Subscribers</a>
                                 @endif
                                 @if(Auth::user()->hasPermission('manage_customer_kyc') || Auth::user()->hasPermission('manage_subscribers'))
                                     <a href="{{ url('/kyc') }}" class="nav-link {{ request()->is('kyc*') ? 'active' : '' }}"><i class="fas fa-id-card"></i> Customer KYC</a>
+                                    <a href="{{ url('/leads') }}" class="nav-link {{ request()->is('leads*') ? 'active' : '' }}"><i class="fas fa-bolt"></i> Online Leads</a>
                                 @endif
                                 @if(Auth::user()->hasPermission('manage_plans'))
                                     <a href="{{ url('/plans') }}" class="nav-link {{ request()->is('plans*') ? 'active' : '' }}"><i class="fas fa-receipt"></i> Plans</a>

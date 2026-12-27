@@ -53,4 +53,9 @@ class OltZone extends Model
     {
         return $this->hasMany(Ticket::class, 'zone_id');
     }
+
+    public function leads()
+    {
+        return $this->hasMany(ConnectionLead::class, 'zone_id');
+    }
 }
