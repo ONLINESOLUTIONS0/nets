@@ -445,100 +445,127 @@
 @section('scripts')
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
-const hrmsDate = @json($date);
-let hrmsMap = null;
-let hrmsMarkersLayer = null;
-let hrmsTrailLayer = null;
+(function () {
+    var hrmsDate = @json($date);
+    var liveLocUrl = @json(route('hrms.live-locations'));
+    var empRouteBaseUrl = @json(url('/hrms/employees'));
 
-function initHrmsMap() {
-    const el = document.getElementById('hrmsLiveMap');
-    if (!el) return;
-    if (typeof L === 'undefined') {
-        el.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">Map tiles unavailable offline — see live GPS coordinates and Google Maps links in the table below.</div>';
-        return;
+    if (!document.querySelector('link[data-hrms-leaflet]')) {
+        var lfCss = document.createElement('link');
+        lfCss.rel = 'stylesheet';
+        lfCss.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        lfCss.setAttribute('data-hrms-leaflet', '1');
+        document.head.appendChild(lfCss);
     }
-    hrmsMap = L.map('hrmsLiveMap').setView([33.871, 74.892], 11);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-    }).addTo(hrmsMap);
-    hrmsMarkersLayer = L.layerGroup().addTo(hrmsMap);
-    hrmsTrailLayer = L.layerGroup().addTo(hrmsMap);
-    refreshLiveEmployeeMap(true);
-    setInterval(() => refreshLiveEmployeeMap(false), 20000);
-}
 
-async function refreshLiveEmployeeMap(fitBounds = false) {
-    if (!hrmsMap || !hrmsMarkersLayer) return;
-    try {
-        const res = await fetch(@json(route('hrms.live-locations')));
-        const json = await res.json();
-        const emps = json.employees || [];
-        hrmsMarkersLayer.clearLayers();
-        const pts = [];
-        emps.forEach(e => {
-            if (!e.has_location) return;
-            const col = e.duty_status === 'on_duty' ? '#10b981' : (e.duty_status === 'on_leave' ? '#f59e0b' : '#38bdf8');
-            const marker = L.circleMarker([e.latitude, e.longitude], {
-                radius: 9,
-                fillColor: col,
-                color: '#ffffff',
-                weight: 2,
-                fillOpacity: 0.92
+    if (window.__hrmsPollTimer) {
+        clearInterval(window.__hrmsPollTimer);
+        window.__hrmsPollTimer = null;
+    }
+    if (window.__hrmsMap && typeof window.__hrmsMap.remove === 'function') {
+        try { window.__hrmsMap.remove(); } catch (_) {}
+        window.__hrmsMap = null;
+    }
+
+    function initHrmsMap() {
+        var el = document.getElementById('hrmsLiveMap');
+        if (!el) return;
+        if (typeof L === 'undefined') {
+            el.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">Map tiles unavailable offline — see live GPS coordinates and Google Maps links in the table below.</div>';
+            return;
+        }
+        window.__hrmsMap = L.map('hrmsLiveMap').setView([33.871, 74.892], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(window.__hrmsMap);
+        window.__hrmsMarkersLayer = L.layerGroup().addTo(window.__hrmsMap);
+        window.__hrmsTrailLayer = L.layerGroup().addTo(window.__hrmsMap);
+        window.refreshLiveEmployeeMap(true);
+        window.__hrmsPollTimer = setInterval(function () {
+            if (!document.getElementById('hrmsLiveMap')) {
+                clearInterval(window.__hrmsPollTimer);
+                window.__hrmsPollTimer = null;
+                return;
+            }
+            window.refreshLiveEmployeeMap(false);
+        }, 20000);
+    }
+
+    window.refreshLiveEmployeeMap = async function (fitBounds) {
+        if (!window.__hrmsMap || !window.__hrmsMarkersLayer) return;
+        try {
+            var res = await fetch(liveLocUrl);
+            var json = await res.json();
+            var emps = json.employees || [];
+            window.__hrmsMarkersLayer.clearLayers();
+            var pts = [];
+            emps.forEach(function (e) {
+                if (!e.has_location) return;
+                var col = e.duty_status === 'on_duty' ? '#10b981' : (e.duty_status === 'on_leave' ? '#f59e0b' : '#38bdf8');
+                var marker = L.circleMarker([e.latitude, e.longitude], {
+                    radius: 9,
+                    fillColor: col,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillOpacity: 0.92
+                });
+                marker.bindPopup(
+                    '<div style="min-width:190px;">' +
+                    '<strong>' + e.name + '</strong> (' + e.duty_status.replace('_', ' ').toUpperCase() + ')<br>' +
+                    '<small>' + (e.department || 'Field Ops') + ' &bull; ' + e.last_seen_human + '</small><br>' +
+                    '<code style="font-size:11px;">' + Number(e.latitude).toFixed(6) + ', ' + Number(e.longitude).toFixed(6) + '</code>' +
+                    (e.accuracy_m ? (' (±' + Number(e.accuracy_m).toFixed(1) + 'm)') : '') + '<br>' +
+                    '<a href="' + e.google_maps_url + '" target="_blank">Open Google Maps</a> &bull; ' +
+                    '<a href="#" onclick="loadEmployeeTrail(' + e.id + ');return false;">Trace Trail</a></div>'
+                );
+                marker.addTo(window.__hrmsMarkersLayer);
+                pts.push([e.latitude, e.longitude]);
             });
-            marker.bindPopup(
-                `<div style="min-width:190px;">` +
-                `<strong>${e.name}</strong> (${e.duty_status.replace('_',' ').toUpperCase()})<br>` +
-                `<small>${e.department || 'Field Ops'} &bull; ${e.last_seen_human}</small><br>` +
-                `<code style="font-size:11px;">${Number(e.latitude).toFixed(6)}, ${Number(e.longitude).toFixed(6)}</code>` +
-                (e.accuracy_m ? ` (±${Number(e.accuracy_m).toFixed(1)}m)` : '') + `<br>` +
-                `<a href="${e.google_maps_url}" target="_blank">Open Google Maps</a> &bull; ` +
-                `<a href="#" onclick="loadEmployeeTrail(${e.id});return false;">Trace Trail</a></div>`
-            );
-            marker.addTo(hrmsMarkersLayer);
-            pts.push([e.latitude, e.longitude]);
-        });
-        if (fitBounds && pts.length > 0) {
-            hrmsMap.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
-        }
-    } catch (_) {}
-}
-
-async function loadEmployeeTrail(userId) {
-    try {
-        const url = @json(url('/hrms/employees')) + '/' + userId + '/route?date=' + encodeURIComponent(hrmsDate);
-        const res = await fetch(url);
-        const json = await res.json();
-        const pts = json.points || [];
-        const timeline = document.getElementById('trailTimeline');
-        const pill = document.getElementById('trailDistancePill');
-        if (pill) {
-            pill.textContent = `${json.employee.name} • ${pts.length} pts • ${json.distance_km} km`;
-        }
-        if (timeline) {
-            if (!pts.length) {
-                timeline.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-secondary);">No GPS waypoints recorded on ' + hrmsDate + '.</div>';
-            } else {
-                timeline.innerHTML = pts.map(p => (
-                    `<div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border-color);background:rgba(15,23,42,.35);display:flex;justify-content:space-between;gap:8px;align-items:center;">` +
-                    `<div><div style="font-weight:700;font-size:12.5px;"><span class="hrms-pill info">${p.event_type.replace('_',' ').toUpperCase()}</span> ${p.time || ''}</div>` +
-                    `<div style="font-family:monospace;font-size:11.5px;color:#38bdf8;margin-top:3px;">${Number(p.latitude).toFixed(6)}, ${Number(p.longitude).toFixed(6)}${p.accuracy_m ? ' (±' + Number(p.accuracy_m).toFixed(1) + 'm)' : ''}</div>` +
-                    `${p.note ? '<div style="font-size:11px;color:var(--text-secondary);">' + p.note + '</div>' : ''}</div>` +
-                    `<a href="${p.google_maps_url}" target="_blank" class="hrms-btn gray" style="padding:4px 8px;">Map</a></div>`
-                )).join('');
+            if (fitBounds && pts.length > 0) {
+                window.__hrmsMap.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
             }
-        }
-        if (hrmsMap && hrmsTrailLayer) {
-            hrmsTrailLayer.clearLayers();
-            const coords = pts.map(p => [p.latitude, p.longitude]);
-            if (coords.length > 0) {
-                L.polyline(coords, { color: '#a855f7', weight: 4, opacity: 0.85 }).addTo(hrmsTrailLayer);
-                hrmsMap.fitBounds(coords, { padding: [40, 40], maxZoom: 16 });
-            }
-        }
-    } catch (_) {}
-}
+        } catch (_) {}
+    };
 
-document.addEventListener('DOMContentLoaded', initHrmsMap);
+    window.loadEmployeeTrail = async function (userId) {
+        try {
+            var url = empRouteBaseUrl + '/' + userId + '/route?date=' + encodeURIComponent(hrmsDate);
+            var res = await fetch(url);
+            var json = await res.json();
+            var pts = json.points || [];
+            var timeline = document.getElementById('trailTimeline');
+            var pill = document.getElementById('trailDistancePill');
+            if (pill) {
+                pill.textContent = json.employee.name + ' • ' + pts.length + ' pts • ' + json.distance_km + ' km';
+            }
+            if (timeline) {
+                if (!pts.length) {
+                    timeline.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-secondary);">No GPS waypoints recorded on ' + hrmsDate + '.</div>';
+                } else {
+                    timeline.innerHTML = pts.map(function (p) {
+                        return (
+                            '<div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border-color);background:rgba(15,23,42,.35);display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
+                            '<div><div style="font-weight:700;font-size:12.5px;"><span class="hrms-pill info">' + p.event_type.replace('_', ' ').toUpperCase() + '</span> ' + (p.time || '') + '</div>' +
+                            '<div style="font-family:monospace;font-size:11.5px;color:#38bdf8;margin-top:3px;">' + Number(p.latitude).toFixed(6) + ', ' + Number(p.longitude).toFixed(6) + (p.accuracy_m ? (' (±' + Number(p.accuracy_m).toFixed(1) + 'm)') : '') + '</div>' +
+                            (p.note ? '<div style="font-size:11px;color:var(--text-secondary);">' + p.note + '</div>' : '') + '</div>' +
+                            '<a href="' + p.google_maps_url + '" target="_blank" class="hrms-btn gray" style="padding:4px 8px;">Map</a></div>'
+                        );
+                    }).join('');
+                }
+            }
+            if (window.__hrmsMap && window.__hrmsTrailLayer) {
+                window.__hrmsTrailLayer.clearLayers();
+                var coords = pts.map(function (p) { return [p.latitude, p.longitude]; });
+                if (coords.length > 0) {
+                    L.polyline(coords, { color: '#a855f7', weight: 4, opacity: 0.85 }).addTo(window.__hrmsTrailLayer);
+                    window.__hrmsMap.fitBounds(coords, { padding: [40, 40], maxZoom: 16 });
+                }
+            }
+        } catch (_) {}
+    };
+
+    document.addEventListener('DOMContentLoaded', initHrmsMap);
+})();
 </script>
 @endsection
