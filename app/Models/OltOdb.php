@@ -29,13 +29,18 @@ class OltOdb extends Model
         'total_ports',
         'latitude',
         'longitude',
+        'gps_accuracy_m',
+        'gps_locked_at',
+        'gps_locked_by',
         'location_notes',
     ];
 
     protected $casts = [
-        'port_labels'  => 'array',
-        'port_meta'    => 'array',
-        'installed_on' => 'date',
+        'port_labels'    => 'array',
+        'port_meta'      => 'array',
+        'installed_on'   => 'date',
+        'gps_locked_at'  => 'datetime',
+        'gps_accuracy_m' => 'float',
     ];
 
     public function parent()

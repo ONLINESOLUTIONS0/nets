@@ -375,6 +375,11 @@ class FatBox {
   final int freePorts;
   final double? inputPowerDbm;
   final String? location;
+  final double? latitude;
+  final double? longitude;
+  final double? gpsAccuracyM;
+  final String? gpsLockedAt;
+  final String? googleMapsUrl;
 
   FatBox({
     required this.id,
@@ -393,7 +398,16 @@ class FatBox {
     required this.freePorts,
     this.inputPowerDbm,
     this.location,
+    this.latitude,
+    this.longitude,
+    this.gpsAccuracyM,
+    this.gpsLockedAt,
+    this.googleMapsUrl,
   }) : connectedCustomersCount = connectedCustomersCount ?? usedPorts;
+
+  bool get hasCoordinates => latitude != null && longitude != null;
+  String get coordinatesText =>
+      hasCoordinates ? '${latitude!.toStringAsFixed(6)}, ${longitude!.toStringAsFixed(6)}' : '';
 
   factory FatBox.fromJson(Map<String, dynamic> j) {
     final used = _asInt(j['used_ports']);
@@ -414,6 +428,11 @@ class FatBox {
       freePorts: _asInt(j['free_ports']),
       inputPowerDbm: j['input_power_dbm'] != null ? _asDouble(j['input_power_dbm']) : null,
       location: j['location']?.toString(),
+      latitude: _asDoubleOrNull(j['latitude']),
+      longitude: _asDoubleOrNull(j['longitude']),
+      gpsAccuracyM: _asDoubleOrNull(j['gps_accuracy_m']),
+      gpsLockedAt: j['gps_locked_at']?.toString(),
+      googleMapsUrl: j['google_maps_url']?.toString(),
     );
   }
 }

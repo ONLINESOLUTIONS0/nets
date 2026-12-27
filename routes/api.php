@@ -114,6 +114,7 @@ Route::prefix('engineer')->group(function () {
     Route::get('/installations', [\App\Http\Controllers\Api\EngineerApiController::class, 'installations']);
     Route::get('/install/context', [\App\Http\Controllers\Api\EngineerApiController::class, 'installContext']);
     Route::get('/fats/{odb}/ports', [\App\Http\Controllers\Api\EngineerApiController::class, 'fatPorts']);
+    Route::post('/fats/{odb}/location', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateFatLocation']);
     Route::post('/onus/{onu}/link-subscriber', [\App\Http\Controllers\Api\EngineerApiController::class, 'linkOnuSubscriber']);
     Route::get('/olts/{olt}/unprovisioned-onts', [\App\Http\Controllers\Api\EngineerApiController::class, 'unprovisionedOnts']);
     Route::post('/olts/{olt}/check-unprovisioned-ont', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkUnprovisionedOnt']);

@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
+import '../services/precision_location_service.dart';
 import '../state/app_state.dart';
+import '../widgets/fat_location_sheet.dart';
 import '../widgets/fat_port_grid.dart';
 import '../widgets/native_ui.dart';
 import '../widgets/ont_probe_card.dart';
@@ -43,8 +46,13 @@ class _PonPrimaryGroup {
 
 class OdnCheckerScreen extends StatefulWidget {
   final AppState appState;
+  final PrecisionLocationService? locationService;
 
-  const OdnCheckerScreen({super.key, required this.appState});
+  const OdnCheckerScreen({
+    super.key,
+    required this.appState,
+    this.locationService,
+  });
 
   @override
   State<OdnCheckerScreen> createState() => _OdnCheckerScreenState();
@@ -241,8 +249,39 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
     }
   }
 
-  void _openFatPorts(FatBox fat, _PonPrimaryGroup? group) {
-    Navigator.push(
+  Future<void> _openFatLocation(FatBox fat) async {
+    final updated = await FatLocationSheet.open(
+      context,
+      appState: widget.appState,
+      fat: fat,
+      locationService: widget.locationService,
+    );
+    if (updated != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Locked ${updated.code}: ${updated.coordinatesText}'
+            '${updated.gpsAccuracyM != null ? ' (±${updated.gpsAccuracyM!.toStringAsFixed(2)}m)' : ''}',
+          ),
+          backgroundColor: AppTheme.emerald,
+        ),
+      );
+      await _load(_filterZoneId);
+    }
+  }
+
+  Future<void> _openMaps(FatBox fat) async {
+    final url = fat.googleMapsUrl ??
+        (fat.hasCoordinates ? 'https://maps.google.com/?q=${fat.latitude},${fat.longitude}' : null);
+    if (url == null) return;
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  void _openFatPorts(FatBox fat, _PonPrimaryGroup? group) async {
+    final updated = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => FatPortsInspectorScreen(
@@ -251,9 +290,13 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
           ponOrPrimaryLabel: group?.title,
           primary: group?.primarySplitter,
           fat: fat,
+          locationService: widget.locationService,
         ),
       ),
     );
+    if (updated == true && mounted) {
+      await _load(_filterZoneId);
+    }
   }
 
   @override
@@ -600,98 +643,176 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                               margin: const EdgeInsets.only(bottom: 10),
                               onTap: () => _openFatPorts(fat, activeGroup),
                               borderColor: statusColor.withValues(alpha: 0.35),
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(11),
-                                    decoration: BoxDecoration(
-                                      color: statusColor.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(13),
-                                    ),
-                                    child: Icon(Icons.hub_outlined, color: statusColor, size: 22),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(11),
+                                        decoration: BoxDecoration(
+                                          color: statusColor.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(13),
+                                        ),
+                                        child: Icon(Icons.hub_outlined, color: statusColor, size: 22),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Expanded(
-                                              child: Text(
-                                                fat.code,
-                                                style: const TextStyle(
-                                                  fontFamily: 'monospace',
-                                                  fontWeight: FontWeight.w900,
-                                                  fontSize: 15,
-                                                ),
-                                              ),
-                                            ),
-                                            if (fat.parentPort != null)
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: AppTheme.indigo.withValues(alpha: 0.14),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                ),
-                                                child: Text(
-                                                  'Leg #${fat.parentPort}',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: AppTheme.indigo,
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    fat.code,
+                                                    style: const TextStyle(
+                                                      fontFamily: 'monospace',
+                                                      fontWeight: FontWeight.w900,
+                                                      fontSize: 15,
+                                                    ),
                                                   ),
                                                 ),
+                                                if (fat.parentPort != null)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: AppTheme.indigo.withValues(alpha: 0.14),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      'Leg #${fat.parentPort}',
+                                                      style: const TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.w800,
+                                                        color: AppTheme.indigo,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              allFree
+                                                  ? '0/${fat.totalPorts} Customers • All Ports Free (${fat.splitRatio})'
+                                                  : '${fat.connectedCustomersCount}/${fat.totalPorts} Customers • ${fat.freePorts} Free (${fat.splitRatio})',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: statusColor,
                                               ),
+                                            ),
+                                            if ((fat.location ?? '').isNotEmpty || fat.inputPowerDbm != null) ...[
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${fat.ponPort ?? 'PON'}'
+                                                '${fat.inputPowerDbm != null ? ' • Est ${fat.inputPowerDbm!.toStringAsFixed(1)} dBm' : ''}'
+                                                '${(fat.location ?? '').isNotEmpty ? ' • ${fat.location}' : ''}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                                              ),
+                                            ],
                                           ],
                                         ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          allFree
-                                              ? '0/${fat.totalPorts} Customers • All Ports Free (${fat.splitRatio})'
-                                              : '${fat.connectedCustomersCount}/${fat.totalPorts} Customers • ${fat.freePorts} Free (${fat.splitRatio})',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: statusColor,
-                                          ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.cyan.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(999),
                                         ),
-                                        if ((fat.location ?? '').isNotEmpty || fat.inputPowerDbm != null) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${fat.ponPort ?? 'PON'}'
-                                            '${fat.inputPowerDbm != null ? ' • Est ${fat.inputPowerDbm!.toStringAsFixed(1)} dBm' : ''}'
-                                            '${(fat.location ?? '').isNotEmpty ? ' • ${fat.location}' : ''}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              'Ports',
+                                              style: TextStyle(
+                                                color: AppTheme.cyan,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 11.5,
+                                              ),
+                                            ),
+                                            SizedBox(width: 2),
+                                            Icon(Icons.chevron_right_rounded, color: AppTheme.cyan, size: 16),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.cyan.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'Ports',
-                                          style: TextStyle(
-                                            color: AppTheme.cyan,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 11.5,
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: fat.hasCoordinates
+                                            ? Row(
+                                                children: [
+                                                  const Icon(Icons.gps_fixed_rounded, size: 14, color: AppTheme.emerald),
+                                                  const SizedBox(width: 5),
+                                                  Flexible(
+                                                    child: Text(
+                                                      '${fat.coordinatesText}'
+                                                      '${fat.gpsAccuracyM != null ? ' (±${fat.gpsAccuracyM!.toStringAsFixed(1)}m)' : ''}',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontFamily: 'monospace',
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: AppTheme.emerald,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              )
+                                            : Row(
+                                                children: [
+                                                  Icon(Icons.location_off_outlined, size: 14, color: AppTheme.amber),
+                                                  const SizedBox(width: 5),
+                                                  Text(
+                                                    'No GPS location locked',
+                                                    style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                                                  ),
+                                                ],
+                                              ),
+                                      ),
+                                      if (fat.hasCoordinates) ...[
+                                        OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(
+                                            minimumSize: const Size(0, 32),
+                                            padding: const EdgeInsets.symmetric(horizontal: 9),
+                                          ),
+                                          onPressed: () => _openMaps(fat),
+                                          icon: const Icon(Icons.map_outlined, size: 14),
+                                          label: const Text('Map', style: TextStyle(fontSize: 11)),
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(0, 32),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                                          side: BorderSide(
+                                            color: (fat.hasCoordinates ? AppTheme.cyan : AppTheme.emerald).withValues(alpha: 0.55),
                                           ),
                                         ),
-                                        SizedBox(width: 2),
-                                        Icon(Icons.chevron_right_rounded, color: AppTheme.cyan, size: 16),
-                                      ],
-                                    ),
+                                        onPressed: () => _openFatLocation(fat),
+                                        icon: Icon(
+                                          fat.hasCoordinates ? Icons.edit_location_alt_outlined : Icons.add_location_alt_rounded,
+                                          size: 14,
+                                          color: fat.hasCoordinates ? AppTheme.cyan : AppTheme.emerald,
+                                        ),
+                                        label: Text(
+                                          fat.hasCoordinates ? 'Update Location' : 'Add Location',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: fat.hasCoordinates ? AppTheme.cyan : AppTheme.emerald,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -773,6 +894,7 @@ class FatPortsInspectorScreen extends StatefulWidget {
   final String? ponOrPrimaryLabel;
   final PrimarySplitter? primary;
   final FatBox fat;
+  final PrecisionLocationService? locationService;
 
   const FatPortsInspectorScreen({
     super.key,
@@ -781,6 +903,7 @@ class FatPortsInspectorScreen extends StatefulWidget {
     this.ponOrPrimaryLabel,
     this.primary,
     required this.fat,
+    this.locationService,
   });
 
   @override
@@ -788,6 +911,8 @@ class FatPortsInspectorScreen extends StatefulWidget {
 }
 
 class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
+  late FatBox _fat;
+  bool _locationUpdated = false;
   bool _loading = true;
   List<FatSlot> _slots = [];
   String? _error;
@@ -795,7 +920,42 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
   @override
   void initState() {
     super.initState();
+    _fat = widget.fat;
     _load();
+  }
+
+  Future<void> _updateLocation() async {
+    final updated = await FatLocationSheet.open(
+      context,
+      appState: widget.appState,
+      fat: _fat,
+      locationService: widget.locationService,
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _fat = updated;
+        _locationUpdated = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Locked ${_fat.code}: ${_fat.coordinatesText}'
+            '${_fat.gpsAccuracyM != null ? ' (±${_fat.gpsAccuracyM!.toStringAsFixed(2)}m)' : ''}',
+          ),
+          backgroundColor: AppTheme.emerald,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openMaps() async {
+    final url = _fat.googleMapsUrl ??
+        (_fat.hasCoordinates ? 'https://maps.google.com/?q=${_fat.latitude},${_fat.longitude}' : null);
+    if (url == null) return;
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   Future<void> _load() async {
@@ -920,10 +1080,25 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
     final freeCount = _slots.where((s) => s.state == 'free').length;
     final usedCount = _slots.where((s) => s.state != 'free' && s.state != 'faulty' && s.state != 'reserved').length;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mounted) {
+          Navigator.pop(context, _locationUpdated);
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
-        title: Text('FAT ${widget.fat.code}'),
+        title: Text('FAT ${_fat.code}'),
         actions: [
+          IconButton(
+            tooltip: _fat.hasCoordinates ? 'Update FAT GPS Location' : 'Add FAT GPS Location',
+            onPressed: _updateLocation,
+            icon: Icon(
+              _fat.hasCoordinates ? Icons.edit_location_alt_outlined : Icons.add_location_alt_rounded,
+              color: _fat.hasCoordinates ? AppTheme.cyan : AppTheme.emerald,
+            ),
+          ),
           IconButton(
             tooltip: 'Refresh Ports',
             onPressed: _loading ? null : _load,
@@ -950,7 +1125,7 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                                   (widget.primary != null
                                       ? ' • ${widget.primary!.code}'
                                       : (widget.ponOrPrimaryLabel != null ? ' • ${widget.ponOrPrimaryLabel}' : '')) +
-                                  (widget.fat.ponPort != null ? ' • ${widget.fat.ponPort}' : ''),
+                                  (_fat.ponPort != null ? ' • ${_fat.ponPort}' : ''),
                               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.mutedOf(context)),
                             ),
                             const SizedBox(height: 6),
@@ -958,7 +1133,7 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    'FAT ${widget.fat.code} (${widget.fat.splitRatio})',
+                                    'FAT ${_fat.code} (${_fat.splitRatio})',
                                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
                                   ),
                                 ),
@@ -981,19 +1156,87 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                                 ),
                               ],
                             ),
-                            if ((widget.fat.location ?? '').isNotEmpty) ...[
+                            if ((_fat.location ?? '').isNotEmpty) ...[
                               const SizedBox(height: 4),
                               Text(
-                                widget.fat.location!,
+                                _fat.location!,
                                 style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
                               ),
                             ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _fat.hasCoordinates
+                                      ? Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: AppTheme.emerald.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: AppTheme.emerald.withValues(alpha: 0.35)),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              const Icon(Icons.gps_fixed_rounded, size: 15, color: AppTheme.emerald),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  '${_fat.coordinatesText}'
+                                                  '${_fat.gpsAccuracyM != null ? ' (±${_fat.gpsAccuracyM!.toStringAsFixed(1)}m)' : ''}',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontFamily: 'monospace',
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppTheme.emerald,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : Text(
+                                          'Add high-precision GPS coordinates (< 2m) to trace this FAT.',
+                                          style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                                        ),
+                                ),
+                                const SizedBox(width: 8),
+                                if (_fat.hasCoordinates) ...[
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 36),
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    ),
+                                    onPressed: _openMaps,
+                                    icon: const Icon(Icons.map_rounded, size: 15),
+                                    label: const Text('Maps', style: TextStyle(fontSize: 11.5)),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: const Size(0, 36),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  ),
+                                  onPressed: _updateLocation,
+                                  icon: Icon(
+                                    _fat.hasCoordinates ? Icons.edit_location_alt_outlined : Icons.add_location_alt_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    _fat.hasCoordinates ? 'Update Location' : 'Add Location',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 14),
                       FatPortGrid(
-                        fat: widget.fat,
+                        fat: _fat,
                         slots: _slots,
                         loading: _loading,
                         selectionMode: false,
@@ -1010,6 +1253,7 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                     ],
                   ),
                 ),
+      ),
     );
   }
 }

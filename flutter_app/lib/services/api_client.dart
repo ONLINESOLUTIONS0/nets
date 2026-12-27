@@ -191,6 +191,31 @@ class EngineerApiClient {
         .toList();
   }
 
+  Future<FatBox> updateFatLocation({
+    required int odbId,
+    required double latitude,
+    required double longitude,
+    required double accuracyM,
+    String? fatLocation,
+    String? locationNotes,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/fats/$odbId/location'),
+          headers: _headers(),
+          body: jsonEncode({
+            'latitude': latitude,
+            'longitude': longitude,
+            'accuracy_m': accuracyM,
+            if (fatLocation != null && fatLocation.trim().isNotEmpty) 'fat_location': fatLocation.trim(),
+            if (locationNotes != null && locationNotes.trim().isNotEmpty) 'location_notes': locationNotes.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return FatBox.fromJson(Map<String, dynamic>.from(body['fat'] as Map));
+  }
+
   Future<void> linkOnuSubscriber({required int onuId, required int subscriberId}) async {
     final resp = await _http
         .post(

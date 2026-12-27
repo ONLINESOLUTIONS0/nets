@@ -177,6 +177,11 @@
                 </div>
                 <div style="font-size:12px;color:var(--text-secondary);margin-top:5px;display:flex;gap:12px;flex-wrap:wrap;">
                     <span><i class="fas fa-map-marker-alt" style="color:#f87171;"></i> {{ $odb->fat_location ?: 'Location not set' }}</span>
+                    @if($odb->latitude && $odb->longitude)
+                        <a href="https://maps.google.com/?q={{ $odb->latitude }},{{ $odb->longitude }}" target="_blank" style="color:#38bdf8;font-family:monospace;text-decoration:none;">
+                            <i class="fas fa-location-crosshairs"></i> {{ number_format((float) $odb->latitude, 6) }}, {{ number_format((float) $odb->longitude, 6) }}{{ $odb->gps_accuracy_m ? ' (±' . number_format((float) $odb->gps_accuracy_m, 1) . 'm)' : '' }}
+                        </a>
+                    @endif
                     @if($odb->feeder_cable)<span><i class="fas fa-ethernet" style="color:#38bdf8;"></i> {{ $odb->feeder_cable }}</span>@endif
                     <span style="font-family:monospace;">{{ $budget['grade_label'] }} &bull; Est {{ $budget['expected_rx_dbm'] }} dBm{{ $budget['actual_avg_rx_dbm'] !== null ? ' • Avg ' . $budget['actual_avg_rx_dbm'] . ' dBm' : '' }}</span>
                 </div>

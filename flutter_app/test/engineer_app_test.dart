@@ -15,6 +15,7 @@ import 'package:absnet_engineer/screens/ont_alerts_screen.dart';
 import 'package:absnet_engineer/screens/profile_screen.dart';
 import 'package:absnet_engineer/services/api_client.dart';
 import 'package:absnet_engineer/services/app_update_service.dart';
+import 'package:absnet_engineer/services/precision_location_service.dart';
 import 'package:absnet_engineer/state/app_state.dart';
 
 class _CapturedRequests {
@@ -1197,6 +1198,8 @@ void main() {
 
     // Unlinked ONT shows serial & prompt to link customer instead of generic placeholder
     await tester.scrollUntilVisible(find.textContaining('ONT ALCL77884411'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.textContaining('ONT ALCL77884411'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('ONT ALCL77884411'), findsOneWidget);
     await tester.tap(find.textContaining('ONT ALCL77884411'));
     await tester.pumpAndSettle();
@@ -1482,5 +1485,188 @@ void main() {
 
     expect(find.text('Imran Shopian Fiber'), findsOneWidget);
     expect(find.text('Aamir LOS Customer'), findsNothing);
+  });
+
+  testWidgets('ODN Checker locks FAT Google coordinates only when accuracy < 2.0m', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var currentReading = const PrecisionGpsReading(
+      hasPermission: true,
+      gpsEnabled: true,
+      hasFix: true,
+      latitude: 33.871234,
+      longitude: 74.892345,
+      accuracyMeters: 3.4,
+      sampleCount: 1,
+    );
+    Map<String, dynamic>? savedGpsBody;
+
+    final client = MockClient((http.Request req) async {
+      final path = req.url.path;
+      if (path == '/api/engineer/install/context') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'selected_zone_id': 2,
+            'zones': [
+              {'id': 2, 'name': 'Pulwama Town', 'code': 'PUL-01', 'district': 'Pulwama'}
+            ],
+            'olts': [
+              {
+                'id': 1,
+                'name': 'Pulwama-OLT',
+                'ip_address': '10.1.1.1',
+                'vendor': 'Nokia',
+                'status': 'online',
+                'zone_id': 2,
+                'zone_name': 'Pulwama Town',
+                'district': 'Pulwama',
+                'pon_port_capacity': 8,
+                'ports': [
+                  {'id': 10, 'port_number': '1', 'name': 'GPON 1/1/1/1', 'display_name': 'GPON 1/1/1/1', 'onu_count': 0, 'active_count': 0}
+                ],
+                'primaries': [
+                  {
+                    'id': 100,
+                    'code': 'ABS0101',
+                    'name': 'ABS0101',
+                    'pon_port': 'GPON 1/1/1/1',
+                    'pon_port_number': 1,
+                    'olt_port_id': 10,
+                    'split_ratio': '1:8',
+                    'total_ports': 8,
+                    'fats': [
+                      {
+                        'id': 501,
+                        'olt_id': 1,
+                        'parent_odb_id': 100,
+                        'parent_port': 1,
+                        'pon_port': 'GPON 1/1/1/1',
+                        'zone_id': 2,
+                        'code': 'ABS010101',
+                        'name': 'ABS010101',
+                        'split_ratio': '1:8',
+                        'total_ports': 8,
+                        'used_ports': savedGpsBody != null ? 1 : 0,
+                        'connected_customers_count': 0,
+                        'free_ports': 8,
+                        'location': savedGpsBody != null ? 'Near Mosque Pole' : null,
+                        'latitude': savedGpsBody?['latitude'],
+                        'longitude': savedGpsBody?['longitude'],
+                        'gps_accuracy_m': savedGpsBody?['accuracy_m'],
+                        'google_maps_url': savedGpsBody != null
+                            ? 'https://maps.google.com/?q=33.871234,74.892345'
+                            : null,
+                      }
+                    ],
+                  }
+                ],
+                'orphan_fats': [],
+              }
+            ],
+            'wireless_aps': [],
+            'unprovisioned_onus': [],
+            'plans': [],
+            'routers': [],
+            'vlans': [],
+            'qos_profiles': [],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (path == '/api/engineer/check-unprovisioned-ont') {
+        return http.Response(jsonEncode({'status': 'ok', 'olt': {'live_reachable': true}, 'unprovisioned_on_olt': []}), 200);
+      }
+      if (path == '/api/engineer/fats/501/location' && req.method == 'POST') {
+        savedGpsBody = jsonDecode(req.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'fat': {
+              'id': 501,
+              'olt_id': 1,
+              'parent_odb_id': 100,
+              'parent_port': 1,
+              'pon_port': 'GPON 1/1/1/1',
+              'zone_id': 2,
+              'code': 'ABS010101',
+              'name': 'ABS010101',
+              'split_ratio': '1:8',
+              'total_ports': 8,
+              'used_ports': 0,
+              'connected_customers_count': 0,
+              'free_ports': 8,
+              'location': 'Near Mosque Pole',
+              'latitude': savedGpsBody!['latitude'],
+              'longitude': savedGpsBody!['longitude'],
+              'gps_accuracy_m': savedGpsBody!['accuracy_m'],
+              'google_maps_url': 'https://maps.google.com/?q=33.871234,74.892345',
+            }
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(baseUrl: 'http://127.0.0.1:8080', token: 'tok', client: client);
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        assignedOltIds: [1],
+        zones: [ZoneModel(id: 2, name: 'Pulwama Town', code: 'PUL-01', district: 'Pulwama')],
+      );
+    final mockGps = PrecisionLocationService(pollOverride: () async => currentReading);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OdnCheckerScreen(appState: appState, locationService: mockGps),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Location'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Add Location'), 150, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Add Location'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Location'));
+    await tester.pumpAndSettle();
+
+    // Initially 3.4m (>= 2.0m target): save button stays disabled & shows waiting message
+    expect(find.textContaining('Refining Accuracy • ±3.40m (Need < 2.0m)'), findsOneWidget);
+    expect(find.text('Waiting < 2.0m (±3.4m)'), findsOneWidget);
+    expect(find.text('33.871234, 74.892345'), findsOneWidget);
+
+    // Next GPS poll tightens below 2.0m (1.35m): unlocks save automatically
+    currentReading = const PrecisionGpsReading(
+      hasPermission: true,
+      gpsEnabled: true,
+      hasFix: true,
+      latitude: 33.871234,
+      longitude: 74.892345,
+      accuracyMeters: 1.35,
+      sampleCount: 5,
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Precision Locked • ±1.35m (< 2.0m OK)'), findsOneWidget);
+    expect(find.text('Save Coordinates (±1.35m)'), findsOneWidget);
+
+    await tester.tap(find.text('Save Coordinates (±1.35m)'));
+    await tester.pumpAndSettle();
+
+    expect(savedGpsBody?['accuracy_m'], 1.35);
+    expect(savedGpsBody?['latitude'], 33.871234);
+    expect(find.text('Update Location'), findsOneWidget);
+    expect(find.text('Map'), findsOneWidget);
   });
 }

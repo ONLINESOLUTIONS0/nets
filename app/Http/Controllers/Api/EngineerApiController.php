@@ -1186,6 +1186,13 @@ class EngineerApiController extends Controller
             'free_ports' => max(0, $total - $usedCount),
             'input_power_dbm' => isset($budget['estimated_output_dbm']) ? (float) $budget['estimated_output_dbm'] : null,
             'location' => $odb->fat_location ?: $odb->location_notes,
+            'latitude' => $odb->latitude !== null ? (float) $odb->latitude : null,
+            'longitude' => $odb->longitude !== null ? (float) $odb->longitude : null,
+            'gps_accuracy_m' => $odb->gps_accuracy_m !== null ? (float) $odb->gps_accuracy_m : null,
+            'gps_locked_at' => $odb->gps_locked_at?->toIso8601String(),
+            'google_maps_url' => ($odb->latitude !== null && $odb->longitude !== null)
+                ? ('https://maps.google.com/?q=' . (float) $odb->latitude . ',' . (float) $odb->longitude)
+                : null,
         ];
     }
 
@@ -1345,10 +1352,83 @@ class EngineerApiController extends Controller
                 'split_ratio' => $odb->splitter_type ?: ('1:' . $total),
                 'total_ports' => $total,
                 'connected_customers_count' => (int) ($feasibility['used'] ?? 0),
+                'location' => $odb->fat_location ?: $odb->location_notes,
+                'latitude' => $odb->latitude !== null ? (float) $odb->latitude : null,
+                'longitude' => $odb->longitude !== null ? (float) $odb->longitude : null,
+                'gps_accuracy_m' => $odb->gps_accuracy_m !== null ? (float) $odb->gps_accuracy_m : null,
+                'gps_locked_at' => $odb->gps_locked_at?->toIso8601String(),
+                'google_maps_url' => ($odb->latitude !== null && $odb->longitude !== null)
+                    ? ('https://maps.google.com/?q=' . (float) $odb->latitude . ',' . (float) $odb->longitude)
+                    : null,
                 'feasibility' => $feasibility,
                 'budget' => $odb->opticalBudget(),
                 'slots' => $slots,
             ],
+        ]);
+    }
+
+    public function updateFatLocation(Request $request, OltOdb $odb): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $odb->loadMissing('olt', 'ponPort', 'parent.ponPort');
+        $allowed = $this->allowedZoneIds($user);
+        $allowedOlts = $this->allowedOltIds($user, null, true);
+        $effectiveZone = $odb->zone_id ?: $odb->olt?->zone_id;
+        $hasAccess = $user->is_admin
+            || ($odb->olt_id && in_array((int) $odb->olt_id, $allowedOlts, true))
+            || ($effectiveZone && in_array((int) $effectiveZone, $allowed, true));
+        if (!$hasAccess) {
+            return response()->json(['status' => 'error', 'message' => 'FAT box is outside your assigned OLT / zone scope.'], 403);
+        }
+
+        $data = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'accuracy_m' => 'required|numeric|min:0.01|max:500',
+            'fat_location' => 'nullable|string|max:255',
+            'location_notes' => 'nullable|string|max:255',
+        ]);
+
+        $accuracy = round((float) $data['accuracy_m'], 2);
+        if ($accuracy >= 2.0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "GPS accuracy must be below 2.0 meters (current: {$accuracy}m). Wait for tighter GNSS satellite lock before saving.",
+            ], 422);
+        }
+
+        $lat = round((float) $data['latitude'], 7);
+        $lng = round((float) $data['longitude'], 7);
+        $landmark = trim((string) ($data['fat_location'] ?? ''));
+        $notes = trim((string) ($data['location_notes'] ?? ''));
+
+        $updates = [
+            'latitude' => $lat,
+            'longitude' => $lng,
+            'gps_accuracy_m' => $accuracy,
+            'gps_locked_at' => now(),
+            'gps_locked_by' => $user->id,
+        ];
+        if ($landmark !== '') {
+            $updates['fat_location'] = $landmark;
+        } elseif (empty($odb->fat_location)) {
+            $updates['fat_location'] = sprintf('GPS %.6f, %.6f (±%.1fm)', $lat, $lng, $accuracy);
+        }
+        if ($notes !== '') {
+            $updates['location_notes'] = $notes;
+        }
+
+        $odb->update($updates);
+        $odb->refresh();
+        $feasibility = $odb->feasibilitySummary();
+        AuditLog::log('ODN', 'Update FAT Location', "Pinned FAT {$odb->name} at {$lat}, {$lng} (±{$accuracy}m) via Field App.");
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => sprintf('FAT %s location locked (±%.2fm).', $odb->name, $accuracy),
+            'fat' => $this->serializeFatSummary($odb, (int) ($feasibility['used'] ?? 0)),
         ]);
     }
 
