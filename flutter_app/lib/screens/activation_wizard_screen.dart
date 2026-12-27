@@ -7,6 +7,7 @@ import '../widgets/fat_port_grid.dart';
 import '../widgets/native_ui.dart';
 import '../widgets/ont_probe_card.dart';
 import '../widgets/qr_scanner_sheet.dart';
+import 'customers_screen.dart';
 import 'online_payment_screen.dart';
 
 class ActivationWizardScreen extends StatefulWidget {
@@ -1247,6 +1248,13 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
             selectedPort: _selectedPort,
             loading: _loadingSlots,
             onSelectPort: (p) => setState(() => _selectedPort = p),
+            onOpenCustomer: (slot) => CustomerDetailSheet.open(
+              context,
+              appState: widget.appState,
+              subscriberId: slot.subscriberId,
+              initialName: slot.subscriberName,
+              initialPhone: slot.subscriberPhone,
+            ),
           ),
         ],
         const SizedBox(height: 14),

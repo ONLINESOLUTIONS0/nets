@@ -789,6 +789,19 @@ class CustomerSummary {
   final int? odbPort;
   final String? wirelessApName;
   final String? wirelessSignal;
+  final double dataUsedGb;
+  final double downloadGb;
+  final double uploadGb;
+  final double todayUsedGb;
+  final double? dataCapGb;
+  final double? remainingGb;
+  final double? usagePercent;
+  final String? liveLineStatus;
+  final double planDownloadMbps;
+  final double planUploadMbps;
+  final double currentDownloadMbps;
+  final double currentUploadMbps;
+  final double utilizationPercent;
 
   CustomerSummary({
     required this.id,
@@ -846,11 +859,26 @@ class CustomerSummary {
     this.odbPort,
     this.wirelessApName,
     this.wirelessSignal,
+    this.dataUsedGb = 0,
+    this.downloadGb = 0,
+    this.uploadGb = 0,
+    this.todayUsedGb = 0,
+    this.dataCapGb,
+    this.remainingGb,
+    this.usagePercent,
+    this.liveLineStatus,
+    this.planDownloadMbps = 0,
+    this.planUploadMbps = 0,
+    this.currentDownloadMbps = 0,
+    this.currentUploadMbps = 0,
+    this.utilizationPercent = 0,
   });
 
   factory CustomerSummary.fromJson(Map<String, dynamic> j) {
     final onuMap = j['onu'] is Map ? Map<String, dynamic>.from(j['onu'] as Map) : null;
     final apMap = j['wireless_ap'] is Map ? Map<String, dynamic>.from(j['wireless_ap'] as Map) : null;
+    final uMap = j['usage'] is Map ? Map<String, dynamic>.from(j['usage'] as Map) : null;
+    final spMap = j['live_speed'] is Map ? Map<String, dynamic>.from(j['live_speed'] as Map) : null;
     return CustomerSummary(
       id: _asInt(j['id'] ?? j['subscriber_id']),
       cafNumber: j['caf_number']?.toString(),
@@ -907,6 +935,19 @@ class CustomerSummary {
       odbPort: _asIntOrNull(j['odb_port'] ?? onuMap?['odb_port']),
       wirelessApName: (j['wireless_ap_name'] ?? apMap?['name'])?.toString(),
       wirelessSignal: j['wireless_signal']?.toString(),
+      dataUsedGb: _asDouble(uMap?['data_used_gb']),
+      downloadGb: _asDouble(uMap?['download_gb']),
+      uploadGb: _asDouble(uMap?['upload_gb']),
+      todayUsedGb: _asDouble(uMap?['today_used_gb']),
+      dataCapGb: uMap?['data_cap_gb'] != null ? _asDouble(uMap!['data_cap_gb']) : null,
+      remainingGb: uMap?['remaining_gb'] != null ? _asDouble(uMap!['remaining_gb']) : null,
+      usagePercent: uMap?['usage_percent'] != null ? _asDouble(uMap!['usage_percent']) : null,
+      liveLineStatus: spMap?['status']?.toString(),
+      planDownloadMbps: _asDouble(spMap?['plan_download_mbps']),
+      planUploadMbps: _asDouble(spMap?['plan_upload_mbps']),
+      currentDownloadMbps: _asDouble(spMap?['current_download_mbps']),
+      currentUploadMbps: _asDouble(spMap?['current_upload_mbps']),
+      utilizationPercent: _asDouble(spMap?['utilization_percent']),
     );
   }
 }

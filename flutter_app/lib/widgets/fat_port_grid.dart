@@ -8,6 +8,7 @@ class FatPortGrid extends StatefulWidget {
   final int? selectedPort;
   final bool loading;
   final ValueChanged<int> onSelectPort;
+  final ValueChanged<FatSlot>? onOpenCustomer;
   final bool defaultFreeOnly;
 
   const FatPortGrid({
@@ -16,6 +17,7 @@ class FatPortGrid extends StatefulWidget {
     required this.slots,
     required this.selectedPort,
     required this.onSelectPort,
+    this.onOpenCustomer,
     this.loading = false,
     this.defaultFreeOnly = false,
   });
@@ -79,7 +81,47 @@ class _FatPortGridState extends State<FatPortGrid> {
               ],
             ),
             const SizedBox(height: 14),
-            _TelemetryRow(label: 'Customer', value: slot.subscriberName ?? 'Assigned Customer'),
+            if (slot.subscriberId != null && widget.onOpenCustomer != null)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  widget.onOpenCustomer!(slot);
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cyan.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.person_rounded, color: AppTheme.cyan, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              slot.subscriberName ?? 'Assigned Customer',
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                            ),
+                            const Text(
+                              'Tap Customer Name for Full Usage, Data Limit & Live Speed',
+                              style: TextStyle(fontSize: 11, color: AppTheme.cyan, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.cyan, size: 15),
+                    ],
+                  ),
+                ),
+              )
+            else
+              _TelemetryRow(label: 'Customer', value: slot.subscriberName ?? 'Assigned Customer'),
             if (slot.subscriberPhone != null && slot.subscriberPhone!.isNotEmpty)
               _TelemetryRow(label: 'Phone', value: slot.subscriberPhone!),
             _TelemetryRow(label: 'ONT Serial', value: slot.serialNumber ?? '—'),

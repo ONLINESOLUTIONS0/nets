@@ -198,28 +198,49 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   Future<void> _openCustomerSheet(CustomerSummary c) async {
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => _CustomerDetailSheet(appState: widget.appState, customer: c),
-    );
+    await CustomerDetailSheet.open(context, appState: widget.appState, customer: c);
     _load();
   }
 }
 
-class _CustomerDetailSheet extends StatefulWidget {
+class CustomerDetailSheet extends StatefulWidget {
   final AppState appState;
   final CustomerSummary customer;
 
-  const _CustomerDetailSheet({required this.appState, required this.customer});
+  const CustomerDetailSheet({super.key, required this.appState, required this.customer});
+
+  static Future<void> open(
+    BuildContext context, {
+    required AppState appState,
+    CustomerSummary? customer,
+    int? subscriberId,
+    String? initialName,
+    String? initialPhone,
+  }) {
+    final target = customer ??
+        CustomerSummary(
+          id: subscriberId ?? 0,
+          fullName: initialName ?? 'Customer #$subscriberId',
+          phone: initialPhone ?? '',
+          status: 'Active',
+          monthlyPrice: 0,
+          balance: 0,
+        );
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => CustomerDetailSheet(appState: appState, customer: target),
+    );
+  }
 
   @override
-  State<_CustomerDetailSheet> createState() => _CustomerDetailSheetState();
+  State<CustomerDetailSheet> createState() => _CustomerDetailSheetState();
 }
 
-class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
+class _CustomerDetailSheetState extends State<CustomerDetailSheet> {
   late CustomerSummary _c;
   Map<String, dynamic>? _diag;
+  bool _loadingDetails = false;
   bool _loadingDiag = false;
   bool _paying = false;
 
@@ -231,6 +252,7 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
   }
 
   Future<void> _fetchFullDetails() async {
+    setState(() => _loadingDetails = true);
     try {
       final res = await widget.appState.api.customerDetail(_c.id);
       if (mounted && res['customer'] is Map) {
@@ -238,7 +260,9 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
           _c = CustomerSummary.fromJson(Map<String, dynamic>.from(res['customer'] as Map));
         });
       }
-    } catch (_) {}
+    } catch (_) {} finally {
+      if (mounted) setState(() => _loadingDetails = false);
+    }
   }
 
   Future<void> _runDiagnostics() async {
@@ -334,6 +358,108 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
               style: const TextStyle(fontSize: 12.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 14),
+
+            // 0. Live Speed, Consuming Rate, Data Usage & Data Limit
+            TactileCard(
+              padding: const EdgeInsets.all(13),
+              borderColor: AppTheme.cyan.withValues(alpha: 0.35),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionEyebrow(
+                    title: 'Data Usage, Limit & Live Speed',
+                    badge: (c.liveLineStatus ?? c.ontOperStatus ?? c.status).toUpperCase(),
+                    badgeColor: (c.liveLineStatus == 'online' || c.ontOperStatus == 'online') ? AppTheme.emerald : AppTheme.amber,
+                    trailing: _loadingDetails
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Refresh Live Speed & Usage',
+                            onPressed: _fetchFullDetails,
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                          ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceOf(context),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: AppTheme.borderOf(context)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Data Consumed', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context))),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${c.dataUsedGb.toStringAsFixed(2)} GB',
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.cyan),
+                              ),
+                              Text(
+                                c.dataCapGb != null
+                                    ? 'Limit ${c.dataCapGb!.toStringAsFixed(0)} GB (${(c.remainingGb ?? 0).toStringAsFixed(1)} GB left)'
+                                    : 'Unlimited Limit • Today ${c.todayUsedGb.toStringAsFixed(2)} GB',
+                                style: TextStyle(fontSize: 10.5, color: AppTheme.mutedOf(context)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceOf(context),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: AppTheme.borderOf(context)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Live Speed & Traffic', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context))),
+                              const SizedBox(height: 2),
+                              Text(
+                                '↓${c.currentDownloadMbps.toStringAsFixed(1)} ↑${c.currentUploadMbps.toStringAsFixed(1)} Mbps',
+                                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: AppTheme.emerald),
+                              ),
+                              Text(
+                                c.planDownloadMbps > 0
+                                    ? 'Plan ${c.planDownloadMbps.toStringAsFixed(0)}/${c.planUploadMbps.toStringAsFixed(0)} Mbps'
+                                    : (c.planName ?? 'Provisioned line speed'),
+                                style: TextStyle(fontSize: 10.5, color: AppTheme.mutedOf(context)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (c.usagePercent != null) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: (c.usagePercent! / 100).clamp(0.0, 1.0),
+                        minHeight: 6,
+                        backgroundColor: AppTheme.surfaceOf(context),
+                        color: c.usagePercent! > 85 ? AppTheme.crimson : AppTheme.cyan,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Text(
+                    'This Month: ↓ ${c.downloadGb.toStringAsFixed(2)} GB • ↑ ${c.uploadGb.toStringAsFixed(2)} GB • Today: ${c.todayUsedGb.toStringAsFixed(2)} GB',
+                    style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
 
             // 1. Personal & KYC ID Proofs (full parity with Web KYC Form)
             TactileCard(

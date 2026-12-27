@@ -21,6 +21,7 @@ use App\Models\Recharge;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\Subscriber;
+use App\Models\SubscriberDataUsage;
 use App\Models\SubscriberKyc;
 use App\Models\Ticket;
 use App\Models\User;
@@ -1986,6 +1987,78 @@ class EngineerApiController extends Controller
         return response()->json(['status' => 'ok', 'count' => $items->count(), 'customers' => $items]);
     }
 
+    private function buildSubscriberUsageAndSpeed(Subscriber $subscriber, bool $queryLiveSpeed = true): array
+    {
+        $subscriber->loadMissing('plan');
+        $plan = $subscriber->plan;
+
+        $monthPrefix = now()->format('Y-m');
+        $monthUsage = SubscriberDataUsage::where('subscriber_id', $subscriber->id)
+            ->where('date', 'like', $monthPrefix . '%')
+            ->get();
+
+        $dlBytes = (float) $monthUsage->sum('download_bytes');
+        $ulBytes = (float) $monthUsage->sum('upload_bytes');
+        $totalBytes = (float) max((float) $monthUsage->sum('total_bytes'), (float) ($subscriber->data_used_bytes ?? 0));
+        $todayBytes = (float) SubscriberDataUsage::where('subscriber_id', $subscriber->id)
+            ->where('date', today()->toDateString())
+            ->sum('total_bytes');
+
+        $usedGb = round($totalBytes / 1073741824, 2);
+        $dlGb = round($dlBytes / 1073741824, 2);
+        $ulGb = round($ulBytes / 1073741824, 2);
+        $todayGb = round($todayBytes / 1073741824, 2);
+
+        $capGb = ($plan && (float) ($plan->data_cap_gb ?? 0) > 0) ? (float) $plan->data_cap_gb : null;
+        $remainingGb = $capGb !== null ? max(0.0, round($capGb - $usedGb, 2)) : null;
+        $usagePct = ($capGb !== null && $capGb > 0) ? min(100.0, round(($usedGb / $capGb) * 100, 1)) : null;
+
+        $maxDl = (float) ($plan?->download_mbps ?? 0);
+        $maxUl = (float) ($plan?->upload_mbps ?? 0);
+        $speedData = [
+            'status' => strtolower((string) $subscriber->status) === 'active' && !empty($subscriber->is_online) ? 'online' : 'offline',
+            'download_mbps' => $maxDl,
+            'upload_mbps' => $maxUl,
+            'current_download' => 0.0,
+            'current_upload' => 0.0,
+            'max_download' => $maxDl,
+            'max_upload' => $maxUl,
+            'utilization_percent' => 0.0,
+        ];
+
+        if ($queryLiveSpeed && $subscriber->mikrotik_id) {
+            try {
+                $live = $this->mikrotikService->getSubscriberLiveSpeed($subscriber);
+                if (is_array($live)) {
+                    $speedData = array_merge($speedData, $live);
+                }
+            } catch (\Throwable $e) {
+                // Keep plan fallback metrics when MikroTik is offline or unreachable
+            }
+        }
+
+        return [
+            'usage' => [
+                'data_used_bytes' => (int) $totalBytes,
+                'data_used_gb' => $usedGb,
+                'download_gb' => $dlGb,
+                'upload_gb' => $ulGb,
+                'today_used_gb' => $todayGb,
+                'data_cap_gb' => $capGb,
+                'remaining_gb' => $remainingGb,
+                'usage_percent' => $usagePct,
+            ],
+            'live_speed' => [
+                'status' => $speedData['status'],
+                'plan_download_mbps' => (float) ($speedData['download_mbps'] ?? $maxDl),
+                'plan_upload_mbps' => (float) ($speedData['upload_mbps'] ?? $maxUl),
+                'current_download_mbps' => (float) ($speedData['current_download'] ?? 0),
+                'current_upload_mbps' => (float) ($speedData['current_upload'] ?? 0),
+                'utilization_percent' => (float) ($speedData['utilization_percent'] ?? 0),
+            ],
+        ];
+    }
+
     public function customerDetail(Request $request, Subscriber $subscriber): JsonResponse
     {
         if (!$user = $this->authenticate($request)) {
@@ -1998,6 +2071,7 @@ class EngineerApiController extends Controller
 
         $subscriber->load(['plan', 'zone', 'kyc', 'oltOnus.odb', 'oltOnus.olt', 'wirelessAp', 'payments', 'tickets']);
         $onu = $subscriber->oltOnus->first();
+        $telemetry = $this->buildSubscriberUsageAndSpeed($subscriber, $request->boolean('live', true));
 
         return response()->json([
             'status' => 'ok',
@@ -2008,6 +2082,8 @@ class EngineerApiController extends Controller
                 'mac_address' => $subscriber->mac_address,
                 'expiry_date' => $subscriber->expiry_date,
                 'balance' => (float) ($subscriber->balance ?? 0),
+                'usage' => $telemetry['usage'],
+                'live_speed' => $telemetry['live_speed'],
                 'wireless_ap' => $subscriber->wirelessAp ? [
                     'id' => (int) $subscriber->wirelessAp->id,
                     'name' => $subscriber->wirelessAp->name,
@@ -2490,6 +2566,8 @@ class EngineerApiController extends Controller
             }
         }
 
+        $telemetry = $this->buildSubscriberUsageAndSpeed($subscriber, $request->boolean('live', true));
+
         return response()->json([
             'status' => 'ok',
             'subscriber' => [
@@ -2500,6 +2578,8 @@ class EngineerApiController extends Controller
                 'pppoe_username' => $subscriber->pppoe_username,
                 'static_ip' => $subscriber->static_ip,
             ],
+            'usage' => $telemetry['usage'],
+            'live_speed' => $telemetry['live_speed'],
             'onu' => $onu ? [
                 'olt_name' => $onu->olt?->name,
                 'pon_port' => $onu->pon_port,

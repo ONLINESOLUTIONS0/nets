@@ -263,6 +263,44 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
       );
     }
 
+    if (path == '/api/engineer/customers/77') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'customer': {
+            'id': 77,
+            'full_name': 'Existing User',
+            'phone': '9906000222',
+            'status': 'Active',
+            'connection_type': 'Optical Fiber',
+            'plan_name': 'Fiber 100M',
+            'monthly_price': 799,
+            'balance': 0,
+            'pppoe_username': '9906000222',
+            'usage': {
+              'data_used_bytes': 153008209920,
+              'data_used_gb': 142.50,
+              'download_gb': 128.40,
+              'upload_gb': 14.10,
+              'today_used_gb': 4.20,
+              'data_cap_gb': 500,
+              'remaining_gb': 357.50,
+              'usage_percent': 28.5,
+            },
+            'live_speed': {
+              'status': 'online',
+              'plan_download_mbps': 100,
+              'plan_upload_mbps': 100,
+              'current_download_mbps': 24.5,
+              'current_upload_mbps': 3.2,
+              'utilization_percent': 24.5,
+            },
+          },
+        }),
+        200,
+      );
+    }
+
     if (path == '/api/engineer/fats/20/ports') {
       return http.Response(
         jsonEncode({
@@ -275,6 +313,7 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
                 'port': 1,
                 'port_code': 'FAT-TWN-0101',
                 'state': 'occupied',
+                'subscriber_id': 77,
                 'subscriber_name': 'Existing User',
                 'subscriber_phone': '9906000222',
                 'serial_number': 'ALCL11223344',
@@ -532,12 +571,18 @@ void main() {
     expect(find.text('UP'), findsOneWidget);
     expect(find.text('P2'), findsOneWidget);
 
-    // Tapping an occupied port shows full ONT & optical power sheet
+    // Tapping an occupied port shows full ONT & optical power sheet -> tapping customer opens Usage/Limit/Speed sheet
     await tester.ensureVisible(find.text('FAT-TWN-0101'));
     await tester.tap(find.text('FAT-TWN-0101'));
     await tester.pumpAndSettle();
     expect(find.text('ONT UP (online)'), findsOneWidget);
-    Navigator.of(tester.element(find.text('ONT UP (online)'))).pop();
+    expect(find.text('Tap Customer Name for Full Usage, Data Limit & Live Speed'), findsOneWidget);
+    await tester.tap(find.text('Tap Customer Name for Full Usage, Data Limit & Live Speed'));
+    await tester.pumpAndSettle();
+    expect(find.text('DATA USAGE, LIMIT & LIVE SPEED'), findsOneWidget);
+    expect(find.text('142.50 GB'), findsOneWidget);
+    expect(find.text('↓24.5 ↑3.2 Mbps'), findsOneWidget);
+    Navigator.of(tester.element(find.text('DATA USAGE, LIMIT & LIVE SPEED'))).pop();
     await tester.pumpAndSettle();
 
     // Primary PON auto-probed with primary_id=10 & pon_port=GPON 1/1/1/2
