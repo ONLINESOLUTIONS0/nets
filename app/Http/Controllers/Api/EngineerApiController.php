@@ -554,6 +554,7 @@ class EngineerApiController extends Controller
             ->map(fn ($t) => $this->serializeTicket($t));
 
         $zoneModels = OltZone::whereIn('id', $this->allowedZoneIds($user))->orderBy('district')->orderBy('name')->get();
+        $ontAlertData = $this->collectEngineerOntAlerts($user, $requestedZone);
 
         return response()->json([
             'status' => 'ok',
@@ -577,11 +578,231 @@ class EngineerApiController extends Controller
                 'olts_online' => $oltsOnline,
                 'olts_total' => $oltsTotal,
                 'unprovisioned_onus' => $unprovisionedCount,
+                'ont_alerts_count' => $ontAlertData['counts']['total'],
+                'high_power_alerts_count' => $ontAlertData['counts']['high_power'],
+                'los_down_alerts_count' => $ontAlertData['counts']['los_down'],
             ],
             'urgent_leads' => $urgentLeads,
             'urgent_installs' => $urgentInstalls,
             'urgent_tickets' => $urgentTickets,
+            'urgent_alerts' => array_slice($ontAlertData['alerts'], 0, 8),
         ]);
+    }
+
+    public function alerts(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $oltId = $request->filled('olt_id') ? $request->integer('olt_id') : null;
+        $type = strtolower(trim((string) $request->query('type', 'all')));
+        $minLoss = max(15.0, min(40.0, (float) $request->query('min_loss', 25.0)));
+        $search = trim((string) $request->query('q', ''));
+
+        $result = $this->collectEngineerOntAlerts($user, $requestedZone, $oltId, $type, $minLoss, $search);
+
+        return response()->json([
+            'status' => 'ok',
+            'min_loss_db' => $minLoss,
+            'counts' => $result['counts'],
+            'alerts' => $result['alerts'],
+        ]);
+    }
+
+    private function collectEngineerOntAlerts(
+        User $user,
+        ?int $requestedZone = null,
+        ?int $oltIdFilter = null,
+        string $typeFilter = 'all',
+        float $minLossDb = 25.0,
+        string $search = ''
+    ): array {
+        $oltIds = $this->allowedOltIds($user, $requestedZone, $requestedZone === null);
+        if (empty($oltIds)) {
+            return [
+                'counts' => ['total' => 0, 'high_power' => 0, 'los_down' => 0, 'critical' => 0],
+                'alerts' => [],
+            ];
+        }
+
+        $thresholdDb = -abs($minLossDb);
+        $onus = OltDiscoveredOnu::with([
+            'olt:id,name,zone_id,status',
+            'olt.zone:id,name,code,district,city',
+            'subscriber:id,full_name,username,phone,status',
+            'odb:id,name,fat_name',
+            'zone:id,name,code,district,city',
+        ])
+            ->whereIn('olt_id', $oltIds)
+            ->when($oltIdFilter, fn ($q) => $q->where('olt_id', $oltIdFilter))
+            ->when($requestedZone, function ($q) use ($requestedZone) {
+                $q->where(function ($zq) use ($requestedZone) {
+                    $zq->where('zone_id', $requestedZone)
+                        ->orWhereHas('olt', fn ($oq) => $oq->where('zone_id', $requestedZone));
+                });
+            })
+            ->where('status', 'authorized')
+            ->where(function ($q) {
+                $q->where('removal_pending', false)->orWhereNull('removal_pending');
+            })
+            ->where(function ($q) {
+                $q->where('admin_status', '!=', 'disabled')->orWhereNull('admin_status');
+            })
+            ->get();
+
+        $allFlagged = [];
+        $totalFlaggedCount = 0;
+        $highPowerCount = 0;
+        $losDownCount = 0;
+        $criticalCount = 0;
+
+        foreach ($onus as $onu) {
+            $meta = $this->resolveOnuStatusMeta($onu);
+            if ($meta['status_code'] === 'DOWN_DISABLED') {
+                continue;
+            }
+
+            $rxDbm = $onu->rxDbm();
+            $isHighPower = $rxDbm !== null && $rxDbm <= $thresholdDb;
+            $isCriticalPower = $rxDbm !== null && $rxDbm <= -26.0;
+            $isDown = !$meta['is_up'];
+
+            if (!$isHighPower && !$isDown) {
+                continue;
+            }
+
+            $totalFlaggedCount++;
+            if ($isHighPower) {
+                $highPowerCount++;
+            }
+            if ($isDown) {
+                $losDownCount++;
+            }
+
+            $severity = ($meta['status_code'] === 'DOWN_LOS' || $meta['status_code'] === 'DOWN_INACT' || $isCriticalPower)
+                ? 'critical'
+                : 'warning';
+            if ($severity === 'critical') {
+                $criticalCount++;
+            }
+
+            if ($typeFilter === 'high_power' && !$isHighPower) {
+                continue;
+            }
+            if (in_array($typeFilter, ['los', 'down', 'los_down'], true) && !$isDown) {
+                continue;
+            }
+
+            $customerName = $onu->subscriber?->full_name ?: ($onu->subscriber?->username ?: ($onu->name ?: ('ONT #' . ($onu->ont_id ?? $onu->id))));
+            $customerPhone = $onu->subscriber?->phone;
+            $oltName = $onu->olt?->name ?: ('OLT #' . $onu->olt_id);
+            $ponLabel = trim((string) ($onu->pon_port ?: 'PON')) . ($onu->ont_id ? (' • ONT #' . $onu->ont_id) : '');
+            $fatPortCode = ($onu->odb?->name && $onu->odb_port)
+                ? ($onu->odb->name . str_pad((string) $onu->odb_port, 2, '0', STR_PAD_LEFT))
+                : ($onu->odb?->name ?: null);
+
+            if ($search !== '') {
+                $haystack = strtolower(implode(' ', array_filter([
+                    $customerName,
+                    $customerPhone,
+                    $oltName,
+                    $ponLabel,
+                    $onu->serial_number,
+                    $fatPortCode,
+                    $onu->zone?->name,
+                    $onu->olt?->zone?->name,
+                ])));
+                if (!str_contains($haystack, strtolower($search))) {
+                    continue;
+                }
+            }
+
+            $rxDisplay = $rxDbm !== null ? (number_format($rxDbm, 2) . ' dBm') : ($onu->rx_power ?: 'N/A');
+            $alertType = $isDown ? ($meta['status_code'] === 'DOWN_LOS' ? 'los' : 'down') : 'high_power';
+            $title = $isDown
+                ? "{$meta['status_label']} • {$customerName}"
+                : "High Optical Loss ({$rxDisplay}) • {$customerName}";
+            $detailParts = [$oltName, $ponLabel];
+            if ($fatPortCode) {
+                $detailParts[] = "FAT {$fatPortCode}";
+            }
+            if ($isDown) {
+                $detailParts[] = $meta['offline_reason'] ?: $meta['status_label'];
+                if ($isHighPower) {
+                    $detailParts[] = "Last Rx {$rxDisplay}";
+                }
+            } else {
+                $detailParts[] = "Rx {$rxDisplay} (> " . (int) $minLossDb . " dBm limit)";
+            }
+
+            $priorityWeight = $meta['status_code'] === 'DOWN_LOS'
+                ? 0
+                : ($isCriticalPower ? 1 : ($isDown ? 2 : 3));
+
+            $allFlagged[] = [
+                '_sort_weight' => $priorityWeight,
+                '_sort_rx' => $rxDbm ?? 0.0,
+                'id' => (int) $onu->id,
+                'olt_id' => (int) $onu->olt_id,
+                'olt_name' => $oltName,
+                'zone_id' => $onu->zone_id ? (int) $onu->zone_id : ($onu->olt?->zone_id ? (int) $onu->olt->zone_id : null),
+                'zone_name' => $onu->zone?->name ?: $onu->olt?->zone?->name,
+                'district' => $onu->zone?->district ?: ($onu->olt?->zone?->district ?: $onu->olt?->zone?->city),
+                'pon_port' => $onu->pon_port,
+                'ont_id' => $onu->ont_id ? (int) $onu->ont_id : null,
+                'pon_label' => $ponLabel,
+                'odb_id' => $onu->odb_id ? (int) $onu->odb_id : null,
+                'odb_code' => $onu->odb?->name,
+                'odb_port' => $onu->odb_port ? (int) $onu->odb_port : null,
+                'fat_port_code' => $fatPortCode,
+                'serial_number' => $onu->serial_number,
+                'subscriber_id' => $onu->subscriber_id ? (int) $onu->subscriber_id : null,
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
+                'rx_power' => $onu->rx_power ?: ($rxDbm !== null ? $rxDisplay : null),
+                'rx_dbm' => $rxDbm,
+                'tx_power' => $onu->tx_power,
+                'alert_type' => $alertType,
+                'is_down' => $isDown,
+                'is_high_power' => $isHighPower,
+                'severity' => $severity,
+                'status_code' => $meta['status_code'],
+                'status_label' => $meta['status_label'],
+                'offline_reason' => $meta['offline_reason'],
+                'status_duration' => $meta['status_duration'],
+                'title' => $title,
+                'message' => implode(' • ', $detailParts),
+            ];
+        }
+
+        usort($allFlagged, function ($a, $b) {
+            $w = $a['_sort_weight'] <=> $b['_sort_weight'];
+            if ($w !== 0) {
+                return $w;
+            }
+            $rx = $a['_sort_rx'] <=> $b['_sort_rx']; // Lower (more negative) dBm first
+            if ($rx !== 0) {
+                return $rx;
+            }
+            return $a['id'] <=> $b['id'];
+        });
+
+        $cleanAlerts = array_map(function ($row) {
+            unset($row['_sort_weight'], $row['_sort_rx']);
+            return $row;
+        }, $allFlagged);
+
+        return [
+            'counts' => [
+                'total' => $totalFlaggedCount,
+                'high_power' => $highPowerCount,
+                'los_down' => $losDownCount,
+                'critical' => $criticalCount,
+            ],
+            'alerts' => array_values($cleanAlerts),
+        ];
     }
 
     // -------------------------------------------------------------------------

@@ -124,6 +124,36 @@ class EngineerApiClient {
     return DashboardData.fromJson(_decode(resp));
   }
 
+  Future<Map<String, dynamic>> alerts({
+    int? zoneId,
+    int? oltId,
+    String type = 'all',
+    double minLoss = 25.0,
+    String? q,
+  }) async {
+    final params = <String, String>{
+      'type': type,
+      'min_loss': minLoss.toStringAsFixed(1),
+    };
+    if (zoneId != null) params['zone_id'] = '$zoneId';
+    if (oltId != null) params['olt_id'] = '$oltId';
+    if (q != null && q.trim().isNotEmpty) params['q'] = q.trim();
+
+    final resp = await _http
+        .get(_uri('/api/engineer/alerts', params), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    final rawCounts = Map<String, dynamic>.from(body['counts'] as Map? ?? {});
+    final counts = <String, int>{};
+    rawCounts.forEach((k, v) => counts[k] = v is int ? v : int.tryParse(v.toString()) ?? 0);
+    return {
+      'counts': counts,
+      'alerts': (body['alerts'] as List? ?? [])
+          .map((e) => OntAlertItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    };
+  }
+
   Future<List<InstallJob>> installations({int? zoneId, String status = 'pending', String? q}) async {
     final params = <String, String>{'status': status};
     if (zoneId != null) params['zone_id'] = '$zoneId';

@@ -11,6 +11,7 @@ import 'installations_screen.dart';
 import 'kyc_form_screen.dart';
 import 'leads_screen.dart';
 import 'odn_checker_screen.dart';
+import 'ont_alerts_screen.dart';
 import 'payments_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
@@ -27,6 +28,57 @@ class EngineerShellScreen extends StatefulWidget {
 
 class _EngineerShellScreenState extends State<EngineerShellScreen> {
   int _tabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.appState.addListener(_onStateChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _announceNewAlerts());
+  }
+
+  @override
+  void dispose() {
+    widget.appState.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _announceNewAlerts());
+  }
+
+  void _announceNewAlerts() {
+    if (!mounted) return;
+    final items = widget.appState.takePendingAlertBanners();
+    if (items.isEmpty) return;
+    final top = items.first;
+    final more = items.length > 1 ? ' (+${items.length - 1} more)' : '';
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 5),
+        backgroundColor: top.isCritical || top.isDown ? AppTheme.crimson : AppTheme.amber,
+        content: Text(
+          'ONT Alert: ${top.title}$more',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
+        action: SnackBarAction(
+          label: 'VIEW',
+          textColor: Colors.white,
+          onPressed: () {
+            if (!mounted) return;
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => OntAlertsScreen(appState: widget.appState)),
+            );
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -227,6 +279,16 @@ class _HomeCommandTab extends StatelessWidget {
                           ),
                         ),
                         _HeroIconButton(
+                          tooltip: 'ONT Power & LOS Alerts',
+                          icon: Icons.notifications_active_rounded,
+                          badgeCount: dash?.ontAlertsCount ?? 0,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => OntAlertsScreen(appState: appState)),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        _HeroIconButton(
                           tooltip: 'Refresh',
                           icon: Icons.refresh_rounded,
                           onTap: appState.refreshHome,
@@ -330,6 +392,112 @@ class _HomeCommandTab extends StatelessWidget {
                 selectedZoneId: appState.selectedZoneId,
                 onChanged: appState.selectZone,
               ),
+              if ((dash?.ontAlertsCount ?? 0) > 0 || (dash?.urgentAlerts ?? []).isNotEmpty) ...[
+                const SizedBox(height: 14),
+                TactileCard(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => OntAlertsScreen(appState: appState)),
+                  ),
+                  borderColor: AppTheme.crimson.withValues(alpha: 0.48),
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: AppTheme.crimson.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(Icons.notifications_active_rounded, color: AppTheme.crimson, size: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Direct ONT Alerts (${dash?.ontAlertsCount ?? dash!.urgentAlerts.length})',
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.crimson),
+                                ),
+                                Text(
+                                  '${dash?.highPowerAlertsCount ?? 0} High Power (>25 dBm) • ${dash?.losDownAlertsCount ?? 0} Down / LOS',
+                                  style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context), fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: AppTheme.crimson),
+                        ],
+                      ),
+                      if (dash!.urgentAlerts.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        ...dash.urgentAlerts.take(2).map((alert) {
+                          final col = alert.isCritical || alert.isDown ? AppTheme.crimson : AppTheme.amber;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: alert.subscriberId != null
+                                  ? () => CustomerDetailSheet.open(
+                                        context,
+                                        appState: appState,
+                                        subscriberId: alert.subscriberId!,
+                                        initialName: alert.customerName,
+                                        initialPhone: alert.customerPhone,
+                                      )
+                                  : null,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: col.withValues(alpha: 0.09),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: col.withValues(alpha: 0.25)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            alert.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            alert.message,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    StatusPill(
+                                      label: alert.isDown
+                                          ? (alert.isLos ? 'LOS' : 'DOWN')
+                                          : (alert.rxPower ?? 'HIGH LOSS'),
+                                      color: col,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
 
               // 4 High-Contrast Engineer KPI Cards
@@ -644,15 +812,18 @@ class _HeroIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
   final VoidCallback onTap;
+  final int badgeCount;
 
   const _HeroIconButton({
     required this.tooltip,
     required this.icon,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   @override
   Widget build(BuildContext context) {
+    final iconWidget = Icon(icon, color: Colors.white, size: 19);
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -664,7 +835,14 @@ class _HeroIconButton extends StatelessWidget {
             color: Colors.white.withValues(alpha: 0.11),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: Colors.white, size: 19),
+          child: badgeCount > 0
+              ? Badge.count(
+                  count: badgeCount,
+                  backgroundColor: AppTheme.crimson,
+                  textColor: Colors.white,
+                  child: iconWidget,
+                )
+              : iconWidget,
         ),
       ),
     );

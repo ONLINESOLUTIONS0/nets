@@ -16,6 +16,8 @@ class AppState extends ChangeNotifier {
   AppUpdateInfo? availableUpdate;
   int? selectedZoneId;
   String? errorMessage;
+  final Set<String> _announcedAlertKeys = {};
+  List<OntAlertItem> pendingAlertBanners = const [];
 
   AppState({EngineerApiClient? apiClient, AppUpdateService? updateClient})
       : api = apiClient ?? EngineerApiClient(baseUrl: AppConfig.defaultBaseUrl),
@@ -103,6 +105,16 @@ class AppState extends ChangeNotifier {
       if (selectedZoneId == null && dashboard!.zones.length == 1 && (user?.assignedOltIds.length ?? 0) <= 1) {
         selectedZoneId = dashboard!.zones.first.id;
       }
+      final unseen = <OntAlertItem>[];
+      for (final a in dashboard!.urgentAlerts) {
+        final key = '${a.id}:${a.alertType}:${a.statusCode}:${a.rxPower ?? ''}';
+        if (_announcedAlertKeys.add(key)) {
+          unseen.add(a);
+        }
+      }
+      if (unseen.isNotEmpty) {
+        pendingAlertBanners = unseen;
+      }
       notifyListeners();
     } catch (e) {
       errorMessage = e.toString();
@@ -111,6 +123,13 @@ class AppState extends ChangeNotifier {
     if (availableUpdate == null) {
       checkAppUpdate(silent: true);
     }
+  }
+
+  List<OntAlertItem> takePendingAlertBanners() {
+    if (pendingAlertBanners.isEmpty) return const [];
+    final items = List<OntAlertItem>.from(pendingAlertBanners);
+    pendingAlertBanners = const [];
+    return items;
   }
 
   Future<InstallContext> loadInstallContext({
@@ -172,6 +191,8 @@ class AppState extends ChangeNotifier {
     dashboard = null;
     installContext = null;
     selectedZoneId = null;
+    _announcedAlertKeys.clear();
+    pendingAlertBanners = const [];
     notifyListeners();
   }
 }

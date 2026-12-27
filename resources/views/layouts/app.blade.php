@@ -211,7 +211,8 @@
                                 <a href="{{ route('olts.diagnostics') }}" class="nav-link {{ request()->routeIs('olts.diagnostics') ? 'active' : '' }}"><i class="fas fa-stethoscope"></i> Diagnostics</a>
                                 <a href="{{ route('olts.graphs') }}" class="nav-link {{ request()->routeIs('olts.graphs') ? 'active' : '' }}"><i class="fas fa-chart-area"></i> Optical Graphs</a>
                                 <a href="{{ route('olts.odbs') }}" class="nav-link {{ request()->routeIs('olts.odbs') ? 'active' : '' }}"><i class="fas fa-box-open"></i> ODB / Splitters</a>
-                                <a href="{{ route('olts.settings') }}" class="nav-link {{ request()->routeIs('olts.settings') ? 'active' : '' }}"><i class="fas fa-sliders-h"></i> OLT Settings</a>
+                                <a href="{{ route('olts.settings', ['tab' => 'zones']) }}" class="nav-link {{ request()->routeIs('olts.settings') && request('tab', 'zones') === 'zones' ? 'active' : '' }}"><i class="fas fa-map-marked-alt"></i> Zones / Districts</a>
+                                <a href="{{ route('olts.settings', ['tab' => 'profiles']) }}" class="nav-link {{ request()->routeIs('olts.settings') && request('tab', 'zones') !== 'zones' ? 'active' : '' }}"><i class="fas fa-sliders-h"></i> OLT Settings</a>
                             </div>
                         </div>
                         @endif

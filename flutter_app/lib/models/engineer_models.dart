@@ -4,6 +4,12 @@ double _asDouble(dynamic v, [double fallback = 0.0]) {
   return double.tryParse(v.toString()) ?? fallback;
 }
 
+double? _asDoubleOrNull(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  return double.tryParse(v.toString());
+}
+
 int _asInt(dynamic v, [int fallback = 0]) {
   if (v == null) return fallback;
   if (v is int) return v;
@@ -1271,6 +1277,109 @@ class LeadItem {
       );
 }
 
+class OntAlertItem {
+  final int id;
+  final int oltId;
+  final String oltName;
+  final int? zoneId;
+  final String? zoneName;
+  final String? district;
+  final String? ponPort;
+  final int? ontId;
+  final String ponLabel;
+  final int? odbId;
+  final String? odbCode;
+  final int? odbPort;
+  final String? fatPortCode;
+  final String? serialNumber;
+  final int? subscriberId;
+  final String customerName;
+  final String? customerPhone;
+  final String? rxPower;
+  final double? rxDbm;
+  final String? txPower;
+  final String alertType;
+  final bool isDown;
+  final bool isHighPower;
+  final String severity;
+  final String statusCode;
+  final String statusLabel;
+  final String? offlineReason;
+  final String? statusDuration;
+  final String title;
+  final String message;
+
+  OntAlertItem({
+    required this.id,
+    required this.oltId,
+    required this.oltName,
+    this.zoneId,
+    this.zoneName,
+    this.district,
+    this.ponPort,
+    this.ontId,
+    required this.ponLabel,
+    this.odbId,
+    this.odbCode,
+    this.odbPort,
+    this.fatPortCode,
+    this.serialNumber,
+    this.subscriberId,
+    required this.customerName,
+    this.customerPhone,
+    this.rxPower,
+    this.rxDbm,
+    this.txPower,
+    required this.alertType,
+    required this.isDown,
+    required this.isHighPower,
+    required this.severity,
+    required this.statusCode,
+    required this.statusLabel,
+    this.offlineReason,
+    this.statusDuration,
+    required this.title,
+    required this.message,
+  });
+
+  bool get isCritical => severity.toLowerCase() == 'critical';
+  bool get isLos => alertType == 'los' || statusCode == 'DOWN_LOS';
+  bool get isCriticalPower => rxDbm != null && rxDbm! <= -26.0;
+
+  factory OntAlertItem.fromJson(Map<String, dynamic> j) => OntAlertItem(
+        id: _asInt(j['id']),
+        oltId: _asInt(j['olt_id']),
+        oltName: (j['olt_name'] ?? 'OLT').toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        zoneName: j['zone_name']?.toString(),
+        district: j['district']?.toString(),
+        ponPort: j['pon_port']?.toString(),
+        ontId: _asIntOrNull(j['ont_id']),
+        ponLabel: (j['pon_label'] ?? j['pon_port'] ?? 'PON').toString(),
+        odbId: _asIntOrNull(j['odb_id']),
+        odbCode: j['odb_code']?.toString(),
+        odbPort: _asIntOrNull(j['odb_port']),
+        fatPortCode: j['fat_port_code']?.toString(),
+        serialNumber: j['serial_number']?.toString(),
+        subscriberId: _asIntOrNull(j['subscriber_id']),
+        customerName: (j['customer_name'] ?? 'Customer').toString(),
+        customerPhone: j['customer_phone']?.toString(),
+        rxPower: j['rx_power']?.toString(),
+        rxDbm: _asDoubleOrNull(j['rx_dbm']),
+        txPower: j['tx_power']?.toString(),
+        alertType: (j['alert_type'] ?? 'high_power').toString(),
+        isDown: j['is_down'] == true,
+        isHighPower: j['is_high_power'] == true,
+        severity: (j['severity'] ?? 'warning').toString(),
+        statusCode: (j['status_code'] ?? '').toString(),
+        statusLabel: (j['status_label'] ?? '').toString(),
+        offlineReason: j['offline_reason']?.toString(),
+        statusDuration: j['status_duration']?.toString(),
+        title: (j['title'] ?? '').toString(),
+        message: (j['message'] ?? '').toString(),
+      );
+}
+
 class DashboardData {
   final List<ZoneModel> zones;
   final int pendingKycInstalls;
@@ -1283,9 +1392,13 @@ class DashboardData {
   final int oltsOnline;
   final int oltsTotal;
   final int unprovisionedOnus;
+  final int ontAlertsCount;
+  final int highPowerAlertsCount;
+  final int losDownAlertsCount;
   final List<LeadItem> urgentLeads;
   final List<InstallJob> urgentInstalls;
   final List<TicketItem> urgentTickets;
+  final List<OntAlertItem> urgentAlerts;
 
   DashboardData({
     required this.zones,
@@ -1299,9 +1412,13 @@ class DashboardData {
     required this.oltsOnline,
     required this.oltsTotal,
     required this.unprovisionedOnus,
+    this.ontAlertsCount = 0,
+    this.highPowerAlertsCount = 0,
+    this.losDownAlertsCount = 0,
     required this.urgentLeads,
     required this.urgentInstalls,
     required this.urgentTickets,
+    this.urgentAlerts = const [],
   });
 
   factory DashboardData.fromJson(Map<String, dynamic> j) {
@@ -1320,6 +1437,9 @@ class DashboardData {
       oltsOnline: _asInt(k['olts_online']),
       oltsTotal: _asInt(k['olts_total']),
       unprovisionedOnus: _asInt(k['unprovisioned_onus']),
+      ontAlertsCount: _asInt(k['ont_alerts_count']),
+      highPowerAlertsCount: _asInt(k['high_power_alerts_count']),
+      losDownAlertsCount: _asInt(k['los_down_alerts_count']),
       urgentLeads: (j['urgent_leads'] as List? ?? [])
           .map((e) => LeadItem.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
@@ -1328,6 +1448,9 @@ class DashboardData {
           .toList(),
       urgentTickets: (j['urgent_tickets'] as List? ?? [])
           .map((e) => TicketItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      urgentAlerts: (j['urgent_alerts'] as List? ?? [])
+          .map((e) => OntAlertItem.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
     );
   }

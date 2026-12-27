@@ -106,6 +106,7 @@ Route::prefix('engineer')->group(function () {
     Route::get('/me', [\App\Http\Controllers\Api\EngineerApiController::class, 'me']);
     Route::post('/profile', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateProfile']);
     Route::get('/dashboard', [\App\Http\Controllers\Api\EngineerApiController::class, 'dashboard']);
+    Route::get('/alerts', [\App\Http\Controllers\Api\EngineerApiController::class, 'alerts']);
 
     Route::get('/leads', [\App\Http\Controllers\Api\EngineerApiController::class, 'leads']);
     Route::post('/leads/{lead}/status', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateLeadStatus']);

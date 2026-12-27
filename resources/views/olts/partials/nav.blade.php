@@ -113,10 +113,13 @@
         <a href="{{ route('olts.odbs') }}" class="solt-nav-link {{ request()->routeIs('olts.odbs*') ? 'active' : '' }}">
             <i class="fas fa-box-open"></i> ODB / Splitters
         </a>
+        <a href="{{ route('olts.settings', ['tab' => 'zones']) }}" class="solt-nav-link {{ request()->routeIs('olts.settings') && request('tab', 'zones') === 'zones' ? 'active' : '' }}">
+            <i class="fas fa-map-marked-alt"></i> Zones / Districts
+        </a>
         <a href="{{ route('olts.installer') }}" class="solt-nav-link {{ request()->routeIs('olts.installer') ? 'active' : '' }}">
             <i class="fas fa-mobile-alt"></i> Field Installer
         </a>
-        <a href="{{ route('olts.settings') }}" class="solt-nav-link {{ request()->routeIs('olts.settings') ? 'active' : '' }}">
+        <a href="{{ route('olts.settings', ['tab' => 'profiles']) }}" class="solt-nav-link {{ request()->routeIs('olts.settings') && request('tab', 'zones') !== 'zones' ? 'active' : '' }}">
             <i class="fas fa-sliders-h"></i> OLT Settings
         </a>
     </div>

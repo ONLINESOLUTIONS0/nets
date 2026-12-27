@@ -11,6 +11,7 @@ import 'package:absnet_engineer/app.dart';
 import 'package:absnet_engineer/models/engineer_models.dart';
 import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
 import 'package:absnet_engineer/screens/odn_checker_screen.dart';
+import 'package:absnet_engineer/screens/ont_alerts_screen.dart';
 import 'package:absnet_engineer/screens/profile_screen.dart';
 import 'package:absnet_engineer/services/api_client.dart';
 import 'package:absnet_engineer/services/app_update_service.dart';
@@ -1326,5 +1327,160 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('SHP0101'), findsWidgets);
+  });
+
+  testWidgets('ONT Power & LOS Alerts notify Engineer on Home and filter in OntAlertsScreen', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final alertListPayload = [
+      {
+        'id': 801,
+        'olt_id': 2,
+        'olt_name': 'Shopian-Edge-OLT',
+        'zone_id': 2,
+        'zone_name': 'Shopian Main',
+        'pon_port': 'GPON 1/1/2/1',
+        'ont_id': 11,
+        'pon_label': 'GPON 1/1/2/1 • ONT #11',
+        'odb_id': 50,
+        'odb_code': 'ABS010101',
+        'odb_port': 3,
+        'fat_port_code': 'ABS01010103',
+        'serial_number': 'ALCLCRIT2680',
+        'subscriber_id': 401,
+        'customer_name': 'Imran Shopian Fiber',
+        'customer_phone': '9906123123',
+        'rx_power': '-26.80 dBm',
+        'rx_dbm': -26.8,
+        'alert_type': 'high_power',
+        'is_down': false,
+        'is_high_power': true,
+        'severity': 'critical',
+        'status_code': 'UP',
+        'status_label': 'UP',
+        'title': 'High Optical Loss (-26.80 dBm) • Imran Shopian Fiber',
+        'message': 'Shopian-Edge-OLT • GPON 1/1/2/1 • ONT #11 • FAT ABS01010103 • Rx -26.80 dBm (> 25 dBm limit)',
+      },
+      {
+        'id': 802,
+        'olt_id': 2,
+        'olt_name': 'Shopian-Edge-OLT',
+        'zone_id': 2,
+        'zone_name': 'Shopian Main',
+        'pon_port': 'GPON 1/1/2/4',
+        'ont_id': 14,
+        'pon_label': 'GPON 1/1/2/4 • ONT #14',
+        'serial_number': 'ALCLLOS99001',
+        'subscriber_id': 402,
+        'customer_name': 'Aamir LOS Customer',
+        'customer_phone': '9906456456',
+        'rx_power': '-20.10 dBm',
+        'rx_dbm': -20.1,
+        'alert_type': 'los',
+        'is_down': true,
+        'is_high_power': false,
+        'severity': 'critical',
+        'status_code': 'DOWN_LOS',
+        'status_label': 'Down (LOS)',
+        'status_duration': 'Down 18m',
+        'title': 'Down (LOS) • Aamir LOS Customer',
+        'message': 'Shopian-Edge-OLT • GPON 1/1/2/4 • ONT #14 • Loss of Signal (LOS)',
+      },
+    ];
+
+    final dashboardPayload = {
+      'status': 'ok',
+      'zones': [
+        {'id': 2, 'name': 'Shopian Main', 'code': 'SHP-M', 'district': 'Shopian'}
+      ],
+      'kpis': {
+        'pending_kyc_installs': 0,
+        'open_tickets': 0,
+        'open_leads': 0,
+        'active_customers': 12,
+        'expiring_soon': 0,
+        'today_online_collected': 0,
+        'today_total_collected': 0,
+        'olts_online': 1,
+        'olts_total': 1,
+        'unprovisioned_onus': 0,
+        'ont_alerts_count': 2,
+        'high_power_alerts_count': 1,
+        'los_down_alerts_count': 1,
+      },
+      'urgent_leads': [],
+      'urgent_installs': [],
+      'urgent_tickets': [],
+      'urgent_alerts': alertListPayload,
+    };
+
+    final alertsClient = MockClient((http.Request req) async {
+      final path = req.url.path;
+      if (path == '/api/engineer/dashboard') {
+        return http.Response(
+          jsonEncode(dashboardPayload),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (path == '/api/engineer/alerts') {
+        final type = req.url.queryParameters['type'] ?? 'all';
+        final list = type == 'high_power'
+            ? alertListPayload.where((a) => a['is_high_power'] == true).toList()
+            : type == 'los_down'
+                ? alertListPayload.where((a) => a['is_down'] == true).toList()
+                : alertListPayload;
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'counts': {'total': 2, 'high_power': 1, 'los_down': 1, 'critical': 2},
+            'alerts': list,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'tok',
+      client: alertsClient,
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        assignedOltIds: [2],
+        zones: [ZoneModel(id: 2, name: 'Shopian Main', code: 'SHP-M', district: 'Shopian')],
+      );
+    await appState.refreshHome();
+
+    await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('ONT Alert: High Optical Loss (-26.80 dBm)'), findsOneWidget);
+    expect(find.text('Direct ONT Alerts (2)'), findsOneWidget);
+    expect(find.text('1 High Power (>25 dBm) • 1 Down / LOS'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('ONT Power & LOS Alerts'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OntAlertsScreen), findsOneWidget);
+    expect(find.text('Imran Shopian Fiber'), findsOneWidget);
+    expect(find.text('Aamir LOS Customer'), findsOneWidget);
+    expect(find.text('Rx -26.80 dBm'), findsOneWidget);
+
+    await tester.tap(find.text('High Loss >25 dBm (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Imran Shopian Fiber'), findsOneWidget);
+    expect(find.text('Aamir LOS Customer'), findsNothing);
   });
 }
