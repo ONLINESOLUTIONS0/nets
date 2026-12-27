@@ -456,9 +456,10 @@ class OltService
             $estDist = $this->estimateDistance($opt['tx_power'] ?? null, $opt['olt_rx_power'] ?? null)
                 ?? ($existing->distance ?? null);
 
-            $losAlarm = (bool) ($alarm && ($alarm['inactive'] || $alarm['loss_sig']));
-            $dyingGasp = (bool) ($alarm && $alarm['dying_gasp']);
-            if ($opt === null || empty($opt['rx_power']) || $opt['rx_power'] === 'N/A') {
+            $inactiveAlarm = (bool) ($alarm && !empty($alarm['inactive']));
+            $dyingGasp = (bool) ($alarm && !empty($alarm['dying_gasp']));
+            $losAlarm = (bool) ($alarm && !empty($alarm['loss_sig']));
+            if (!$inactiveAlarm && !$dyingGasp && ($opt === null || empty($opt['rx_power']) || $opt['rx_power'] === 'N/A')) {
                 $losAlarm = true;
             }
 
@@ -473,15 +474,19 @@ class OltService
             $offlineReason = null;
             if ($adminStatus === 'disabled') {
                 $operStatus = 'disabled';
-                $offlineReason = 'Administratively disabled';
+                $offlineReason = 'Down (Admin Disabled)';
             } elseif ($dyingGasp) {
                 $operStatus = 'power_fail';
-                $offlineReason = 'Dying gasp (power failure)';
+                $offlineReason = 'Down (Dying Gasp)';
             } elseif ($losAlarm) {
                 $operStatus = 'los';
-                $offlineReason = 'Loss of Signal (LOS)';
+                $offlineReason = 'Down (LOS)';
+            } elseif ($inactiveAlarm) {
+                $operStatus = 'inactive';
+                $offlineReason = 'Down Inactive';
             }
 
+            $wasOnline = !$existing || ($existing->oper_status ?? 'online') === 'online';
             $matchedType = $onuTypes->first(fn ($t) => $t->default_profile_hint && str_starts_with($serial, $t->default_profile_hint));
 
             $payload = [
@@ -499,7 +504,9 @@ class OltService
                 'oper_status'       => $operStatus,
                 'offline_reason'    => $offlineReason,
                 'last_online_at'    => $operStatus === 'online' ? $now : ($existing->last_online_at ?? null),
-                'last_offline_at'   => $operStatus !== 'online' ? $now : ($existing->last_offline_at ?? null),
+                'last_offline_at'   => $operStatus !== 'online'
+                    ? ($wasOnline || empty($existing->last_offline_at) ? $now : $existing->last_offline_at)
+                    : ($existing->last_offline_at ?? null),
                 'admin_status'      => $adminStatus,
                 'admin_source'      => $adminSource,
                 'ont_id'            => $ontId,

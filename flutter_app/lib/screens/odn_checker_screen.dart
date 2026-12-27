@@ -9,6 +9,28 @@ import '../widgets/qr_scanner_sheet.dart';
 import '../widgets/zone_selector_bar.dart';
 import 'customers_screen.dart';
 
+class _PonPrimaryGroup {
+  final String keyId;
+  final String title;
+  final String? subtitle;
+  final String? ponPortName;
+  final PrimarySplitter? primarySplitter;
+  final List<FatBox> fats;
+  final int onuCount;
+  final int activeCount;
+
+  _PonPrimaryGroup({
+    required this.keyId,
+    required this.title,
+    this.subtitle,
+    this.ponPortName,
+    this.primarySplitter,
+    required this.fats,
+    this.onuCount = 0,
+    this.activeCount = 0,
+  });
+}
+
 class OdnCheckerScreen extends StatefulWidget {
   final AppState appState;
 
@@ -21,12 +43,12 @@ class OdnCheckerScreen extends StatefulWidget {
 class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
   bool _loading = true;
   bool _probing = false;
-  int _modeTab = 0; // 0 = ODN & FAT Tree, 1 = PON ONT Signal Check
+  int _modeTab = 0; // 0 = PON/Primary -> FATs -> Port Rows, 1 = PON ONT Signal
   String _fatFilterQuery = '';
 
   InstallContext? _ctx;
   OltNode? _olt;
-  PrimarySplitter? _primary;
+  String? _selectedGroupKey;
   final _serialCtrl = TextEditingController();
   OntProbeResult? _probeResult;
   String? _error;
@@ -43,8 +65,109 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
     super.dispose();
   }
 
-  List<FatBox> _fatsFor(OltNode? olt, PrimarySplitter? prim) {
-    return prim != null ? prim.fats : (olt?.orphanFats ?? const []);
+  String _normPon(String? raw) {
+    return (raw ?? '')
+        .toUpperCase()
+        .replaceAll('GPON ', '')
+        .replaceAll('EPON ', '')
+        .replaceAll('PON ', '')
+        .trim();
+  }
+
+  List<_PonPrimaryGroup> _buildGroups(OltNode? olt) {
+    if (olt == null) return const [];
+    final groups = <_PonPrimaryGroup>[];
+    final usedPrimIds = <int>{};
+    final usedFatIds = <int>{};
+
+    // 1. Each configured PON port on the OLT is a Primary entry holding any Primary splitters & direct FATs on that PON.
+    for (final port in olt.ports) {
+      final normP = _normPon(port.name);
+      final matchingPrimaries = olt.primaries.where((pr) {
+        if (pr.oltPortId != null && pr.oltPortId == port.id) return true;
+        return normP.isNotEmpty && _normPon(pr.ponPort) == normP;
+      }).toList();
+
+      final matchingDirectFats = olt.orphanFats.where((f) {
+        if (f.oltPortId != null && f.oltPortId == port.id) return true;
+        return normP.isNotEmpty && _normPon(f.ponPort) == normP;
+      }).toList();
+
+      final fats = <FatBox>[
+        for (final pr in matchingPrimaries) ...pr.fats,
+        ...matchingDirectFats,
+      ];
+      for (final pr in matchingPrimaries) {
+        usedPrimIds.add(pr.id);
+      }
+      for (final f in fats) {
+        usedFatIds.add(f.id);
+      }
+
+      final primaryNames = matchingPrimaries.map((p) => p.code).join(', ');
+      groups.add(
+        _PonPrimaryGroup(
+          keyId: 'pon_${port.id}',
+          title: port.name,
+          subtitle: primaryNames.isNotEmpty
+              ? '$primaryNames${port.displayName != port.name ? ' • ${port.displayName}' : ''}'
+              : (port.displayName != port.name ? port.displayName : 'Primary PON'),
+          ponPortName: port.name,
+          primarySplitter: matchingPrimaries.isNotEmpty ? matchingPrimaries.first : null,
+          fats: fats,
+          onuCount: port.onuCount,
+          activeCount: port.activeCount,
+        ),
+      );
+    }
+
+    // 2. Include any Primary splitters not mapped to an explicit PonPortNode (e.g. mock or legacy configs).
+    for (final pr in olt.primaries) {
+      if (usedPrimIds.contains(pr.id)) continue;
+      for (final f in pr.fats) {
+        usedFatIds.add(f.id);
+      }
+      groups.add(
+        _PonPrimaryGroup(
+          keyId: 'pri_${pr.id}',
+          title: pr.code,
+          subtitle: pr.ponPort ?? pr.splitRatio,
+          ponPortName: pr.ponPort,
+          primarySplitter: pr,
+          fats: pr.fats,
+        ),
+      );
+    }
+
+    // 3. Include any remaining direct FATs not matched to a PON or Primary.
+    final remainingFats = olt.orphanFats.where((f) => !usedFatIds.contains(f.id)).toList();
+    if (remainingFats.isNotEmpty) {
+      groups.add(
+        _PonPrimaryGroup(
+          keyId: 'direct_fats',
+          title: 'Direct FATs',
+          subtitle: 'Unlinked PON',
+          ponPortName: remainingFats.first.ponPort,
+          fats: remainingFats,
+        ),
+      );
+    }
+
+    // Put groups with FATs first when none is selected yet, preserving PON order otherwise.
+    return groups;
+  }
+
+  _PonPrimaryGroup? _activeGroup(List<_PonPrimaryGroup> groups) {
+    if (groups.isEmpty) return null;
+    if (_selectedGroupKey != null) {
+      for (final g in groups) {
+        if (g.keyId == _selectedGroupKey) return g;
+      }
+    }
+    for (final g in groups) {
+      if (g.fats.isNotEmpty) return g;
+    }
+    return groups.first;
   }
 
   Future<void> _load(int? zoneId) async {
@@ -57,7 +180,8 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
       if (!mounted) return;
       _ctx = ctx;
       _olt = ctx.olts.isNotEmpty ? ctx.olts.first : null;
-      _primary = _olt != null && _olt!.primaries.isNotEmpty ? _olt!.primaries.first : null;
+      final groups = _buildGroups(_olt);
+      _selectedGroupKey = _activeGroup(groups)?.keyId;
       _probeResult = null;
       setState(() {});
       if (_olt != null) await _probe(silent: true);
@@ -70,13 +194,14 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
 
   Future<void> _probe({bool silent = false}) async {
     if (_olt == null) return;
+    final group = _activeGroup(_buildGroups(_olt));
     setState(() => _probing = true);
     try {
       final r = await widget.appState.api.checkUnprovisionedOnt(
         oltId: _olt!.id,
         serialNumber: _serialCtrl.text.trim(),
-        primaryId: _primary?.id,
-        ponPort: _primary?.ponPort,
+        primaryId: group?.primarySplitter?.id,
+        ponPort: group?.ponPortName,
       );
       if (mounted) setState(() => _probeResult = r);
     } catch (e) {
@@ -90,14 +215,15 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
     }
   }
 
-  void _openFatPorts(FatBox fat) {
+  void _openFatPorts(FatBox fat, _PonPrimaryGroup? group) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => FatPortsInspectorScreen(
           appState: widget.appState,
           oltName: _olt?.name ?? 'OLT',
-          primary: _primary,
+          ponOrPrimaryLabel: group?.title,
+          primary: group?.primarySplitter,
           fat: fat,
         ),
       ),
@@ -107,8 +233,9 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
   @override
   Widget build(BuildContext context) {
     final olts = _ctx?.olts ?? [];
-    final primaries = _olt?.primaries ?? [];
-    final rawFats = _fatsFor(_olt, _primary);
+    final groups = _buildGroups(_olt);
+    final activeGroup = _activeGroup(groups);
+    final rawFats = activeGroup?.fats ?? const <FatBox>[];
     final q = _fatFilterQuery.trim().toLowerCase();
     final visibleFats = q.isEmpty
         ? rawFats
@@ -119,15 +246,19 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                 (f.location ?? '').toLowerCase().contains(q))
             .toList();
 
-    final allOltFats = [
-      for (final p in primaries) ...p.fats,
-      ...(_olt?.orphanFats ?? const <FatBox>[]),
-    ];
+    final allOltFatsMap = <int, FatBox>{};
+    for (final g in groups) {
+      for (final f in g.fats) {
+        allOltFatsMap[f.id] = f;
+      }
+    }
+    final allOltFats = allOltFatsMap.values.toList();
     final totalDropPorts = allOltFats.fold<int>(0, (acc, f) => acc + f.totalPorts);
     final totalFreePorts = allOltFats.fold<int>(0, (acc, f) => acc + f.freePorts);
     final waitingOnts = _probeResult?.unprovisionedOnOlt.length ??
         (_ctx?.unprovisionedOnus.where((u) => _olt == null || u.oltId == _olt!.id).length ?? 0);
     final oltOnline = _olt?.status?.toLowerCase() == 'online';
+    final primaryCount = groups.length;
 
     return Scaffold(
       appBar: AppBar(
@@ -215,10 +346,10 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                               ),
                               items: olts.map((o) => DropdownMenuItem(value: o, child: Text(o.name))).toList(),
                               onChanged: (o) async {
-                                final p = o != null && o.primaries.isNotEmpty ? o.primaries.first : null;
+                                final nextGroups = _buildGroups(o);
                                 setState(() {
                                   _olt = o;
-                                  _primary = p;
+                                  _selectedGroupKey = _activeGroup(nextGroups)?.keyId;
                                   _probeResult = null;
                                 });
                                 if (_olt != null) await _probe(silent: true);
@@ -228,7 +359,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                               const SizedBox(height: 12),
                               Row(
                                 children: [
-                                  _DiagStatPill(label: 'Primaries', value: '${primaries.length}', color: AppTheme.indigo),
+                                  _DiagStatPill(label: 'PON / Pri', value: '$primaryCount', color: AppTheme.indigo),
                                   const SizedBox(width: 8),
                                   _DiagStatPill(label: 'FAT Boxes', value: '${allOltFats.length}', color: AppTheme.cyan),
                                   const SizedBox(width: 8),
@@ -258,28 +389,28 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                       const SizedBox(height: 14),
 
                       if (_modeTab == 0) ...[
-                        if (primaries.isNotEmpty) ...[
+                        if (groups.isNotEmpty) ...[
                           SectionEyebrow(
-                            title: 'Primary Splitters',
-                            badge: '${primaries.length}',
+                            title: 'PON Ports / Primaries',
+                            badge: '${groups.length}',
                             badgeColor: AppTheme.indigo,
                           ),
                           const SizedBox(height: 8),
                           SizedBox(
-                            height: 66,
+                            height: 68,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
-                              itemCount: primaries.length,
+                              itemCount: groups.length,
                               separatorBuilder: (_, _) => const SizedBox(width: 8),
                               itemBuilder: (context, idx) {
-                                final p = primaries[idx];
-                                final active = _primary?.id == p.id;
-                                final pFree = p.fats.fold<int>(0, (s, f) => s + f.freePorts);
-                                final pTot = p.fats.fold<int>(0, (s, f) => s + f.totalPorts);
+                                final g = groups[idx];
+                                final active = activeGroup?.keyId == g.keyId;
+                                final gFree = g.fats.fold<int>(0, (s, f) => s + f.freePorts);
+                                final gTot = g.fats.fold<int>(0, (s, f) => s + f.totalPorts);
                                 return InkWell(
                                   borderRadius: BorderRadius.circular(14),
                                   onTap: () {
-                                    setState(() => _primary = p);
+                                    setState(() => _selectedGroupKey = g.keyId);
                                     _probe(silent: true);
                                   },
                                   child: Container(
@@ -297,7 +428,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
                                         Text(
-                                          '${p.code} (${p.splitRatio})',
+                                          g.title,
                                           style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13,
@@ -306,7 +437,8 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${p.ponPort ?? 'PON'} • ${p.fats.length} FATs • $pFree/$pTot free',
+                                          '${g.subtitle != null && g.subtitle!.isNotEmpty ? '${g.subtitle} • ' : ''}'
+                                          '${g.fats.length} FATs${gTot > 0 ? ' • $gFree/$gTot free' : ''}',
                                           style: TextStyle(fontSize: 10.5, color: AppTheme.mutedOf(context)),
                                         ),
                                       ],
@@ -319,7 +451,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                           const SizedBox(height: 16),
                         ],
                         SectionEyebrow(
-                          title: _primary != null ? 'FAT Boxes in ${_primary!.code}' : 'FAT Boxes',
+                          title: activeGroup != null ? 'Secondary FATs in ${activeGroup.title}' : 'Secondary FAT Boxes',
                           badge: '${visibleFats.length} FATs',
                           badgeColor: AppTheme.cyan,
                         ),
@@ -341,7 +473,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                 padding: const EdgeInsets.symmetric(vertical: 18),
                                 child: Text(
                                   rawFats.isEmpty
-                                      ? 'No FAT boxes wired under this Primary splitter yet.'
+                                      ? 'No FAT boxes wired under ${activeGroup?.title ?? 'this PON'} yet.'
                                       : 'No FAT box matches "$_fatFilterQuery".',
                                   style: TextStyle(color: AppTheme.mutedOf(context), fontWeight: FontWeight.w600),
                                 ),
@@ -356,7 +488,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                 : (allFree ? AppTheme.emerald : AppTheme.cyan);
                             return TactileCard(
                               margin: const EdgeInsets.only(bottom: 10),
-                              onTap: () => _openFatPorts(fat),
+                              onTap: () => _openFatPorts(fat, activeGroup),
                               borderColor: statusColor.withValues(alpha: 0.35),
                               child: Row(
                                 children: [
@@ -407,7 +539,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                         Text(
                                           allFree
                                               ? 'All ${fat.totalPorts} Ports Free • ${fat.splitRatio}'
-                                              : '${fat.usedPorts} Customer(s) • ${fat.freePorts} Free / ${fat.totalPorts} (${fat.splitRatio})',
+                                              : '${fat.usedPorts} Connected • ${fat.freePorts} Free / ${fat.totalPorts} (${fat.splitRatio})',
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
@@ -496,7 +628,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                               if (_olt != null)
                                 OntProbeCard(
                                   olt: _olt!,
-                                  primary: _primary,
+                                  primary: activeGroup?.primarySplitter,
                                   selectedSerial: _serialCtrl.text,
                                   result: _probeResult,
                                   loading: _probing,
@@ -528,6 +660,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
 class FatPortsInspectorScreen extends StatefulWidget {
   final AppState appState;
   final String oltName;
+  final String? ponOrPrimaryLabel;
   final PrimarySplitter? primary;
   final FatBox fat;
 
@@ -535,6 +668,7 @@ class FatPortsInspectorScreen extends StatefulWidget {
     super.key,
     required this.appState,
     required this.oltName,
+    this.ponOrPrimaryLabel,
     this.primary,
     required this.fat,
   });
@@ -569,6 +703,108 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
     }
   }
 
+  Future<void> _openLinkCustomerDialog(FatSlot slot) async {
+    if (slot.onuId == null) return;
+    List<CustomerSummary> allSubs = [];
+    String query = '';
+    try {
+      allSubs = await widget.appState.api.customers(zoneId: widget.appState.selectedZoneId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load customers: $e'), backgroundColor: AppTheme.crimson),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+
+    final chosen = await showModalBottomSheet<CustomerSummary>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final q = query.trim().toLowerCase();
+          final filtered = q.isEmpty
+              ? allSubs
+              : allSubs
+                  .where((c) =>
+                      c.fullName.toLowerCase().contains(q) ||
+                      c.phone.toLowerCase().contains(q) ||
+                      (c.pppoeUsername ?? '').toLowerCase().contains(q))
+                  .toList();
+          return DraggableScrollableSheet(
+            initialChildSize: 0.72,
+            maxChildSize: 0.92,
+            minChildSize: 0.45,
+            expand: false,
+            builder: (ctx, scrollCtrl) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Link Customer to ${slot.codeForFat(widget.fat.code)}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    'ONT ${slot.serialNumber ?? '—'} • ${slot.rxPower ?? 'Rx N/A'}',
+                    style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(ctx)),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Search customer name, phone or PPPoE...',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                    onChanged: (v) => setModalState(() => query = v),
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: scrollCtrl,
+                      itemCount: filtered.length,
+                      itemBuilder: (ctx, i) {
+                        final c = filtered[i];
+                        return ListTile(
+                          leading: const Icon(Icons.person_outline_rounded, color: AppTheme.cyan),
+                          title: Text(c.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text('${c.phone} • ${c.planName ?? 'No Plan'} • ${c.status}'),
+                          onTap: () => Navigator.pop(ctx, c),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (chosen == null || !mounted) return;
+    try {
+      await widget.appState.api.linkOnuSubscriber(onuId: slot.onuId!, subscriberId: chosen.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Linked ${chosen.fullName} to ${slot.codeForFat(widget.fat.code)}.'),
+            backgroundColor: AppTheme.emerald,
+          ),
+        );
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.crimson),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final freeCount = _slots.where((s) => s.state == 'free').length;
@@ -600,9 +836,11 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${widget.oltName}'
-                              '${widget.primary != null ? ' • ${widget.primary!.code}' : ''}'
-                              '${widget.fat.ponPort != null ? ' • ${widget.fat.ponPort}' : ''}',
+                              widget.oltName +
+                                  (widget.primary != null
+                                      ? ' • ${widget.primary!.code}'
+                                      : (widget.ponOrPrimaryLabel != null ? ' • ${widget.ponOrPrimaryLabel}' : '')) +
+                                  (widget.fat.ponPort != null ? ' • ${widget.fat.ponPort}' : ''),
                               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.mutedOf(context)),
                             ),
                             const SizedBox(height: 6),
@@ -647,6 +885,7 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                         slots: _slots,
                         loading: _loading,
                         selectionMode: false,
+                        rowLayout: true,
                         onOpenCustomer: (slot) => CustomerDetailSheet.open(
                           context,
                           appState: widget.appState,
@@ -654,6 +893,7 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                           initialName: slot.subscriberName,
                           initialPhone: slot.subscriberPhone,
                         ),
+                        onLinkCustomer: _openLinkCustomerDialog,
                       ),
                     ],
                   ),

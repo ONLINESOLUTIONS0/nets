@@ -20,6 +20,7 @@ class _CapturedRequests {
   Map<String, dynamic>? lastProbeBody;
   Map<String, dynamic>? lastActivateBody;
   Map<String, dynamic>? lastProfileBody;
+  Map<String, dynamic>? lastLinkOnuBody;
 }
 
 MockClient _buildMockHttp([_CapturedRequests? captured]) {
@@ -412,6 +413,104 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
                 },
             ],
           },
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/engineer/fats/22/ports') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'fat': {
+            'id': 22,
+            'code': 'ABS010101',
+            'slots': [
+              {
+                'port': 1,
+                'port_code': 'ABS01010101',
+                'state': 'occupied',
+                'onu_id': 91,
+                'subscriber_id': 77,
+                'subscriber_name': 'Existing User',
+                'subscriber_phone': '9906000222',
+                'serial_number': 'ALCL11223344',
+                'rx_power': '-18.9 dBm',
+                'oper_status': 'online',
+                'link_status': 'UP',
+                'status_code': 'UP',
+                'status_label': 'UP',
+                'status_duration': 'Online • 2d 3h (since 25 Dec 17:00)',
+              },
+              {
+                'port': 2,
+                'port_code': 'ABS01010102',
+                'state': 'occupied',
+                'onu_id': 92,
+                'subscriber_id': 78,
+                'subscriber_name': 'Sajad Ahmad',
+                'serial_number': 'HWTC99002233',
+                'rx_power': 'N/A',
+                'oper_status': 'power_fail',
+                'link_status': 'DOWN',
+                'status_code': 'DOWN_GASP',
+                'status_label': 'Down (Dying Gasp)',
+                'offline_reason': 'Power failure (Dying Gasp)',
+                'status_duration': 'Down 3h 15m (since 27 Dec 17:20)',
+              },
+              {
+                'port': 3,
+                'port_code': 'ABS01010103',
+                'state': 'occupied',
+                'onu_id': 93,
+                'subscriber_id': 79,
+                'subscriber_name': 'Bilal Khan',
+                'serial_number': 'ZTEG44556677',
+                'rx_power': 'N/A',
+                'oper_status': 'inactive',
+                'link_status': 'DOWN',
+                'status_code': 'DOWN_INACT',
+                'status_label': 'Down Inactive',
+                'offline_reason': 'ONT PLOAM Inactive',
+                'status_duration': 'Down 45m (since 27 Dec 19:50)',
+              },
+              {
+                'port': 4,
+                'port_code': 'ABS01010104',
+                'state': 'occupied',
+                'onu_id': 99,
+                'subscriber_id': null,
+                'subscriber_name': null,
+                'serial_number': 'ALCL77884411',
+                'rx_power': '-19.553 dBm',
+                'oper_status': 'online',
+                'link_status': 'UP',
+                'status_code': 'UP',
+                'status_label': 'UP',
+              },
+              for (int i = 5; i <= 8; i++)
+                {
+                  'port': i,
+                  'port_code': 'ABS0101010$i',
+                  'state': 'free',
+                },
+            ],
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    }
+
+    if (path == '/api/engineer/onus/99/link-subscriber') {
+      final body = req.body.isNotEmpty ? Map<String, dynamic>.from(jsonDecode(req.body) as Map) : <String, dynamic>{};
+      captured?.lastLinkOnuBody = body;
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'message': 'Customer linked to ONT/FAT port successfully.',
+          'subscriber_id': body['subscriber_id'],
+          'subscriber_name': 'Existing User',
         }),
         200,
       );
@@ -1017,5 +1116,75 @@ void main() {
     expect(captured.lastProfileBody?['photo_base64'], isNotEmpty);
     expect(appState.user?.fullName, 'Tariq Field Lead');
     expect(appState.user?.phone, '9906778899');
+  });
+
+  testWidgets('FatPortsInspectorScreen renders full-width rows with Down Dying Gasp, Down Inactive, downtime and unlinked ONT link flow', (tester) async {
+    final captured = _CapturedRequests();
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'mock_bearer_token_123',
+      client: _buildMockHttp(captured),
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: [ZoneModel(id: 2, name: 'Main Town', code: 'TWN-01', defaultVlan: 200, isPrimary: true)],
+      )
+      ..selectedZoneId = 2;
+
+    final fat = FatBox.fromJson({
+      'id': 22,
+      'olt_id': 2,
+      'pon_port': 'GPON 1/1/1/1',
+      'code': 'ABS010101',
+      'name': 'ABS010101',
+      'split_ratio': '1:8',
+      'total_ports': 8,
+      'used_ports': 4,
+      'free_ports': 4,
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FatPortsInspectorScreen(
+          appState: appState,
+          oltName: 'pulwama',
+          ponOrPrimaryLabel: 'GPON 1/1/1/1',
+          fat: fat,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Row layout displays customer names, detailed down reasons & downtime
+    expect(find.text('Existing User'), findsOneWidget);
+    expect(find.text('Sajad Ahmad'), findsOneWidget);
+    expect(find.text('DOWN • GASP'), findsOneWidget);
+    expect(find.textContaining('Down (Dying Gasp) • Down 3h 15m'), findsOneWidget);
+    expect(find.text('Bilal Khan'), findsOneWidget);
+    expect(find.text('DOWN • INACT'), findsOneWidget);
+    expect(find.textContaining('Down Inactive • Down 45m'), findsOneWidget);
+
+    // Unlinked ONT shows serial & prompt to link customer instead of generic placeholder
+    await tester.scrollUntilVisible(find.textContaining('ONT ALCL77884411'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('ONT ALCL77884411'), findsOneWidget);
+    await tester.tap(find.textContaining('ONT ALCL77884411'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Link Customer to this Port'), findsOneWidget);
+    await tester.tap(find.text('Link Customer to this Port'));
+    await tester.pumpAndSettle();
+    expect(find.text('Link Customer to ABS01010104'), findsOneWidget);
+    await tester.tap(find.text('Existing User').last);
+    await tester.pumpAndSettle();
+
+    expect(captured.lastLinkOnuBody?['subscriber_id'], 77);
   });
 }

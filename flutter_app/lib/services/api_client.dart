@@ -158,6 +158,17 @@ class EngineerApiClient {
         .toList();
   }
 
+  Future<void> linkOnuSubscriber({required int onuId, required int subscriberId}) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/onus/$onuId/link-subscriber'),
+          headers: _headers(),
+          body: jsonEncode({'subscriber_id': subscriberId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    _decode(resp);
+  }
+
   Future<OntProbeResult> checkUnprovisionedOnt({
     required int oltId,
     required String serialNumber,

@@ -1068,11 +1068,17 @@ class OltController extends Controller
             return back()->with('error', $err);
         }
 
+        $linkedSub = !empty($data['subscriber_id']) ? Subscriber::find($data['subscriber_id']) : null;
+        $resolvedName = trim((string) ($data['name'] ?? ''));
+        if ($resolvedName === '' && $linkedSub) {
+            $resolvedName = $linkedSub->full_name ?: $linkedSub->username;
+        }
+
         // Panel-only fields are always saved.
         $onu->update([
-            'name'            => $data['name'],
+            'name'            => $resolvedName !== '' ? $resolvedName : null,
             'subscriber_id'   => $onu->removal_pending ? null : ($data['subscriber_id'] ?: null),
-            'zone_id'         => $data['zone_id'] ?: null,
+            'zone_id'         => ($data['zone_id'] ?: null) ?? ($linkedSub?->zone_id ?: null),
             'odb_id'          => $data['odb_id'] ?: null,
             'odb_port'        => $data['odb_port'] ?: null,
             'onu_type_id'     => $data['onu_type_id'] ?: null,

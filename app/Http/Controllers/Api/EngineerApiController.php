@@ -882,13 +882,99 @@ class EngineerApiController extends Controller
         ];
     }
 
+    private function resolveOnuStatusMeta(OltDiscoveredOnu $onu): array
+    {
+        $op = strtolower((string) ($onu->oper_status ?? ''));
+        $admin = strtolower((string) ($onu->admin_status ?? 'enabled'));
+        $reasonRaw = trim((string) ($onu->offline_reason ?? ''));
+
+        if ($admin === 'disabled' || $op === 'disabled') {
+            $isUp = false;
+            $code = 'DOWN_DISABLED';
+            $label = 'Down (Disabled)';
+            $reason = $reasonRaw !== '' ? $reasonRaw : 'Administratively disabled';
+        } elseif ($onu->dying_gasp || $op === 'power_fail' || str_contains(strtolower($reasonRaw), 'gasp')) {
+            $isUp = false;
+            $code = 'DOWN_GASP';
+            $label = 'Down (Dying Gasp)';
+            $reason = $reasonRaw !== '' ? $reasonRaw : 'Power failure (Dying Gasp)';
+        } elseif ($op === 'inactive' || str_contains(strtolower($reasonRaw), 'inactive')) {
+            $isUp = false;
+            $code = 'DOWN_INACT';
+            $label = 'Down Inactive';
+            $reason = $reasonRaw !== '' ? $reasonRaw : 'ONT PLOAM Inactive';
+        } elseif ($onu->los_alarm || $op === 'los' || $op === 'offline' || $op === 'down') {
+            $isUp = false;
+            $code = 'DOWN_LOS';
+            $label = 'Down (LOS)';
+            $reason = $reasonRaw !== '' ? $reasonRaw : 'Loss of Signal (LOS)';
+        } elseif (in_array($op, ['online', 'up', 'active', 'working'], true)) {
+            $isUp = true;
+            $code = 'UP';
+            $label = 'UP';
+            $reason = null;
+        } else {
+            $isUp = false;
+            $code = 'DOWN';
+            $label = $op !== '' ? 'Down (' . ucfirst($op) . ')' : 'Down';
+            $reason = $reasonRaw !== '' ? $reasonRaw : 'Offline';
+        }
+
+        $formatElapsed = function ($dt): ?string {
+            if (!$dt) {
+                return null;
+            }
+            $ts = $dt instanceof \Carbon\CarbonInterface ? $dt : \Carbon\Carbon::parse($dt);
+            $mins = max(0, (int) $ts->diffInMinutes(now()));
+            if ($mins < 1) {
+                return 'just now';
+            }
+            if ($mins < 60) {
+                return $mins . 'm';
+            }
+            $hours = intdiv($mins, 60);
+            $remM = $mins % 60;
+            if ($hours < 24) {
+                return $remM > 0 ? "{$hours}h {$remM}m" : "{$hours}h";
+            }
+            $days = intdiv($hours, 24);
+            $remH = $hours % 24;
+            return $remH > 0 ? "{$days}d {$remH}h" : "{$days}d";
+        };
+
+        $lastOnline = $onu->last_online_at;
+        $lastOffline = $onu->last_offline_at;
+        if ($isUp) {
+            $ref = $lastOnline ?: ($onu->authorized_at ?: $onu->updated_at);
+            $elapsed = $formatElapsed($ref);
+            $durationText = $elapsed ? "Online • {$elapsed} (since " . \Carbon\Carbon::parse($ref)->format('d M H:i') . ')' : 'Online';
+        } else {
+            $ref = $lastOffline ?: ($lastOnline ?: $onu->updated_at);
+            $elapsed = $formatElapsed($ref);
+            $durationText = $elapsed ? "Down {$elapsed} (since " . \Carbon\Carbon::parse($ref)->format('d M H:i') . ')' : 'Down (time unknown)';
+        }
+
+        return [
+            'is_up' => $isUp,
+            'status_code' => $code,
+            'status_label' => $label,
+            'offline_reason' => $reason,
+            'last_offline_at' => $lastOffline ? \Carbon\Carbon::parse($lastOffline)->toIso8601String() : null,
+            'last_online_at' => $lastOnline ? \Carbon\Carbon::parse($lastOnline)->toIso8601String() : null,
+            'status_duration' => $durationText,
+            'link_status' => $isUp ? 'UP' : 'DOWN',
+        ];
+    }
+
     public function fatPorts(Request $request, OltOdb $odb): JsonResponse
     {
         if (!$user = $this->authenticate($request)) {
             return $this->unauthorized();
         }
+        $odb->loadMissing('olt');
         $allowed = $this->allowedZoneIds($user);
-        if (!$user->is_admin && $odb->zone_id && !in_array((int) $odb->zone_id, $allowed, true)) {
+        $effectiveZone = $odb->zone_id ?: $odb->olt?->zone_id;
+        if (!$user->is_admin && $effectiveZone && !in_array((int) $effectiveZone, $allowed, true)) {
             return response()->json(['status' => 'error', 'message' => 'FAT box is outside your assigned service area.'], 403);
         }
 
@@ -904,19 +990,35 @@ class EngineerApiController extends Controller
             $onu = $occupants->get($i);
             $metaState = $odb->portState($i);
             $state = $onu ? 'occupied' : ($metaState !== 'free' ? $metaState : 'free');
-            $isUp = $onu && in_array(strtolower((string) ($onu->oper_status ?? '')), ['online', 'up', 'active', 'working'], true);
+            $sub = $onu?->subscriber;
+            if ($onu && !$sub && !empty($onu->serial_number)) {
+                $sub = AcsDevice::where('serial_number', $onu->serial_number)
+                    ->whereNotNull('subscriber_id')
+                    ->with('subscriber')
+                    ->first()?->subscriber;
+            }
+            $meta = $onu ? $this->resolveOnuStatusMeta($onu) : null;
             $slots[] = [
                 'port' => $i,
                 'port_code' => $odb->portCode($i),
                 'label' => $odb->portLabel($i),
                 'state' => $state,
-                'subscriber_id' => $onu?->subscriber_id ? (int) $onu->subscriber_id : null,
-                'subscriber_name' => $onu?->subscriber?->full_name ?: ($onu?->name ?: null),
-                'subscriber_phone' => $onu?->subscriber?->phone,
+                'onu_id' => $onu ? (int) $onu->id : null,
+                'onu_model' => $onu?->onu_model,
+                'subscriber_id' => $sub ? (int) $sub->id : ($onu?->subscriber_id ? (int) $onu->subscriber_id : null),
+                'subscriber_name' => $sub?->full_name ?: ($sub?->username ?: ($onu?->name ?: null)),
+                'subscriber_phone' => $sub?->phone,
                 'serial_number' => $onu?->serial_number,
                 'rx_power' => $onu?->rx_power ?: $onu?->signal_strength,
+                'tx_power' => $onu?->tx_power,
                 'oper_status' => $onu?->oper_status,
-                'link_status' => $onu ? ($isUp ? 'UP' : 'DOWN') : null,
+                'link_status' => $meta ? $meta['link_status'] : null,
+                'status_code' => $meta ? $meta['status_code'] : null,
+                'status_label' => $meta ? $meta['status_label'] : null,
+                'offline_reason' => $meta ? $meta['offline_reason'] : null,
+                'last_offline_at' => $meta ? $meta['last_offline_at'] : null,
+                'last_online_at' => $meta ? $meta['last_online_at'] : null,
+                'status_duration' => $meta ? $meta['status_duration'] : null,
             ];
         }
 
@@ -933,6 +1035,36 @@ class EngineerApiController extends Controller
                 'budget' => $odb->opticalBudget(),
                 'slots' => $slots,
             ],
+        ]);
+    }
+
+    public function linkOnuSubscriber(Request $request, OltDiscoveredOnu $onu): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'subscriber_id' => 'required|exists:subscribers,id',
+        ]);
+        $subscriber = Subscriber::findOrFail($data['subscriber_id']);
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && $subscriber->zone_id && !in_array((int) $subscriber->zone_id, $allowed, true)) {
+            return response()->json(['status' => 'error', 'message' => 'Subscriber is outside your assigned service area.'], 403);
+        }
+        $onu->update([
+            'subscriber_id' => $subscriber->id,
+            'name' => $onu->name ?: ($subscriber->full_name ?: $subscriber->username),
+            'zone_id' => $onu->zone_id ?: $subscriber->zone_id,
+            'removal_pending' => false,
+        ]);
+        AuditLog::log('OLT', 'Link ONU Subscriber', "Linked ONU {$onu->serial_number} to {$subscriber->full_name} via Field App.");
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Customer linked to ONT/FAT port successfully.',
+            'subscriber_id' => (int) $subscriber->id,
+            'subscriber_name' => $subscriber->full_name ?: $subscriber->username,
+            'subscriber_phone' => $subscriber->phone,
         ]);
     }
 

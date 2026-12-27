@@ -473,26 +473,44 @@ class FatSlot {
   final String? portCode;
   final String? label;
   final String state;
+  final int? onuId;
+  final String? onuModel;
   final int? subscriberId;
   final String? subscriberName;
   final String? subscriberPhone;
   final String? serialNumber;
   final String? rxPower;
+  final String? txPower;
   final String? operStatus;
   final String? linkStatus;
+  final String? statusCode;
+  final String? statusLabel;
+  final String? offlineReason;
+  final String? lastOfflineAt;
+  final String? lastOnlineAt;
+  final String? statusDuration;
 
   FatSlot({
     required this.port,
     this.portCode,
     this.label,
     required this.state,
+    this.onuId,
+    this.onuModel,
     this.subscriberId,
     this.subscriberName,
     this.subscriberPhone,
     this.serialNumber,
     this.rxPower,
+    this.txPower,
     this.operStatus,
     this.linkStatus,
+    this.statusCode,
+    this.statusLabel,
+    this.offlineReason,
+    this.lastOfflineAt,
+    this.lastOnlineAt,
+    this.statusDuration,
   });
 
   String codeForFat(String fatCode) {
@@ -512,18 +530,77 @@ class FatSlot {
     return os == 'online' || os == 'up' || os == 'active' || os == 'working';
   }
 
+  String get resolvedStatusCode {
+    final sc = (statusCode ?? '').trim().toUpperCase();
+    if (sc.isNotEmpty) return sc;
+    if (isUp) return 'UP';
+    final op = (operStatus ?? '').trim().toLowerCase();
+    final reason = (offlineReason ?? '').trim().toLowerCase();
+    if (op == 'disabled') return 'DOWN_DISABLED';
+    if (op == 'power_fail' || reason.contains('gasp')) return 'DOWN_GASP';
+    if (op == 'inactive' || reason.contains('inactive')) return 'DOWN_INACT';
+    if (op == 'los' || reason.contains('los')) return 'DOWN_LOS';
+    return 'DOWN';
+  }
+
+  String get resolvedStatusLabel {
+    final sl = (statusLabel ?? '').trim();
+    if (sl.isNotEmpty) return sl;
+    switch (resolvedStatusCode) {
+      case 'UP':
+        return 'UP';
+      case 'DOWN_GASP':
+        return 'Down (Dying Gasp)';
+      case 'DOWN_INACT':
+        return 'Down Inactive';
+      case 'DOWN_LOS':
+        return 'Down (LOS)';
+      case 'DOWN_DISABLED':
+        return 'Down (Disabled)';
+      default:
+        final op = (operStatus ?? '').trim();
+        return op.isNotEmpty ? 'Down (${op.toUpperCase()})' : 'Down';
+    }
+  }
+
+  String get shortBadge {
+    switch (resolvedStatusCode) {
+      case 'UP':
+        return 'UP';
+      case 'DOWN_GASP':
+        return 'DOWN • GASP';
+      case 'DOWN_INACT':
+        return 'DOWN • INACT';
+      case 'DOWN_LOS':
+        return 'DOWN • LOS';
+      case 'DOWN_DISABLED':
+        return 'DISABLED';
+      default:
+        return 'DOWN';
+    }
+  }
+
   factory FatSlot.fromJson(Map<String, dynamic> j) => FatSlot(
         port: _asInt(j['port']),
         portCode: j['port_code']?.toString(),
         label: j['label']?.toString(),
         state: (j['state'] ?? 'free').toString(),
+        onuId: _asIntOrNull(j['onu_id']),
+        onuModel: j['onu_model']?.toString(),
         subscriberId: _asIntOrNull(j['subscriber_id']),
         subscriberName: j['subscriber_name']?.toString(),
         subscriberPhone: j['subscriber_phone']?.toString(),
         serialNumber: j['serial_number']?.toString(),
         rxPower: j['rx_power']?.toString(),
+        txPower: j['tx_power']?.toString(),
         operStatus: j['oper_status']?.toString(),
         linkStatus: j['link_status']?.toString(),
+        statusCode: j['status_code']?.toString(),
+        statusLabel: j['status_label']?.toString(),
+        offlineReason: j['offline_reason']?.toString(),
+        lastOfflineAt: j['last_offline_at']?.toString(),
+        lastOnlineAt: j['last_online_at']?.toString(),
+        statusDuration: j['status_duration']?.toString(),
       );
 }
 
