@@ -81,7 +81,11 @@ class MikrotikRouterApiController extends Controller
         }
 
         $api = new \App\Services\RouterosAPI();
-        $api->port = $router->port;
+        $api->port = (int) ($router->port ?: 8728);
+        $api->ssl = ($api->port == 8729);
+        $api->certless = true;
+        $api->timeout = 3;
+        $api->attempts = 1;
         
         if ($api->connect($router->ip_address, $router->username, $router->password)) {
             $api->disconnect();
@@ -266,11 +270,13 @@ class MikrotikRouterApiController extends Controller
         if ($routerId) {
             $router = $this->getRouterQuery()->find($routerId);
         } else {
-            $router = $this->getRouterQuery()->where('is_active', 1)->first();
+            $router = $this->getRouterQuery()->where('is_active', 1)->exists()
+                ? MikrotikRouter::getActiveOnlineRouter()
+                : null;
         }
 
         if (!$router) {
-            return response()->json(['success' => false, 'message' => 'No active router configured.']);
+            return response()->json(['success' => false, 'message' => 'No active reachable router configured.']);
         }
         
         if (!$router->is_active) {
@@ -281,11 +287,11 @@ class MikrotikRouterApiController extends Controller
 
         try {
             $api = new \App\Services\RouterosAPI();
-            $api->port = $router->port;
-            $api->ssl = ($router->port == 8729);
+            $api->port = (int) ($router->port ?: 8728);
+            $api->ssl = ($api->port == 8729);
             $api->certless = true;
-            $api->timeout = 5;
-            $api->attempts = 3;
+            $api->timeout = 3;
+            $api->attempts = 1;
 
             if (!$api->connect($router->ip_address, $router->username, $router->password)) {
                 \Log::error("Failed to connect to MikroTik API at {$router->ip_address}:{$router->port}");
@@ -306,6 +312,7 @@ class MikrotikRouterApiController extends Controller
             return response()->json([
                 'success' => true,
                 'settings' => [
+                    'id' => $router->id,
                     'ip' => $router->ip_address,
                     'port' => $router->port,
                     'user' => $router->username,

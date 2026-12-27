@@ -888,7 +888,7 @@ class SubscriberApiController extends Controller
     {
         $routerId = $request->query('router_id');
         if (!$routerId || $routerId === 'default') {
-            $router = \App\Models\MikrotikRouter::where('is_active', true)->first();
+            $router = \App\Models\MikrotikRouter::getActiveOnlineRouter();
         } else {
             $router = \App\Models\MikrotikRouter::find($routerId);
         }

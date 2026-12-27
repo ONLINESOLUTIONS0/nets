@@ -1059,6 +1059,13 @@ async function fetchMikroTikStatus() {
         const data = await res.json();
 
         if (data.success) {
+            if (data.settings && data.settings.id) {
+                const sel = document.getElementById('routerSelector');
+                if (sel && Array.from(sel.options).some(o => o.value === String(data.settings.id))) {
+                    sel.value = String(data.settings.id);
+                    try { sessionStorage.setItem('absnet_selected_router_id', String(data.settings.id)); } catch (_) {}
+                }
+            }
             dot.className = 'mk-status-dot online';
             banner.className = 'mk-conn-banner online';
             title.innerText = 'Online / Authenticated';
@@ -1258,13 +1265,10 @@ async function fetchRoutersList() {
                 opts += `<option value="${r.id}">${r.name} (${r.ip_address})</option>`;
             });
         }
-        const cur = selector.value;
+        const cur = selector.value || (function() { try { return sessionStorage.getItem('absnet_selected_router_id') || ''; } catch (_) { return ''; } })();
         selector.innerHTML = opts;
         if (cur && Array.from(selector.options).some(o => o.value === cur)) {
             selector.value = cur;
-        } else if (!cur && data.routers && data.routers.length > 0) {
-            // Auto-select the first available router if none is selected
-            selector.value = data.routers[0].id;
         }
 
         const tbody = document.getElementById('routersListBody');
