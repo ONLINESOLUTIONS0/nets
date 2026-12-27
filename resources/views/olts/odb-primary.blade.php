@@ -114,9 +114,9 @@
 <div style="display:flex;flex-direction:column;gap:16px;" id="fatsContainer">
 @forelse($fats as $odb)
     @php
-        $usedByPort = $odb->onus->keyBy('odb_port');
+        $usedByPort = $odb->onus->where('removal_pending', false)->keyBy(fn ($o) => (int) $o->odb_port);
         $labelsMap = $odb->port_labels ?: new \stdClass;
-        $usedMap = $usedByPort->map(fn ($o) => $o->subscriber->full_name ?? $o->serial_number);
+        $usedMap = $usedByPort->map(fn ($o) => $o->subscriber->full_name ?? $o->name ?? $o->serial_number);
         $namedCount = collect($odb->port_labels ?? [])->filter(fn ($v) => trim((string) $v) !== '')->count();
         $feas = $odb->feasibilitySummary();
         $budget = $odb->opticalBudget();
@@ -160,26 +160,35 @@
         </div>
 
         <!-- Clean Drop Port Grid (1..total_ports) -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;">
             @for($p = 1; $p <= $odb->total_ports; $p++)
                 @php
                     $occ = $usedByPort->get($p);
                     $pState = $odb->portState($p);
                     $pNote = $odb->portNote($p);
+                    $pCode = $odb->portCode($p);
+                    $custName = $occ ? ($occ->subscriber?->full_name ?: ($occ->name ?: 'Customer Assigned')) : null;
                 @endphp
                 @if($occ)
                     @php $isLos = in_array($occ->oper_status, ['los', 'power_fail'], true); @endphp
-                    <div style="position:relative;padding:8px 9px;border-radius:7px;background:{{ $isLos ? 'rgba(239,68,68,.1)' : 'rgba(34,197,94,.09)' }};border:1px solid {{ $isLos ? 'rgba(239,68,68,.4)' : 'rgba(34,197,94,.3)' }};font-size:11.5px;">
-                        <button type="button" title="Edit Port {{ $p }}"
+                    <div style="position:relative;padding:9px 10px;border-radius:8px;background:{{ $isLos ? 'rgba(239,68,68,.1)' : 'rgba(34,197,94,.09)' }};border:1px solid {{ $isLos ? 'rgba(239,68,68,.42)' : 'rgba(34,197,94,.32)' }};font-size:11.5px;">
+                        <button type="button" title="Edit {{ $pCode }}"
                             data-id="{{ $odb->id }}" data-name="{{ $odb->name }}" data-total="{{ $odb->total_ports }}" data-role="fat"
                             data-labels="{{ json_encode($labelsMap) }}" data-meta="{{ json_encode($odb->port_meta ?: new \stdClass) }}"
                             data-used="{{ json_encode($usedMap) }}" data-children="{}"
                             onclick="openOdbPortsFromBtn(this, {{ $p }})"
                             style="position:absolute;top:6px;right:6px;background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.3);border-radius:4px;color:#38bdf8;font-size:10px;padding:2px 5px;cursor:pointer;"><i class="fas fa-pen"></i></button>
-                        <a href="{{ route('olts.onus.show', [$occ->olt_id, $occ->id]) }}" style="display:block;text-decoration:none;color:inherit;padding-right:22px;">
-                            <div style="font-weight:700;color:{{ $isLos ? '#f87171' : '#4ade80' }};">Port {{ $p }}@if($odb->portLabel($p)) — {{ $odb->portLabel($p) }}@endif</div>
-                            <div style="font-family:monospace;font-size:11px;">{{ $occ->serial_number }} • {{ $occ->rx_power ?: strtoupper($occ->oper_status) }}</div>
-                            <div style="color:var(--text-secondary);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $occ->subscriber->full_name ?? $occ->name }}</div>
+                        <a href="{{ route('olts.onus.show', [$occ->olt_id, $occ->id]) }}" style="display:block;text-decoration:none;color:inherit;padding-right:24px;">
+                            <div style="display:flex;align-items:center;gap:5px;">
+                                <span style="font-family:monospace;font-weight:800;font-size:12px;color:{{ $isLos ? '#f87171' : '#4ade80' }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $pCode }}</span>
+                                <span style="font-family:monospace;font-size:9.5px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.08);color:var(--text-secondary);">P{{ $p }}</span>
+                            </div>
+                            <div style="font-weight:700;color:var(--text-primary);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                <i class="fas fa-user" style="font-size:10px;color:{{ $isLos ? '#f87171' : '#4ade80' }};margin-right:3px;"></i>{{ $custName }}
+                            </div>
+                            <div style="font-family:monospace;font-size:10.5px;color:var(--text-secondary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                {{ $occ->serial_number }} &bull; {{ $occ->rx_power ?: strtoupper($occ->oper_status) }}
+                            </div>
                         </a>
                     </div>
                 @else
@@ -192,16 +201,17 @@
                         data-labels="{{ json_encode($labelsMap) }}" data-meta="{{ json_encode($odb->port_meta ?: new \stdClass) }}"
                         data-used="{{ json_encode($usedMap) }}" data-children="{}"
                         onclick="openOdbPortsFromBtn(this, {{ $p }})"
-                        style="text-align:left;width:100%;cursor:pointer;background:{{ $bgCol }};padding:8px 9px;border-radius:7px;border:1px {{ $pState === 'free' ? 'dashed' : 'solid' }} {{ $bCol }};color:var(--text-secondary);font-size:11.5px;"
+                        style="text-align:left;width:100%;cursor:pointer;background:{{ $bgCol }};padding:9px 10px;border-radius:8px;border:1px {{ $pState === 'free' ? 'dashed' : 'solid' }} {{ $bCol }};color:var(--text-secondary);font-size:11.5px;"
                         onmouseover="this.style.borderColor='#38bdf8';"
                         onmouseout="this.style.borderColor='{{ $bCol }}';">
-                        <div style="font-weight:700;color:{{ $pState === 'faulty' ? '#f87171' : ($pState === 'reserved' ? '#fbbf24' : 'var(--text-primary)') }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                            Port {{ $p }}@if($odb->portLabel($p)) — {{ $odb->portLabel($p) }}@endif
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                            <span style="font-family:monospace;font-weight:700;font-size:12px;color:{{ $pState === 'faulty' ? '#f87171' : ($pState === 'reserved' ? '#fbbf24' : 'var(--text-primary)') }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $pCode }}</span>
+                            <span style="font-family:monospace;font-size:9.5px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--text-secondary);flex-shrink:0;">P{{ $p }}</span>
                         </div>
-                        <div style="font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                            @if($pState === 'faulty') FAULTY{{ $pNote ? ' • ' . $pNote : '' }}
-                            @elseif($pState === 'reserved') RESERVED{{ $pNote ? ' • ' . $pNote : '' }}
-                            @else {{ $odb->portLabel($p) ? 'Free' : 'Click to name' }}
+                        <div style="font-size:11px;margin-top:3px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                            @if($pState === 'faulty') <span style="color:#f87171;font-weight:600;">FAULTY</span>{{ $pNote ? ' • ' . $pNote : '' }}
+                            @elseif($pState === 'reserved') <span style="color:#fbbf24;font-weight:600;">RESERVED</span>{{ $pNote ? ' • ' . $pNote : '' }}
+                            @else <span>No customer &bull; Via App</span>
                             @endif
                         </div>
                     </button>

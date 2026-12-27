@@ -62,17 +62,19 @@ window.openOdbPorts = function (id, name, total, labels, used, focusPort, extra)
 
         var top = document.createElement('div');
         top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;';
+        var defaultCode = role === 'fat' ? (name + String(n).padStart(2, '0')) : ('Port ' + n);
+        var effectiveCode = labels[n] || labels[key] || defaultCode;
         var lab = document.createElement('label');
         lab.className = 'solt-label';
         lab.style.margin = '0';
-        lab.textContent = 'Port ' + n;
+        lab.textContent = role === 'fat' ? ('P' + n + ' \u2022 ' + effectiveCode) : ('Port ' + n);
         top.appendChild(lab);
 
         if (holder) {
             var badge = document.createElement('span');
             badge.className = 'solt-pill g';
             badge.style.cssText = 'font-size:10px;padding:2px 7px;max-width:170px;overflow:hidden;text-overflow:ellipsis;';
-            badge.textContent = 'ONU: ' + holder;
+            badge.textContent = 'Customer: ' + holder;
             top.appendChild(badge);
         } else if (fedFat) {
             var fbadge = document.createElement('span');
@@ -100,7 +102,7 @@ window.openOdbPorts = function (id, name, total, labels, used, focusPort, extra)
         inp.className = 'solt-input odb-port-name-inp';
         inp.style.marginBottom = '5px';
         inp.value = labels[n] || labels[key] || '';
-        inp.placeholder = role === 'primary' ? 'e.g. FAT box / street direction' : 'e.g. House / Pole / Customer';
+        inp.placeholder = role === 'primary' ? 'e.g. FAT box / street direction' : ('Default: ' + defaultCode + ' (or custom port label)');
         card.appendChild(inp);
 
         var noteInp = document.createElement('input');

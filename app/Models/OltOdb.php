@@ -56,6 +56,17 @@ class OltOdb extends Model
         return ($v !== null && trim((string) $v) !== '') ? (string) $v : null;
     }
 
+    /** Hierarchical drop-port code (custom label or <FAT_CODE><01..NN>, e.g. ABS01010101). */
+    public function portCode(int $n): string
+    {
+        $custom = $this->portLabel($n);
+        if ($custom !== null) {
+            return $custom;
+        }
+        $base = trim((string) ($this->name ?: $this->fat_name ?: 'PORT'));
+        return $base . str_pad((string) $n, 2, '0', STR_PAD_LEFT);
+    }
+
     /** Operational condition of a drop port: 'free', 'reserved', or 'faulty'. */
     public function portState(int $n): string
     {

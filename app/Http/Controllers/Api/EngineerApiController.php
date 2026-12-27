@@ -761,6 +761,7 @@ class EngineerApiController extends Controller
             $state = $onu ? 'occupied' : ($metaState !== 'free' ? $metaState : 'free');
             $slots[] = [
                 'port' => $i,
+                'port_code' => $odb->portCode($i),
                 'label' => $odb->portLabel($i),
                 'state' => $state,
                 'subscriber_id' => $onu?->subscriber_id ? (int) $onu->subscriber_id : null,
