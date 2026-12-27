@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class PortalWifiController extends Controller
 {
-    private function getSubscriberAcsDevice($subscriber)
+    public function getSubscriberAcsDevice($subscriber)
     {
         if (!$subscriber) return null;
 
@@ -56,11 +56,8 @@ class PortalWifiController extends Controller
         return $acsDevice;
     }
 
-    public function index()
+    public function loadWifiDetails(?AcsDevice $acsDevice): array
     {
-        $subscriber = Auth::guard('subscriber')->user();
-        $acsDevice = $this->getSubscriberAcsDevice($subscriber);
-
         $extracted = [
             'wifi_2g' => null,
             'wifi_5g' => null,
@@ -91,8 +88,7 @@ class PortalWifiController extends Controller
                                 || $channel >= 36;
                             
                             $pass = data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.KeyPassphrase._value");
-                            $passStr = ($pass === '' || $pass === null) ? 'N/A' : $pass;
-    
+
                             $data = [
                                 'idx' => $i,
                                 'enable' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.Enable._value", '1'),
@@ -131,9 +127,18 @@ class PortalWifiController extends Controller
                     }
                 }
             } catch (\Exception $e) {
-                // Ignore exceptions, $extracted will just be empty
+                // Ignore exceptions, $extracted stays empty
             }
         }
+
+        return $extracted;
+    }
+
+    public function index()
+    {
+        $subscriber = Auth::guard('subscriber')->user();
+        $acsDevice = $this->getSubscriberAcsDevice($subscriber);
+        $extracted = $this->loadWifiDetails($acsDevice);
 
         $activeCmd = null;
         if (session('success') && session('cmd')) {
@@ -143,19 +148,13 @@ class PortalWifiController extends Controller
         return view('portal.wifi.index', compact('subscriber', 'acsDevice', 'extracted', 'activeCmd'));
     }
 
-    public function update(Request $request)
+    public function executeWifiCommand($subscriber, string $command, ?string $payload): array
     {
-        $subscriber = Auth::guard('subscriber')->user();
         $acsDevice = $this->getSubscriberAcsDevice($subscriber);
-
         if (!$acsDevice) {
-            return back()->withErrors(['error' => 'Router not found or not linked to your account.']);
+            return ['ok' => false, 'message' => 'Router not found or not linked to your account.'];
         }
 
-        $command = $request->input('command');
-        $payload = $request->input('payload'); // Capture JSON payload
-
-        // We'll queue the task in acs_tasks
         \DB::table('acs_tasks')->insert([
             'device_id' => $acsDevice->id,
             'command' => $command,
@@ -164,13 +163,13 @@ class PortalWifiController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        
+
         try {
             $acsService = app(\App\Services\GenieAcsService::class);
             if ($command === 'RefreshWiFi2G' || $command === 'RefreshWiFi5G') {
                 $acsService->refreshObject($acsDevice->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration");
             } elseif ($command === 'ChangeWiFi2G' || $command === 'ChangeWiFi5G') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 $idx = $values['idx'] ?? ($command === 'ChangeWiFi2G' ? '1' : '5');
                 $params = [];
                 $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
@@ -179,8 +178,8 @@ class PortalWifiController extends Controller
                     $boolVal = in_array((string)$values['enable'], ['1', 'true', 1], true);
                     $params[] = [$prefix . 'Enable', $boolVal, 'xsd:boolean'];
                 }
-                if (isset($values['ssid']) && trim($values['ssid']) !== '') {
-                    $params[] = [$prefix . 'SSID', trim($values['ssid']), 'xsd:string'];
+                if (isset($values['ssid']) && trim((string) $values['ssid']) !== '') {
+                    $params[] = [$prefix . 'SSID', trim((string) $values['ssid']), 'xsd:string'];
                 }
                 if (isset($values['hidden'])) {
                     $boolHidden = in_array((string)$values['hidden'], ['1', 'true', 1], true) ? false : true;
@@ -189,7 +188,7 @@ class PortalWifiController extends Controller
                 if (isset($values['standard'])) {
                     $params[] = [$prefix . 'Standard', $values['standard'], 'xsd:string'];
                 }
-                if (isset($values['channel'])) {
+                if (isset($values['channel']) && is_numeric($values['channel'])) {
                     $params[] = [$prefix . 'Channel', (int)$values['channel'], 'xsd:unsignedInt'];
                 }
                 if (isset($values['power'])) {
@@ -209,8 +208,8 @@ class PortalWifiController extends Controller
                     $params[] = [$prefix . 'IEEE11iEncryptionModes', $values['wpa_cipher'], 'xsd:string'];
                     $params[] = [$prefix . 'WPAEncryptionModes', $values['wpa_cipher'], 'xsd:string'];
                 }
-                if (isset($values['password']) && trim($values['password']) !== '') {
-                    $pass = trim($values['password']);
+                if (isset($values['password']) && trim((string) $values['password']) !== '') {
+                    $pass = trim((string) $values['password']);
                     $params[] = [$prefix . 'KeyPassphrase', $pass, 'xsd:string'];
                     $params[] = [$prefix . 'PreSharedKey.1.PreSharedKey', $pass, 'xsd:string'];
                 }
@@ -220,16 +219,30 @@ class PortalWifiController extends Controller
                     $acsService->refreshObject($acsDevice->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}");
                 }
             } elseif ($command === 'BlockHost') {
-                return redirect()->back()->with('error', 'MAC Filtering is not supported via TR-069 on this specific CPE firmware model.');
+                return ['ok' => false, 'message' => 'MAC Filtering is not supported via TR-069 on this specific CPE firmware model.'];
             }
-            
-            return redirect()->back()->with([
-                'success' => 'Wi-Fi settings updated successfully! Command queued to router.',
-                'cmd' => $command
-            ]);
+
+            return ['ok' => true, 'message' => 'Wi-Fi settings updated successfully! Command queued to router.', 'cmd' => $command];
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to update router Wi-Fi: ' . $e->getMessage());
+            return ['ok' => false, 'message' => 'Failed to update router Wi-Fi: ' . $e->getMessage()];
         }
+    }
+
+    public function update(Request $request)
+    {
+        $subscriber = Auth::guard('subscriber')->user();
+        $res = $this->executeWifiCommand(
+            $subscriber,
+            (string) $request->input('command'),
+            $request->input('payload')
+        );
+        if (!$res['ok']) {
+            return redirect()->back()->with('error', $res['message']);
+        }
+        return redirect()->back()->with([
+            'success' => $res['message'],
+            'cmd' => $res['cmd'] ?? $request->input('command'),
+        ]);
     }
 
     public function testConnectivity(Request $request)

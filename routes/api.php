@@ -147,3 +147,37 @@ Route::prefix('engineer')->group(function () {
     Route::post('/hr/location', [\App\Http\Controllers\Api\EngineerApiController::class, 'hrPingLocation']);
     Route::post('/hr/leaves', [\App\Http\Controllers\Api\EngineerApiController::class, 'hrSubmitLeave']);
 });
+
+// Mobile Customer Self-Care App API (Flutter App — Airtel Thanks / JioHome style)
+Route::prefix('customer')->group(function () {
+    Route::post('/login', [\App\Http\Controllers\Api\CustomerApiController::class, 'login'])->middleware('throttle:20,1');
+    Route::post('/forgot/send-otp', [\App\Http\Controllers\Api\CustomerApiController::class, 'forgotSendOtp'])->middleware('throttle:15,1');
+    Route::post('/forgot/reset', [\App\Http\Controllers\Api\CustomerApiController::class, 'forgotResetPassword'])->middleware('throttle:15,1');
+    Route::post('/logout', [\App\Http\Controllers\Api\CustomerApiController::class, 'logout']);
+    Route::get('/me', [\App\Http\Controllers\Api\CustomerApiController::class, 'me']);
+    Route::post('/profile', [\App\Http\Controllers\Api\CustomerApiController::class, 'updateProfile']);
+
+    Route::get('/dashboard', [\App\Http\Controllers\Api\CustomerApiController::class, 'dashboard']);
+    Route::get('/usage', [\App\Http\Controllers\Api\CustomerApiController::class, 'usage']);
+    Route::get('/speed/live', [\App\Http\Controllers\Api\CustomerApiController::class, 'liveSpeed']);
+    Route::get('/speed/download', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestDownload']);
+    Route::post('/speed/upload', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestUpload']);
+
+    Route::get('/plans', [\App\Http\Controllers\Api\CustomerApiController::class, 'plans']);
+    Route::post('/plans/request-change', [\App\Http\Controllers\Api\CustomerApiController::class, 'requestPlanChange']);
+
+    Route::get('/billing', [\App\Http\Controllers\Api\CustomerApiController::class, 'billing']);
+    Route::post('/billing/order', [\App\Http\Controllers\Api\CustomerApiController::class, 'createPaymentOrder']);
+    Route::get('/billing/orders/{orderToken}/status', [\App\Http\Controllers\Api\CustomerApiController::class, 'paymentOrderStatus']);
+    Route::get('/billing/invoices/{invoice}', [\App\Http\Controllers\Api\CustomerApiController::class, 'invoiceDetail']);
+    Route::get('/billing/receipts/{payment}', [\App\Http\Controllers\Api\CustomerApiController::class, 'receiptDetail']);
+
+    Route::get('/wifi', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifi']);
+    Route::post('/wifi/update', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifiUpdate']);
+    Route::post('/wifi/test', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifiTest']);
+
+    Route::get('/tickets', [\App\Http\Controllers\Api\CustomerApiController::class, 'tickets']);
+    Route::post('/tickets', [\App\Http\Controllers\Api\CustomerApiController::class, 'createTicket']);
+    Route::get('/tickets/{ticket}/messages', [\App\Http\Controllers\Api\CustomerApiController::class, 'ticketMessages']);
+    Route::post('/tickets/{ticket}/reply', [\App\Http\Controllers\Api\CustomerApiController::class, 'replyTicket']);
+});

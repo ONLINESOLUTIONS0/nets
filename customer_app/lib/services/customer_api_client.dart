@@ -1,0 +1,344 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:http/http.dart' as http;
+import '../core/app_config.dart';
+import '../models/customer_models.dart';
+
+class CustomerApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  const CustomerApiException(this.statusCode, this.message);
+
+  @override
+  String toString() => message;
+}
+
+class SpeedTestResult {
+  final int pingMs;
+  final double downloadMbps;
+  final double uploadMbps;
+
+  const SpeedTestResult({
+    required this.pingMs,
+    required this.downloadMbps,
+    required this.uploadMbps,
+  });
+}
+
+class CustomerApiClient {
+  String baseUrl;
+  String? token;
+  final http.Client _http;
+  final bool _ownsHttp;
+
+  CustomerApiClient({
+    required this.baseUrl,
+    this.token,
+    http.Client? httpClient,
+  })  : _http = httpClient ?? http.Client(),
+        _ownsHttp = httpClient == null;
+
+  void dispose() {
+    if (_ownsHttp) _http.close();
+  }
+
+  Uri _uri(String path, [Map<String, String>? query]) {
+    final cleanBase = AppConfig.normalizeBaseUrl(baseUrl);
+    final cleanPath = path.startsWith('/') ? path : '/$path';
+    final u = Uri.parse('$cleanBase$cleanPath');
+    if (query == null || query.isEmpty) return u;
+    return u.replace(queryParameters: query);
+  }
+
+  Map<String, String> _headers({bool jsonBody = true}) {
+    final h = <String, String>{'Accept': 'application/json'};
+    if (jsonBody) h['Content-Type'] = 'application/json';
+    if (token != null && token!.isNotEmpty) {
+      h['Authorization'] = 'Bearer $token';
+    }
+    return h;
+  }
+
+  Map<String, dynamic> _decodeResponse(http.Response resp) {
+    Map<String, dynamic> map = const {};
+    if (resp.body.isNotEmpty) {
+      try {
+        final parsed = jsonDecode(resp.body);
+        if (parsed is Map<String, dynamic>) map = parsed;
+      } catch (_) {}
+    }
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      if (map['status'] == 'error') {
+        throw CustomerApiException(
+          resp.statusCode,
+          (map['message'] ?? 'Request rejected').toString(),
+        );
+      }
+      return map;
+    }
+    String msg = (map['message'] ?? '').toString();
+    if (msg.isEmpty && map['errors'] is Map) {
+      final firstVal = (map['errors'] as Map).values.first;
+      if (firstVal is List && firstVal.isNotEmpty) {
+        msg = firstVal.first.toString();
+      }
+    }
+    if (msg.isEmpty) {
+      msg = 'Server returned HTTP ${resp.statusCode}';
+    }
+    throw CustomerApiException(resp.statusCode, msg);
+  }
+
+  Future<Map<String, dynamic>> _get(String path, [Map<String, String>? query]) async {
+    final resp = await _http.get(_uri(path, query), headers: _headers(jsonBody: false)).timeout(const Duration(seconds: 22));
+    return _decodeResponse(resp);
+  }
+
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+    final resp = await _http
+        .post(_uri(path), headers: _headers(jsonBody: true), body: jsonEncode(body))
+        .timeout(const Duration(seconds: 25));
+    return _decodeResponse(resp);
+  }
+
+  Future<CustomerProfile> login(String username, String password) async {
+    final map = await _post('/api/customer/login', {
+      'username': username.trim(),
+      'password': password,
+    });
+    final tok = (map['token'] ?? '').toString();
+    if (tok.isNotEmpty) {
+      token = tok;
+    }
+    return CustomerProfile.fromJson((map['customer'] as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<Map<String, dynamic>> forgotSendOtp({
+    required String identifier,
+    required String channel,
+    String? phone,
+  }) {
+    return _post('/api/customer/forgot/send-otp', {
+      'identifier': identifier.trim(),
+      'channel': channel,
+      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+    });
+  }
+
+  Future<Map<String, dynamic>> forgotResetPassword({
+    String? challengeToken,
+    String? otp,
+    String? resetToken,
+    required String newPassword,
+    required String confirmation,
+  }) {
+    return _post('/api/customer/forgot/reset', {
+      'challenge_token': ?challengeToken,
+      'otp': ?otp,
+      'reset_token': ?resetToken,
+      'new_password': newPassword,
+      'new_password_confirmation': confirmation,
+    });
+  }
+
+  Future<void> logout() async {
+    try {
+      await _post('/api/customer/logout', {});
+    } catch (_) {}
+    token = null;
+  }
+
+  Future<CustomerProfile> fetchMe() async {
+    final map = await _get('/api/customer/me');
+    return CustomerProfile.fromJson((map['customer'] as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<CustomerProfile> updateProfile({
+    String? email,
+    String? newPassword,
+    String? confirmation,
+  }) async {
+    final map = await _post('/api/customer/profile', {
+      if (email != null) 'email': email.trim(),
+      if (newPassword != null && newPassword.isNotEmpty) ...{
+        'new_password': newPassword,
+        'new_password_confirmation': confirmation ?? newPassword,
+      },
+    });
+    return CustomerProfile.fromJson((map['customer'] as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<DashboardPayload> fetchDashboard() async {
+    final map = await _get('/api/customer/dashboard');
+    return DashboardPayload.fromJson(map);
+  }
+
+  Future<UsageReport> fetchUsage(String period) async {
+    final map = await _get('/api/customer/usage', {'period': period});
+    return UsageReport.fromJson(map);
+  }
+
+  Future<CustomerSpeedData> fetchLiveSpeed() async {
+    final map = await _get('/api/customer/speed/live');
+    return CustomerSpeedData.fromJson((map['speed'] as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<SpeedTestResult> runSpeedTest({
+    void Function(String phase)? onPhase,
+  }) async {
+    onPhase?.call('Measuring Latency...');
+    final pingWatch = Stopwatch()..start();
+    await _get('/api/customer/speed/live');
+    pingWatch.stop();
+    final pingMs = pingWatch.elapsedMilliseconds.clamp(2, 999);
+
+    onPhase?.call('Testing Download Speed...');
+    final dlWatch = Stopwatch()..start();
+    final dlResp = await _http
+        .get(_uri('/api/customer/speed/download'), headers: _headers(jsonBody: false))
+        .timeout(const Duration(seconds: 25));
+    dlWatch.stop();
+    if (dlResp.statusCode != 200 || dlResp.bodyBytes.isEmpty) {
+      throw const CustomerApiException(502, 'Download probe failed');
+    }
+    final dlSecs = (dlWatch.elapsedMilliseconds / 1000.0).clamp(0.05, 60.0);
+    final dlMbps = ((dlResp.bodyBytes.length * 8) / (dlSecs * 1000000.0));
+
+    onPhase?.call('Testing Upload Speed...');
+    final payloadBytes = Uint8List.fromList(List<int>.filled(512 * 1024, 65));
+    final ulWatch = Stopwatch()..start();
+    final ulResp = await _http
+        .post(
+          _uri('/api/customer/speed/upload'),
+          headers: {
+            ..._headers(jsonBody: false),
+            'Content-Type': 'application/octet-stream',
+          },
+          body: payloadBytes,
+        )
+        .timeout(const Duration(seconds: 25));
+    ulWatch.stop();
+    if (ulResp.statusCode < 200 || ulResp.statusCode >= 300) {
+      throw const CustomerApiException(502, 'Upload probe failed');
+    }
+    final ulSecs = (ulWatch.elapsedMilliseconds / 1000.0).clamp(0.05, 60.0);
+    final ulMbps = ((payloadBytes.length * 8) / (ulSecs * 1000000.0));
+
+    return SpeedTestResult(
+      pingMs: pingMs,
+      downloadMbps: double.parse(dlMbps.toStringAsFixed(1)),
+      uploadMbps: double.parse(ulMbps.toStringAsFixed(1)),
+    );
+  }
+
+  Future<List<PlanItem>> fetchPlans() async {
+    final map = await _get('/api/customer/plans');
+    return ((map['plans'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PlanItem.fromJson)
+        .toList();
+  }
+
+  Future<String> requestPlanChange(int planId, {String? notes}) async {
+    final map = await _post('/api/customer/plans/request-change', {
+      'plan_id': planId,
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    });
+    return (map['message'] ?? 'Plan change request submitted.').toString();
+  }
+
+  Future<BillingOverview> fetchBilling() async {
+    final map = await _get('/api/customer/billing');
+    return BillingOverview.fromJson(map);
+  }
+
+  Future<InvoiceItem> fetchInvoiceDetail(int invoiceId) async {
+    final map = await _get('/api/customer/billing/invoices/$invoiceId');
+    return InvoiceItem.fromJson((map['invoice'] as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<Map<String, dynamic>> fetchReceiptDetail(int paymentId) {
+    return _get('/api/customer/billing/receipts/$paymentId');
+  }
+
+  Future<CustomerPaymentOrder> createPaymentOrder({
+    required String mode,
+    int? invoiceId,
+    int? planId,
+    String? gateway,
+  }) async {
+    final map = await _post('/api/customer/billing/order', {
+      'mode': mode,
+      'invoice_id': ?invoiceId,
+      'plan_id': ?planId,
+      'gateway': ?gateway,
+    });
+    return CustomerPaymentOrder.fromJson(
+      (map['order'] as Map<String, dynamic>?) ?? const {},
+      checkoutUrl: (map['checkout_url'] ?? '').toString(),
+    );
+  }
+
+  Future<CustomerPaymentOrder> fetchOrderStatus(String orderToken) async {
+    final map = await _get('/api/customer/billing/orders/$orderToken/status');
+    return CustomerPaymentOrder.fromJson((map['order'] as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<WifiOverview> fetchWifi() async {
+    final map = await _get('/api/customer/wifi');
+    return WifiOverview.fromJson(map);
+  }
+
+  Future<String> updateWifi(String command, Map<String, dynamic>? payload) async {
+    final map = await _post('/api/customer/wifi/update', {
+      'command': command,
+      'payload': ?payload,
+    });
+    return (map['message'] ?? 'Wi-Fi command queued.').toString();
+  }
+
+  Future<String> testWifi() async {
+    final map = await _post('/api/customer/wifi/test', {});
+    return (map['message'] ?? 'Router connectivity check queued.').toString();
+  }
+
+  Future<List<CustomerTicket>> fetchTickets() async {
+    final map = await _get('/api/customer/tickets');
+    return ((map['tickets'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(CustomerTicket.fromJson)
+        .toList();
+  }
+
+  Future<CustomerTicket> createTicket({
+    required String subject,
+    required String description,
+    String priority = 'Medium',
+    String? attachmentBase64,
+  }) async {
+    final map = await _post('/api/customer/tickets', {
+      'subject': subject.trim(),
+      'description': description.trim(),
+      'priority': priority,
+      if (attachmentBase64 != null && attachmentBase64.isNotEmpty) 'attachment_base64': attachmentBase64,
+    });
+    return CustomerTicket.fromJson((map['ticket'] as Map<String, dynamic>?) ?? const {});
+  }
+
+  Future<List<TicketChatMessage>> fetchTicketMessages(int ticketId) async {
+    final map = await _get('/api/customer/tickets/$ticketId/messages');
+    return ((map['messages'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(TicketChatMessage.fromJson)
+        .toList();
+  }
+
+  Future<TicketChatMessage> replyTicket(int ticketId, String comment) async {
+    final map = await _post('/api/customer/tickets/$ticketId/reply', {
+      'comment': comment.trim(),
+    });
+    return TicketChatMessage.fromJson((map['message'] as Map<String, dynamic>?) ?? const {});
+  }
+}

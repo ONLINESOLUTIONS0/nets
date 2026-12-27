@@ -10,9 +10,11 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Token-secured Hosted Mobile Checkout for Flutter Engineer App
+// Token-secured Hosted Mobile Checkout for Flutter Engineer & Customer Apps
 Route::get('/engineer/pay/{orderToken}', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkoutPage'])->name('engineer.pay.checkout');
 Route::match(['get', 'post'], '/engineer/pay/{orderToken}/callback', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkoutCallback'])->name('engineer.pay.callback');
+Route::get('/customer/pay/{orderToken}', [\App\Http\Controllers\Api\CustomerApiController::class, 'checkoutPage'])->name('customer.pay.checkout');
+Route::match(['get', 'post'], '/customer/pay/{orderToken}/callback', [\App\Http\Controllers\Api\CustomerApiController::class, 'checkoutCallback'])->name('customer.pay.callback');
 
 // Public Online Connection Booking (Website -> Auto-distributed Area Leads)
 Route::get('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicForm'])->name('leads.book');

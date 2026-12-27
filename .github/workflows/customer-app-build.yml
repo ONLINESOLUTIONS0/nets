@@ -1,0 +1,121 @@
+name: Build ABSNET Customer Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'customer_app/**'
+      - '.github/workflows/customer-app-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: customer_app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze & run Flutter tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Decode permanent release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ABSNET_APK_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "${{ runner.temp }}/absnet-release.jks"
+            echo "ABSNET_KEYSTORE_PATH=${{ runner.temp }}/absnet-release.jks" >> "$GITHUB_ENV"
+            echo "ABSNET_KEYSTORE_PASS=absnet2026" >> "$GITHUB_ENV"
+            echo "ABSNET_KEY_ALIAS=absnetrelease" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed Android Release APK
+        run: |
+          APP_VER="1.0.${{ github.run_number }}"
+          BUILD_NUM="${{ github.run_number }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "APP_VER=$APP_VER" >> "$GITHUB_ENV"
+          echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=$SHORT_SHA" >> "$GITHUB_ENV"
+          flutter build apk --release \
+            --build-name="$APP_VER" \
+            --build-number="$BUILD_NUM" \
+            --dart-define=APP_VERSION="$APP_VER" \
+            --dart-define=APP_BUILD_NUMBER="$BUILD_NUM" \
+            --dart-define=APP_COMMIT_SHA="$SHORT_SHA"
+
+      - name: Prepare release artifacts & metadata
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/absnet-customer-app.apk
+          APK_SIZE=$(stat -c%s dist/absnet-customer-app.apk)
+          PUB_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          python3 -c "
+import json
+data = {
+    'version': '${APP_VER}',
+    'build_number': int('${BUILD_NUM}'),
+    'commit': '${SHORT_SHA}',
+    'tag': 'customer-app-latest',
+    'apk_url': 'https://github.com/${{ github.repository }}/releases/download/customer-app-latest/absnet-customer-app.apk',
+    'apk_size_bytes': int('${APK_SIZE}'),
+    'published_at': '${PUB_AT}',
+    'notes': 'ABSNET Customer App v${APP_VER} (Build #${BUILD_NUM}, ${SHORT_SHA}) - Self-Care Dashboard, Usage & Speed Test, Online Recharge, Plans, TR-069 Wi-Fi, Support Chat, Fingerprint Lock & ABS Alert Tune.'
+}
+with open('dist/customer-version.json', 'w') as f:
+    json.dump(data, f, indent=2)
+"
+
+      - name: Upload workflow APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: absnet-customer-app-apk
+          path: customer_app/dist/
+
+      - name: Publish customer-app-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="customer-app-latest"
+          TITLE="ABSNET Customer v${APP_VER} (Build #${BUILD_NUM})"
+          NOTES="ABSNET Broadband Customer Self-Care App (${SHORT_SHA}) — Install alongside ABSNET Field Work (package in.absnet.absnet_customer)."
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist/absnet-customer-app.apk \
+              dist/customer-version.json \
+              --repo "${{ github.repository }}" \
+              --clobber
+            gh release edit "$TAG" \
+              --repo "${{ github.repository }}" \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          else
+            gh release create "$TAG" \
+              dist/absnet-customer-app.apk \
+              dist/customer-version.json \
+              --repo "${{ github.repository }}" \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          fi

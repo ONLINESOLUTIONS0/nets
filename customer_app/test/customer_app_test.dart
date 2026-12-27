@@ -1,0 +1,592 @@
+import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:absnet_customer/app.dart';
+import 'package:absnet_customer/core/validators.dart';
+import 'package:absnet_customer/models/customer_models.dart';
+import 'package:absnet_customer/screens/billing_screen.dart';
+import 'package:absnet_customer/screens/dashboard_screen.dart';
+import 'package:absnet_customer/screens/login_screen.dart';
+import 'package:absnet_customer/screens/plans_screen.dart';
+import 'package:absnet_customer/screens/settings_screen.dart';
+import 'package:absnet_customer/screens/support_screen.dart';
+import 'package:absnet_customer/screens/usage_screen.dart';
+import 'package:absnet_customer/screens/wifi_screen.dart';
+import 'package:absnet_customer/services/abs_tune_service.dart';
+import 'package:absnet_customer/services/app_update_service.dart';
+import 'package:absnet_customer/services/biometric_service.dart';
+import 'package:absnet_customer/services/customer_api_client.dart';
+import 'package:absnet_customer/state/customer_app_state.dart';
+
+class _CapturedApiCalls {
+  String? lastLoginUser;
+  String? lastWifiCommand;
+  Map<String, dynamic>? lastWifiPayload;
+  String? lastTicketReply;
+}
+
+MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
+  return MockClient((http.Request req) async {
+    final path = req.url.path;
+
+    if (path == '/api/customer/login') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      captured?.lastLoginUser = body['username']?.toString();
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'token': 'cust_token_abc123',
+          'customer': {
+            'id': 11,
+            'username': 'aarif_home',
+            'full_name': 'Aarif Ahmad',
+            'phone': '9906112233',
+            'email': 'aarif@absnet.in',
+            'status': 'Active',
+            'connection_type': 'Optical Fiber',
+            'plan_id': 1,
+            'plan_name': 'Fiber Super 100M',
+            'download_mbps': 100,
+            'upload_mbps': 100,
+            'monthly_price': 699,
+            'expiry_date': '2026-12-30',
+            'days_remaining': 2,
+            'area': 'Pulwama Town',
+            'pppoe_username': 'aarif_pppoe',
+            'ont_serial': 'ALCLF1234567',
+            'ont_rx_power': '-19.2 dBm',
+            'fat_code': 'ABS010101',
+            'company_name': 'ABSNET Broadband',
+          },
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/dashboard') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'customer': {
+            'id': 11,
+            'username': 'aarif_home',
+            'full_name': 'Aarif Ahmad',
+            'phone': '9906112233',
+            'email': 'aarif@absnet.in',
+            'status': 'Active',
+            'connection_type': 'Optical Fiber',
+            'plan_id': 1,
+            'plan_name': 'Fiber Super 100M',
+            'download_mbps': 100,
+            'upload_mbps': 100,
+            'monthly_price': 699,
+            'expiry_date': '2026-12-30',
+            'days_remaining': 2,
+            'area': 'Pulwama Town',
+            'pppoe_username': 'aarif_pppoe',
+            'ont_serial': 'ALCLF1234567',
+            'ont_rx_power': '-19.2 dBm',
+            'fat_code': 'ABS010101',
+            'company_name': 'ABSNET Broadband',
+          },
+          'is_online': true,
+          'speed': {
+            'status': 'online',
+            'download_mbps': 100,
+            'upload_mbps': 100,
+            'current_download': 42.6,
+            'current_upload': 11.4,
+            'ping_ms': 7,
+            'utilization_percent': 42.6,
+          },
+          'usage_month': {
+            'month': '2026-12',
+            'download_gb': 142.5,
+            'upload_gb': 28.4,
+            'total_gb': 170.9,
+            'data_limit_gb': 1000.0,
+          },
+          'sparkline_7d': [
+            {'date': '2026-12-26', 'label': 'Sat', 'download_gb': 12.1, 'upload_gb': 2.0},
+            {'date': '2026-12-27', 'label': 'Sun', 'download_gb': 18.4, 'upload_gb': 3.2},
+          ],
+          'billing_summary': {
+            'unpaid_count': 1,
+            'unpaid_total': 825.0,
+            'renewal_total_with_gst': 824.82,
+            'gst_percent': 18,
+            'active_gateways': {'razorpay': true, 'cashfree': false, 'payu': true},
+          },
+          'open_tickets_count': 1,
+          'advertisements': [
+            {'id': 1, 'title': 'Upgrade to 300 Mbps', 'description': 'Zero installation charges this month'},
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/usage') {
+      final period = req.url.queryParameters['period'] ?? 'daily';
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'period': period,
+          'month': '2026-12',
+          'chart': {
+            'labels': ['Mon', 'Tue', 'Wed'],
+            'download': [15.2, 22.8, 19.4],
+            'upload': [2.4, 4.1, 3.0],
+          },
+          'month_totals': {'download_gb': 57.4, 'upload_gb': 9.5, 'total_gb': 66.9},
+          'daily_records': [
+            {'date': '2026-12-27', 'download_gb': 19.4, 'upload_gb': 3.0, 'total_gb': 22.4},
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/speed/live') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'speed': {
+            'status': 'online',
+            'download_mbps': 100,
+            'upload_mbps': 100,
+            'current_download': 48.2,
+            'current_upload': 14.0,
+            'ping_ms': 6,
+            'utilization_percent': 48.2,
+          },
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/speed/download') {
+      return http.Response.bytes(List<int>.filled(64 * 1024, 65), 200);
+    }
+
+    if (path == '/api/customer/speed/upload') {
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    }
+
+    if (path == '/api/customer/plans') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'current_plan_id': 1,
+          'plans': [
+            {
+              'id': 1,
+              'plan_name': 'Fiber Super 100M',
+              'category': 'Broadband',
+              'download_mbps': 100,
+              'upload_mbps': 100,
+              'data_limit': 1000,
+              'duration_months': 1,
+              'monthly_price': 699,
+              'gst_percent': 18,
+              'total_with_gst': 824.82,
+              'is_current': true,
+            },
+            {
+              'id': 2,
+              'plan_name': 'Fiber Ultra 300M',
+              'category': 'Commercial',
+              'download_mbps': 300,
+              'upload_mbps': 300,
+              'data_limit': null,
+              'duration_months': 1,
+              'monthly_price': 1199,
+              'gst_percent': 18,
+              'total_with_gst': 1414.82,
+              'is_current': false,
+            },
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/billing') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'summary': {
+            'unpaid_total': 825.0,
+            'monthly_base': 699.0,
+            'gst_percent': 18.0,
+            'tax_amount': 125.82,
+            'renewal_total': 824.82,
+            'active_gateways': {'razorpay': true, 'cashfree': false, 'payu': true},
+          },
+          'invoices': [
+            {
+              'id': 501,
+              'invoice_number': 'ABS/26-27/0501',
+              'issue_date': '2026-12-01',
+              'due_date': '2026-12-08',
+              'subtotal': 699.0,
+              'tax_amount': 126.0,
+              'total_amount': 825.0,
+              'status': 'Unpaid',
+            },
+          ],
+          'payments': [
+            {
+              'id': 901,
+              'receipt_number': 'RCPT-20261101-A1',
+              'amount': 825.0,
+              'payment_method': 'RAZORPAY',
+              'reference_number': 'pay_Nov001',
+              'date': '2026-11-01',
+            },
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/wifi') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'has_router': true,
+          'device': {
+            'id': 77,
+            'serial_number': 'ALCLF1234567',
+            'model': 'G-2425G-A',
+            'manufacturer': 'Nokia',
+            'status': 'online',
+            'ip_address': '100.64.2.15',
+          },
+          'wifi_2g': {
+            'idx': 1,
+            'enable': '1',
+            'ssid': 'ABSNET_Home_2G',
+            'password': 'password123',
+            'standard': 'b,g,n',
+            'hidden': '0',
+            'channel': '6',
+            'power': '100',
+            'beacon_type': '11i',
+            'wpa_cipher': 'AESEncryption',
+          },
+          'wifi_5g': {
+            'idx': 5,
+            'enable': '1',
+            'ssid': 'ABSNET_Home_5G',
+            'password': 'password555',
+            'standard': 'a,n,ac',
+            'hidden': '0',
+            'channel': '149',
+            'power': '100',
+            'beacon_type': '11i',
+            'wpa_cipher': 'AESEncryption',
+          },
+          'hosts': [
+            {'name': 'Pixel-Phone', 'ip': '192.168.1.24', 'mac': 'AA:BB:CC:DD:EE:01', 'active': true},
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/wifi/update') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      captured?.lastWifiCommand = body['command']?.toString();
+      captured?.lastWifiPayload = body['payload'] as Map<String, dynamic>?;
+      return http.Response(jsonEncode({'status': 'ok', 'message': 'Wi-Fi command queued.'}), 200);
+    }
+
+    if (path == '/api/customer/wifi/test') {
+      return http.Response(
+        jsonEncode({'status': 'ok', 'is_online': true, 'message': 'Router diagnostic executed. Status: Connected & Online'}),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/tickets') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'tickets': [
+            {
+              'id': 401,
+              'subject': 'ONT Optical Check',
+              'description': 'Checking fiber signal',
+              'status': 'Open',
+              'priority': 'Medium',
+              'comments_count': 1,
+              'updated_human': '5m ago',
+            },
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/tickets/401/messages') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'ticket': {'id': 401, 'subject': 'ONT Optical Check', 'status': 'Open', 'priority': 'Medium'},
+          'messages': [
+            {'id': 'orig_401', 'is_staff': false, 'sender_name': 'You', 'comment': 'Checking fiber signal', 'time': '10:00 AM'},
+            {'id': '1', 'is_staff': true, 'sender_name': 'NOC Support', 'comment': 'Signal looks healthy at -19 dBm.', 'time': '10:05 AM'},
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/customer/tickets/401/reply') {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      captured?.lastTicketReply = body['comment']?.toString();
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'message': {
+            'id': '2',
+            'is_staff': false,
+            'sender_name': 'You',
+            'comment': body['comment'],
+            'time': '10:06 AM',
+          },
+        }),
+        200,
+      );
+    }
+
+    return http.Response(jsonEncode({'status': 'ok'}), 200);
+  });
+}
+
+Future<CustomerAppState> _loggedInState([_CapturedApiCalls? captured]) async {
+  SharedPreferences.setMockInitialValues({
+    'absnet_customer_api_token': 'cust_token_abc123',
+    'absnet_customer_dark_theme': true,
+    'absnet_customer_abs_tune_enabled': true,
+  });
+  BiometricService.availableOverride = () async => true;
+  BiometricService.authOverride = (_, _) async => true;
+  AbsTuneService.playTuneOverride = () async => true;
+  AbsTuneService.alertOverride = (_, _, _) async => true;
+  AppUpdateService.checkOverride = () async => const AppUpdateRelease(
+        version: '9.9.0',
+        buildNumber: 99,
+        tag: 'customer-app-latest',
+        downloadUrl: 'https://example.com/absnet-customer-app.apk',
+        apkSizeBytes: 24 * 1024 * 1024,
+      );
+
+  final state = CustomerAppState(
+    apiClient: CustomerApiClient(
+      baseUrl: 'https://user.absnet.in',
+      httpClient: _buildMockHttp(captured),
+    ),
+  );
+  await state.boot(checkUpdates: false);
+  return state;
+}
+
+void main() {
+  tearDown(() {
+    BiometricService.availableOverride = null;
+    BiometricService.authOverride = null;
+    AbsTuneService.playTuneOverride = null;
+    AbsTuneService.alertOverride = null;
+    AppUpdateService.checkOverride = null;
+  });
+
+  test('FormValidators & Customer models validate & parse accurately', () {
+    expect(FormValidators.email('bad-email'), isNotNull);
+    expect(FormValidators.email('customer@absnet.in'), isNull);
+    expect(FormValidators.phone('9906112233'), isNull);
+    expect(FormValidators.phone('12345'), isNotNull);
+    expect(FormValidators.password('123'), isNotNull);
+    expect(FormValidators.password('secret99'), isNull);
+
+    final p = CustomerProfile.fromJson({
+      'id': 1,
+      'username': 'u1',
+      'full_name': 'Zoya Tariq',
+      'phone': '9906112233',
+      'download_mbps': 150,
+      'days_remaining': 2,
+    });
+    expect(p.displayInitials, 'ZT');
+    expect(p.isExpiringSoon, isTrue);
+  });
+
+  testWidgets('Clean LoginScreen hides server bar & signs customer in', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final captured = _CapturedApiCalls();
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(
+        baseUrl: 'https://user.absnet.in',
+        httpClient: _buildMockHttp(captured),
+      ),
+    );
+    state.initialized = true;
+
+    await tester.pumpWidget(AbsnetCustomerApp(state: state));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ABSNET Customer'), findsOneWidget);
+    expect(find.textContaining('Connected ISP Server'), findsNothing);
+    expect(find.textContaining('Check Update'), findsNothing);
+
+    await tester.enterText(find.byKey(const ValueKey('login_username')), 'aarif_home');
+    await tester.enterText(find.byKey(const ValueKey('login_password')), 'secret123');
+    await tester.tap(find.byKey(const ValueKey('login_submit_btn')));
+    await tester.pumpAndSettle();
+
+    expect(captured.lastLoginUser, 'aarif_home');
+    expect(state.isLoggedIn, isTrue);
+    expect(find.text('Fiber Super 100M'), findsOneWidget);
+  });
+
+  testWidgets('Dashboard, Speed Test, Plans, Billing, Wi-Fi & Support Ticket flows work cleanly', (tester) async {
+    final captured = _CapturedApiCalls();
+    final state = await _loggedInState(captured);
+
+    await tester.pumpWidget(MaterialApp(home: CustomerShellScreen(state: state)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fiber Super 100M'), findsOneWidget);
+    expect(find.text('Pending Bill: ₹825'), findsOneWidget);
+
+    // Navigate to Usage & Speed Test tab
+    await tester.tap(find.text('Usage').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Real-Time Speed Diagnostic'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('run_speed_test_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly'), findsOneWidget);
+
+    // Navigate to Billing tab
+    await tester.tap(find.text('Billing').last);
+    await tester.pumpAndSettle();
+    expect(find.text('ABS/26-27/0501'), findsOneWidget);
+
+    // Open Plans from Billing ("Change Plan")
+    await tester.tap(find.text('Change Plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fiber Ultra 300M'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Navigate to Wi-Fi tab and execute Ping Diagnostic
+    await tester.tap(find.text('Wi-Fi').last);
+    await tester.pumpAndSettle();
+    expect(find.text('ABSNET_Home_2G'), findsOneWidget);
+    await tester.tap(find.text('Ping Diagnostic'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Connected & Online'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Pixel-Phone'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Pixel-Phone'), findsOneWidget);
+
+    // Navigate to Support tab & send a reply
+    await tester.tap(find.text('Support').last);
+    await tester.pumpAndSettle();
+    expect(find.text('#401 • ONT Optical Check'), findsOneWidget);
+    await tester.tap(find.text('#401 • ONT Optical Check'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('-19 dBm'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Thank you NOC');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(captured.lastTicketReply, 'Thank you NOC');
+  });
+
+  testWidgets('Settings toggles Biometric Lock Screen, ABS Tune & OTA Update sheet', (tester) async {
+    final state = await _loggedInState();
+
+    await tester.pumpWidget(AbsnetCustomerApp(state: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('open_settings_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Account & Security Settings'), findsOneWidget);
+
+    // Test ABS Tune preview & OTA Check on SettingsScreen vertical ListView
+    final settingsScroll = find
+        .descendant(
+          of: find.byType(ListView).last,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final tuneBtn = find.byKey(const ValueKey('test_abs_tune_btn'));
+    await tester.scrollUntilVisible(tuneBtn, 200, scrollable: settingsScroll);
+    await tester.ensureVisible(tuneBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(tuneBtn);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ABS Alert Notification Tune'), findsWidgets);
+
+    // Open OTA Update bottom sheet and verify Check Again button renders
+    final updateTile = find.byKey(const ValueKey('check_customer_update_tile'));
+    await tester.scrollUntilVisible(updateTile, 180, scrollable: settingsScroll);
+    await tester.ensureVisible(updateTile);
+    await tester.pumpAndSettle();
+    await tester.tap(updateTile);
+    await tester.pumpAndSettle();
+    expect(find.text('ABSNET Customer App Update'), findsOneWidget);
+    Navigator.of(tester.element(find.text('ABSNET Customer App Update'))).pop();
+    await tester.pumpAndSettle();
+
+    // Enable Fingerprint unlock then lock app
+    final bioSwitch = find.text('Fingerprint / Screen Unlock');
+    await tester.scrollUntilVisible(bioSwitch, -200, scrollable: settingsScroll);
+    await tester.ensureVisible(bioSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(bioSwitch);
+    await tester.pumpAndSettle();
+    expect(state.biometricEnabled, isTrue);
+
+    final lockBtn = find.text('Lock App Now');
+    await tester.scrollUntilVisible(lockBtn, 200, scrollable: settingsScroll);
+    await tester.ensureVisible(lockBtn);
+    await tester.pumpAndSettle();
+    BiometricService.authOverride = (_, _) async => false;
+    await tester.tap(lockBtn);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('biometric_unlock_btn')), findsOneWidget);
+    expect(find.text('Unlock with Fingerprint'), findsOneWidget);
+  });
+
+  testWidgets('Standalone screen renders PlansScreen without error', (tester) async {
+    final state = await _loggedInState();
+    await tester.pumpWidget(MaterialApp(home: PlansScreen(state: state)));
+    await tester.pumpAndSettle();
+    expect(find.text('Broadband Plans & Upgrades'), findsOneWidget);
+    expect(find.text('Fiber Super 100M'), findsOneWidget);
+  });
+
+  testWidgets('Standalone Billing, Wifi, Support, Usage, Settings render safely', (tester) async {
+    final state = await _loggedInState();
+    for (final widget in [
+      Scaffold(body: UsageScreen(state: state)),
+      Scaffold(body: BillingScreen(state: state)),
+      Scaffold(body: WifiScreen(state: state)),
+      Scaffold(body: SupportScreen(state: state)),
+      SettingsScreen(state: state),
+      LoginScreen(state: state),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: widget));
+      await tester.pumpAndSettle();
+    }
+  });
+}

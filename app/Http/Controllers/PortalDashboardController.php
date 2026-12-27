@@ -227,7 +227,7 @@ class PortalDashboardController extends Controller
         ];
     }
 
-    private function syncSubscriberLiveUsage($subscriber)
+    public function syncSubscriberLiveUsage($subscriber)
     {
         try {
             $routerId = $subscriber->mikrotik_id;

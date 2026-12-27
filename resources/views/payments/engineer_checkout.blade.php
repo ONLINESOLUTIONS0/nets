@@ -93,7 +93,7 @@
             <div style="font-size:13px; margin-top:6px;">Payment ID: {{ $order['payment_id'] ?? '' }}</div>
         </div>
     @elseif($order['gateway'] === 'razorpay')
-        <form id="rzpCallbackForm" action="{{ url('/engineer/pay/' . $orderToken . '/callback') }}" method="POST" style="display:none;">
+        <form id="rzpCallbackForm" action="{{ $callbackUrl ?? url('/engineer/pay/' . $orderToken . '/callback') }}" method="POST" style="display:none;">
             @csrf
             <input type="hidden" name="razorpay_payment_id" id="rzp_payment_id">
             <input type="hidden" name="razorpay_order_id" id="rzp_order_id">
@@ -138,6 +138,13 @@
                 cashfree.checkout({ paymentSessionId: @json($order['payment_session_id']), redirectTarget: "_self" });
             };
         </script>
+    @elseif($order['gateway'] === 'payu' && !empty($order['payu_fields']))
+        <form id="payuAutoForm" action="{{ $order['payu_url'] }}" method="POST">
+            @foreach($order['payu_fields'] as $pk => $pv)
+                <input type="hidden" name="{{ $pk }}" value="{{ $pv }}">
+            @endforeach
+            <button type="submit" class="btn">Proceed to PayU Payment</button>
+        </form>
     @endif
 </div>
 </body>

@@ -1,0 +1,250 @@
+import 'package:flutter/foundation.dart';
+import '../core/app_config.dart';
+import '../models/customer_models.dart';
+import '../services/abs_tune_service.dart';
+import '../services/app_update_service.dart';
+import '../services/biometric_service.dart';
+import '../services/customer_api_client.dart';
+
+class CustomerAppState extends ChangeNotifier {
+  CustomerApiClient api;
+
+  bool initialized = false;
+  bool isBusy = false;
+  bool darkMode = true;
+  bool biometricAvailable = false;
+  bool biometricEnabled = false;
+  bool biometricLocked = false;
+  bool absTuneEnabled = true;
+  String? errorMessage;
+
+  CustomerProfile? customer;
+  DashboardPayload? dashboard;
+  BillingOverview? billing;
+  List<PlanItem> plans = const [];
+  WifiOverview? wifi;
+  List<CustomerTicket> tickets = const [];
+  AppUpdateRelease? availableUpdate;
+  bool _alertNotifiedThisSession = false;
+
+  CustomerAppState({CustomerApiClient? apiClient})
+      : api = apiClient ?? CustomerApiClient(baseUrl: AppConfig.defaultBaseUrl);
+
+  bool get isLoggedIn => (api.token != null && api.token!.isNotEmpty) && customer != null;
+
+  void clearError() {
+    if (errorMessage != null) {
+      errorMessage = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> boot({bool checkUpdates = true}) async {
+    final baseUrl = await AppConfig.getBaseUrl();
+    final savedToken = await AppConfig.getToken();
+    darkMode = await AppConfig.getDarkTheme();
+    biometricEnabled = await AppConfig.getBiometricEnabled();
+    absTuneEnabled = await AppConfig.getAbsTuneEnabled();
+    biometricAvailable = await BiometricService.canAuthenticate();
+
+    api.baseUrl = baseUrl;
+    api.token = savedToken;
+
+    if (savedToken != null && savedToken.isNotEmpty) {
+      try {
+        final d = await api.fetchDashboard();
+        dashboard = d;
+        customer = d.customer;
+        biometricLocked = biometricEnabled && biometricAvailable;
+        _maybeFireBillingAlert(d);
+      } on CustomerApiException catch (e) {
+        if (e.statusCode == 401) {
+          await AppConfig.setToken(null);
+          api.token = null;
+          customer = null;
+          dashboard = null;
+        }
+      } catch (_) {}
+    }
+
+    initialized = true;
+    notifyListeners();
+
+    if (checkUpdates) {
+      checkForUpdates(silent: true);
+    }
+  }
+
+  Future<bool> login(String username, String password) async {
+    isBusy = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final profile = await api.login(username, password);
+      customer = profile;
+      await AppConfig.setToken(api.token);
+      biometricLocked = false;
+      try {
+        await refreshDashboard();
+      } catch (_) {}
+      isBusy = false;
+      notifyListeners();
+      return true;
+    } on CustomerApiException catch (e) {
+      errorMessage = e.message;
+    } catch (e) {
+      errorMessage = 'Connection error: $e';
+    }
+    isBusy = false;
+    notifyListeners();
+    return false;
+  }
+
+  Future<void> logout() async {
+    await api.logout();
+    await AppConfig.setToken(null);
+    customer = null;
+    dashboard = null;
+    billing = null;
+    plans = const [];
+    wifi = null;
+    tickets = const [];
+    biometricLocked = false;
+    _alertNotifiedThisSession = false;
+    errorMessage = null;
+    notifyListeners();
+  }
+
+  Future<void> refreshDashboard() async {
+    final d = await api.fetchDashboard();
+    dashboard = d;
+    customer = d.customer;
+    _maybeFireBillingAlert(d);
+    notifyListeners();
+  }
+
+  Future<void> refreshBilling() async {
+    billing = await api.fetchBilling();
+    notifyListeners();
+  }
+
+  Future<void> refreshPlans() async {
+    plans = await api.fetchPlans();
+    notifyListeners();
+  }
+
+  Future<void> refreshWifi() async {
+    wifi = await api.fetchWifi();
+    notifyListeners();
+  }
+
+  Future<void> refreshTickets() async {
+    tickets = await api.fetchTickets();
+    notifyListeners();
+  }
+
+  Future<void> refreshAll() async {
+    isBusy = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      await Future.wait([
+        refreshDashboard(),
+        refreshBilling(),
+        refreshPlans(),
+        refreshWifi(),
+        refreshTickets(),
+      ]);
+    } catch (e) {
+      errorMessage = e.toString();
+    } finally {
+      isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleDarkTheme(bool enabled) async {
+    darkMode = enabled;
+    await AppConfig.setDarkTheme(enabled);
+    notifyListeners();
+  }
+
+  Future<bool> setBiometricEnabled(bool enabled) async {
+    if (enabled) {
+      final avail = await BiometricService.canAuthenticate();
+      biometricAvailable = avail;
+      if (!avail) {
+        notifyListeners();
+        return false;
+      }
+      final ok = await BiometricService.authenticate(
+        title: 'Enable Fingerprint Lock',
+        subtitle: 'Confirm your fingerprint or device screen lock',
+      );
+      if (!ok) return false;
+    }
+    biometricEnabled = enabled;
+    await AppConfig.setBiometricEnabled(enabled);
+    if (!enabled) biometricLocked = false;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> unlockWithBiometrics() async {
+    final ok = await BiometricService.authenticate();
+    if (ok) {
+      biometricLocked = false;
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  void lockApp() {
+    if (biometricEnabled && isLoggedIn) {
+      biometricLocked = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setAbsTuneEnabled(bool enabled) async {
+    absTuneEnabled = enabled;
+    await AppConfig.setAbsTuneEnabled(enabled);
+    if (enabled) {
+      await AbsTuneService.ensureNotificationPermission();
+    }
+    notifyListeners();
+  }
+
+  Future<AppUpdateRelease?> checkForUpdates({bool silent = false}) async {
+    final rel = await AppUpdateService.checkLatestRelease();
+    if (rel != null && await AppUpdateService.isUpdateAvailable(rel)) {
+      availableUpdate = rel;
+      notifyListeners();
+      return rel;
+    }
+    if (!silent) {
+      availableUpdate = null;
+      notifyListeners();
+    }
+    return null;
+  }
+
+  void _maybeFireBillingAlert(DashboardPayload d) {
+    if (_alertNotifiedThisSession || !absTuneEnabled) return;
+    final due = d.billingSummary.unpaidTotal;
+    final days = d.customer.daysRemaining;
+    if (due > 0 || (days != null && days <= 3)) {
+      _alertNotifiedThisSession = true;
+      final body = due > 0
+          ? 'Unpaid invoice due: Rs ${due.toStringAsFixed(0)}. Tap Billing to pay seamlessly.'
+          : (days! < 0
+              ? 'Your ABSNET broadband plan expired. Renew now to restore speed.'
+              : 'Your plan expires in $days day(s). Renew early to avoid interruption.');
+      AbsTuneService.showAlertNotification(
+        title: due > 0 ? 'ABSNET Bill Payment Due' : 'ABSNET Plan Renewal Alert',
+        body: body,
+        playTune: absTuneEnabled,
+      );
+    }
+  }
+}
