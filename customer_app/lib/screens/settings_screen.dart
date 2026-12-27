@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_config.dart';
 import '../core/app_theme.dart';
 import '../core/validators.dart';
@@ -291,7 +292,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.system_update_rounded, color: AppTheme.emerald),
                       title: const Text('Check for App Update'),
-                      subtitle: Text('Version v${AppConfig.appVersion} • Build #${AppConfig.appBuildNumber}'),
+                      subtitle: Text(
+                        'v${AppConfig.appVersion} (Build #${AppConfig.appBuildNumber} • ${AppConfig.appCommitSha})',
+                      ),
                       trailing: widget.state.availableUpdate != null
                           ? const StatusPill(label: 'New APK', color: AppTheme.emerald)
                           : const Icon(Icons.chevron_right_rounded),
@@ -301,6 +304,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         builder: (_) => AppUpdateSheet(initialRelease: widget.state.availableUpdate),
                       ),
                     ),
+                    if (c?.supportPhone != null && c!.supportPhone!.isNotEmpty)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.call_rounded, color: AppTheme.cyan),
+                        title: const Text('Call Customer Helpline'),
+                        subtitle: Text(c.supportPhone!),
+                        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                        onTap: () {
+                          final tel = Uri.parse('tel:${c.supportPhone}');
+                          launchUrl(tel, mode: LaunchMode.externalApplication);
+                        },
+                      ),
                   ],
                 ),
               ),

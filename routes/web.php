@@ -15,6 +15,8 @@ Route::get('/engineer/pay/{orderToken}', [\App\Http\Controllers\Api\EngineerApiC
 Route::match(['get', 'post'], '/engineer/pay/{orderToken}/callback', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkoutCallback'])->name('engineer.pay.callback');
 Route::get('/customer/pay/{orderToken}', [\App\Http\Controllers\Api\CustomerApiController::class, 'checkoutPage'])->name('customer.pay.checkout');
 Route::match(['get', 'post'], '/customer/pay/{orderToken}/callback', [\App\Http\Controllers\Api\CustomerApiController::class, 'checkoutCallback'])->name('customer.pay.callback');
+Route::get('/customer/invoice/{invoice}', [\App\Http\Controllers\Api\CustomerApiController::class, 'printableInvoice'])->name('customer.invoice.print');
+Route::get('/customer/receipt/{payment}', [\App\Http\Controllers\Api\CustomerApiController::class, 'printableReceipt'])->name('customer.receipt.print');
 
 // Public Online Connection Booking (Website -> Auto-distributed Area Leads)
 Route::get('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicForm'])->name('leads.book');

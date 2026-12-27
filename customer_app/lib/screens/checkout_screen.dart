@@ -47,6 +47,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               onPageStarted: (_) {
                 if (mounted) setState(() => _loadingPage = true);
               },
+              onNavigationRequest: (NavigationRequest request) {
+                final uri = Uri.tryParse(request.url);
+                if (uri != null &&
+                    uri.scheme != 'http' &&
+                    uri.scheme != 'https' &&
+                    uri.scheme != 'about') {
+                  launchUrl(uri, mode: LaunchMode.externalApplication);
+                  return NavigationDecision.prevent;
+                }
+                return NavigationDecision.navigate;
+              },
               onPageFinished: (url) {
                 if (mounted) setState(() => _loadingPage = false);
                 if (url.contains('/callback')) {

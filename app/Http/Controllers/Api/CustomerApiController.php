@@ -120,9 +120,44 @@ class CustomerApiController extends Controller
         return $rate !== null ? (float) $rate : 18.0;
     }
 
+    protected function authenticateFromQueryOrBearer(Request $request): ?Subscriber
+    {
+        if ($sub = $this->authenticate($request)) {
+            return $sub;
+        }
+        $qToken = trim((string) $request->query('token', ''));
+        if ($qToken !== '') {
+            return Subscriber::with(['plan', 'zone', 'kyc'])
+                ->where('api_token', hash('sha256', $qToken))
+                ->first();
+        }
+        return null;
+    }
+
+    protected function saveTicketAttachmentBase64(?string $raw): ?string
+    {
+        if (empty($raw)) {
+            return null;
+        }
+        if (str_contains($raw, ',')) {
+            $raw = explode(',', $raw, 2)[1];
+        }
+        $bin = base64_decode($raw, true);
+        if ($bin === false) {
+            return null;
+        }
+        $dir = public_path('uploads/tickets');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $fname = time() . '_' . uniqid() . '.jpg';
+        file_put_contents($dir . DIRECTORY_SEPARATOR . $fname, $bin);
+        return asset('uploads/tickets/' . $fname);
+    }
+
     protected function serializeSubscriber(Subscriber $sub): array
     {
-        $sub->loadMissing(['plan', 'zone', 'kyc', 'oltOnus.olt', 'oltOnus.odb', 'wirelessAp']);
+        $sub->loadMissing(['plan', 'zone', 'kyc', 'oltOnus.olt', 'oltOnus.odb', 'wirelessAp', 'mikrotikRouter']);
         $onu = $sub->oltOnus->first();
         $daysLeft = null;
         if (!empty($sub->expiry_date)) {
@@ -148,7 +183,9 @@ class CustomerApiController extends Controller
             'balance' => (float) ($sub->balance ?? 0),
             'pppoe_username' => $sub->pppoe_username,
             'static_ip' => $sub->static_ip,
+            'public_ip' => $sub->public_ip,
             'mac_address' => $sub->mac_address,
+            'router_name' => $sub->mikrotikRouter?->name ?: 'Core Gateway',
             'area' => $sub->zone?->name ?: $sub->area,
             'address' => $sub->address,
             'district' => $sub->district,
@@ -160,6 +197,7 @@ class CustomerApiController extends Controller
             'fat_code' => $onu?->odb?->name,
             'company_name' => $company['company_name'] ?? config('app.name', 'ABSNET Broadband'),
             'support_phone' => $company['company_phone'] ?? $company['support_phone'] ?? null,
+            'whatsapp_phone' => $company['whatsapp_phone'] ?? $company['company_phone'] ?? $company['support_phone'] ?? null,
         ];
     }
 
@@ -456,16 +494,23 @@ class CustomerApiController extends Controller
         $totalUl = (int) $usageRecords->sum('upload_bytes');
         $totalBytes = (int) $usageRecords->sum('total_bytes');
 
-        $past7 = SubscriberDataUsage::where('subscriber_id', $sub->id)
+        $past7Rows = SubscriberDataUsage::where('subscriber_id', $sub->id)
             ->where('date', '>=', Carbon::now()->subDays(6)->toDateString())
-            ->orderBy('date', 'asc')
             ->get()
-            ->map(fn ($d) => [
-                'date' => (string) $d->date,
-                'label' => Carbon::parse($d->date)->format('D'),
-                'download_gb' => round($d->download_bytes / 1073741824, 2),
-                'upload_gb' => round($d->upload_bytes / 1073741824, 2),
-            ])->values();
+            ->keyBy('date');
+
+        $past7 = collect();
+        for ($i = 6; $i >= 0; $i--) {
+            $day = Carbon::now()->subDays($i);
+            $dKey = $day->toDateString();
+            $rec = $past7Rows->get($dKey);
+            $past7->push([
+                'date' => $dKey,
+                'label' => $day->format('D'),
+                'download_gb' => $rec ? round($rec->download_bytes / 1073741824, 2) : 0.0,
+                'upload_gb' => $rec ? round($rec->upload_bytes / 1073741824, 2) : 0.0,
+            ]);
+        }
 
         $unpaidInvoices = Invoice::where('subscriber_id', $sub->id)
             ->whereIn('status', ['Unpaid', 'Overdue', 'Partial'])
@@ -652,6 +697,9 @@ class CustomerApiController extends Controller
                     'monthly_price' => $price,
                     'gst_percent' => $gstPct,
                     'total_with_gst' => $totalWithGst,
+                    'burst_download' => $p->burst_download ? (float) $p->burst_download : null,
+                    'burst_upload' => $p->burst_upload ? (float) $p->burst_upload : null,
+                    'address_pool' => $p->address_pool,
                     'description' => $p->description,
                     'is_current' => (int) $sub->plan_id === (int) $p->id,
                 ];
@@ -1180,6 +1228,32 @@ class CustomerApiController extends Controller
         });
     }
 
+    public function printableInvoice(Request $request, Invoice $invoice)
+    {
+        if (!$sub = $this->authenticateFromQueryOrBearer($request)) {
+            abort(401, 'Unauthorized subscriber session.');
+        }
+        if ((int) $invoice->subscriber_id !== (int) $sub->id) {
+            abort(403, 'Invoice not accessible.');
+        }
+        $invoice->load(['subscriber.kyc', 'items', 'payments']);
+        return view('invoices.print', compact('invoice'));
+    }
+
+    public function printableReceipt(Request $request, Payment $payment)
+    {
+        if (!$sub = $this->authenticateFromQueryOrBearer($request)) {
+            abort(401, 'Unauthorized subscriber session.');
+        }
+        if ((int) $payment->subscriber_id !== (int) $sub->id) {
+            abort(403, 'Receipt not accessible.');
+        }
+        $subscriber = $sub;
+        $company = Setting::where('group', 'company_profile')->pluck('value', 'key')->toArray();
+        $invoice = $payment->invoice_id ? Invoice::find($payment->invoice_id) : null;
+        return view('portal.billing.receipt_print', compact('payment', 'subscriber', 'company', 'invoice'));
+    }
+
     public function wifi(Request $request): JsonResponse
     {
         if (!$sub = $this->authenticate($request)) {
@@ -1303,21 +1377,8 @@ class CustomerApiController extends Controller
         ]);
 
         $description = trim((string) $data['description']);
-        if (!empty($data['attachment_base64'])) {
-            $raw = $data['attachment_base64'];
-            if (str_contains($raw, ',')) {
-                $raw = explode(',', $raw, 2)[1];
-            }
-            $bin = base64_decode($raw, true);
-            if ($bin !== false) {
-                $dir = public_path('uploads/tickets');
-                if (!is_dir($dir)) {
-                    @mkdir($dir, 0755, true);
-                }
-                $fname = time() . '_' . uniqid() . '.jpg';
-                file_put_contents($dir . DIRECTORY_SEPARATOR . $fname, $bin);
-                $description .= "\n\n[attachment:" . asset('uploads/tickets/' . $fname) . "]";
-            }
+        if ($attachmentUrl = $this->saveTicketAttachmentBase64($data['attachment_base64'] ?? null)) {
+            $description .= "\n\n[attachment:" . $attachmentUrl . "]";
         }
 
         $ticket = Ticket::create([
@@ -1404,12 +1465,18 @@ class CustomerApiController extends Controller
         }
         $data = $request->validate([
             'comment' => 'required|string|max:2000',
+            'attachment_base64' => 'nullable|string',
         ]);
+
+        $commentText = trim((string) $data['comment']);
+        if ($attachmentUrl = $this->saveTicketAttachmentBase64($data['attachment_base64'] ?? null)) {
+            $commentText .= "\n\n[attachment:" . $attachmentUrl . "]";
+        }
 
         $comment = TicketComment::create([
             'ticket_id' => $ticket->id,
             'user_id' => null,
-            'comment' => trim((string) $data['comment']),
+            'comment' => $commentText,
         ]);
         $ticket->touch();
 

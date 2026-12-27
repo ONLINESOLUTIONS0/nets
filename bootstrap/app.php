@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->validateCsrfTokens(except: [
             'engineer/pay/*/callback',
+            'customer/pay/*/callback',
         ]);
 
         $middleware->api(prepend: [

@@ -57,6 +57,10 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
             'days_remaining': 2,
             'area': 'Pulwama Town',
             'pppoe_username': 'aarif_pppoe',
+            'static_ip': '100.64.2.10',
+            'router_name': 'Pulwama-CCR-01',
+            'whatsapp_phone': '7006706169',
+            'support_phone': '7006706169',
             'ont_serial': 'ALCLF1234567',
             'ont_rx_power': '-19.2 dBm',
             'fat_code': 'ABS010101',
@@ -88,6 +92,10 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
             'days_remaining': 2,
             'area': 'Pulwama Town',
             'pppoe_username': 'aarif_pppoe',
+            'static_ip': '100.64.2.10',
+            'router_name': 'Pulwama-CCR-01',
+            'whatsapp_phone': '7006706169',
+            'support_phone': '7006706169',
             'ont_serial': 'ALCLF1234567',
             'ont_rx_power': '-19.2 dBm',
             'fat_code': 'ABS010101',
@@ -207,6 +215,8 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
               'monthly_price': 1199,
               'gst_percent': 18,
               'total_with_gst': 1414.82,
+              'burst_download': 450,
+              'address_pool': 'pool_ultra',
               'is_current': false,
             },
           ],
@@ -339,7 +349,13 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
           'status': 'ok',
           'ticket': {'id': 401, 'subject': 'ONT Optical Check', 'status': 'Open', 'priority': 'Medium'},
           'messages': [
-            {'id': 'orig_401', 'is_staff': false, 'sender_name': 'You', 'comment': 'Checking fiber signal', 'time': '10:00 AM'},
+            {
+              'id': 'orig_401',
+              'is_staff': false,
+              'sender_name': 'You',
+              'comment': 'Checking fiber signal\n\n[attachment:https://user.absnet.in/uploads/tickets/test.jpg]',
+              'time': '10:00 AM',
+            },
             {'id': '1', 'is_staff': true, 'sender_name': 'NOC Support', 'comment': 'Signal looks healthy at -19 dBm.', 'time': '10:05 AM'},
           ],
         }),
@@ -567,12 +583,34 @@ void main() {
     expect(find.text('Unlock with Fingerprint'), findsOneWidget);
   });
 
-  testWidgets('Standalone screen renders PlansScreen without error', (tester) async {
+  testWidgets('Standalone screen renders PlansScreen with burst & pool details', (tester) async {
     final state = await _loggedInState();
     await tester.pumpWidget(MaterialApp(home: PlansScreen(state: state)));
     await tester.pumpAndSettle();
     expect(find.text('Broadband Plans & Upgrades'), findsOneWidget);
     expect(find.text('Fiber Super 100M'), findsOneWidget);
+    expect(find.text('Burst 450M'), findsOneWidget);
+    expect(find.text('IP Pool: pool_ultra'), findsOneWidget);
+  });
+
+  testWidgets('HTTP 401 from protected endpoint clears session cleanly', (tester) async {
+    SharedPreferences.setMockInitialValues({'absnet_customer_api_token': 'stale_tok'});
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(
+        baseUrl: 'https://user.absnet.in',
+        httpClient: MockClient((_) async => http.Response(jsonEncode({'status': 'error'}), 401)),
+      ),
+    );
+    state.initialized = true;
+    state.api.token = 'stale_tok';
+    state.customer = CustomerProfile.fromJson({'id': 1, 'username': 'u1', 'full_name': 'U1', 'phone': '9906000000'});
+
+    try {
+      await state.refreshBilling();
+    } catch (_) {}
+
+    expect(state.isLoggedIn, isFalse);
+    expect(state.errorMessage, contains('Session expired'));
   });
 
   testWidgets('Standalone Billing, Wifi, Support, Usage, Settings render safely', (tester) async {

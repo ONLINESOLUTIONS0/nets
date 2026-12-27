@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -18,11 +19,13 @@ import 'wifi_screen.dart';
 class CustomerShellScreen extends StatefulWidget {
   final CustomerAppState state;
   final int initialTab;
+  final bool enableLivePolling;
 
   const CustomerShellScreen({
     super.key,
     required this.state,
     this.initialTab = 0,
+    this.enableLivePolling = true,
   });
 
   @override
@@ -31,6 +34,7 @@ class CustomerShellScreen extends StatefulWidget {
 
 class _CustomerShellScreenState extends State<CustomerShellScreen> {
   late int _tabIndex;
+  Timer? _liveTimer;
 
   @override
   void initState() {
@@ -39,6 +43,19 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     if (widget.state.dashboard == null && widget.state.isLoggedIn) {
       widget.state.refreshDashboard().catchError((_) {});
     }
+    if (widget.enableLivePolling) {
+      _liveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (mounted && _tabIndex == 0 && widget.state.isLoggedIn) {
+          widget.state.refreshLiveSpeedSilently();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
   }
 
   void _selectTab(int idx) {
@@ -533,13 +550,50 @@ class _HomeDashboardBody extends StatelessWidget {
                       onTap: () => onNavigateTab(4),
                     ),
                     _QuickTile(
-                      icon: Icons.security_rounded,
-                      label: 'Account Lock',
-                      color: AppTheme.violet,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => SettingsScreen(state: state)),
-                      ),
+                      icon: Icons.chat_rounded,
+                      label: 'WhatsApp',
+                      color: AppTheme.emerald,
+                      onTap: () async {
+                        final rawPhone = (c?.whatsappPhone ?? c?.supportPhone ?? '7006706169')
+                            .replaceAll(RegExp(r'[^0-9]'), '');
+                        final num10 = rawPhone.length >= 10 ? rawPhone.substring(rawPhone.length - 10) : rawPhone;
+                        final uri = Uri.parse(
+                          'https://wa.me/91$num10?text=${Uri.encodeComponent('Hi ABSNET Support, my username is ${c?.username ?? ''} (${c?.fullName ?? ''}).')}',
+                        );
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      },
                     ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          TactileCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SectionEyebrow(title: 'Connection Overview'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    StatusPill(
+                      label: 'IP: ${c?.staticIp ?? c?.publicIp ?? 'Dynamic'}',
+                      color: AppTheme.cyan,
+                    ),
+                    StatusPill(
+                      label: 'Gateway: ${c?.routerName ?? 'Core Gateway'}',
+                      color: AppTheme.indigo,
+                    ),
+                    if (c?.fatCode != null)
+                      StatusPill(label: 'FAT: ${c!.fatCode!}', color: AppTheme.emerald),
+                    if (c?.ontRxPower != null)
+                      StatusPill(
+                        label: 'RX: ${c!.ontRxPower!}',
+                        color: AppTheme.opticalColor(c.ontRxPower),
+                      ),
                   ],
                 ),
               ],

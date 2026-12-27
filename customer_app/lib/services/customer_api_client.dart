@@ -103,6 +103,18 @@ class CustomerApiClient {
     return _decodeResponse(resp);
   }
 
+  Uri printableInvoiceUrl(int invoiceId) {
+    return _uri('/customer/invoice/$invoiceId', {
+      if (token != null && token!.isNotEmpty) 'token': token!,
+    });
+  }
+
+  Uri printableReceiptUrl(int paymentId) {
+    return _uri('/customer/receipt/$paymentId', {
+      if (token != null && token!.isNotEmpty) 'token': token!,
+    });
+  }
+
   Future<CustomerProfile> login(String username, String password) async {
     final map = await _post('/api/customer/login', {
       'username': username.trim(),
@@ -335,9 +347,14 @@ class CustomerApiClient {
         .toList();
   }
 
-  Future<TicketChatMessage> replyTicket(int ticketId, String comment) async {
+  Future<TicketChatMessage> replyTicket(
+    int ticketId,
+    String comment, {
+    String? attachmentBase64,
+  }) async {
     final map = await _post('/api/customer/tickets/$ticketId/reply', {
       'comment': comment.trim(),
+      'attachment_base64': ?attachmentBase64,
     });
     return TicketChatMessage.fromJson((map['message'] as Map<String, dynamic>?) ?? const {});
   }

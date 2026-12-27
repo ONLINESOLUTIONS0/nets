@@ -115,32 +115,78 @@ class CustomerAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _guardAuth(Future<void> Function() action) async {
+    try {
+      await action();
+    } on CustomerApiException catch (e) {
+      if (e.statusCode == 401) {
+        await AppConfig.setToken(null);
+        api.token = null;
+        customer = null;
+        dashboard = null;
+        biometricLocked = false;
+        errorMessage = 'Session expired. Please sign in again.';
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
   Future<void> refreshDashboard() async {
-    final d = await api.fetchDashboard();
-    dashboard = d;
-    customer = d.customer;
-    _maybeFireBillingAlert(d);
-    notifyListeners();
+    await _guardAuth(() async {
+      final d = await api.fetchDashboard();
+      dashboard = d;
+      customer = d.customer;
+      _maybeFireBillingAlert(d);
+      notifyListeners();
+    });
+  }
+
+  Future<void> refreshLiveSpeedSilently() async {
+    final cur = dashboard;
+    if (cur == null || !isLoggedIn || biometricLocked) return;
+    try {
+      final live = await api.fetchLiveSpeed();
+      dashboard = DashboardPayload(
+        customer: cur.customer,
+        isOnline: live.isOnline,
+        speed: live,
+        usageMonth: cur.usageMonth,
+        sparkline7d: cur.sparkline7d,
+        billingSummary: cur.billingSummary,
+        openTicketsCount: cur.openTicketsCount,
+        advertisements: cur.advertisements,
+      );
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> refreshBilling() async {
-    billing = await api.fetchBilling();
-    notifyListeners();
+    await _guardAuth(() async {
+      billing = await api.fetchBilling();
+      notifyListeners();
+    });
   }
 
   Future<void> refreshPlans() async {
-    plans = await api.fetchPlans();
-    notifyListeners();
+    await _guardAuth(() async {
+      plans = await api.fetchPlans();
+      notifyListeners();
+    });
   }
 
   Future<void> refreshWifi() async {
-    wifi = await api.fetchWifi();
-    notifyListeners();
+    await _guardAuth(() async {
+      wifi = await api.fetchWifi();
+      notifyListeners();
+    });
   }
 
   Future<void> refreshTickets() async {
-    tickets = await api.fetchTickets();
-    notifyListeners();
+    await _guardAuth(() async {
+      tickets = await api.fetchTickets();
+      notifyListeners();
+    });
   }
 
   Future<void> refreshAll() async {

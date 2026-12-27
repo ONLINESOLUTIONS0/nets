@@ -256,8 +256,22 @@ class _PlansScreenState extends State<PlansScreen> {
                               label: '↑ ${p.uploadMbps.toStringAsFixed(0)} Mbps',
                               color: AppTheme.indigo,
                             ),
+                            if (p.burstDownload != null && p.burstDownload! > 0) ...[
+                              const SizedBox(width: 8),
+                              StatusPill(
+                                label: 'Burst ${p.burstDownload!.toStringAsFixed(0)}M',
+                                color: AppTheme.amber,
+                              ),
+                            ],
                           ],
                         ),
+                        if (p.addressPool != null && p.addressPool!.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'IP Pool: ${p.addressPool}',
+                            style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                          ),
+                        ],
                         if (p.description != null && p.description!.isNotEmpty) ...[
                           const SizedBox(height: 10),
                           Text(

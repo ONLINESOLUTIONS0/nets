@@ -64,7 +64,9 @@ class CustomerProfile {
   final double balance;
   final String? pppoeUsername;
   final String? staticIp;
+  final String? publicIp;
   final String? macAddress;
+  final String? routerName;
   final String? area;
   final String? address;
   final String? district;
@@ -76,6 +78,7 @@ class CustomerProfile {
   final String? fatCode;
   final String companyName;
   final String? supportPhone;
+  final String? whatsappPhone;
 
   const CustomerProfile({
     required this.id,
@@ -95,7 +98,9 @@ class CustomerProfile {
     required this.balance,
     this.pppoeUsername,
     this.staticIp,
+    this.publicIp,
     this.macAddress,
+    this.routerName,
     this.area,
     this.address,
     this.district,
@@ -107,6 +112,7 @@ class CustomerProfile {
     this.fatCode,
     required this.companyName,
     this.supportPhone,
+    this.whatsappPhone,
   });
 
   factory CustomerProfile.fromJson(Map<String, dynamic> j) => CustomerProfile(
@@ -127,7 +133,9 @@ class CustomerProfile {
         balance: _asDouble(j['balance']),
         pppoeUsername: _asNullableString(j['pppoe_username']),
         staticIp: _asNullableString(j['static_ip']),
+        publicIp: _asNullableString(j['public_ip']),
         macAddress: _asNullableString(j['mac_address']),
+        routerName: _asNullableString(j['router_name']),
         area: _asNullableString(j['area']),
         address: _asNullableString(j['address']),
         district: _asNullableString(j['district']),
@@ -139,6 +147,7 @@ class CustomerProfile {
         fatCode: _asNullableString(j['fat_code']),
         companyName: _asString(j['company_name'], 'ABSNET Broadband'),
         supportPhone: _asNullableString(j['support_phone']),
+        whatsappPhone: _asNullableString(j['whatsapp_phone']),
       );
 
   bool get isExpired => daysRemaining != null && daysRemaining! < 0;
@@ -496,6 +505,9 @@ class PlanItem {
   final double monthlyPrice;
   final double gstPercent;
   final double totalWithGst;
+  final double? burstDownload;
+  final double? burstUpload;
+  final String? addressPool;
   final String? description;
   final bool isCurrent;
 
@@ -510,6 +522,9 @@ class PlanItem {
     required this.monthlyPrice,
     required this.gstPercent,
     required this.totalWithGst,
+    this.burstDownload,
+    this.burstUpload,
+    this.addressPool,
     this.description,
     required this.isCurrent,
   });
@@ -525,6 +540,9 @@ class PlanItem {
         monthlyPrice: _asDouble(j['monthly_price']),
         gstPercent: _asDouble(j['gst_percent'], 18),
         totalWithGst: _asDouble(j['total_with_gst']),
+        burstDownload: j['burst_download'] == null ? null : _asDouble(j['burst_download']),
+        burstUpload: j['burst_upload'] == null ? null : _asDouble(j['burst_upload']),
+        addressPool: _asNullableString(j['address_pool']),
         description: _asNullableString(j['description']),
         isCurrent: _asBool(j['is_current']),
       );
@@ -611,18 +629,22 @@ class WifiBandConfig {
   bool get isEnabled => enable == '1' || enable.toLowerCase() == 'true';
   bool get isHidden => hidden == '1' || hidden.toLowerCase() == 'true';
 
-  factory WifiBandConfig.fromJson(Map<String, dynamic> j, {int defaultIdx = 1}) => WifiBandConfig(
-        idx: _asInt(j['idx'], defaultIdx),
-        enable: _asBool(j['enable'], true) ? '1' : '0',
-        ssid: _asString(j['ssid']),
-        password: _asString(j['password']),
-        standard: _asString(j['standard'], defaultIdx == 1 ? 'b,g,n' : 'a,n,ac'),
-        hidden: _asBool(j['hidden'], false) ? '1' : '0',
-        channel: _asString(j['channel'], '0'),
-        power: _asString(j['power'], '100'),
-        beaconType: _asString(j['beacon_type'], '11i'),
-        wpaCipher: _asString(j['wpa_cipher'], 'AESEncryption'),
-      );
+  factory WifiBandConfig.fromJson(Map<String, dynamic> j, {int defaultIdx = 1}) {
+    final rawCh = _asString(j['channel'], '0').trim();
+    final normCh = rawCh.toLowerCase() == 'auto' || rawCh.isEmpty ? '0' : rawCh;
+    return WifiBandConfig(
+      idx: _asInt(j['idx'], defaultIdx),
+      enable: _asBool(j['enable'], true) ? '1' : '0',
+      ssid: _asString(j['ssid']),
+      password: _asString(j['password']),
+      standard: _asString(j['standard'], defaultIdx == 1 ? 'b,g,n' : 'a,n,ac'),
+      hidden: _asBool(j['hidden'], false) ? '1' : '0',
+      channel: normCh,
+      power: _asString(j['power'], '100'),
+      beaconType: _asString(j['beacon_type'], '11i'),
+      wpaCipher: _asString(j['wpa_cipher'], 'AESEncryption'),
+    );
+  }
 }
 
 class ConnectedHost {

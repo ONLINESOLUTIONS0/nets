@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 import '../models/customer_models.dart';
 import '../state/customer_app_state.dart';
@@ -335,6 +336,9 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
   List<TicketChatMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
+  String? _replyAttachmentB64;
+
+  static final RegExp _attachRx = RegExp(r'\[attachment:(https?://[^\]]+)\]', caseSensitive: false);
 
   @override
   void initState() {
@@ -362,16 +366,38 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
     }
   }
 
+  Future<void> _pickReplyImage() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        imageQuality: 78,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() => _replyAttachmentB64 = base64Encode(bytes));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Photo ready: ${picked.name}')),
+      );
+    } catch (_) {}
+  }
+
   Future<void> _sendReply() async {
     final text = _replyCtrl.text.trim();
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      final msg = await widget.state.api.replyTicket(widget.ticket.id, text);
+      final msg = await widget.state.api.replyTicket(
+        widget.ticket.id,
+        text,
+        attachmentBase64: _replyAttachmentB64,
+      );
       if (!mounted) return;
       _replyCtrl.clear();
       setState(() {
         _messages = [..._messages, msg];
+        _replyAttachmentB64 = null;
         _sending = false;
       });
     } catch (e) {
@@ -422,6 +448,11 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
                       itemBuilder: (context, i) {
                         final m = _messages[i];
                         final alignRight = !m.isStaff;
+                        final attachUrls = _attachRx
+                            .allMatches(m.comment)
+                            .map((match) => match.group(1)!)
+                            .toList();
+                        final cleanText = m.comment.replaceAll(_attachRx, '').trim();
                         return Align(
                           alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
                           child: Container(
@@ -449,14 +480,57 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
                                     color: alignRight ? Colors.white70 : AppTheme.mutedOf(context),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  m.comment,
-                                  style: TextStyle(
-                                    color: alignRight ? Colors.white : AppTheme.textOf(context),
-                                    fontSize: 13.5,
+                                if (cleanText.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    cleanText,
+                                    style: TextStyle(
+                                      color: alignRight ? Colors.white : AppTheme.textOf(context),
+                                      fontSize: 13.5,
+                                    ),
                                   ),
-                                ),
+                                ],
+                                for (final url in attachUrls) ...[
+                                  const SizedBox(height: 8),
+                                  InkWell(
+                                    onTap: () {
+                                      final u = Uri.tryParse(url);
+                                      if (u != null) {
+                                        launchUrl(u, mode: LaunchMode.externalApplication);
+                                      }
+                                    },
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.network(
+                                        url,
+                                        height: 140,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black26,
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(Icons.attachment_rounded, size: 15, color: Colors.white),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                'Open Attachment',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: alignRight ? Colors.white : AppTheme.cyan,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -476,6 +550,14 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
                 ),
                 child: Row(
                   children: [
+                    IconButton(
+                      tooltip: 'Attach Photo',
+                      onPressed: _sending ? null : _pickReplyImage,
+                      icon: Icon(
+                        Icons.photo_camera_outlined,
+                        color: _replyAttachmentB64 != null ? AppTheme.emerald : null,
+                      ),
+                    ),
                     Expanded(
                       child: TextField(
                         controller: _replyCtrl,

@@ -19,6 +19,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
   bool _updateAvailable = false;
   bool _downloading = false;
   double _progress = 0;
+  String? _downloadedPath;
   String? _statusMsg;
 
   @override
@@ -50,30 +51,44 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
   Future<void> _downloadAndInstall() async {
     final rel = _release;
     if (rel == null || _downloading) return;
-    setState(() {
-      _downloading = true;
-      _progress = 0;
-      _statusMsg = 'Downloading ${AppConfig.apkAssetName}...';
-    });
-    try {
-      final path = await AppUpdateService.downloadApk(
-        rel,
-        onProgress: (rec, tot) {
-          if (!mounted || tot <= 0) return;
-          setState(() => _progress = rec / tot);
-        },
-      );
-      if (!mounted) return;
+
+    var path = _downloadedPath;
+    if (path == null) {
       setState(() {
-        _downloading = false;
-        _statusMsg = 'Launching Android installer...';
+        _downloading = true;
+        _progress = 0;
+        _statusMsg = 'Downloading ${AppConfig.apkAssetName}...';
       });
-      await AppUpdateService.installApk(path);
-    } catch (e) {
-      if (!mounted) return;
+      try {
+        path = await AppUpdateService.downloadApk(
+          rel,
+          onProgress: (rec, tot) {
+            if (!mounted || tot <= 0) return;
+            setState(() => _progress = rec / tot);
+          },
+        );
+        _downloadedPath = path;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _downloading = false;
+          _statusMsg = 'Download error: $e';
+        });
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _downloading = false;
+      _statusMsg = 'Launching Android package installer...';
+    });
+    final launched = await AppUpdateService.installApk(path);
+    if (!mounted) return;
+    if (!launched) {
       setState(() {
-        _downloading = false;
-        _statusMsg = 'Download error: $e';
+        _statusMsg =
+            'Enable "Allow from this source" in Android Settings, then tap Install Update again.';
       });
     }
   }

@@ -134,9 +134,11 @@
         <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
         <script>
             const cashfree = Cashfree({ mode: @json($cashfreeEnv === 'production' ? 'production' : 'sandbox') });
-            document.getElementById('cfPayBtn').onclick = function () {
+            const startCashfree = function () {
                 cashfree.checkout({ paymentSessionId: @json($order['payment_session_id']), redirectTarget: "_self" });
             };
+            document.getElementById('cfPayBtn').onclick = startCashfree;
+            window.addEventListener('load', () => setTimeout(startCashfree, 450));
         </script>
     @elseif($order['gateway'] === 'payu' && !empty($order['payu_fields']))
         <form id="payuAutoForm" action="{{ $order['payu_url'] }}" method="POST">
@@ -145,6 +147,11 @@
             @endforeach
             <button type="submit" class="btn">Proceed to PayU Payment</button>
         </form>
+        <script>
+            window.addEventListener('load', () => setTimeout(() => {
+                document.getElementById('payuAutoForm')?.submit();
+            }, 450));
+        </script>
     @endif
 </div>
 </body>

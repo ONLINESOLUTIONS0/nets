@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 import '../models/customer_models.dart';
 import '../state/customer_app_state.dart';
@@ -215,9 +216,13 @@ class _BillingScreenState extends State<BillingScreen> {
                           foregroundColor: Colors.white,
                           side: BorderSide(color: AppTheme.cyan.withValues(alpha: 0.6)),
                         ),
-                        onPressed: () => _startPayment(mode: 'recharge'),
+                        onPressed: (summary?.monthlyBase ?? 0) > 0
+                            ? () => _startPayment(mode: 'recharge')
+                            : () => Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                                ),
                         icon: const Icon(Icons.autorenew_rounded, size: 18),
-                        label: const Text('Recharge Plan'),
+                        label: Text((summary?.monthlyBase ?? 0) > 0 ? 'Recharge Plan' : 'Select Plan'),
                       ),
                     ),
                   ],
@@ -452,6 +457,15 @@ class _InvoiceDetailSheetState extends State<_InvoiceDetailSheet> {
             _AmountRow('GST / Tax', '₹${inv.taxAmount.toStringAsFixed(2)}'),
             const Divider(height: 18),
             _AmountRow('Grand Total', '₹${inv.totalAmount.toStringAsFixed(2)}', bold: true),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () => launchUrl(
+                widget.state.api.printableInvoiceUrl(inv.id),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.print_rounded, size: 18),
+              label: const Text('Open Printable GST Invoice'),
+            ),
           ],
         ),
       ),
@@ -516,6 +530,15 @@ class _ReceiptDetailSheetState extends State<_ReceiptDetailSheet> {
               _AmountRow('Reference ID', (rec?['reference_number'] ?? p.referenceNumber).toString()),
             if (rec?['customer_name'] != null)
               _AmountRow('Subscriber', rec!['customer_name'].toString()),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () => launchUrl(
+                widget.state.api.printableReceiptUrl(p.id),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.print_rounded, size: 18),
+              label: const Text('Open Printable Official Receipt'),
+            ),
           ],
         ),
       ),
