@@ -17,7 +17,7 @@ class FatPortGrid extends StatefulWidget {
     required this.selectedPort,
     required this.onSelectPort,
     this.loading = false,
-    this.defaultFreeOnly = true,
+    this.defaultFreeOnly = false,
   });
 
   @override
@@ -25,12 +25,73 @@ class FatPortGrid extends StatefulWidget {
 }
 
 class _FatPortGridState extends State<FatPortGrid> {
-  late bool _freeOnly;
+  // 'all' | 'free' | 'used'
+  late String _filter;
 
   @override
   void initState() {
     super.initState();
-    _freeOnly = widget.defaultFreeOnly;
+    _filter = widget.defaultFreeOnly ? 'free' : 'all';
+  }
+
+  void _showOccupiedSheet(FatSlot slot, String fullCode) {
+    final up = slot.isUp;
+    final statusCol = up ? AppTheme.emerald : AppTheme.crimson;
+    final optCol = AppTheme.opticalColor(slot.rxPower);
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  fullCode,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceOf(ctx),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppTheme.borderOf(ctx)),
+                  ),
+                  child: Text('P${slot.port}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusCol.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: statusCol.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    up ? 'ONT UP (${slot.operStatus ?? 'ONLINE'})' : 'ONT DOWN (${slot.operStatus ?? 'OFFLINE'})',
+                    style: TextStyle(color: statusCol, fontWeight: FontWeight.w800, fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _TelemetryRow(label: 'Customer', value: slot.subscriberName ?? 'Assigned Customer'),
+            if (slot.subscriberPhone != null && slot.subscriberPhone!.isNotEmpty)
+              _TelemetryRow(label: 'Phone', value: slot.subscriberPhone!),
+            _TelemetryRow(label: 'ONT Serial', value: slot.serialNumber ?? '—'),
+            _TelemetryRow(
+              label: 'Optical Rx Power',
+              value: (slot.rxPower != null && slot.rxPower!.isNotEmpty) ? slot.rxPower! : 'Not measured',
+              valueColor: optCol,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -40,7 +101,7 @@ class _FatPortGridState extends State<FatPortGrid> {
         padding: const EdgeInsets.symmetric(vertical: 24),
         decoration: BoxDecoration(
           color: AppTheme.cardOf(context),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppTheme.borderOf(context)),
         ),
         child: const Center(child: CircularProgressIndicator()),
@@ -48,12 +109,17 @@ class _FatPortGridState extends State<FatPortGrid> {
     }
 
     final freeSlots = widget.slots.where((s) => s.state == 'free').toList();
-    final visibleSlots = _freeOnly ? freeSlots : widget.slots;
+    final usedSlots = widget.slots.where((s) => s.state != 'free').toList();
+    final visibleSlots = _filter == 'free'
+        ? freeSlots
+        : _filter == 'used'
+            ? usedSlots
+            : widget.slots;
 
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.cardOf(context),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.borderOf(context)),
         boxShadow: AppTheme.cardShadow(context),
       ),
@@ -78,43 +144,45 @@ class _FatPortGridState extends State<FatPortGrid> {
                   children: [
                     Text(
                       'FAT ${widget.fat.code} (${widget.fat.splitRatio}) • ${widget.fat.ponPort ?? 'PON'}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${freeSlots.length} of ${widget.slots.length} drop ports available',
+                      '${freeSlots.length} Free • ${usedSlots.length} Used / ${widget.slots.length} Total',
                       style: TextStyle(color: AppTheme.mutedOf(context), fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
-              InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () => setState(() => _freeOnly = !_freeOnly),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _freeOnly
-                        ? AppTheme.emerald.withValues(alpha: 0.15)
-                        : AppTheme.surfaceOf(context),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: _freeOnly
-                          ? AppTheme.emerald.withValues(alpha: 0.55)
-                          : AppTheme.borderOf(context),
-                    ),
-                  ),
-                  child: Text(
-                    _freeOnly ? 'Free (${freeSlots.length})' : 'All (${widget.slots.length})',
-                    style: TextStyle(
-                      color: _freeOnly ? AppTheme.emerald : AppTheme.mutedOf(context),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ),
-              ),
             ],
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _PortFilterPill(
+                  label: 'All (${widget.slots.length})',
+                  active: _filter == 'all',
+                  accent: AppTheme.cyan,
+                  onTap: () => setState(() => _filter = 'all'),
+                ),
+                const SizedBox(width: 6),
+                _PortFilterPill(
+                  label: 'Free (${freeSlots.length})',
+                  active: _filter == 'free',
+                  accent: AppTheme.emerald,
+                  onTap: () => setState(() => _filter = 'free'),
+                ),
+                const SizedBox(width: 6),
+                _PortFilterPill(
+                  label: 'Used (${usedSlots.length})',
+                  active: _filter == 'used',
+                  accent: AppTheme.indigo,
+                  onTap: () => setState(() => _filter = 'used'),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           if (visibleSlots.isEmpty)
@@ -132,7 +200,7 @@ class _FatPortGridState extends State<FatPortGrid> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'No free drop ports on this FAT box. Select another empty FAT.',
+                      'No matching drop ports in this filter.',
                       style: TextStyle(color: AppTheme.amber, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -144,77 +212,228 @@ class _FatPortGridState extends State<FatPortGrid> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
+                crossAxisCount: 2,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
-                childAspectRatio: 1.48,
+                childAspectRatio: 1.56,
               ),
               itemCount: visibleSlots.length,
               itemBuilder: (context, index) {
                 final slot = visibleSlots[index];
+                final fullCode = slot.codeForFat(widget.fat.code);
                 final isSelected = widget.selectedPort == slot.port;
                 final isFree = slot.state == 'free';
                 final isFaulty = slot.state == 'faulty' || slot.state == 'reserved';
+                final isOccupied = !isFree && !isFaulty;
+                final up = slot.isUp;
 
                 Color border;
                 Color bg;
-                Color textCol;
+                Color badgeCol;
+                String statusBadge;
                 if (isSelected) {
                   bg = AppTheme.cyan;
                   border = AppTheme.cyan;
-                  textCol = Colors.white;
+                  badgeCol = Colors.white;
+                  statusBadge = 'SELECTED';
                 } else if (isFree) {
-                  bg = AppTheme.emerald.withValues(alpha: 0.10);
-                  border = AppTheme.emerald.withValues(alpha: 0.50);
-                  textCol = AppTheme.emerald;
+                  bg = AppTheme.emerald.withValues(alpha: 0.08);
+                  border = AppTheme.emerald.withValues(alpha: 0.45);
+                  badgeCol = AppTheme.emerald;
+                  statusBadge = 'FREE';
                 } else if (isFaulty) {
-                  bg = AppTheme.amber.withValues(alpha: 0.10);
-                  border = AppTheme.amber.withValues(alpha: 0.50);
-                  textCol = AppTheme.amber;
+                  bg = AppTheme.amber.withValues(alpha: 0.09);
+                  border = AppTheme.amber.withValues(alpha: 0.45);
+                  badgeCol = AppTheme.amber;
+                  statusBadge = slot.state.toUpperCase();
                 } else {
-                  bg = AppTheme.crimson.withValues(alpha: 0.08);
-                  border = AppTheme.crimson.withValues(alpha: 0.30);
-                  textCol = AppTheme.crimson;
+                  bg = (up ? AppTheme.indigo : AppTheme.crimson).withValues(alpha: 0.09);
+                  border = (up ? AppTheme.indigo : AppTheme.crimson).withValues(alpha: 0.45);
+                  badgeCol = up ? AppTheme.emerald : AppTheme.crimson;
+                  statusBadge = up ? 'UP' : 'DOWN';
                 }
 
+                final titleColor = isSelected ? Colors.white : AppTheme.textOf(context);
+                final mutedColor = isSelected ? Colors.white70 : AppTheme.mutedOf(context);
+
                 return InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: isFree ? () => widget.onSelectPort(slot.port) : null,
+                  borderRadius: BorderRadius.circular(13),
+                  onTap: isFree
+                      ? () => widget.onSelectPort(slot.port)
+                      : (isOccupied ? () => _showOccupiedSheet(slot, fullCode) : null),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: bg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: border, width: isSelected ? 2 : 1),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: border, width: isSelected ? 1.8 : 1),
                     ),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'P${slot.port}',
-                          style: TextStyle(fontWeight: FontWeight.w800, color: textCol, fontSize: 13.5),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                fullCode,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 11.5,
+                                  color: titleColor,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'P${slot.port}',
+                              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: mutedColor),
+                            ),
+                          ],
                         ),
-                        Text(
-                          isSelected
-                              ? 'Selected'
-                              : isFree
-                                  ? 'Free'
-                                  : (slot.subscriberName ?? slot.state).split(' ').first,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: isSelected ? Colors.white : textCol.withValues(alpha: 0.9),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                        if (isOccupied) ...[
+                          Text(
+                            slot.subscriberName ?? 'Assigned User',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: titleColor),
                           ),
-                        ),
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: badgeCol.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  statusBadge,
+                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: badgeCol),
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  (slot.rxPower != null && slot.rxPower!.isNotEmpty)
+                                      ? slot.rxPower!
+                                      : (slot.serialNumber ?? '—'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: (slot.rxPower != null && slot.rxPower!.isNotEmpty)
+                                        ? AppTheme.opticalColor(slot.rxPower)
+                                        : mutedColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else ...[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                isFree ? 'Free Port' : slot.state.toUpperCase(),
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: isSelected ? Colors.white : badgeCol),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? Colors.white.withValues(alpha: 0.22)
+                                      : badgeCol.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  statusBadge,
+                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: badgeCol),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            isFree ? 'Tap to select' : (slot.label ?? 'Unavailable'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10, color: mutedColor),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 );
               },
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PortFilterPill extends StatelessWidget {
+  final String label;
+  final bool active;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _PortFilterPill({
+    required this.label,
+    required this.active,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? accent.withValues(alpha: 0.16) : AppTheme.surfaceOf(context),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: active ? accent : AppTheme.borderOf(context)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? accent : AppTheme.mutedOf(context),
+            fontWeight: FontWeight.w800,
+            fontSize: 11,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TelemetryRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _TelemetryRow({required this.label, required this.value, this.valueColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context))),
+          Text(
+            value,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: valueColor),
+          ),
         ],
       ),
     );

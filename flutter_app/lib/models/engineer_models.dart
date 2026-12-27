@@ -456,34 +456,60 @@ class OltNode {
 
 class FatSlot {
   final int port;
+  final String? portCode;
   final String? label;
   final String state;
   final int? subscriberId;
   final String? subscriberName;
+  final String? subscriberPhone;
   final String? serialNumber;
   final String? rxPower;
   final String? operStatus;
+  final String? linkStatus;
 
   FatSlot({
     required this.port,
+    this.portCode,
     this.label,
     required this.state,
     this.subscriberId,
     this.subscriberName,
+    this.subscriberPhone,
     this.serialNumber,
     this.rxPower,
     this.operStatus,
+    this.linkStatus,
   });
+
+  String codeForFat(String fatCode) {
+    final pc = (portCode ?? '').trim();
+    if (pc.isNotEmpty) return pc;
+    final lbl = (label ?? '').trim();
+    if (lbl.isNotEmpty) return lbl;
+    final cleanFat = fatCode.trim();
+    return '$cleanFat${port.toString().padLeft(2, '0')}';
+  }
+
+  bool get isUp {
+    final ls = (linkStatus ?? '').trim().toUpperCase();
+    if (ls == 'UP') return true;
+    if (ls == 'DOWN') return false;
+    final os = (operStatus ?? '').trim().toLowerCase();
+    return os == 'online' || os == 'up' || os == 'active' || os == 'working';
+  }
 
   factory FatSlot.fromJson(Map<String, dynamic> j) => FatSlot(
         port: _asInt(j['port']),
+        portCode: j['port_code']?.toString(),
         label: j['label']?.toString(),
         state: (j['state'] ?? 'free').toString(),
         subscriberId: _asIntOrNull(j['subscriber_id']),
         subscriberName: j['subscriber_name']?.toString(),
+        subscriberPhone: j['subscriber_phone']?.toString(),
         serialNumber: j['serial_number']?.toString(),
         rxPower: j['rx_power']?.toString(),
         operStatus: j['oper_status']?.toString(),
+        linkStatus: j['link_status']?.toString(),
       );
 }
 

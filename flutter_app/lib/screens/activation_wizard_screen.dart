@@ -1088,7 +1088,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                   prefixIcon: Icon(Icons.router_outlined),
                 ),
                 items: olts
-                    .map((o) => DropdownMenuItem(value: o, child: Text('${o.name} (${o.vendor} • ${o.ipAddress})')))
+                    .map((o) => DropdownMenuItem(value: o, child: Text(o.name)))
                     .toList(),
                 onChanged: _selectOlt,
               ),
@@ -1165,7 +1165,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                   ),
                 )
               else ...[
-                if (emptyFats.length > 1) ...[
+                if (emptyFats.isNotEmpty) ...[
                   SizedBox(
                     height: 62,
                     child: ListView.separated(

@@ -775,6 +775,7 @@ class EngineerApiController extends Controller
             $onu = $occupants->get($i);
             $metaState = $odb->portState($i);
             $state = $onu ? 'occupied' : ($metaState !== 'free' ? $metaState : 'free');
+            $isUp = $onu && in_array(strtolower((string) ($onu->oper_status ?? '')), ['online', 'up', 'active', 'working'], true);
             $slots[] = [
                 'port' => $i,
                 'port_code' => $odb->portCode($i),
@@ -782,9 +783,11 @@ class EngineerApiController extends Controller
                 'state' => $state,
                 'subscriber_id' => $onu?->subscriber_id ? (int) $onu->subscriber_id : null,
                 'subscriber_name' => $onu?->subscriber?->full_name ?: ($onu?->name ?: null),
+                'subscriber_phone' => $onu?->subscriber?->phone,
                 'serial_number' => $onu?->serial_number,
-                'rx_power' => $onu?->rx_power,
+                'rx_power' => $onu?->rx_power ?: $onu?->signal_strength,
                 'oper_status' => $onu?->oper_status,
+                'link_status' => $onu ? ($isUp ? 'UP' : 'DOWN') : null,
             ];
         }
 

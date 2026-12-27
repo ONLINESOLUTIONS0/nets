@@ -271,8 +271,23 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
             'id': 20,
             'code': 'FAT-TWN-01',
             'slots': [
-              {'port': 1, 'state': 'occupied', 'subscriber_name': 'Existing User'},
-              for (int i = 2; i <= 8; i++) {'port': i, 'state': 'free'},
+              {
+                'port': 1,
+                'port_code': 'FAT-TWN-0101',
+                'state': 'occupied',
+                'subscriber_name': 'Existing User',
+                'subscriber_phone': '9906000222',
+                'serial_number': 'ALCL11223344',
+                'rx_power': '-18.9 dBm',
+                'oper_status': 'online',
+                'link_status': 'UP',
+              },
+              for (int i = 2; i <= 8; i++)
+                {
+                  'port': i,
+                  'port_code': 'FAT-TWN-010$i',
+                  'state': 'free',
+                },
             ],
           },
         }),
@@ -500,11 +515,30 @@ void main() {
     await tester.tap(find.text('Optical Fiber'));
     await tester.pumpAndSettle();
 
+    // OLT name shows cleanly WITHOUT exposing IP address
+    expect(find.text('MainTown-OLT'), findsOneWidget);
+    expect(find.textContaining('192.168.77.251'), findsNothing);
+
     // Full FAT under PRI-TWN-01 (FAT-FULL-02) is filtered out; only empty FAT-TWN-01 shows!
     expect(find.text('1 full hidden'), findsOneWidget);
     expect(find.text('FAT-FULL-02'), findsNothing);
     expect(find.text('FAT FAT-TWN-01 (1:8) • GPON 1/1/1/2'), findsOneWidget);
+
+    // Hierarchical port codes + customer + ONT power + UP/DOWN visible directly in FatPortGrid
+    expect(find.text('FAT-TWN-0101'), findsOneWidget);
+    expect(find.text('FAT-TWN-0102'), findsOneWidget);
+    expect(find.text('Existing User'), findsOneWidget);
+    expect(find.text('-18.9 dBm'), findsOneWidget);
+    expect(find.text('UP'), findsOneWidget);
     expect(find.text('P2'), findsOneWidget);
+
+    // Tapping an occupied port shows full ONT & optical power sheet
+    await tester.ensureVisible(find.text('FAT-TWN-0101'));
+    await tester.tap(find.text('FAT-TWN-0101'));
+    await tester.pumpAndSettle();
+    expect(find.text('ONT UP (online)'), findsOneWidget);
+    Navigator.of(tester.element(find.text('ONT UP (online)'))).pop();
+    await tester.pumpAndSettle();
 
     // Primary PON auto-probed with primary_id=10 & pon_port=GPON 1/1/1/2
     expect(captured.lastProbeBody?['primary_id'], 10);

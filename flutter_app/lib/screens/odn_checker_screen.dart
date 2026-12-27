@@ -43,9 +43,8 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
     super.dispose();
   }
 
-  List<FatBox> _emptyFatsFor(OltNode? olt, PrimarySplitter? prim) {
-    final all = prim != null ? prim.fats : (olt?.orphanFats ?? const []);
-    return all.where((f) => f.freePorts > 0).toList();
+  List<FatBox> _fatsFor(OltNode? olt, PrimarySplitter? prim) {
+    return prim != null ? prim.fats : (olt?.orphanFats ?? const []);
   }
 
   Future<void> _load(int? zoneId) async {
@@ -59,8 +58,8 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
       _ctx = ctx;
       _olt = ctx.olts.isNotEmpty ? ctx.olts.first : null;
       _primary = _olt != null && _olt!.primaries.isNotEmpty ? _olt!.primaries.first : null;
-      final empty = _emptyFatsFor(_olt, _primary);
-      _fat = empty.isNotEmpty ? empty.first : null;
+      final fats = _fatsFor(_olt, _primary);
+      _fat = fats.isNotEmpty ? fats.first : null;
       _slots = [];
       _probeResult = null;
       setState(() {});
@@ -110,7 +109,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
   Widget build(BuildContext context) {
     final olts = _ctx?.olts ?? [];
     final primaries = _olt?.primaries ?? [];
-    final emptyFats = _emptyFatsFor(_olt, _primary);
+    final fats = _fatsFor(_olt, _primary);
 
     return Scaffold(
       appBar: AppBar(title: const Text('OLT, Primary & FAT Checker')),
@@ -135,19 +134,19 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const SectionEyebrow(title: '1. Select OLT -> Primary -> Empty FAT'),
+                          const SectionEyebrow(title: '1. Select OLT -> Primary -> FAT'),
                           const SizedBox(height: 12),
                           DropdownButtonFormField<OltNode>(
                             initialValue: _olt,
                             decoration: const InputDecoration(labelText: 'Area OLT'),
-                            items: olts.map((o) => DropdownMenuItem(value: o, child: Text('${o.name} (${o.ipAddress})'))).toList(),
+                            items: olts.map((o) => DropdownMenuItem(value: o, child: Text(o.name))).toList(),
                             onChanged: (o) async {
                               final p = o != null && o.primaries.isNotEmpty ? o.primaries.first : null;
-                              final empty = _emptyFatsFor(o, p);
+                              final nextFats = _fatsFor(o, p);
                               setState(() {
                                 _olt = o;
                                 _primary = p;
-                                _fat = empty.isNotEmpty ? empty.first : null;
+                                _fat = nextFats.isNotEmpty ? nextFats.first : null;
                                 _slots = [];
                                 _probeResult = null;
                               });
@@ -164,10 +163,10 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                   .map((p) => DropdownMenuItem(value: p, child: Text('${p.code} (${p.ponPort ?? 'PON'})')))
                                   .toList(),
                               onChanged: (p) async {
-                                final empty = _emptyFatsFor(_olt, p);
+                                final nextFats = _fatsFor(_olt, p);
                                 setState(() {
                                   _primary = p;
-                                  _fat = empty.isNotEmpty ? empty.first : null;
+                                  _fat = nextFats.isNotEmpty ? nextFats.first : null;
                                   _slots = [];
                                   _probeResult = null;
                                 });
@@ -177,21 +176,71 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                             ),
                           ],
                           const SizedBox(height: 12),
-                          if (emptyFats.isNotEmpty)
+                          if (fats.isNotEmpty) ...[
+                            SizedBox(
+                              height: 62,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: fats.length,
+                                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                                itemBuilder: (context, idx) {
+                                  final fat = fats[idx];
+                                  final selected = _fat?.id == fat.id;
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(14),
+                                    onTap: () {
+                                      setState(() => _fat = fat);
+                                      _loadPorts(fat);
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 160),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: selected ? AppTheme.cyan.withValues(alpha: 0.16) : AppTheme.surfaceOf(context),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: selected ? AppTheme.cyan : AppTheme.borderOf(context),
+                                          width: selected ? 1.7 : 1,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            fat.code,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13,
+                                              color: selected ? AppTheme.cyan : AppTheme.textOf(context),
+                                            ),
+                                          ),
+                                          Text(
+                                            '${fat.freePorts}/${fat.totalPorts} free • ${fat.splitRatio}',
+                                            style: TextStyle(fontSize: 10.5, color: AppTheme.mutedOf(context)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                             DropdownButtonFormField<FatBox>(
-                              initialValue: emptyFats.any((f) => f.id == _fat?.id) ? _fat : null,
-                              decoration: const InputDecoration(labelText: 'Empty FAT Splitter'),
-                              items: emptyFats
+                              initialValue: fats.any((f) => f.id == _fat?.id) ? _fat : null,
+                              decoration: const InputDecoration(labelText: 'FAT Splitter'),
+                              items: fats
                                   .map((f) => DropdownMenuItem(value: f, child: Text('${f.code} (${f.freePorts}/${f.totalPorts} free)')))
                                   .toList(),
                               onChanged: (f) {
                                 setState(() => _fat = f);
                                 if (f != null) _loadPorts(f);
                               },
-                            )
-                          else
+                            ),
+                          ] else
                             const Text(
-                              'No empty FAT boxes under this Primary splitter.',
+                              'No FAT boxes under this Primary splitter.',
                               style: TextStyle(color: AppTheme.amber, fontSize: 12.5, fontWeight: FontWeight.w600),
                             ),
                         ],
