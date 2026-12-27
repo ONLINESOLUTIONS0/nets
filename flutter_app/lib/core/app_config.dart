@@ -6,6 +6,15 @@ class AppConfig {
   static const String _keyToken = 'absnet_api_token';
   static const String _keyDarkTheme = 'absnet_dark_theme';
 
+  static const String appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.1');
+  static const int appBuildNumber = int.fromEnvironment('APP_BUILD_NUMBER', defaultValue: 1);
+  static const String appCommitSha = String.fromEnvironment('APP_COMMIT_SHA', defaultValue: 'local');
+
+  static const String githubRepo = 'ONLINESOLUTIONS0/nets';
+  static const String githubReleaseTag = 'field-app-latest';
+  static const String apkAssetName = 'absnet-field-engineer.apk';
+  static const String versionAssetName = 'absnet-version.json';
+
   static String get defaultBaseUrl {
     if (kIsWeb && Uri.base.scheme.startsWith('http')) {
       return Uri.base.origin;

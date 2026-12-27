@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import '../core/app_config.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
 import '../state/app_state.dart';
+import '../widgets/app_update_sheet.dart';
 import '../widgets/native_ui.dart';
 import '../widgets/zone_selector_bar.dart';
 import 'activation_wizard_screen.dart';
@@ -254,11 +256,85 @@ class _HomeCommandTab extends StatelessWidget {
                             style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
                           ),
                         ),
+                        const Spacer(),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: () => AppUpdateSheet.open(context, appState),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: (appState.availableUpdate?.hasUpdate == true)
+                                  ? AppTheme.emerald.withValues(alpha: 0.28)
+                                  : Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: (appState.availableUpdate?.hasUpdate == true)
+                                    ? AppTheme.emerald
+                                    : Colors.white.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.system_update_rounded,
+                                  size: 13,
+                                  color: (appState.availableUpdate?.hasUpdate == true)
+                                      ? AppTheme.emerald
+                                      : Colors.white,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  (appState.availableUpdate?.hasUpdate == true)
+                                      ? 'Update New'
+                                      : 'Update',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
+              if (appState.availableUpdate?.hasUpdate == true) ...[
+                const SizedBox(height: 12),
+                TactileCard(
+                  onTap: () => AppUpdateSheet.open(context, appState),
+                  borderColor: AppTheme.emerald.withValues(alpha: 0.55),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: AppTheme.emerald.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.new_releases_rounded, color: AppTheme.emerald, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'App Update Ready • v${appState.availableUpdate!.latestVersion}',
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppTheme.emerald),
+                            ),
+                            Text(
+                              'Tap to download & install (${appState.availableUpdate!.apkSizeMb}) from GitHub',
+                              style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.download_for_offline_rounded, color: AppTheme.emerald),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               ZoneSelectorBar(
                 zones: zones,
@@ -385,6 +461,40 @@ class _HomeCommandTab extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentsScreen(appState: appState))),
                   ),
                 ],
+              ),
+              const SizedBox(height: 14),
+              TactileCard(
+                onTap: () => AppUpdateSheet.open(context, appState),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cyan.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.system_update_rounded, color: AppTheme.cyan, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'App Version v${AppConfig.appVersion} (Build #${AppConfig.appBuildNumber})',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                          Text(
+                            'Tap to check GitHub for direct APK updates',
+                            style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const StatusPill(label: 'Check Update', color: AppTheme.cyan),
+                  ],
+                ),
               ),
 
               if ((dash?.urgentInstalls ?? []).isNotEmpty) ...[

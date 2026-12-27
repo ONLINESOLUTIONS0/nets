@@ -2,20 +2,24 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_config.dart';
 import '../models/engineer_models.dart';
 import '../services/api_client.dart';
+import '../services/app_update_service.dart';
 
 class AppState extends ChangeNotifier {
   EngineerApiClient api;
+  AppUpdateService updateService;
   bool initialized = false;
   bool loading = false;
   bool isDark = true;
   EngineerUser? user;
   DashboardData? dashboard;
   InstallContext? installContext;
+  AppUpdateInfo? availableUpdate;
   int? selectedZoneId;
   String? errorMessage;
 
-  AppState({EngineerApiClient? apiClient})
-      : api = apiClient ?? EngineerApiClient(baseUrl: AppConfig.defaultBaseUrl);
+  AppState({EngineerApiClient? apiClient, AppUpdateService? updateClient})
+      : api = apiClient ?? EngineerApiClient(baseUrl: AppConfig.defaultBaseUrl),
+        updateService = updateClient ?? AppUpdateService();
 
   bool get isAuthenticated => user != null && (api.token?.isNotEmpty ?? false);
 
@@ -106,6 +110,9 @@ class AppState extends ChangeNotifier {
       errorMessage = e.toString();
       notifyListeners();
     }
+    if (availableUpdate == null) {
+      checkAppUpdate(silent: true);
+    }
   }
 
   Future<InstallContext> loadInstallContext({int? zoneId, bool forceRefresh = false}) async {
@@ -118,6 +125,18 @@ class AppState extends ChangeNotifier {
     installContext = await api.installContext(zoneId: targetZone);
     notifyListeners();
     return installContext!;
+  }
+
+  Future<AppUpdateInfo?> checkAppUpdate({bool silent = false}) async {
+    try {
+      final info = await updateService.checkForUpdate();
+      availableUpdate = info;
+      notifyListeners();
+      return info;
+    } catch (_) {
+      if (!silent) rethrow;
+      return null;
+    }
   }
 
   Future<void> logout() async {

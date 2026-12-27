@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import '../core/app_config.dart';
 import '../core/app_theme.dart';
 import '../state/app_state.dart';
+import '../widgets/app_update_sheet.dart';
 
 class LoginScreen extends StatefulWidget {
   final AppState appState;
@@ -248,6 +250,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Center(
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: AppTheme.cyan),
+                        onPressed: () => AppUpdateSheet.open(context, widget.appState),
+                        icon: const Icon(Icons.system_update_rounded, size: 17),
+                        label: Text(
+                          'Check for App Update (v${AppConfig.appVersion})',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),

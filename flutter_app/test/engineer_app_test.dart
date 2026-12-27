@@ -9,6 +9,7 @@ import 'package:absnet_engineer/app.dart';
 import 'package:absnet_engineer/models/engineer_models.dart';
 import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
 import 'package:absnet_engineer/services/api_client.dart';
+import 'package:absnet_engineer/services/app_update_service.dart';
 import 'package:absnet_engineer/state/app_state.dart';
 
 class _CapturedRequests {
@@ -482,5 +483,63 @@ void main() {
 
     expect(find.text('Installation Provisioned'), findsOneWidget);
     expect(find.textContaining('Collect Online Payment'), findsOneWidget);
+  });
+
+  testWidgets('GitHub OTA Updater detects newer APK build and opens Update sheet', (tester) async {
+    final githubMock = MockClient((http.Request req) async {
+      if (req.url.path.contains('/releases/tags/field-app-latest')) {
+        return http.Response(
+          jsonEncode({
+            'name': 'ABSNET Field Work v1.0.99 (Build #99)',
+            'body': 'Version: 1.0.99 | Build: #99 | Commit: deadbeef1234',
+            'published_at': '2026-12-27T12:55:00Z',
+            'assets': [
+              {
+                'name': 'absnet-field-engineer.apk',
+                'size': 70000000,
+                'browser_download_url': 'https://github.com/ONLINESOLUTIONS0/nets/releases/download/field-app-latest/absnet-field-engineer.apk',
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+
+    final updater = AppUpdateService(client: githubMock, isAndroidOverride: () => false);
+    final info = await updater.checkForUpdate();
+    expect(info.hasUpdate, isTrue);
+    expect(info.latestBuildNumber, 99);
+    expect(info.latestVersion, '1.0.99');
+
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'mock_bearer_token_123',
+      client: _buildMockHttp(),
+    );
+    final appState = AppState(apiClient: api, updateClient: updater)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: [ZoneModel(id: 2, name: 'Main Town', code: 'TWN-01', defaultVlan: 200, isPrimary: true)],
+      )
+      ..selectedZoneId = 2;
+
+    await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('App Update (GitHub OTA)'), findsOneWidget);
+    expect(find.text('NEW UPDATE AVAILABLE'), findsOneWidget);
+    expect(find.text('Download & Install Update'), findsOneWidget);
   });
 }
