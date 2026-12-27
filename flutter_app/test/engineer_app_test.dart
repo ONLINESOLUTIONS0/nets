@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:absnet_engineer/app.dart';
 import 'package:absnet_engineer/models/engineer_models.dart';
 import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
+import 'package:absnet_engineer/screens/odn_checker_screen.dart';
 import 'package:absnet_engineer/services/api_client.dart';
 import 'package:absnet_engineer/services/app_update_service.dart';
 import 'package:absnet_engineer/state/app_state.dart';
@@ -301,6 +302,35 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
       );
     }
 
+    if (path == '/api/engineer/installations') {
+      return http.Response(jsonEncode({'status': 'ok', 'installations': []}), 200);
+    }
+
+    if (path == '/api/engineer/customers') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'customers': [
+            {
+              'id': 77,
+              'full_name': 'Existing User',
+              'phone': '9906000222',
+              'status': 'Active',
+              'connection_type': 'Optical Fiber',
+              'plan_name': 'Fiber 100M',
+              'monthly_price': 799,
+              'balance': 0,
+            }
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/engineer/tickets') {
+      return http.Response(jsonEncode({'status': 'ok', 'tickets': []}), 200);
+    }
+
     if (path == '/api/engineer/fats/20/ports') {
       return http.Response(
         jsonEncode({
@@ -334,11 +364,63 @@ MockClient _buildMockHttp([_CapturedRequests? captured]) {
       );
     }
 
+    if (path == '/api/engineer/fats/21/ports') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'fat': {
+            'id': 21,
+            'code': 'FAT-TWN-03',
+            'slots': [
+              for (int i = 1; i <= 8; i++)
+                {
+                  'port': i,
+                  'port_code': 'FAT-TWN-030$i',
+                  'state': 'free',
+                },
+            ],
+          },
+        }),
+        200,
+      );
+    }
+
     if (path == '/api/engineer/olts/2/check-unprovisioned-ont') {
       final body = req.body.isNotEmpty ? Map<String, dynamic>.from(jsonDecode(req.body) as Map) : <String, dynamic>{};
       captured?.lastProbeBody = body;
       final pon = body['pon_port']?.toString() ?? 'GPON 1/1/1/2';
       final serial = body['serial_number']?.toString() ?? '';
+      if (serial.toUpperCase() == 'ALCL11223344') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'match_state': 'already_provisioned',
+            'headline': 'ONT ALCL11223344 is ALREADY provisioned on OLT MainTown-OLT ($pon, ONT-ID 1).',
+            'olt': {'id': 2, 'name': 'MainTown-OLT', 'live_reachable': true, 'source': 'live_olt'},
+            'primary_pon_port': pon,
+            'detected_ont': {
+              'id': 9,
+              'olt_id': 2,
+              'pon_port': pon,
+              'serial_number': 'ALCL11223344',
+              'signal_strength': '-18.9 dBm',
+              'rx_power': '-18.9 dBm',
+              'status': 'authorized',
+              'oper_status': 'online',
+              'ont_id': 1,
+              'subscriber_id': 77,
+              'subscriber_name': 'Existing User',
+              'subscriber_phone': '9906000222',
+              'odb_code': 'FAT-TWN-01',
+              'odb_port': 1,
+            },
+            'pon_matches_fat': true,
+            'warning': null,
+            'unprovisioned_on_olt': [],
+          }),
+          200,
+        );
+      }
       return http.Response(
         jsonEncode({
           'status': 'ok',
@@ -691,5 +773,158 @@ void main() {
       find.ancestor(of: find.text('Up to Date — Already Latest APK'), matching: find.byType(ElevatedButton)),
     );
     expect(btn.onPressed, isNull);
+  });
+
+  testWidgets('OLT & ODN Checker opens FAT ports directly without SELECTED and drills into customer usage', (tester) async {
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'mock_bearer_token_123',
+      client: _buildMockHttp(),
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: [ZoneModel(id: 2, name: 'Main Town', code: 'TWN-01', defaultVlan: 200, isPrimary: true)],
+      )
+      ..selectedZoneId = 2;
+
+    await tester.pumpWidget(MaterialApp(home: OdnCheckerScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    // Pure diagnostic view: OLT name shown without IP, no installation wording
+    expect(find.text('OLT & ODN Checker'), findsOneWidget);
+    expect(find.text('MainTown-OLT'), findsOneWidget);
+    expect(find.textContaining('192.168.77.251'), findsNothing);
+    expect(find.textContaining('tap to select & provision'), findsNothing);
+
+    // Select PRI-TWN-02 (whose FAT-TWN-03 has all 8 ports free) and tap the FAT card to open it
+    await tester.tap(find.textContaining('PRI-TWN-02'));
+    await tester.pumpAndSettle();
+    expect(find.text('FAT-TWN-03'), findsOneWidget);
+    expect(find.textContaining('All 8 Ports Free'), findsOneWidget);
+    await tester.tap(find.text('FAT-TWN-03'));
+    await tester.pumpAndSettle();
+
+    // Dedicated FAT Ports screen opens -> all ports free, NO SELECTED badge
+    expect(find.text('FAT FAT-TWN-03'), findsOneWidget);
+    expect(find.text('ALL 8 FREE'), findsOneWidget);
+    expect(find.text('SELECTED'), findsNothing);
+    expect(find.text('FAT-TWN-0302'), findsOneWidget);
+
+    // Tapping FAT-TWN-0302 opens the Free Port Status Sheet instead of showing SELECTED
+    await tester.tap(find.text('FAT-TWN-0302'));
+    await tester.pumpAndSettle();
+    expect(find.text('FREE • AVAILABLE'), findsOneWidget);
+    expect(find.text('None (Port is Free)'), findsOneWidget);
+
+    Navigator.of(tester.element(find.text('FREE • AVAILABLE'))).pop();
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text('FAT FAT-TWN-03'))).pop();
+    await tester.pumpAndSettle();
+
+    // Switch back to PRI-TWN-01 and open occupied FAT-TWN-01
+    await tester.tap(find.textContaining('PRI-TWN-01'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('FAT-TWN-01'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('FAT-TWN-01'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 USED • 7 FREE'), findsOneWidget);
+    expect(find.text('FAT-TWN-0101'), findsOneWidget);
+    expect(find.text('FAT-TWN-0102'), findsOneWidget);
+    expect(find.text('SELECTED'), findsNothing);
+
+    // Tap free FAT-TWN-0102 -> opens Free Port Sheet
+    await tester.tap(find.text('FAT-TWN-0102'));
+    await tester.pumpAndSettle();
+    expect(find.text('FREE • AVAILABLE'), findsOneWidget);
+    Navigator.of(tester.element(find.text('FREE • AVAILABLE'))).pop();
+    await tester.pumpAndSettle();
+
+    // Tap occupied FAT-TWN-0101 -> opens customer sheet -> drills to Full Usage & Live Speed
+    await tester.tap(find.text('FAT-TWN-0101'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tap Customer Name for Full Usage, Data Limit & Live Speed'));
+    await tester.pumpAndSettle();
+    expect(find.text('DATA USAGE, LIMIT & LIVE SPEED'), findsOneWidget);
+    expect(find.text('142.50 GB'), findsOneWidget);
+    Navigator.of(tester.element(find.text('DATA USAGE, LIMIT & LIVE SPEED'))).pop();
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text('FAT FAT-TWN-01'))).pop();
+    await tester.pumpAndSettle();
+
+    // Switch to PON & ONT Signal tab -> verify diagnosticMode buttons & customer lookup
+    await tester.scrollUntilVisible(find.text('PON & ONT Signal'), -200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PON & ONT Signal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check Signal'), findsOneWidget);
+    expect(find.text('Select'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'ALCL11223344');
+    await tester.tap(find.text('Check'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Tap to inspect Full Usage, Data Limit & Live Speed'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Tap to inspect Full Usage, Data Limit & Live Speed'), findsOneWidget);
+  });
+
+  testWidgets('Back button returns from inner tabs to Home and only exits on Home', (tester) async {
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'mock_bearer_token_123',
+      client: _buildMockHttp(),
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: [ZoneModel(id: 2, name: 'Main Town', code: 'TWN-01', defaultVlan: 200, isPrimary: true)],
+      )
+      ..selectedZoneId = 2;
+
+    await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
+    await tester.pumpAndSettle();
+
+    Finder shellPopFinder() => find.byWidgetPredicate((w) => w is PopScope);
+
+    // On Home tab: PopScope allows closing app (canPop == true)
+    expect(tester.widget<PopScope>(shellPopFinder()).canPop, isTrue);
+
+    // Switch to Customers tab: PopScope intercepts back -> switches back to Home instead of closing
+    await tester.tap(find.text('Customers'));
+    await tester.pumpAndSettle();
+    expect(find.text('Area Customers'), findsOneWidget);
+    expect(tester.widget<PopScope>(shellPopFinder()).canPop, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Tariq Engineer'), findsOneWidget);
+    expect(find.text('Pending KYC Installs'), findsOneWidget);
+    expect(tester.widget<PopScope>(shellPopFinder()).canPop, isTrue);
+
+    // Switch to Tickets tab and use Back to Home AppBar arrow
+    await tester.tap(find.text('Tickets'));
+    await tester.pumpAndSettle();
+    expect(find.text('Complaints & Fault Jobs'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to Home'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<PopScope>(shellPopFinder()).canPop, isTrue);
   });
 }

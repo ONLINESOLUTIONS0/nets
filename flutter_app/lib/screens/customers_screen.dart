@@ -9,8 +9,9 @@ import 'online_payment_screen.dart';
 
 class CustomersScreen extends StatefulWidget {
   final AppState appState;
+  final VoidCallback? onBackToHome;
 
-  const CustomersScreen({super.key, required this.appState});
+  const CustomersScreen({super.key, required this.appState, this.onBackToHome});
 
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
@@ -52,6 +53,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onBackToHome != null
+            ? IconButton(
+                tooltip: 'Back to Home',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: widget.onBackToHome,
+              )
+            : null,
         title: const Text('Area Customers'),
         actions: [
           IconButton(

@@ -34,12 +34,19 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
         appState: widget.appState,
         onNavigateTab: (idx) => setState(() => _tabIndex = idx),
       ),
-      InstallationsScreen(appState: widget.appState),
-      CustomersScreen(appState: widget.appState),
-      TicketsScreen(appState: widget.appState),
+      InstallationsScreen(appState: widget.appState, onBackToHome: () => setState(() => _tabIndex = 0)),
+      CustomersScreen(appState: widget.appState, onBackToHome: () => setState(() => _tabIndex = 0)),
+      TicketsScreen(appState: widget.appState, onBackToHome: () => setState(() => _tabIndex = 0)),
     ];
 
-    return Scaffold(
+    return PopScope(
+      canPop: _tabIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _tabIndex != 0 && mounted) {
+          setState(() => _tabIndex = 0);
+        }
+      },
+      child: Scaffold(
       body: IndexedStack(index: _tabIndex, children: pages),
       floatingActionButton: _tabIndex == 0 || _tabIndex == 1
           ? FloatingActionButton.extended(
@@ -113,6 +120,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -374,8 +382,8 @@ class _HomeCommandTab extends StatelessWidget {
                   ),
                   _ActionTile(
                     icon: Icons.settings_input_hdmi_rounded,
-                    label: 'OLT & ONT Checker',
-                    subtitle: 'Probe PON & FAT',
+                    label: 'OLT & ODN Checker',
+                    subtitle: 'FAT ports, ONT & signal',
                     color: AppTheme.emerald,
                     badgeCount: dash?.unprovisionedOnus ?? 0,
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OdnCheckerScreen(appState: appState))),

@@ -9,8 +9,9 @@ import 'kyc_form_screen.dart';
 
 class InstallationsScreen extends StatefulWidget {
   final AppState appState;
+  final VoidCallback? onBackToHome;
 
-  const InstallationsScreen({super.key, required this.appState});
+  const InstallationsScreen({super.key, required this.appState, this.onBackToHome});
 
   @override
   State<InstallationsScreen> createState() => _InstallationsScreenState();
@@ -52,6 +53,13 @@ class _InstallationsScreenState extends State<InstallationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onBackToHome != null
+            ? IconButton(
+                tooltip: 'Back to Home',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: widget.onBackToHome,
+              )
+            : null,
         title: const Text('KYC Installation Queue'),
         actions: [
           IconButton(

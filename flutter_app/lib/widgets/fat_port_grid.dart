@@ -7,7 +7,8 @@ class FatPortGrid extends StatefulWidget {
   final List<FatSlot> slots;
   final int? selectedPort;
   final bool loading;
-  final ValueChanged<int> onSelectPort;
+  final bool selectionMode;
+  final ValueChanged<int>? onSelectPort;
   final ValueChanged<FatSlot>? onOpenCustomer;
   final bool defaultFreeOnly;
 
@@ -15,10 +16,11 @@ class FatPortGrid extends StatefulWidget {
     super.key,
     required this.fat,
     required this.slots,
-    required this.selectedPort,
-    required this.onSelectPort,
+    this.selectedPort,
+    this.onSelectPort,
     this.onOpenCustomer,
     this.loading = false,
+    this.selectionMode = true,
     this.defaultFreeOnly = false,
   });
 
@@ -34,6 +36,85 @@ class _FatPortGridState extends State<FatPortGrid> {
   void initState() {
     super.initState();
     _filter = widget.defaultFreeOnly ? 'free' : 'all';
+  }
+
+  void _showPortInfoSheet(FatSlot slot, String fullCode) {
+    final isFree = slot.state == 'free';
+    final statusCol = isFree
+        ? AppTheme.emerald
+        : (slot.state == 'faulty' ? AppTheme.crimson : AppTheme.amber);
+    final statusLabel = isFree ? 'FREE • AVAILABLE' : slot.state.toUpperCase();
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  fullCode,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceOf(ctx),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppTheme.borderOf(ctx)),
+                  ),
+                  child: Text('P${slot.port}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusCol.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: statusCol.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    statusLabel,
+                    style: TextStyle(color: statusCol, fontWeight: FontWeight.w800, fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _TelemetryRow(label: 'FAT Splitter', value: '${widget.fat.code} (${widget.fat.splitRatio})'),
+            if (widget.fat.ponPort != null && widget.fat.ponPort!.isNotEmpty)
+              _TelemetryRow(label: 'PON Port', value: widget.fat.ponPort!),
+            _TelemetryRow(
+              label: 'Assigned Customer',
+              value: isFree ? 'None (Port is Free)' : (slot.label ?? 'Unavailable'),
+              valueColor: statusCol,
+            ),
+            if (slot.label != null && slot.label!.isNotEmpty && slot.label != fullCode)
+              _TelemetryRow(label: 'Port Note', value: slot.label!),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: statusCol.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: statusCol.withValues(alpha: 0.35)),
+              ),
+              child: Text(
+                isFree
+                    ? 'No ONT or customer is connected on drop port $fullCode.'
+                    : 'Drop port $fullCode is marked ${slot.state.toUpperCase()}.',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: statusCol),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showOccupiedSheet(FatSlot slot, String fullCode) {
@@ -263,7 +344,7 @@ class _FatPortGridState extends State<FatPortGrid> {
               itemBuilder: (context, index) {
                 final slot = visibleSlots[index];
                 final fullCode = slot.codeForFat(widget.fat.code);
-                final isSelected = widget.selectedPort == slot.port;
+                final isSelected = widget.selectionMode && widget.selectedPort == slot.port;
                 final isFree = slot.state == 'free';
                 final isFaulty = slot.state == 'faulty' || slot.state == 'reserved';
                 final isOccupied = !isFree && !isFaulty;
@@ -300,9 +381,11 @@ class _FatPortGridState extends State<FatPortGrid> {
 
                 return InkWell(
                   borderRadius: BorderRadius.circular(13),
-                  onTap: isFree
-                      ? () => widget.onSelectPort(slot.port)
-                      : (isOccupied ? () => _showOccupiedSheet(slot, fullCode) : null),
+                  onTap: isOccupied
+                      ? () => _showOccupiedSheet(slot, fullCode)
+                      : (isFree && widget.selectionMode && widget.onSelectPort != null)
+                          ? () => widget.onSelectPort!(slot.port)
+                          : () => _showPortInfoSheet(slot, fullCode),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
                     padding: const EdgeInsets.all(10),
@@ -401,7 +484,9 @@ class _FatPortGridState extends State<FatPortGrid> {
                             ],
                           ),
                           Text(
-                            isFree ? 'Tap to select' : (slot.label ?? 'Unavailable'),
+                            isFree
+                                ? (widget.selectionMode ? 'Tap to select port' : 'Tap to check port')
+                                : (slot.label ?? 'Unavailable'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 10, color: mutedColor),

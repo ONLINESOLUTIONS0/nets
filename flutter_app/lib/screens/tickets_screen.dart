@@ -7,8 +7,9 @@ import '../widgets/zone_selector_bar.dart';
 
 class TicketsScreen extends StatefulWidget {
   final AppState appState;
+  final VoidCallback? onBackToHome;
 
-  const TicketsScreen({super.key, required this.appState});
+  const TicketsScreen({super.key, required this.appState, this.onBackToHome});
 
   @override
   State<TicketsScreen> createState() => _TicketsScreenState();
@@ -48,6 +49,13 @@ class _TicketsScreenState extends State<TicketsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onBackToHome != null
+            ? IconButton(
+                tooltip: 'Back to Home',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: widget.onBackToHome,
+              )
+            : null,
         title: const Text('Complaints & Fault Jobs'),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),

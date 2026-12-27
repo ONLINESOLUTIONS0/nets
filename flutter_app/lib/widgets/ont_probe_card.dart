@@ -8,8 +8,10 @@ class OntProbeCard extends StatelessWidget {
   final String? selectedSerial;
   final OntProbeResult? result;
   final bool loading;
+  final bool diagnosticMode;
   final VoidCallback onRefreshProbe;
   final ValueChanged<UnprovisionedOnt> onPickUnprovisioned;
+  final void Function(int subscriberId, String? name, String? phone)? onOpenCustomer;
 
   const OntProbeCard({
     super.key,
@@ -18,8 +20,10 @@ class OntProbeCard extends StatelessWidget {
     this.selectedSerial,
     required this.result,
     required this.loading,
+    this.diagnosticMode = false,
     required this.onRefreshProbe,
     required this.onPickUnprovisioned,
+    this.onOpenCustomer,
   });
 
   @override
@@ -117,6 +121,53 @@ class OntProbeCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (result!.detectedOnt!['subscriber_id'] != null && onOpenCustomer != null) ...[
+                const SizedBox(height: 10),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    final rawId = result!.detectedOnt!['subscriber_id'];
+                    final subId = rawId is int ? rawId : int.tryParse(rawId.toString());
+                    if (subId != null) {
+                      onOpenCustomer!(
+                        subId,
+                        result!.detectedOnt!['subscriber_name']?.toString(),
+                        result!.detectedOnt!['subscriber_phone']?.toString(),
+                      );
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cyan.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.person_rounded, color: AppTheme.cyan, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                result!.detectedOnt!['subscriber_name']?.toString() ?? 'Provisioned Customer',
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                              ),
+                              const Text(
+                                'Tap to inspect Full Usage, Data Limit & Live Speed',
+                                style: TextStyle(fontSize: 11, color: AppTheme.cyan, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.cyan, size: 14),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
             if (result!.warning != null && result!.warning!.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -145,8 +196,12 @@ class OntProbeCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 primary != null
-                    ? 'Unprovisioned ONTs on ${primary!.code} (${ponScope ?? 'PON'}) — tap to select & provision:'
-                    : 'Unprovisioned ONTs on ${olt.name} — tap to select & provision:',
+                    ? (diagnosticMode
+                        ? 'Unprovisioned ONTs waiting on ${primary!.code} (${ponScope ?? 'PON'}) — tap to inspect signal:'
+                        : 'Unprovisioned ONTs on ${primary!.code} (${ponScope ?? 'PON'}) — tap to select & provision:')
+                    : (diagnosticMode
+                        ? 'Unprovisioned ONTs waiting on ${olt.name} — tap to inspect signal:'
+                        : 'Unprovisioned ONTs on ${olt.name} — tap to select & provision:'),
                 style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context), fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
@@ -201,7 +256,9 @@ class OntProbeCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              picked ? 'Selected' : 'Select',
+                              picked
+                                  ? (diagnosticMode ? 'Checked' : 'Selected')
+                                  : (diagnosticMode ? 'Check Signal' : 'Select'),
                               style: TextStyle(
                                 color: picked ? Colors.white : AppTheme.cyan,
                                 fontWeight: FontWeight.w800,
