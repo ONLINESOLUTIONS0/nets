@@ -10,6 +10,10 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+// Token-secured Hosted Mobile Checkout for Flutter Engineer App
+Route::get('/engineer/pay/{orderToken}', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkoutPage'])->name('engineer.pay.checkout');
+Route::match(['get', 'post'], '/engineer/pay/{orderToken}/callback', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkoutCallback'])->name('engineer.pay.callback');
+
 use App\Http\Controllers\SubscriberController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\RoleController;
@@ -70,6 +74,7 @@ Route::prefix('portal')->group(function () {
 
 
 use App\Http\Controllers\OltController;
+use App\Http\Controllers\OltSettingsController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\BillingAccountController;
@@ -136,14 +141,63 @@ Route::middleware(['auth'])->group(function () {
         Route::post('devices/{device}/toggle-alerts', [DeviceController::class, 'toggleAlerts'])->name('devices.toggle-alerts');
         Route::resource('devices', DeviceController::class);
         Route::post('devices/{device}/ping', [DeviceController::class, 'ping'])->name('devices.ping');
+
+        // SmartOLT Fleet & Global Views (placed before resource('olts') so literal paths match cleanly)
+        Route::get('olts/unconfigured', [OltController::class, 'unconfigured'])->name('olts.unconfigured');
+        Route::get('olts/configured', [OltController::class, 'configured'])->name('olts.configured');
+        Route::get('olts/diagnostics', [OltController::class, 'diagnostics'])->name('olts.diagnostics');
+        Route::get('olts/graphs', [OltController::class, 'graphs'])->name('olts.graphs');
+        Route::get('olts/odbs', [OltSettingsController::class, 'odbs'])->name('olts.odbs');
+        Route::get('olts/odbs/primary/{odb}', [OltSettingsController::class, 'showPrimary'])->name('olts.odbs.primary');
+        Route::get('olts/installer', [OltController::class, 'installer'])->name('olts.installer');
+        Route::get('olts/settings', [OltSettingsController::class, 'settings'])->name('olts.settings');
+
         Route::resource('olts', OltController::class);
         Route::get('olts/{olt}/ports/{port}', [OltController::class, 'showPort'])->name('olts.ports.show');
+        Route::get('olts/{olt}/onus/{onu}', [OltController::class, 'showOnu'])->name('olts.onus.show');
         Route::get('olts/{olt}/live-telemetry', [OltController::class, 'liveTelemetry'])->name('olts.live-telemetry');
+        Route::get('olts/{olt}/backups/{backup}/download', [OltController::class, 'downloadBackup'])->name('olts.backups.download');
+    });
+
+    Route::middleware('permission:manage_settings')->group(function () {
+        Route::post('olts/settings/automation', [OltSettingsController::class, 'updateAutomation'])->name('olts.settings.automation.update');
     });
 
     Route::middleware('permission:manage_devices')->group(function () {
+        Route::post('olts/removals/process', [OltController::class, 'processRemovals'])->name('olts.removals.process');
+        Route::post('olts/removals/{onu}/cancel', [OltController::class, 'cancelRemoval'])->name('olts.removals.cancel');
+        Route::post('olts/{olt}/onus/{onu}/link', [OltController::class, 'linkSubscriber'])->name('olts.onus.link');
+        Route::post('olts/configured/bulk', [OltController::class, 'bulkOnuAction'])->name('olts.configured.bulk');
+        Route::post('olts/settings/zones', [OltSettingsController::class, 'storeZone'])->name('olts.settings.zones.store');
+        Route::delete('olts/settings/zones/{zone}', [OltSettingsController::class, 'deleteZone'])->name('olts.settings.zones.destroy');
+        Route::post('olts/settings/profiles', [OltSettingsController::class, 'storeProfile'])->name('olts.settings.profiles.store');
+        Route::delete('olts/settings/profiles/{profile}', [OltSettingsController::class, 'deleteProfile'])->name('olts.settings.profiles.destroy');
+        Route::post('olts/settings/onu-types', [OltSettingsController::class, 'storeOnuType'])->name('olts.settings.onu-types.store');
+        Route::delete('olts/settings/onu-types/{onuType}', [OltSettingsController::class, 'deleteOnuType'])->name('olts.settings.onu-types.destroy');
+        Route::post('olts/settings/vlans', [OltSettingsController::class, 'storeVlan'])->name('olts.settings.vlans.store');
+        Route::delete('olts/settings/vlans/{vlan}', [OltSettingsController::class, 'deleteVlan'])->name('olts.settings.vlans.destroy');
+        Route::post('olts/settings/presets', [OltSettingsController::class, 'storePreset'])->name('olts.settings.presets.store');
+        Route::delete('olts/settings/presets/{preset}', [OltSettingsController::class, 'deletePreset'])->name('olts.settings.presets.destroy');
+        Route::post('olts/{olt}/pon-ports', [OltSettingsController::class, 'storePonPorts'])->name('olts.pon-ports.store');
+        Route::post('olts/{olt}/pon-capacity', [OltSettingsController::class, 'updatePonCapacity'])->name('olts.pon-capacity.update');
+        Route::delete('olts/{olt}/pon-ports/{port}', [OltSettingsController::class, 'deletePonPort'])->name('olts.pon-ports.destroy');
+        Route::post('olts/odbs', [OltSettingsController::class, 'storeOdb'])->name('olts.odbs.store');
+        Route::post('olts/odbs/{odb}/update', [OltSettingsController::class, 'updateOdb'])->name('olts.odbs.update');
+        Route::post('olts/odbs/{odb}/ports', [OltSettingsController::class, 'saveOdbPorts'])->name('olts.odbs.ports.save');
+        Route::post('olts/{olt}/layout', [OltSettingsController::class, 'saveLayout'])->name('olts.layout.save');
+        Route::post('olts/{olt}/layout/generate', [OltSettingsController::class, 'generateSplitters'])->name('olts.layout.generate');
+        Route::post('olts/{olt}/layout/deploy-airtel', [OltSettingsController::class, 'deployAirtelTree'])->name('olts.layout.deploy-airtel');
+        Route::delete('olts/odbs/{odb}', [OltSettingsController::class, 'deleteOdb'])->name('olts.odbs.destroy');
+
         Route::post('olts/{olt}/sync', [OltController::class, 'sync'])->name('olts.sync');
         Route::post('olts/{olt}/authorize-onu/{id}', [OltController::class, 'authorizeOnu'])->name('olts.authorize-onu');
+        Route::post('olts/{olt}/ports/{port}/update', [OltController::class, 'updatePort'])->name('olts.ports.update');
+        Route::post('olts/{olt}/onus/{onu}/update', [OltController::class, 'updateOnuConfig'])->name('olts.onus.update');
+        Route::post('olts/{olt}/onus/{onu}/diagnostics', [OltController::class, 'fetchOnuDiagnostics'])->name('olts.onus.diagnostics');
+        Route::post('olts/{olt}/onus/{onu}/eth/{ethPort}', [OltController::class, 'toggleOnuEthPort'])->name('olts.onus.eth');
+        Route::post('olts/{olt}/bulk-vlan', [OltController::class, 'bulkVlan'])->name('olts.bulk-vlan');
+        Route::post('olts/{olt}/backups', [OltController::class, 'captureBackup'])->name('olts.backups.capture');
+        Route::delete('olts/{olt}/backups/{backup}', [OltController::class, 'deleteBackup'])->name('olts.backups.destroy');
         Route::post('olts/{olt}/ports/{port}/reboot-ont/{id}', [OltController::class, 'rebootOnt'])->name('olts.ports.reboot-ont');
         Route::post('olts/{olt}/ports/{port}/deauthorize-ont/{id}', [OltController::class, 'deauthorizeOnt'])->name('olts.ports.deauthorize-ont');
         Route::post('olts/{olt}/ports/{port}/change-profile/{id}', [OltController::class, 'changeOntProfile'])->name('olts.ports.change-profile');

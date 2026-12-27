@@ -74,6 +74,26 @@
             </div>
         </div>
 
+        <div class="grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+            <div class="form-group">
+                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">Service Area / Zone</label>
+                <select name="zone_id" style="width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                    <option value="">-- All Areas / Unassigned --</option>
+                    @foreach(($zones ?? \App\Models\OltZone::orderBy('name')->get()) as $z)
+                        <option value="{{ $z->id }}" {{ (int) old('zone_id') === (int) $z->id ? 'selected' : '' }}>{{ $z->name }} ({{ $z->code }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group">
+                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">Wireless SSID (if AP/Sector)</label>
+                <input type="text" name="ssid" value="{{ old('ssid') }}" placeholder="e.g. ABSNET-Sector-North" style="width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+            </div>
+            <div class="form-group">
+                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">Frequency / Channel</label>
+                <input type="text" name="frequency" value="{{ old('frequency') }}" placeholder="e.g. 5.8 GHz / Ch 149" style="width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+            </div>
+        </div>
+
         <!-- Section 2: Monitoring Telemetry Settings -->
         <h3 style="color: var(--accent-blue); font-size: 1.05rem; margin-top: 24px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;"><i class="fas fa-chart-line"></i> Monitoring & Telemetry Settings</h3>
         

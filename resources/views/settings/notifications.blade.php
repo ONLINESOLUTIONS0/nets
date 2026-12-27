@@ -88,6 +88,7 @@
             $routingSettings = \App\Models\Setting::where('group', 'notification_routing')->pluck('value', 'key')->toArray();
             $events = [
                 'device_alert' => ['name' => 'Device Status Alerts', 'icon' => 'fa-server'],
+                'olt_alert' => ['name' => 'OLT & ONU Alerts (outage, new ONU, billing automation)', 'icon' => 'fa-network-wired'],
                 'new_ticket' => ['name' => 'New Support Tickets', 'icon' => 'fa-ticket-alt'],
                 'subscriber_expired' => ['name' => 'Subscriber Expirations', 'icon' => 'fa-user-times'],
                 'invoice_overdue' => ['name' => 'Overdue Invoices', 'icon' => 'fa-file-invoice-dollar'],

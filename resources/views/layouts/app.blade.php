@@ -198,8 +198,21 @@
                         @if(Auth::user()->hasPermission('manage_inventory') || Auth::user()->hasPermission('view_devices') || Auth::user()->hasPermission('manage_devices'))
                             <a href="{{ url('/devices') }}" class="nav-link {{ request()->is('devices*') ? 'active' : '' }}"><i class="fas fa-server"></i> Devices List</a>
                         @endif
-                        @if(Auth::user()->hasPermission('manage_inventory') || Auth::user()->hasPermission('manage_devices'))
-                            <a href="{{ url('/olts') }}" class="nav-link"><i class="fas fa-network-wired"></i> Manage OLT</a>
+                        @if(Auth::user()->hasPermission('manage_inventory') || Auth::user()->hasPermission('manage_devices') || Auth::user()->hasPermission('view_devices'))
+                        <div class="nav-group">
+                            <button class="nav-link" onclick="document.getElementById('oltMenu').style.display = document.getElementById('oltMenu').style.display === 'none' ? 'block' : 'none'">
+                                <i class="fas fa-network-wired"></i> SmartOLT <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
+                            </button>
+                            <div id="oltMenu" style="display: {{ request()->is('olts*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                                <a href="{{ route('olts.index') }}" class="nav-link {{ request()->routeIs('olts.index') || request()->routeIs('olts.show') || request()->routeIs('olts.ports.*') || request()->routeIs('olts.onus.*') ? 'active' : '' }}"><i class="fas fa-server"></i> OLT Fleet</a>
+                                <a href="{{ route('olts.unconfigured') }}" class="nav-link {{ request()->routeIs('olts.unconfigured') ? 'active' : '' }}"><i class="fas fa-plug"></i> Unconfigured ONUs</a>
+                                <a href="{{ route('olts.configured') }}" class="nav-link {{ request()->routeIs('olts.configured') ? 'active' : '' }}"><i class="fas fa-list-ul"></i> Configured ONUs</a>
+                                <a href="{{ route('olts.diagnostics') }}" class="nav-link {{ request()->routeIs('olts.diagnostics') ? 'active' : '' }}"><i class="fas fa-stethoscope"></i> Diagnostics</a>
+                                <a href="{{ route('olts.graphs') }}" class="nav-link {{ request()->routeIs('olts.graphs') ? 'active' : '' }}"><i class="fas fa-chart-area"></i> Optical Graphs</a>
+                                <a href="{{ route('olts.odbs') }}" class="nav-link {{ request()->routeIs('olts.odbs') ? 'active' : '' }}"><i class="fas fa-box-open"></i> ODB / Splitters</a>
+                                <a href="{{ route('olts.settings') }}" class="nav-link {{ request()->routeIs('olts.settings') ? 'active' : '' }}"><i class="fas fa-sliders-h"></i> OLT Settings</a>
+                            </div>
+                        </div>
                         @endif
                         @if(Auth::user()->hasPermission('manage_acs_devices') || Auth::user()->hasPermission('manage_inventory'))
                             <a href="{{ url('/acs-devices') }}" class="nav-link {{ request()->is('acs-devices*') ? 'active' : '' }}"><i class="fas fa-satellite-dish"></i> TR-069 ACS Fleet</a>

@@ -20,8 +20,12 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'username',
+        'full_name',
+        'phone',
+        'employee_code',
         'password',
         'is_admin',
+        'is_active',
         'role',
         'wallet_balance'
     ];
@@ -34,6 +38,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'api_token',
     ];
 
     /**
@@ -50,6 +55,33 @@ class User extends Authenticatable
     
     public function reseller() { return $this->hasOne(Reseller::class); }
     public function lco() { return $this->hasOne(Lco::class); }
+
+    public function zones()
+    {
+        return $this->belongsToMany(OltZone::class, 'olt_zone_user', 'user_id', 'olt_zone_id')
+            ->withPivot('is_primary')
+            ->withTimestamps();
+    }
+
+    public function assignedSubscribers()
+    {
+        return $this->hasMany(Subscriber::class, 'assigned_engineer_id');
+    }
+
+    public function assignedTickets()
+    {
+        return $this->hasMany(Ticket::class, 'assigned_to');
+    }
+
+    public function collectedPayments()
+    {
+        return $this->hasMany(Payment::class, 'collected_by');
+    }
+
+    public function assignedZoneIds(): array
+    {
+        return $this->zones()->pluck('olt_zones.id')->map(fn ($id) => (int) $id)->all();
+    }
 
     public function walletTransactions()
     {

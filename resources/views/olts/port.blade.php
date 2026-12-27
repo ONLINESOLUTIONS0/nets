@@ -1,246 +1,173 @@
 @extends('layouts.app')
 
-@section('title', 'PON Port Management')
+@section('title', 'PON Port ' . $port->name . ' — SmartOLT')
+
+@section('olt_header_actions')
+    <a href="{{ route('olts.show', $olt->id) }}" class="solt-btn gr"><i class="fas fa-arrow-left"></i> Back to {{ $olt->name }}</a>
+@endsection
 
 @section('content')
-<div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+@include('olts.partials.nav')
+
+<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;flex-wrap:wrap;gap:12px;">
     <div>
-        <h1 style="font-size: 28px; font-weight: 700; color: #f8fafc; margin: 0;">PON Port: {{ $port->name }}</h1>
-        <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 14px;">OLT: {{ $olt->name }} • IP: {{ $olt->ip_address }}</p>
-    </div>
-    <div>
-        <a href="{{ route('olts.show', $olt->id) }}" class="btn btn-secondary" style="background: rgba(148, 163, 184, 0.1); color: #cbd5e1; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
-            <i class="fas fa-arrow-left"></i> Back to OLT Console
-        </a>
+        <h1 style="font-size:24px;font-weight:800;color:var(--text-primary);margin:0;">PON Port: {{ $port->name }}</h1>
+        <p style="color:var(--text-secondary);margin:4px 0 0;font-size:13px;">OLT: {{ $olt->name }} ({{ $olt->ip_address }}) • Split: {{ $onus->count() }} / {{ $port->max_onus }}</p>
     </div>
 </div>
 
-@if(session('success'))
-<div style="background: rgba(34, 197, 94, 0.1); border-left: 4px solid #22c55e; padding: 16px 20px; border-radius: 8px; color: #22c55e; margin-bottom: 24px; font-weight: 500; display: flex; align-items: center; gap: 12px;">
-    <i class="fas fa-check-circle" style="font-size: 20px;"></i> {{ session('success') }}
-</div>
-@endif
-
-<!-- Split Ratio Info & Search -->
-<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 24px;">
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 20px; margin-bottom: 0; display: flex; align-items: center; justify-content: space-between;">
+<!-- Port Config + Search -->
+<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:18px;">
+    <form action="{{ route('olts.ports.update', [$olt->id, $port->id]) }}" method="POST" class="solt-card-pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;">
+        @csrf
+        <div><label class="solt-label">Description</label><input type="text" name="description" value="{{ $port->description }}" class="solt-input" placeholder="Area / Feeder label"></div>
         <div>
-            <div style="color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase;">Active Split Ratio</div>
-            <div style="color: #f1f5f9; font-size: 22px; font-weight: 700; margin-top: 4px;">{{ $onus->count() }} / {{ $port->max_onus }} ONTs</div>
-            <div style="width: 150px; height: 6px; background: var(--card-bg); border-radius: 3px; overflow: hidden; margin-top: 10px;">
-                <div style="width: {{ ($onus->count() / $port->max_onus) * 100 }}%; height: 100%; background: linear-gradient(90deg, #38bdf8, #2563eb); border-radius: 3px;"></div>
-            </div>
+            <label class="solt-label">Zone</label>
+            <select name="zone_id" class="solt-select">
+                <option value="">— None —</option>
+                @foreach($zones as $z)<option value="{{ $z->id }}" {{ $port->zone_id == $z->id ? 'selected' : '' }}>{{ $z->name }}</option>@endforeach
+            </select>
         </div>
-    </div>
-    
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 20px; display: flex; align-items: center;">
-        <div style="position: relative; width: 100%;">
-            <i class="fas fa-search" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 16px;"></i>
-            <input type="text" id="ontSearch" onkeyup="filterONTs()" placeholder="Search ONTs by Serial Number, MAC, or Subscriber Name..." style="width: 100%; padding: 12px 16px 12px 48px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: #f8fafc; font-family: 'Inter', sans-serif; font-size: 14px;">
+        <div><label class="solt-label">Default VLAN</label><input type="number" name="default_vlan" value="{{ $port->default_vlan }}" min="1" max="4094" class="solt-input" placeholder="4002"></div>
+        <div>
+            <label class="solt-label">PON Type</label>
+            <select name="pon_type" class="solt-select">
+                @foreach(['GPON', 'EPON', 'XGS-PON'] as $pt)<option value="{{ $pt }}" {{ ($port->pon_type ?? 'GPON') === $pt ? 'selected' : '' }}>{{ $pt }}</option>@endforeach
+            </select>
         </div>
+        <div><label class="solt-label">Min Rx Threshold</label><input type="number" step="0.5" name="min_rx_threshold" value="{{ $port->min_rx_threshold ?? -27 }}" class="solt-input"></div>
+        <div>
+            <label class="solt-label">Admin Status</label>
+            <select name="admin_status" class="solt-select">
+                <option value="enabled" {{ ($port->admin_status ?? 'enabled') === 'enabled' ? 'selected' : '' }}>Enabled</option>
+                <option value="disabled" {{ ($port->admin_status ?? 'enabled') === 'disabled' ? 'selected' : '' }}>Disabled</option>
+            </select>
+        </div>
+        <div style="grid-column:span 2;"><label style="font-size:12.5px;"><input type="checkbox" name="autofind_enabled" value="1" {{ ($port->autofind_enabled ?? true) ? 'checked' : '' }}> Auto-find unconfigured ONUs on this port</label></div>
+        <button type="submit" class="solt-btn primary" style="justify-content:center;"><i class="fas fa-save"></i> Save Port</button>
+    </form>
+
+    <div class="solt-card-pad" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-family:monospace;font-size:12px;">
+            <div><div class="solt-label">SFP Tx</div><strong>{{ $port->tx_power ?? 'N/A' }}</strong></div>
+            <div><div class="solt-label">Temp</div><strong>{{ $port->temperature ?? 'N/A' }}</strong></div>
+            <div><div class="solt-label">Voltage</div><strong>{{ $port->voltage ?? 'N/A' }}</strong></div>
+            <div><div class="solt-label">Bias</div><strong>{{ $port->laser_bias_current ?? 'N/A' }}</strong></div>
+        </div>
+        <input type="text" id="portOntSearch" oninput="filterPortOnts()" class="solt-input" placeholder="Search serial number, MAC, or subscriber…">
     </div>
 </div>
 
-<!-- Active ONTs Table -->
-<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05);">
-    <div style="padding: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); background: var(--card-bg); display: flex; justify-content: space-between; align-items: center;">
-        <h3 style="margin: 0; font-size: 16px; font-weight: 600;">Active Authorized ONTs</h3>
-        <span style="font-size: 12px; color: #94a3b8;"><i class="fas fa-exclamation-triangle" style="color: #fbbf24;"></i> Real-Time GPON CLI Monitor</span>
-    </div>
-    
-    <div style="overflow-x: auto;">
-        <table id="ontTable" style="width: 100%; border-collapse: collapse; text-align: left;">
+<!-- ONTs Table -->
+<div class="solt-card">
+    <div style="overflow-x:auto;">
+        <table class="solt-table" id="portOntTable">
             <thead>
-                <tr style="background: var(--card-bg); color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
-                    <th style="padding: 16px 20px; font-weight: 600;">ONT ID</th>
-                    <th style="padding: 16px 20px; font-weight: 600;">Hardware / Serial</th>
-                    <th style="padding: 16px 20px; font-weight: 600;">Subscriber</th>
-                    <th style="padding: 16px 20px; font-weight: 600;">VLAN / Profile</th>
-                    <th style="padding: 16px 20px; font-weight: 600;">Optics (Rx/Tx)</th>
-                    <th style="padding: 16px 20px; font-weight: 600;">Distance</th>
-                    <th style="padding: 16px 20px; font-weight: 600;">Alarms</th>
-                    <th style="padding: 16px 20px; font-weight: 600;">Admin Status</th>
-                    <th style="padding: 16px 20px; font-weight: 600; text-align: right;">Remote Action</th>
+                <tr>
+                    <th>ONT ID</th>
+                    <th>Serial / Model</th>
+                    <th>Subscriber</th>
+                    <th>ODB / Port</th>
+                    <th>VLAN / Profile</th>
+                    <th>Optics (ONT Rx / OLT Rx)</th>
+                    <th>Distance</th>
+                    <th>State</th>
+                    <th style="text-align:right;">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($onus as $onu)
-                <tr class="ont-row" style="border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: all 0.2s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.02)'" onmouseout="this.style.background='transparent'">
-                    <td style="padding: 16px 20px; font-weight: 600; color: #f1f5f9; font-family: monospace;">
-                        {{ $onu->ont_id }}
+                @php
+                    $op = $onu->oper_status ?? ($onu->los_alarm ? 'los' : 'online');
+                    $health = $onu->signalHealth();
+                    $sigCol = $health === 'good' ? '#4ade80' : ($health === 'warning' ? '#fbbf24' : ($health === 'critical' ? '#f87171' : 'var(--text-secondary)'));
+                @endphp
+                <tr data-search="{{ strtolower($onu->serial_number . ' ' . ($onu->mac_address ?? '') . ' ' . ($onu->subscriber->full_name ?? '')) }}">
+                    <td style="font-family:monospace;font-weight:800;">{{ $onu->ont_id }}</td>
+                    <td>
+                        <a href="{{ route('olts.onus.show', [$olt->id, $onu->id]) }}" style="font-family:monospace;font-weight:800;color:#38bdf8;text-decoration:none;">{{ $onu->serial_number }}</a>
+                        <div style="font-size:11px;color:var(--text-secondary);">{{ $onu->onuType->name ?? $onu->onu_model ?? $onu->vendor }}</div>
                     </td>
-                    <td style="padding: 16px 20px;">
-                        <div class="search-serial" style="font-weight: 600; color: #f1f5f9; font-family: monospace;">{{ $onu->serial_number }}</div>
-                        <div class="search-mac" style="font-size: 11px; color: #64748b; font-family: monospace; margin-top: 2px;">MAC: {{ $onu->mac_address ?? 'N/A' }}</div>
+                    <td>{{ $onu->subscriber->full_name ?? 'Unassigned' }}</td>
+                    <td>{{ $onu->odb ? ($onu->odb->name . ($onu->odb_port ? ' #' . $onu->odb_port : '')) : '—' }}</td>
+                    <td>
+                        <span class="solt-pill p" style="font-family:monospace;">{{ $onu->vlan ?? '—' }}</span>
+                        <span class="solt-pill b" style="font-family:monospace;">{{ $onu->download_profile ?: $onu->bandwidth_profile ?: '50M' }}</span>
                     </td>
-                    <td style="padding: 16px 20px;">
-                        @if($onu->subscriber_full_name)
-                            <div class="search-sub" style="color: #cbd5e1; font-weight: 600;"><i class="fas fa-user" style="color: #64748b; margin-right: 6px;"></i>{{ $onu->subscriber_full_name }}</div>
-                            <div style="font-size: 11px; color: #38bdf8; margin-top: 2px;">Mode: {{ $onu->connection_mode }}</div>
-                        @else
-                            <span style="color: #64748b; font-style: italic;">Unassigned</span>
-                        @endif
+                    <td style="font-family:monospace;font-size:12px;">
+                        <div style="color:{{ $sigCol }};font-weight:700;">ONT: {{ $onu->rx_power ?: 'N/A' }}</div>
+                        <div style="color:var(--text-secondary);">OLT: {{ $onu->olt_rx_power ?: 'N/A' }}</div>
                     </td>
-                    <td style="padding: 16px 20px;">
-                        <div style="color: #f1f5f9; font-size: 13px; font-weight: 500;">
-                            @if($onu->vlan)
-                                VLAN: <span style="font-family:monospace;">{{ $onu->vlan }}</span>
-                            @else
-                                <span style="color:#64748b;font-style:italic;font-size:11px;">VLAN not set</span>
-                            @endif
-                        </div>
-                        @if($onu->bandwidth_profile)
-                            <span style="background: rgba(56, 189, 248, 0.1); color: #38bdf8; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; font-family: monospace; display: inline-block; margin-top: 3px;">{{ $onu->bandwidth_profile }}</span>
-                        @else
-                            <span style="background: rgba(100,116,139,0.1); color: #64748b; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; display: inline-block; margin-top: 3px;">No Profile</span>
-                        @endif
-                    </td>
-                    <td style="padding: 16px 20px; font-family: monospace; font-size: 13px;">
-                        <div style="color: #4ade80;">ONT Rx: {{ $onu->rx_power ?? 'N/A' }}</div>
-                        <div style="color: #94a3b8; font-size: 11px; margin-top: 2px;">ONT Tx: {{ $onu->tx_power ?? 'N/A' }}</div>
-                        @if($onu->olt_rx_power ?? null)
-                        <div style="color: #fbbf24; font-size: 11px; margin-top: 2px;">OLT Rx: {{ $onu->olt_rx_power }}</div>
-                        @endif
-                        @if($onu->ont_temperature ?? null)
-                        <div style="color: #f97316; font-size: 11px; margin-top: 2px;">Temp: {{ $onu->ont_temperature }}</div>
-                        @endif
-                    </td>
-                    <td style="padding: 16px 20px; color: #cbd5e1; font-family: monospace; font-size: 13px;">
-                        @if($onu->distance)
-                            <span title="Estimated from optical loss (Tx - OLT Rx) / 0.35 dB/km">{{ $onu->distance }}</span>
-                            <div style="font-size:10px;color:#4b5563;margin-top:2px;">estimated</div>
-                        @else
-                            <span style="color:#64748b;font-style:italic;">N/A</span>
-                        @endif
-                    </td>
-                    <td style="padding: 16px 20px;">
-                        @if($onu->los_alarm)
-                            <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
-                                <i class="fas fa-exclamation-circle"></i> LOS
-                            </span>
-                        @endif
-                        @if($onu->dying_gasp)
-                            <span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; margin-left: 4px;">
-                                <i class="fas fa-power-off"></i> GASP
-                            </span>
-                        @endif
-                        @if(!$onu->los_alarm && !$onu->dying_gasp)
-                            <span style="color: #64748b; font-size: 12px;">None</span>
-                        @endif
-                    </td>
-                    <td style="padding: 16px 20px;">
-                        @if($onu->admin_status === 'enabled')
-                            <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 600;">ENABLED</span>
-                        @else
-                            <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 600;">DISABLED</span>
-                        @endif
-                    </td>
-                    <td style="padding: 16px 20px; text-align: right;">
-                        <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
-                            <!-- Reboot ONT -->
-                            <form action="{{ route('olts.ports.reboot-ont', [$olt->id, $port->id, $onu->id]) }}" method="POST">
-                                @csrf
-                                <button type="submit" class="btn" style="padding: 6px 10px; background: rgba(251, 191, 36, 0.1); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.2); border-radius: 6px; cursor: pointer; transition: 0.2s;" title="Reboot ONT">
-                                    <i class="fas fa-sync-alt"></i>
-                                </button>
-                            </form>
-
-                            <!-- Change Profile -->
-                            <button onclick="changeProfile({{ $onu->id }}, '{{ $onu->bandwidth_profile }}')" class="btn" style="padding: 6px 10px; background: rgba(56, 189, 248, 0.1); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 6px; cursor: pointer;" title="Configure Profile">
-                                <i class="fas fa-tachometer-alt"></i>
-                            </button>
-
-                            <!-- Change VLAN -->
-                            <button onclick="changeVlan({{ $onu->id }}, {{ $onu->vlan }})" class="btn" style="padding: 6px 10px; background: rgba(168, 85, 247, 0.1); color: #a855f7; border: 1px solid rgba(168, 85, 247, 0.2); border-radius: 6px; cursor: pointer;" title="Configure VLAN">
-                                <i class="fas fa-network-wired"></i>
-                            </button>
-
-                            <!-- Enable / Disable -->
-                            <form action="{{ route('olts.ports.toggle-admin', [$olt->id, $port->id, $onu->id]) }}" method="POST">
-                                @csrf
-                                <button type="submit" class="btn" style="padding: 6px 10px; background: rgba(255,255,255,0.05); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; cursor: pointer;" title="{{ $onu->admin_status === 'enabled' ? 'Disable' : 'Enable' }} ONT">
-                                    <i class="fas {{ $onu->admin_status === 'enabled' ? 'fa-eye-slash' : 'fa-eye' }}"></i>
-                                </button>
-                            </form>
-
-                            <!-- Factory Reset -->
-                            <form action="{{ route('olts.ports.factory-reset', [$olt->id, $port->id, $onu->id]) }}" method="POST" onsubmit="return confirm('Initiate Nokia OLT Factory Reset command for this ONT?');">
-                                @csrf
-                                <button type="submit" class="btn" style="padding: 6px 10px; background: rgba(244, 63, 94, 0.1); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.2); border-radius: 6px; cursor: pointer;" title="Factory Reset">
-                                    <i class="fas fa-undo"></i>
-                                </button>
-                            </form>
-
-                            <!-- De-authorize -->
-                            <form action="{{ route('olts.ports.deauthorize-ont', [$olt->id, $port->id, $onu->id]) }}" method="POST" onsubmit="return confirm('De-authorize and delete this ONT interface?');">
-                                @csrf
-                                <button type="submit" class="btn" style="padding: 6px 10px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #f87171; border-radius: 6px; cursor: pointer;" title="De-authorize (Delete)">
-                                    <i class="fas fa-trash-alt"></i>
-                                </button>
-                            </form>
+                    <td style="font-family:monospace;">{{ $onu->distance ?: 'N/A' }}</td>
+                    <td><span class="solt-pill {{ $op === 'online' ? 'g' : ($op === 'power_fail' ? 'y' : ($op === 'disabled' ? 'gray' : 'r')) }}">{{ strtoupper($op) }}</span></td>
+                    <td style="text-align:right;">
+                        <div style="display:flex;gap:4px;justify-content:flex-end;">
+                            <a href="{{ route('olts.onus.show', [$olt->id, $onu->id]) }}" class="solt-btn bl" title="ONU Detail"><i class="fas fa-eye"></i></a>
+                            <button type="button" class="solt-btn bl" title="Change VLAN" onclick="openPortVlanModal({{ $onu->id }}, '{{ $onu->vlan ?? 4002 }}')"><i class="fas fa-tag"></i></button>
+                            <button type="button" class="solt-btn gn" title="Change Speed Profile" onclick="openPortProfileModal({{ $onu->id }}, '{{ $onu->download_profile ?: $onu->bandwidth_profile ?: '50M' }}')"><i class="fas fa-tachometer-alt"></i></button>
+                            <form action="{{ route('olts.ports.reboot-ont', [$olt->id, $port->id, $onu->id]) }}" method="POST" style="display:inline;">@csrf<button class="solt-btn yl" title="Reboot ONT"><i class="fas fa-redo"></i></button></form>
+                            <form action="{{ route('olts.ports.deauthorize-ont', [$olt->id, $port->id, $onu->id]) }}" method="POST" style="display:inline;" onsubmit="return confirm('De-authorize ONT?');">@csrf<button class="solt-btn rd" title="De-authorize"><i class="fas fa-unlink"></i></button></form>
                         </div>
                     </td>
                 </tr>
                 @empty
-                <tr>
-                    <td colspan="9" style="padding: 40px; text-align: center; color: #64748b;">
-                        <i class="fas fa-broadcast-tower" style="font-size: 40px; margin-bottom: 12px; opacity: 0.5;"></i>
-                        <p style="margin: 0; font-size: 14px;">No ONTs authorized on this PON port yet.</p>
-                    </td>
-                </tr>
+                <tr><td colspan="9" style="text-align:center;padding:34px;color:var(--text-secondary);">No ONTs authorized on this PON port.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 </div>
 
-<!-- Forms for quick action prompts -->
-<form id="profileForm" method="POST" style="display: none;">
-    @csrf
-    <input type="hidden" name="bandwidth_profile" id="profileInput">
-</form>
+<!-- Port VLAN Modal -->
+<div id="portVlanModal" class="solt-modal-bg">
+    <div class="solt-modal" style="width:380px;">
+        <h3 style="margin:0 0 14px;">Change ONT VLAN</h3>
+        <form id="portVlanForm" method="POST">@csrf
+            <label class="solt-label">VLAN ID</label>
+            <input type="number" name="vlan" id="portVlanInput" min="1" max="4094" class="solt-input" style="margin-bottom:14px;" required>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button type="button" onclick="document.getElementById('portVlanModal').classList.remove('show')" class="solt-btn gr">Cancel</button>
+                <button type="submit" class="solt-btn primary">Apply VLAN</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-<form id="vlanForm" method="POST" style="display: none;">
-    @csrf
-    <input type="hidden" name="vlan" id="vlanInput">
-</form>
+<!-- Port Profile Modal -->
+<div id="portProfileModal" class="solt-modal-bg">
+    <div class="solt-modal" style="width:380px;">
+        <h3 style="margin:0 0 14px;">Change Speed Profile</h3>
+        <form id="portProfileForm" method="POST">@csrf
+            <label class="solt-label">Download / Upload Profile</label>
+            <select name="download_profile" id="portProfileInput" class="solt-select" style="margin-bottom:14px;">
+                @foreach($speedProfiles as $sp)<option value="{{ $sp->name }}">{{ $sp->name }} ({{ $sp->olt_profile_name }})</option>@endforeach
+            </select>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button type="button" onclick="document.getElementById('portProfileModal').classList.remove('show')" class="solt-btn gr">Cancel</button>
+                <button type="submit" class="solt-btn primary">Apply Profile</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endsection
 
+@section('scripts')
 <script>
-    function filterONTs() {
-        const query = document.getElementById('ontSearch').value.toLowerCase();
-        const rows = document.querySelectorAll('.ont-row');
-        
-        rows.forEach(row => {
-            const serial = row.querySelector('.search-serial').textContent.toLowerCase();
-            const mac = row.querySelector('.search-mac').textContent.toLowerCase();
-            const sub = row.querySelector('.search-sub') ? row.querySelector('.search-sub').textContent.toLowerCase() : '';
-            
-            if (serial.includes(query) || mac.includes(query) || sub.includes(query)) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        });
-    }
-
-    function changeProfile(onuId, currentProfile) {
-        const newProfile = prompt("Enter new Bandwidth Profile (e.g. 10M, 20M, 50M, 100M):", currentProfile);
-        if (newProfile && newProfile.trim() !== '') {
-            const form = document.getElementById('profileForm');
-            form.action = `/olts/{{ $olt->id }}/ports/{{ $port->id }}/change-profile/` + onuId;
-            document.getElementById('profileInput').value = newProfile.trim();
-            form.submit();
-        }
-    }
-
-    function changeVlan(onuId, currentVlan) {
-        const newVlan = prompt("Enter new VLAN ID (1-4094):", currentVlan);
-        if (newVlan && !isNaN(newVlan)) {
-            const form = document.getElementById('vlanForm');
-            form.action = `/olts/{{ $olt->id }}/ports/{{ $port->id }}/change-vlan/` + onuId;
-            document.getElementById('vlanInput').value = parseInt(newVlan);
-            form.submit();
-        }
-    }
+function filterPortOnts() {
+    var q = (document.getElementById('portOntSearch').value || '').toLowerCase();
+    document.querySelectorAll('#portOntTable tbody tr[data-search]').forEach(r => {
+        r.style.display = r.dataset.search.includes(q) ? '' : 'none';
+    });
+}
+function openPortVlanModal(onuId, cur) {
+    document.getElementById('portVlanForm').action = '{{ url("/olts/" . $olt->id . "/ports/" . $port->id . "/change-vlan") }}/' + onuId;
+    document.getElementById('portVlanInput').value = cur;
+    document.getElementById('portVlanModal').classList.add('show');
+}
+function openPortProfileModal(onuId, cur) {
+    document.getElementById('portProfileForm').action = '{{ url("/olts/" . $olt->id . "/ports/" . $port->id . "/change-profile") }}/' + onuId;
+    document.getElementById('portProfileInput').value = cur;
+    document.getElementById('portProfileModal').classList.add('show');
+}
 </script>
 @endsection

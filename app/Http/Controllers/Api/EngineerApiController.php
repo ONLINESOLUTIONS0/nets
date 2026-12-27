@@ -1,0 +1,2171 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\AcsDevice;
+use App\Models\AuditLog;
+use App\Models\Device;
+use App\Models\Invoice;
+use App\Models\MikrotikRouter;
+use App\Models\Olt;
+use App\Models\OltDiscoveredOnu;
+use App\Models\OltOdb;
+use App\Models\OltTcontProfile;
+use App\Models\OltVlanProfile;
+use App\Models\OltZone;
+use App\Models\Payment;
+use App\Models\Plan;
+use App\Models\Recharge;
+use App\Models\Role;
+use App\Models\Setting;
+use App\Models\Subscriber;
+use App\Models\SubscriberKyc;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\GenieAcsService;
+use App\Services\MikrotikService;
+use App\Services\OltService;
+use App\Services\OltSettings;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Unified Mobile Field Engineer & Worker REST API (Airtel Work / HomeApp style).
+ *
+ * Authentication: Web session OR Bearer token from POST /api/engineer/login.
+ */
+class EngineerApiController extends Controller
+{
+    public function __construct(
+        protected OltService $oltService,
+        protected MikrotikService $mikrotikService
+    ) {}
+
+    // -------------------------------------------------------------------------
+    // Auth & Area Scoping Helpers
+    // -------------------------------------------------------------------------
+
+    private function authenticate(Request $request): ?User
+    {
+        $user = Auth::user();
+        if (!$user) {
+            $token = $request->bearerToken() ?: $request->header('X-Engineer-Token');
+            if ($token) {
+                $user = User::where('api_token', hash('sha256', $token))->first();
+            }
+        }
+        if (!$user) {
+            return null;
+        }
+        if (isset($user->is_active) && !$user->is_active) {
+            return null;
+        }
+        $allowed = $user->is_admin
+            || $user->hasPermission('manage_devices')
+            || $user->hasPermission('view_subscribers')
+            || $user->hasPermission('support_tickets')
+            || $user->hasPermission('manage_customer_kyc')
+            || $user->hasPermission('renew_subscribers')
+            || in_array(strtolower((string) $user->role), ['field engineer', 'collection agent', 'installer'], true);
+
+        return $allowed ? $user : null;
+    }
+
+    private function unauthorized(string $msg = 'Unauthenticated or account inactive for Field Engineer App.'): JsonResponse
+    {
+        return response()->json(['status' => 'error', 'message' => $msg], 401);
+    }
+
+    private function allowedZoneIds(User $user): array
+    {
+        if ($user->is_admin) {
+            return OltZone::orderBy('id')->pluck('id')->map(fn ($v) => (int) $v)->all();
+        }
+        return $user->assignedZoneIds();
+    }
+
+    private function resolveZoneScope(User $user, ?int $requestedZoneId = null): array
+    {
+        $allowed = $this->allowedZoneIds($user);
+        if ($requestedZoneId && in_array($requestedZoneId, $allowed, true)) {
+            return [$requestedZoneId];
+        }
+        return $allowed;
+    }
+
+    private function userPermissions(User $user): array
+    {
+        if ($user->is_admin) {
+            return ['all'];
+        }
+        $role = Role::where('role_name', $user->role)->first();
+        return is_array($role?->permissions) ? $role->permissions : [];
+    }
+
+    private function serializeUser(User $user): array
+    {
+        $user->loadMissing('zones');
+        $zones = $user->is_admin && $user->zones->isEmpty()
+            ? OltZone::orderBy('name')->get()->map(fn ($z) => [
+                'id' => (int) $z->id,
+                'name' => $z->name,
+                'code' => $z->code,
+                'city' => $z->city,
+                'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
+                'is_primary' => false,
+            ])->values()->all()
+            : $user->zones->map(fn ($z) => [
+                'id' => (int) $z->id,
+                'name' => $z->name,
+                'code' => $z->code,
+                'city' => $z->city,
+                'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
+                'is_primary' => (bool) ($z->pivot->is_primary ?? false),
+            ])->values()->all();
+
+        return [
+            'id' => (int) $user->id,
+            'username' => $user->username,
+            'full_name' => $user->full_name ?: $user->username,
+            'phone' => $user->phone,
+            'employee_code' => $user->employee_code,
+            'role' => $user->role,
+            'is_admin' => (bool) $user->is_admin,
+            'is_active' => (bool) ($user->is_active ?? true),
+            'wallet_balance' => (float) ($user->wallet_balance ?? 0),
+            'permissions' => $this->userPermissions($user),
+            'zones' => $zones,
+        ];
+    }
+
+    private function paymentSettings(): array
+    {
+        $raw = Setting::where('group', 'payment_gateways')->pluck('value', 'key')->toArray();
+        $active = [];
+        if (($raw['razorpay_enabled'] ?? '0') === '1' && !empty($raw['razorpay_key_id']) && !empty($raw['razorpay_key_secret'])) {
+            $active['razorpay'] = [
+                'enabled' => true,
+                'label' => 'Razorpay (UPI / Cards / NetBanking)',
+                'key_id' => $raw['razorpay_key_id'],
+            ];
+        }
+        if (($raw['cashfree_enabled'] ?? '0') === '1' && !empty($raw['cashfree_app_id']) && !empty($raw['cashfree_secret_key'])) {
+            $active['cashfree'] = [
+                'enabled' => true,
+                'label' => 'Cashfree PG (UPI / Cards)',
+                'environment' => $raw['cashfree_environment'] ?? 'sandbox',
+            ];
+        }
+        if (($raw['payu_enabled'] ?? '0') === '1' && !empty($raw['payu_merchant_key']) && !empty($raw['payu_merchant_salt'])) {
+            $active['payu'] = [
+                'enabled' => true,
+                'label' => 'PayU Money',
+                'environment' => $raw['payu_environment'] ?? 'test',
+            ];
+        }
+        return ['raw' => $raw, 'active' => $active];
+    }
+
+    // -------------------------------------------------------------------------
+    // Authentication & Dashboard
+    // -------------------------------------------------------------------------
+
+    public function login(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'username' => 'required|string',
+            'password' => 'required|string',
+        ]);
+
+        $user = User::where('username', $data['username'])->first();
+        if (!$user || !Hash::check($data['password'], $user->password)) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid username or password.'], 401);
+        }
+        if (isset($user->is_active) && !$user->is_active) {
+            return response()->json(['status' => 'error', 'message' => 'Engineer account is deactivated. Contact NOC admin.'], 403);
+        }
+
+        $plain = Str::random(60);
+        $user->forceFill(['api_token' => hash('sha256', $plain)])->save();
+        $pg = $this->paymentSettings();
+
+        return response()->json([
+            'status' => 'ok',
+            'token' => $plain,
+            'user' => $this->serializeUser($user),
+            'settings' => [
+                'company_name' => config('app.name', 'ABSNET Broadband'),
+                'currency' => 'INR',
+                'olt_write_mode' => OltSettings::isLive() ? 'live' : 'dry_run',
+                'active_gateways' => $pg['active'],
+            ],
+        ]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $pg = $this->paymentSettings();
+
+        return response()->json([
+            'status' => 'ok',
+            'user' => $this->serializeUser($user),
+            'settings' => [
+                'company_name' => config('app.name', 'ABSNET Broadband'),
+                'currency' => 'INR',
+                'olt_write_mode' => OltSettings::isLive() ? 'live' : 'dry_run',
+                'active_gateways' => $pg['active'],
+            ],
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $user->forceFill(['api_token' => null])->save();
+        return response()->json(['status' => 'ok', 'message' => 'Logged out.']);
+    }
+
+    public function dashboard(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $zoneIds = $this->resolveZoneScope($user, $requestedZone);
+
+        $pendingInstallCount = Subscriber::where('status', 'Not Activated')
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($subQ) use ($zoneIds, $user) {
+                    $subQ->where('assigned_engineer_id', $user->id);
+                    if (!empty($zoneIds)) {
+                        $subQ->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q)
+            ->count();
+
+        $openTicketsCount = Ticket::whereIn('status', ['Open', 'Pending'])
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($tq) use ($zoneIds, $user) {
+                    $tq->where('assigned_to', $user->id);
+                    if (!empty($zoneIds)) {
+                        $tq->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q)
+            ->count();
+
+        $activeSubsCount = Subscriber::where('status', 'Active')
+            ->when(!empty($zoneIds), fn ($q) => $q->whereIn('zone_id', $zoneIds))
+            ->when(!$user->is_admin && empty($zoneIds), fn ($q) => $q->whereRaw('1 = 0'))
+            ->count();
+
+        $expiringSoonCount = Subscriber::where('status', 'Active')
+            ->whereBetween('expiry_date', [now()->startOfDay(), now()->addDays(3)->endOfDay()])
+            ->when(!empty($zoneIds), fn ($q) => $q->whereIn('zone_id', $zoneIds))
+            ->when(!$user->is_admin && empty($zoneIds), fn ($q) => $q->whereRaw('1 = 0'))
+            ->count();
+
+        $todayOnlineCollected = (float) Payment::whereDate('date', today())
+            ->when(!$user->is_admin, fn ($q) => $q->where('collected_by', $user->id))
+            ->whereIn('gateway', ['razorpay', 'cashfree', 'payu', 'upi'])
+            ->sum('amount');
+
+        $todayTotalCollected = (float) Payment::whereDate('date', today())
+            ->when(!$user->is_admin, fn ($q) => $q->where('collected_by', $user->id))
+            ->sum('amount');
+
+        $oltsQuery = Olt::when(!empty($zoneIds), fn ($q) => $q->whereIn('zone_id', $zoneIds))
+            ->when(!$user->is_admin && empty($zoneIds), fn ($q) => $q->whereRaw('1 = 0'));
+        $oltIds = (clone $oltsQuery)->pluck('id')->all();
+        $oltsTotal = count($oltIds);
+        $oltsOnline = (clone $oltsQuery)->where('status', 'online')->count();
+
+        $unprovisionedCount = !empty($oltIds)
+            ? OltDiscoveredOnu::whereIn('olt_id', $oltIds)->where('status', 'unauthorized')->count()
+            : 0;
+
+        $urgentInstalls = Subscriber::with(['plan', 'zone', 'kyc'])
+            ->where('status', 'Not Activated')
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($subQ) use ($zoneIds, $user) {
+                    $subQ->where('assigned_engineer_id', $user->id);
+                    if (!empty($zoneIds)) {
+                        $subQ->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q)
+            ->orderByDesc('kyc_submitted_at')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get()
+            ->map(fn ($s) => $this->serializeInstallJob($s));
+
+        $urgentTickets = Ticket::with(['subscriber', 'zone'])
+            ->whereIn('status', ['Open', 'Pending'])
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($tq) use ($zoneIds, $user) {
+                    $tq->where('assigned_to', $user->id);
+                    if (!empty($zoneIds)) {
+                        $tq->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q)
+            ->orderByRaw("CASE priority WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END")
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get()
+            ->map(fn ($t) => $this->serializeTicket($t));
+
+        $zoneModels = OltZone::whereIn('id', $this->allowedZoneIds($user))->orderBy('name')->get();
+
+        return response()->json([
+            'status' => 'ok',
+            'user' => $this->serializeUser($user),
+            'zones' => $zoneModels->map(fn ($z) => [
+                'id' => (int) $z->id,
+                'name' => $z->name,
+                'code' => $z->code,
+                'city' => $z->city,
+                'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
+            ])->values(),
+            'kpis' => [
+                'pending_kyc_installs' => $pendingInstallCount,
+                'open_tickets' => $openTicketsCount,
+                'active_customers' => $activeSubsCount,
+                'expiring_soon' => $expiringSoonCount,
+                'today_online_collected' => $todayOnlineCollected,
+                'today_total_collected' => $todayTotalCollected,
+                'olts_online' => $oltsOnline,
+                'olts_total' => $oltsTotal,
+                'unprovisioned_onus' => $unprovisionedCount,
+            ],
+            'urgent_installs' => $urgentInstalls,
+            'urgent_tickets' => $urgentTickets,
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // KYC Installation Queue & Area Topology Context
+    // -------------------------------------------------------------------------
+
+    private function serializeInstallJob(Subscriber $sub): array
+    {
+        $sub->loadMissing(['plan', 'zone', 'kyc', 'assignedEngineer', 'oltOnus.odb']);
+        $planPrice = (float) ($sub->plan?->monthly_price ?? $sub->monthly_price ?? 0);
+        $gstPct = (float) ($sub->plan?->gst_percentage ?? 18);
+        $gstAmount = round($planPrice * ($gstPct / 100), 2);
+        $installFee = (float) ($sub->kyc?->installation_charges ?? 0);
+        $securityDeposit = (float) ($sub->kyc?->security_deposit ?? 0);
+        $totalPayable = round($planPrice + $gstAmount + $installFee + $securityDeposit, 2);
+
+        $latestTicket = Ticket::where('subscriber_id', $sub->id)
+            ->where('category', 'installation')
+            ->latest('id')
+            ->first();
+
+        $paidAmount = (float) Payment::where('subscriber_id', $sub->id)->sum('amount');
+        $onu = $sub->oltOnus->first();
+
+        return [
+            'subscriber_id' => (int) $sub->id,
+            'ticket_id' => $latestTicket?->id ? (int) $latestTicket->id : null,
+            'ticket_status' => $latestTicket?->status,
+            'caf_number' => $sub->kyc?->caf_number,
+            'full_name' => $sub->full_name ?: $sub->username,
+            'phone' => $sub->phone,
+            'email' => $sub->email,
+            'address' => $sub->address,
+            'building' => $sub->building,
+            'area' => $sub->area,
+            'zone_id' => $sub->zone_id ? (int) $sub->zone_id : null,
+            'zone_name' => $sub->zone?->name ?: $sub->area,
+            'gps_coordinates' => $sub->kyc?->gps_coordinates,
+            'connection_type' => $sub->connection_type ?: 'Optical Fiber',
+            'status' => $sub->status,
+            'plan_id' => $sub->plan_id ? (int) $sub->plan_id : null,
+            'plan_name' => $sub->plan?->plan_name ?? $sub->plan_name,
+            'plan_price' => $planPrice,
+            'gst_percentage' => $gstPct,
+            'gst_amount' => $gstAmount,
+            'installation_charges' => $installFee,
+            'security_deposit' => $securityDeposit,
+            'total_payable' => $totalPayable,
+            'paid_amount' => $paidAmount,
+            'payment_status' => ($totalPayable > 0 && $paidAmount >= $totalPayable) ? 'paid' : 'unpaid',
+            'assigned_engineer_id' => $sub->assigned_engineer_id ? (int) $sub->assigned_engineer_id : null,
+            'assigned_engineer_name' => $sub->assignedEngineer?->full_name ?: $sub->assignedEngineer?->username,
+            'happy_code' => $sub->happy_code,
+            'kyc_submitted_at' => $sub->kyc_submitted_at?->toIso8601String() ?? $sub->created_at?->toIso8601String(),
+            'installed_at' => $sub->installed_at?->toIso8601String(),
+            'ont_serial' => $onu?->serial_number,
+            'odb_id' => $onu?->odb_id ? (int) $onu->odb_id : null,
+            'odb_code' => $onu?->odb?->name,
+            'odb_port' => $onu?->odb_port ? (int) $onu->odb_port : null,
+        ];
+    }
+
+    public function installations(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $zoneIds = $this->resolveZoneScope($user, $requestedZone);
+        $statusFilter = $request->query('status', 'pending');
+
+        $query = Subscriber::with(['plan', 'zone', 'kyc', 'assignedEngineer', 'oltOnus.odb'])
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($subQ) use ($zoneIds, $user) {
+                    $subQ->where('assigned_engineer_id', $user->id);
+                    if (!empty($zoneIds)) {
+                        $subQ->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q);
+
+        if ($statusFilter === 'pending') {
+            $query->where('status', 'Not Activated');
+        } elseif ($statusFilter === 'installed') {
+            $query->whereNotNull('installed_at');
+        }
+
+        if ($request->filled('q')) {
+            $qStr = trim((string) $request->query('q'));
+            $query->where(function ($sq) use ($qStr) {
+                $sq->where('full_name', 'like', "%{$qStr}%")
+                    ->orWhere('phone', 'like', "%{$qStr}%")
+                    ->orWhere('address', 'like', "%{$qStr}%")
+                    ->orWhereHas('kyc', fn ($kq) => $kq->where('caf_number', 'like', "%{$qStr}%"));
+            });
+        }
+
+        $jobs = $query->orderByDesc('kyc_submitted_at')->orderByDesc('id')->limit(100)->get();
+
+        return response()->json([
+            'status' => 'ok',
+            'count' => $jobs->count(),
+            'installations' => $jobs->map(fn ($s) => $this->serializeInstallJob($s))->values(),
+        ]);
+    }
+
+    public function installContext(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $allowedZoneIds = $this->allowedZoneIds($user);
+        $zones = OltZone::whereIn('id', $allowedZoneIds)->orderBy('name')->get();
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $selectedZoneId = ($requestedZone && in_array($requestedZone, $allowedZoneIds, true))
+            ? $requestedZone
+            : ($zones->first()?->id ? (int) $zones->first()->id : null);
+
+        $scopeZoneIds = $selectedZoneId ? [$selectedZoneId] : $allowedZoneIds;
+
+        // Area-filtered OLTs ("जो उसका एरिया होगा, उसी एरिया की OLT सेलेक्ट होगी")
+        $oltsQuery = Olt::with([
+            'ports' => fn ($q) => $q->orderBy('name'),
+            'zone',
+        ]);
+        if (!empty($scopeZoneIds)) {
+            if ($user->is_admin && !$requestedZone) {
+                $oltsQuery->where(function ($q) use ($scopeZoneIds) {
+                    $q->whereIn('zone_id', $scopeZoneIds)->orWhereNull('zone_id');
+                });
+            } else {
+                $oltsQuery->whereIn('zone_id', $scopeZoneIds);
+            }
+        } else {
+            $oltsQuery->whereRaw('1 = 0');
+        }
+        $olts = $oltsQuery->orderBy('name')->get();
+        $oltIds = $olts->pluck('id')->all();
+
+        $allOdbs = !empty($oltIds)
+            ? OltOdb::with(['zone', 'ponPort', 'parent.ponPort'])->whereIn('olt_id', $oltIds)->orderBy('name')->get()
+            : collect();
+
+        $occupiedCounts = !empty($oltIds)
+            ? OltDiscoveredOnu::whereNotNull('odb_id')
+                ->whereIn('odb_id', $allOdbs->pluck('id')->all())
+                ->where('removal_pending', false)
+                ->selectRaw('odb_id, COUNT(*) as cnt')
+                ->groupBy('odb_id')
+                ->pluck('cnt', 'odb_id')
+            : collect();
+
+        $serializedOlts = $olts->map(function (Olt $olt) use ($allOdbs, $occupiedCounts) {
+            $oltOdbs = $allOdbs->where('olt_id', $olt->id);
+            $primaries = $oltOdbs->where('splitter_role', 'primary')->values();
+            $secondaries = $oltOdbs->filter(fn ($o) => $o->splitter_role !== 'primary')->values();
+
+            return [
+                'id' => (int) $olt->id,
+                'name' => $olt->name,
+                'ip_address' => $olt->ip_address,
+                'vendor' => $olt->vendor,
+                'hardware_model' => $olt->hardware_model,
+                'status' => $olt->status,
+                'zone_id' => $olt->zone_id ? (int) $olt->zone_id : null,
+                'zone_name' => $olt->zone?->name,
+                'pon_port_capacity' => (int) ($olt->pon_port_capacity ?: 16),
+                'ports' => $olt->ports->map(fn ($p) => [
+                    'id' => (int) $p->id,
+                    'port_number' => $p->port_number,
+                    'name' => $p->name,
+                    'display_name' => $p->display_name ?: $p->name,
+                    'onu_count' => (int) ($p->authorized_onus ?? 0),
+                    'active_count' => max(0, (int) ($p->authorized_onus ?? 0) - (int) ($p->offline_onus ?? 0)),
+                    'tx_power' => $p->tx_power,
+                ])->values(),
+                'primaries' => $primaries->map(function (OltOdb $prim) use ($secondaries, $occupiedCounts) {
+                    $fats = $secondaries->filter(fn ($f) => (int) $f->parent_id === (int) $prim->id)->values();
+                    return [
+                        'id' => (int) $prim->id,
+                        'code' => $prim->name,
+                        'name' => $prim->fat_name ?: $prim->name,
+                        'pon_port' => $this->resolveOdbPonPort($prim),
+                        'olt_port_id' => $prim->pon_port_id ? (int) $prim->pon_port_id : null,
+                        'split_ratio' => $prim->splitter_type ?: ('1:' . ($prim->total_ports ?: 16)),
+                        'total_ports' => (int) ($prim->total_ports ?: 16),
+                        'location' => $prim->fat_location ?: $prim->location_notes,
+                        'fats' => $fats->map(fn (OltOdb $fat) => $this->serializeFatSummary($fat, (int) ($occupiedCounts[$fat->id] ?? 0)))->values(),
+                    ];
+                })->values(),
+                'orphan_fats' => $secondaries->filter(fn ($f) => empty($f->parent_id))
+                    ->map(fn (OltOdb $fat) => $this->serializeFatSummary($fat, (int) ($occupiedCounts[$fat->id] ?? 0)))->values(),
+            ];
+        })->values();
+
+        // Wireless Access Points / Base Stations filtered by Zone
+        $apsQuery = Device::where(function ($q) {
+            $q->where('device_type', 'like', '%Wireless%')
+                ->orWhere('device_type', 'like', '%AP%')
+                ->orWhere('device_type', 'like', '%PTP%')
+                ->orWhereNotNull('ssid');
+        });
+        if (!empty($scopeZoneIds)) {
+            $apsQuery->where(function ($q) use ($scopeZoneIds) {
+                $q->whereIn('zone_id', $scopeZoneIds)->orWhereNull('zone_id');
+            });
+        }
+        $wirelessAps = $apsQuery->orderBy('name')->get()->map(fn ($d) => [
+            'id' => (int) $d->id,
+            'name' => $d->name,
+            'ip_address' => $d->ip_address,
+            'mac_address' => $d->mac_address,
+            'vendor' => $d->vendor,
+            'location' => $d->location,
+            'ssid' => $d->ssid,
+            'frequency' => $d->frequency,
+            'zone_id' => $d->zone_id ? (int) $d->zone_id : null,
+            'status' => $d->status ?: 'unknown',
+        ])->values();
+
+        $unprovisionedOnus = !empty($oltIds)
+            ? OltDiscoveredOnu::whereIn('olt_id', $oltIds)
+                ->where('status', 'unauthorized')
+                ->orderBy('pon_port')
+                ->orderBy('serial_number')
+                ->get(['id', 'olt_id', 'pon_port', 'serial_number', 'vendor', 'signal_strength', 'rx_power', 'onu_model', 'oper_status'])
+            : collect();
+
+        $plans = Plan::where('is_active', true)->orderBy('monthly_price')->get()->map(function ($p) {
+            $base = (float) ($p->monthly_price ?? 0);
+            $gst = (float) ($p->gst_percentage ?? 18);
+            return [
+                'id' => (int) $p->id,
+                'plan_name' => $p->plan_name,
+                'category' => $p->category,
+                'download_mbps' => (float) $p->download_mbps,
+                'upload_mbps' => (float) $p->upload_mbps,
+                'monthly_price' => $base,
+                'gst_percentage' => $gst,
+                'total_price' => round($base * (1 + $gst / 100), 2),
+                'duration_months' => (int) ($p->duration_months ?: 1),
+            ];
+        })->values();
+
+        $routers = MikrotikRouter::where('is_active', true)->orderBy('name')->get(['id', 'name', 'ip_address']);
+        $vlans = OltVlanProfile::orderBy('vlan_id')->get(['id', 'vlan_id', 'name', 'service_type', 'is_default']);
+        $qosProfiles = OltTcontProfile::orderBy('eir_kbps')->get(['id', 'name', 'olt_profile_name', 'direction', 'eir_kbps', 'is_default']);
+        $pg = $this->paymentSettings();
+
+        return response()->json([
+            'status' => 'ok',
+            'selected_zone_id' => $selectedZoneId,
+            'zones' => $zones->map(fn ($z) => [
+                'id' => (int) $z->id,
+                'name' => $z->name,
+                'code' => $z->code,
+                'city' => $z->city,
+                'default_vlan' => $z->default_vlan ? (int) $z->default_vlan : null,
+            ])->values(),
+            'olts' => $serializedOlts,
+            'wireless_aps' => $wirelessAps,
+            'unprovisioned_onus' => $unprovisionedOnus,
+            'plans' => $plans,
+            'routers' => $routers,
+            'vlans' => $vlans,
+            'qos_profiles' => $qosProfiles,
+            'gateways' => $pg['active'],
+            'olt_write_mode' => OltSettings::isLive() ? 'live' : 'dry_run',
+        ]);
+    }
+
+    private function resolveOdbPonPort(?OltOdb $odb): ?string
+    {
+        if (!$odb) {
+            return null;
+        }
+        $odb->loadMissing('ponPort', 'parent.ponPort');
+        return $odb->ponPort?->name ?? $odb->parent?->ponPort?->name;
+    }
+
+    private function odbCapacity(OltOdb $odb): int
+    {
+        if ((int) $odb->total_ports > 0) {
+            return (int) $odb->total_ports;
+        }
+        if (preg_match('/1:(\d+)/', (string) $odb->splitter_type, $m)) {
+            return (int) $m[1];
+        }
+        return 8;
+    }
+
+    private function serializeFatSummary(OltOdb $odb, int $usedCount): array
+    {
+        $total = $this->odbCapacity($odb);
+        $budget = $odb->opticalBudget();
+        return [
+            'id' => (int) $odb->id,
+            'olt_id' => (int) $odb->olt_id,
+            'parent_odb_id' => $odb->parent_id ? (int) $odb->parent_id : null,
+            'parent_port' => $odb->parent_port ? (int) $odb->parent_port : null,
+            'olt_port_id' => $odb->pon_port_id ? (int) $odb->pon_port_id : null,
+            'pon_port' => $this->resolveOdbPonPort($odb),
+            'zone_id' => $odb->zone_id ? (int) $odb->zone_id : null,
+            'code' => $odb->name,
+            'name' => $odb->fat_name ?: $odb->name,
+            'split_ratio' => $odb->splitter_type ?: ('1:' . $total),
+            'total_ports' => $total,
+            'used_ports' => $usedCount,
+            'free_ports' => max(0, $total - $usedCount),
+            'input_power_dbm' => isset($budget['estimated_output_dbm']) ? (float) $budget['estimated_output_dbm'] : null,
+            'location' => $odb->fat_location ?: $odb->location_notes,
+        ];
+    }
+
+    public function fatPorts(Request $request, OltOdb $odb): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && $odb->zone_id && !in_array((int) $odb->zone_id, $allowed, true)) {
+            return response()->json(['status' => 'error', 'message' => 'FAT box is outside your assigned service area.'], 403);
+        }
+
+        $total = $this->odbCapacity($odb);
+        $occupants = OltDiscoveredOnu::with('subscriber')
+            ->where('odb_id', $odb->id)
+            ->where('removal_pending', false)
+            ->get()
+            ->keyBy(fn ($onu) => (int) $onu->odb_port);
+
+        $slots = [];
+        for ($i = 1; $i <= $total; $i++) {
+            $onu = $occupants->get($i);
+            $metaState = $odb->portState($i);
+            $state = $onu ? 'occupied' : ($metaState !== 'free' ? $metaState : 'free');
+            $slots[] = [
+                'port' => $i,
+                'label' => $odb->portLabel($i),
+                'state' => $state,
+                'subscriber_id' => $onu?->subscriber_id ? (int) $onu->subscriber_id : null,
+                'subscriber_name' => $onu?->subscriber?->full_name ?: ($onu?->name ?: null),
+                'serial_number' => $onu?->serial_number,
+                'rx_power' => $onu?->rx_power,
+                'oper_status' => $onu?->oper_status,
+            ];
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'fat' => [
+                'id' => (int) $odb->id,
+                'code' => $odb->name,
+                'name' => $odb->fat_name ?: $odb->name,
+                'pon_port' => $this->resolveOdbPonPort($odb),
+                'split_ratio' => $odb->splitter_type ?: ('1:' . $total),
+                'total_ports' => $total,
+                'feasibility' => $odb->feasibilitySummary(),
+                'budget' => $odb->opticalBudget(),
+                'slots' => $slots,
+            ],
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Live Unprovisioned ONT Detection on Selected OLT
+    // -------------------------------------------------------------------------
+
+    private function normalizeOntSerial(string $raw): string
+    {
+        $clean = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim($raw)));
+        // Convert 16-char ASCII-hex vendor prefix (e.g. 414C434Cxxxxxxxx -> ALCLxxxxxxxx)
+        if (strlen($clean) === 16 && ctype_xdigit($clean)) {
+            $vendorHex = substr($clean, 0, 8);
+            $ascii = @hex2bin($vendorHex);
+            if ($ascii !== false && preg_match('/^[A-Za-z0-9]{4}$/', $ascii)) {
+                return strtoupper($ascii . substr($clean, 8));
+            }
+        }
+        return $clean;
+    }
+
+    private function normalizePon(string $pon): string
+    {
+        return strtoupper(trim(str_replace(['gpon ', 'GPON ', 'pon '], '', $pon)));
+    }
+
+    public function unprovisionedOnts(Request $request, Olt $olt): JsonResponse
+    {
+        $request->merge(['serial_number' => $request->query('serial_number', '')]);
+        return $this->checkUnprovisionedOnt($request, $olt);
+    }
+
+    public function checkUnprovisionedOnt(Request $request, Olt $olt): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && $olt->zone_id && !in_array((int) $olt->zone_id, $allowed, true)) {
+            return response()->json(['status' => 'error', 'message' => 'OLT does not belong to your assigned area.'], 403);
+        }
+
+        $inputSerial = $this->normalizeOntSerial((string) $request->input('serial_number', ''));
+        $odb = $request->filled('odb_id') ? OltOdb::find($request->integer('odb_id')) : null;
+        $forceLive = $request->boolean('force_live_probe', true);
+
+        $liveReachable = false;
+        $source = 'cached_olt_db';
+        $probeError = null;
+        $liveUnprovisioned = [];
+
+        if ($forceLive) {
+            $driver = $this->oltService->driverFor($olt);
+            $cmds = [];
+            $syncBundle = $driver->getSyncBundleCommands();
+            if (!empty($syncBundle['unprovisioned'])) {
+                $cmds['unprovisioned'] = $syncBundle['unprovisioned'];
+            }
+            if (!empty($cmds)) {
+                $batch = $this->oltService->executeBatch($olt, $cmds, ['source' => 'mobile-unprov-check']);
+                if (!empty($batch['success'])) {
+                    $liveReachable = true;
+                    $source = !empty($batch['simulated']) ? 'live_simulated_olt' : 'live_olt';
+                    $parsed = $driver->parseDiscoveredOnus($batch['outputs']['unprovisioned'] ?? '');
+                    foreach ($parsed as $row) {
+                        $normSerial = $this->normalizeOntSerial((string) ($row['serial_number'] ?? ''));
+                        if ($normSerial === '') {
+                            continue;
+                        }
+                        $existing = OltDiscoveredOnu::where('olt_id', $olt->id)
+                            ->whereRaw("UPPER(REPLACE(serial_number, ':', '')) = ?", [$normSerial])
+                            ->first();
+                        if ($existing) {
+                            if ($existing->status !== 'authorized') {
+                                $existing->update([
+                                    'pon_port' => $row['pon_port'],
+                                    'vendor' => $row['vendor'] ?? substr($normSerial, 0, 4),
+                                    'oper_status' => 'online',
+                                    'signal_strength' => $row['signal_strength'] ?? $existing->signal_strength,
+                                ]);
+                            }
+                        } else {
+                            $existing = OltDiscoveredOnu::create([
+                                'olt_id' => $olt->id,
+                                'pon_port' => $row['pon_port'],
+                                'serial_number' => $normSerial,
+                                'vendor' => $row['vendor'] ?? substr($normSerial, 0, 4),
+                                'signal_strength' => $row['signal_strength'] ?? 'N/A',
+                                'status' => 'unauthorized',
+                                'oper_status' => 'online',
+                            ]);
+                        }
+                        $liveUnprovisioned[] = [
+                            'id' => (int) $existing->id,
+                            'olt_id' => (int) $olt->id,
+                            'pon_port' => $row['pon_port'],
+                            'serial_number' => $normSerial,
+                            'vendor' => $row['vendor'] ?? substr($normSerial, 0, 4),
+                            'signal_strength' => $row['signal_strength'] ?? $existing->signal_strength,
+                            'rx_power' => $existing->rx_power,
+                            'status' => $existing->status,
+                            'oper_status' => 'online',
+                            'live_verified' => true,
+                        ];
+                    }
+                } else {
+                    $probeError = $batch['error'] ?? 'OLT unreachable over SSH/Telnet';
+                }
+            }
+        }
+
+        $cachedUnprov = OltDiscoveredOnu::where('olt_id', $olt->id)
+            ->where('status', 'unauthorized')
+            ->orderBy('pon_port')
+            ->orderBy('serial_number')
+            ->get()
+            ->map(fn ($o) => [
+                'id' => (int) $o->id,
+                'olt_id' => (int) $olt->id,
+                'pon_port' => $o->pon_port,
+                'serial_number' => $this->normalizeOntSerial((string) $o->serial_number),
+                'vendor' => $o->vendor,
+                'signal_strength' => $o->signal_strength,
+                'rx_power' => $o->rx_power,
+                'status' => $o->status,
+                'oper_status' => $o->oper_status ?: 'online',
+                'live_verified' => collect($liveUnprovisioned)->contains('serial_number', $this->normalizeOntSerial((string) $o->serial_number)),
+            ])->values()->all();
+
+        $matchState = 'list_only';
+        $headline = count($cachedUnprov) . ' unprovisioned ONT(s) detected on OLT ' . $olt->name . '.';
+        $detectedOnt = null;
+        $ponMatchesFat = null;
+        $warning = null;
+
+        if ($inputSerial !== '') {
+            $matchUnprov = collect($cachedUnprov)->first(function ($item) use ($inputSerial) {
+                $s = $item['serial_number'];
+                return $s === $inputSerial || str_ends_with($s, $inputSerial) || str_contains($s, $inputSerial);
+            });
+
+            if ($matchUnprov) {
+                $matchState = 'unprovisioned_connected';
+                $detectedOnt = $matchUnprov;
+                $headline = "Unprovisioned ONT {$matchUnprov['serial_number']} is connected to OLT {$olt->name} ({$matchUnprov['pon_port']}).";
+                $odbPon = $this->resolveOdbPonPort($odb);
+                if ($odb && !empty($odbPon) && !empty($matchUnprov['pon_port'])) {
+                    $ponMatchesFat = $this->normalizePon((string) $odbPon) === $this->normalizePon((string) $matchUnprov['pon_port']);
+                    if (!$ponMatchesFat) {
+                        $warning = "PON port mismatch: FAT {$odb->name} is fed by {$odbPon}, but this ONT is connected on {$matchUnprov['pon_port']}.";
+                    }
+                }
+            } else {
+                $alreadyAuth = OltDiscoveredOnu::with('subscriber', 'odb')
+                    ->where('olt_id', $olt->id)
+                    ->where('status', 'authorized')
+                    ->get()
+                    ->first(function ($o) use ($inputSerial) {
+                        $s = $this->normalizeOntSerial((string) $o->serial_number);
+                        return $s === $inputSerial || str_ends_with($s, $inputSerial);
+                    });
+
+                if ($alreadyAuth) {
+                    $matchState = 'already_provisioned';
+                    $detectedOnt = [
+                        'id' => (int) $alreadyAuth->id,
+                        'olt_id' => (int) $olt->id,
+                        'pon_port' => $alreadyAuth->pon_port,
+                        'serial_number' => $alreadyAuth->serial_number,
+                        'vendor' => $alreadyAuth->vendor,
+                        'rx_power' => $alreadyAuth->rx_power,
+                        'status' => $alreadyAuth->status,
+                        'oper_status' => $alreadyAuth->oper_status,
+                        'ont_id' => $alreadyAuth->ont_id,
+                        'subscriber_name' => $alreadyAuth->subscriber?->full_name ?: $alreadyAuth->name,
+                        'odb_code' => $alreadyAuth->odb?->name,
+                        'odb_port' => $alreadyAuth->odb_port,
+                    ];
+                    $headline = "ONT {$alreadyAuth->serial_number} is ALREADY provisioned on OLT {$olt->name} ({$alreadyAuth->pon_port}, ONT-ID {$alreadyAuth->ont_id}).";
+                } else {
+                    $otherOltOnu = OltDiscoveredOnu::with('olt')
+                        ->where('olt_id', '!=', $olt->id)
+                        ->get()
+                        ->first(function ($o) use ($inputSerial) {
+                            $s = $this->normalizeOntSerial((string) $o->serial_number);
+                            return $s === $inputSerial || str_ends_with($s, $inputSerial);
+                        });
+
+                    if ($otherOltOnu) {
+                        $matchState = 'connected_other_olt';
+                        $detectedOnt = [
+                            'olt_id' => (int) $otherOltOnu->olt_id,
+                            'olt_name' => $otherOltOnu->olt?->name,
+                            'pon_port' => $otherOltOnu->pon_port,
+                            'serial_number' => $otherOltOnu->serial_number,
+                            'status' => $otherOltOnu->status,
+                        ];
+                        $headline = "ONT {$otherOltOnu->serial_number} was detected on OLT " . ($otherOltOnu->olt?->name ?: "#{$otherOltOnu->olt_id}") . " ({$otherOltOnu->pon_port}), not {$olt->name}.";
+                        $warning = 'Verify fiber patch cord / selected OLT.';
+                    } else {
+                        $matchState = 'not_found';
+                        $headline = $liveReachable
+                            ? "Serial {$inputSerial} not yet seen as connected on OLT {$olt->name}."
+                            : "Could not detect {$inputSerial} yet (OLT live probe offline; check optical power/patch cord).";
+                    }
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'match_state' => $matchState,
+            'headline' => $headline,
+            'olt' => [
+                'id' => (int) $olt->id,
+                'name' => $olt->name,
+                'ip_address' => $olt->ip_address,
+                'zone_id' => $olt->zone_id ? (int) $olt->zone_id : null,
+                'live_reachable' => $liveReachable,
+                'source' => $source,
+                'probe_error' => $probeError,
+            ],
+            'detected_ont' => $detectedOnt,
+            'pon_matches_fat' => $ponMatchesFat,
+            'warning' => $warning,
+            'unprovisioned_on_olt' => $cachedUnprov,
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Multi-Connection Mobile Installation & Activation (FTTH + Wireless)
+    // -------------------------------------------------------------------------
+
+    public function activateInstall(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $data = $request->validate([
+            'subscriber_id' => 'nullable|exists:subscribers,id',
+            'zone_id' => 'required|exists:olt_zones,id',
+            'connection_type' => 'required|in:Optical Fiber,Wireless,PPPoE,Static',
+            'plan_id' => 'required|exists:plans,id',
+            'mikrotik_id' => 'nullable|exists:mikrotik_routers,id',
+            'auth_mode' => 'nullable|in:pppoe,static',
+            'pppoe_username' => 'nullable|string|max:120',
+            'pppoe_password' => 'nullable|string|max:120',
+            'static_ip' => 'nullable|ip',
+            'mac_address' => 'nullable|string|max:64',
+            // Optical Fiber fields
+            'olt_id' => 'nullable|exists:olts,id',
+            'odb_id' => 'nullable|exists:olt_odbs,id',
+            'odb_port' => 'nullable|integer|min:1|max:64',
+            'serial_number' => 'nullable|string|max:40',
+            'vlan' => 'nullable|integer|min:1|max:4094',
+            'connection_mode' => 'nullable|in:Route,Bridge',
+            'wan_mode' => 'nullable|in:PPPoE,DHCP,Static',
+            'down_profile' => 'nullable|string|max:100',
+            'up_profile' => 'nullable|string|max:100',
+            // Wireless fields
+            'wireless_ap_id' => 'nullable|exists:devices,id',
+            'wireless_cpe_mac' => 'nullable|string|max:64',
+            'wireless_cpe_ip' => 'nullable|ip',
+            'wireless_signal' => 'nullable|string|max:40',
+            // Walk-in subscriber creation fields
+            'full_name' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:40',
+            'email' => 'nullable|email|max:255',
+            'address' => 'nullable|string|max:500',
+            'national_id' => 'nullable|string|max:100',
+            'installation_notes' => 'nullable|string|max:1000',
+            'happy_code' => 'nullable|string|max:12',
+            'installation_charges' => 'nullable|numeric|min:0',
+            'security_deposit' => 'nullable|numeric|min:0',
+            'defer_activation_until_payment' => 'nullable|boolean',
+        ]);
+
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && !in_array((int) $data['zone_id'], $allowed, true)) {
+            return response()->json(['status' => 'error', 'message' => 'Selected area is outside your assigned service zones.'], 403);
+        }
+
+        $zone = OltZone::findOrFail($data['zone_id']);
+        $plan = Plan::findOrFail($data['plan_id']);
+        $isFiber = in_array($data['connection_type'], ['Optical Fiber', 'PPPoE'], true) && $request->filled('odb_id');
+        if ($data['connection_type'] === 'Optical Fiber' && (!$request->filled('olt_id') || !$request->filled('odb_id') || !$request->filled('odb_port') || !$request->filled('serial_number'))) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Optical Fiber installation requires OLT, FAT box, drop port number, and ONT serial number.',
+            ], 422);
+        }
+        if ($data['connection_type'] === 'Wireless' && !$request->filled('wireless_ap_id')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Wireless installation requires selecting a Base Station / AP.',
+            ], 422);
+        }
+
+        $sub = null;
+        if (!empty($data['subscriber_id'])) {
+            $sub = Subscriber::with('kyc')->findOrFail($data['subscriber_id']);
+        } else {
+            if (empty($data['full_name']) || empty($data['phone'])) {
+                return response()->json(['status' => 'error', 'message' => 'Customer full name and phone are required when not selecting a KYC job.'], 422);
+            }
+            $sub = new Subscriber();
+            $sub->username = preg_replace('/[^0-9+]/', '', $data['phone']) ?: $data['phone'];
+            $sub->password = bcrypt(Str::random(10));
+            $sub->kyc_submitted_at = now();
+            $sub->happy_code = (string) random_int(100000, 999999);
+        }
+
+        // Verify Happy Code if supplied and already set on pending KYC
+        if (!empty($data['happy_code']) && !empty($sub->happy_code) && trim((string) $data['happy_code']) !== trim((string) $sub->happy_code)) {
+            return response()->json(['status' => 'error', 'message' => 'Customer Happy Code mismatch. Please verify with customer.'], 422);
+        }
+
+        $warnings = [];
+        $oltResult = null;
+        $odb = null;
+        $olt = null;
+
+        // 1. Fiber OLT / ODN / ONT Provisioning
+        if ($isFiber || ($request->filled('olt_id') && $request->filled('odb_id') && $request->filled('odb_port') && $request->filled('serial_number'))) {
+            $olt = Olt::findOrFail($data['olt_id']);
+            if (!$user->is_admin && $olt->zone_id && (int) $olt->zone_id !== (int) $zone->id) {
+                return response()->json(['status' => 'error', 'message' => 'Selected OLT does not belong to the chosen Area.'], 422);
+            }
+            $odb = OltOdb::findOrFail($data['odb_id']);
+            if ((int) $odb->olt_id !== (int) $olt->id) {
+                return response()->json(['status' => 'error', 'message' => 'Selected FAT does not belong to the chosen OLT.'], 422);
+            }
+            $portNum = (int) $data['odb_port'];
+            $maxPorts = $this->odbCapacity($odb);
+            if ($portNum > $maxPorts) {
+                return response()->json(['status' => 'error', 'message' => "Port {$portNum} exceeds FAT capacity ({$maxPorts})."], 422);
+            }
+            $existingOccupant = OltDiscoveredOnu::where('odb_id', $odb->id)
+                ->where('odb_port', $portNum)
+                ->where('removal_pending', false)
+                ->where(function ($q) use ($sub) {
+                    if ($sub->id) {
+                        $q->whereNull('subscriber_id')->orWhere('subscriber_id', '!=', $sub->id);
+                    }
+                })
+                ->first();
+            if ($existingOccupant) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "FAT {$odb->name} Port {$portNum} is already used by {$existingOccupant->serial_number}.",
+                ], 409);
+            }
+
+            $serial = $this->normalizeOntSerial((string) $data['serial_number']);
+            $onu = OltDiscoveredOnu::where('olt_id', $olt->id)
+                ->get()
+                ->first(fn ($o) => $this->normalizeOntSerial((string) $o->serial_number) === $serial);
+
+            $ponPort = (string) ($this->resolveOdbPonPort($odb) ?: $onu?->pon_port ?: 'GPON 1/1/1/1');
+            $usedIds = OltDiscoveredOnu::where('olt_id', $olt->id)
+                ->where('pon_port', $ponPort)
+                ->where('status', 'authorized')
+                ->whereNotNull('ont_id')
+                ->pluck('ont_id')->map(fn ($v) => (int) $v)->all();
+
+            $ontId = $onu?->ont_id ? (int) $onu->ont_id : 1;
+            if (!$onu || $onu->status !== 'authorized') {
+                $ontId = 1;
+                while (in_array($ontId, $usedIds, true) && $ontId <= 128) {
+                    $ontId++;
+                }
+            }
+            if ($ontId > 128) {
+                return response()->json(['status' => 'error', 'message' => "All 128 ONT slots on {$ponPort} are occupied."], 422);
+            }
+
+            $vlan = (int) (($data['vlan'] ?? null) ?: ($zone->default_vlan ?: 100));
+            $mode = $data['connection_mode'] ?? 'Route';
+            $wanMode = $data['wan_mode'] ?? (($data['auth_mode'] ?? 'pppoe') === 'static' ? 'Static' : 'PPPoE');
+            $downProf = ($data['down_profile'] ?? null) ?: ($olt->default_qos_profile ?: ($plan->download_mbps ? $plan->download_mbps . 'M' : 'DEFAULT'));
+            $upProf = ($data['up_profile'] ?? null) ?: $downProf;
+
+            $driver = $this->oltService->driverFor($olt);
+            $cmds = $driver->buildAuthorizeCommands($ponPort, $ontId, $serial, [
+                'vlan' => $vlan,
+                'connection_mode' => $mode,
+                'wan_mode' => $wanMode,
+                'qos_profile' => $downProf,
+                'onu_model' => $onu?->onu_model ?? 'Generic',
+                'description' => $sub->full_name ?: ($data['full_name'] ?? "ONT_{$ontId}"),
+            ]);
+
+            $cli = $this->oltService->executeBatch($olt, $cmds, ['source' => 'mobile-engineer']);
+            if (empty($cli['success'])) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'OLT authorization failed: ' . ($cli['error'] ?? 'Unknown CLI error'),
+                ], 422);
+            }
+            $oltResult = [
+                'dry_run' => (bool) ($cli['dry_run'] ?? false),
+                'simulated' => (bool) ($cli['simulated'] ?? false),
+                'transport' => $cli['transport'] ?? null,
+                'pon_port' => $ponPort,
+                'ont_id' => $ontId,
+                'vlan' => $vlan,
+                'planned_commands' => $cli['planned'] ?? [],
+            ];
+            if (!empty($cli['dry_run'])) {
+                $warnings[] = 'OLT is in dry-run safety mode: ONT provisioning saved in ERP & FAT map (commands previewed).';
+            }
+        }
+
+        // 2. Persist Subscriber + Credentials + KYC + Router Sync
+        $deferActivation = $request->boolean('defer_activation_until_payment', false);
+        $routerId = !empty($data['mikrotik_id']) ? (int) $data['mikrotik_id'] : (MikrotikRouter::where('is_active', true)->value('id'));
+
+        DB::transaction(function () use ($sub, $data, $zone, $plan, $user, $routerId, $deferActivation, $olt, $odb, $oltResult) {
+            if (!empty($data['full_name'])) {
+                $sub->full_name = $data['full_name'];
+            }
+            if (!empty($data['phone'])) {
+                $sub->phone = $data['phone'];
+                if (empty($sub->username)) {
+                    $sub->username = preg_replace('/[^0-9+]/', '', $data['phone']) ?: $data['phone'];
+                }
+            }
+            if (!empty($data['email'])) {
+                $sub->email = $data['email'];
+            }
+            if (!empty($data['address'])) {
+                $sub->address = $data['address'];
+            }
+            if (!empty($data['national_id'])) {
+                $sub->national_id = $data['national_id'];
+            }
+
+            $sub->zone_id = $zone->id;
+            $sub->area = $zone->name;
+            $sub->assigned_engineer_id = $sub->assigned_engineer_id ?: $user->id;
+            $sub->installed_by = $user->id;
+            $sub->installed_at = now();
+            $sub->installation_date = today()->toDateString();
+            $sub->connection_type = $data['connection_type'];
+            $sub->plan_id = $plan->id;
+            $sub->plan_name = $plan->plan_name;
+            $sub->monthly_price = $plan->monthly_price;
+            if ($routerId) {
+                $sub->mikrotik_id = $routerId;
+            }
+            if (!empty($data['installation_notes'])) {
+                $sub->installation_notes = $data['installation_notes'];
+            }
+
+            $authMode = $data['auth_mode'] ?? ($data['connection_type'] === 'Static' ? 'static' : 'pppoe');
+            if ($authMode === 'pppoe') {
+                if (!empty($data['pppoe_username'])) {
+                    $sub->pppoe_username = trim($data['pppoe_username']);
+                } elseif (empty($sub->pppoe_username)) {
+                    $base = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) ($sub->phone ?: $sub->full_name)));
+                    $sub->pppoe_username = $base ?: ('abs_' . random_int(10000, 99999));
+                }
+                if (!empty($data['pppoe_password'])) {
+                    $sub->pppoe_password = $data['pppoe_password'];
+                } elseif (empty($sub->pppoe_password) || str_starts_with((string) $sub->pppoe_password, '$2y$')) {
+                    $sub->pppoe_password = Str::lower(Str::random(8));
+                }
+            } else {
+                $sub->static_ip = $data['static_ip'] ?? $sub->static_ip;
+            }
+            if (!empty($data['mac_address'])) {
+                $sub->mac_address = strtoupper(trim($data['mac_address']));
+            }
+
+            if ($data['connection_type'] === 'Wireless') {
+                $sub->wireless_ap_id = $data['wireless_ap_id'] ?? $sub->wireless_ap_id;
+                $sub->wireless_cpe_mac = !empty($data['wireless_cpe_mac']) ? strtoupper(trim($data['wireless_cpe_mac'])) : $sub->wireless_cpe_mac;
+                $sub->wireless_cpe_ip = $data['wireless_cpe_ip'] ?? $sub->wireless_cpe_ip;
+                $sub->wireless_signal = $data['wireless_signal'] ?? $sub->wireless_signal;
+                if (!empty($sub->wireless_cpe_mac) && empty($sub->mac_address)) {
+                    $sub->mac_address = $sub->wireless_cpe_mac;
+                }
+                if (!empty($sub->wireless_cpe_ip) && empty($sub->static_ip)) {
+                    $sub->static_ip = $sub->wireless_cpe_ip;
+                }
+            }
+
+            $sub->status = $deferActivation ? 'Not Activated' : 'Active';
+            if (!$deferActivation && empty($sub->expiry_date)) {
+                $sub->expiry_date = now()->addMonths((int) ($plan->duration_months ?: 1))->toDateString();
+            }
+            $sub->save();
+
+            // Ensure KYC row exists for walk-in activation
+            if (!$sub->kyc) {
+                SubscriberKyc::create([
+                    'subscriber_id' => $sub->id,
+                    'caf_number' => 'CAF-' . strtoupper(Str::random(6)) . '-' . random_int(1000, 9999),
+                    'installation_charges' => (float) ($data['installation_charges'] ?? 0),
+                    'security_deposit' => (float) ($data['security_deposit'] ?? 0),
+                ]);
+            }
+
+            // Link OLT ONU + FAT Port
+            if ($olt && $odb && $oltResult) {
+                $serial = $this->normalizeOntSerial((string) $data['serial_number']);
+                $onu = OltDiscoveredOnu::where('olt_id', $olt->id)
+                    ->get()
+                    ->first(fn ($o) => $this->normalizeOntSerial((string) $o->serial_number) === $serial);
+
+                $onuAttrs = [
+                    'olt_id' => $olt->id,
+                    'pon_port' => $oltResult['pon_port'],
+                    'serial_number' => $serial,
+                    'vendor' => substr($serial, 0, 4),
+                    'status' => 'authorized',
+                    'oper_status' => 'online',
+                    'subscriber_id' => $sub->id,
+                    'zone_id' => $zone->id,
+                    'odb_id' => $odb->id,
+                    'odb_port' => (int) $data['odb_port'],
+                    'ont_id' => $oltResult['ont_id'],
+                    'vlan' => $oltResult['vlan'],
+                    'connection_mode' => $data['connection_mode'] ?? 'Route',
+                    'wan_mode' => $data['wan_mode'] ?? ($authMode === 'static' ? 'Static' : 'PPPoE'),
+                    'bandwidth_profile' => $data['down_profile'] ?? $plan->plan_name,
+                    'download_profile' => $data['down_profile'] ?? $plan->plan_name,
+                    'upload_profile' => $data['up_profile'] ?? $plan->plan_name,
+                    'name' => $sub->full_name ?: $sub->username,
+                    'admin_status' => 'enabled',
+                    'los_alarm' => false,
+                    'removal_pending' => false,
+                    'authorized_at' => now(),
+                ];
+
+                if ($onu) {
+                    $onu->update($onuAttrs);
+                } else {
+                    OltDiscoveredOnu::create($onuAttrs);
+                }
+
+                $this->oltService->recalculatePortCounts($olt->id);
+            }
+
+            // Resolve installation dispatch ticket
+            Ticket::where('subscriber_id', $sub->id)
+                ->where('category', 'installation')
+                ->whereIn('status', ['Open', 'Pending'])
+                ->update([
+                    'status' => 'Resolved',
+                    'assigned_to' => $user->id,
+                    'closure_notes' => 'Activated via Field App (' . $data['connection_type'] . ') by ' . ($user->full_name ?: $user->username),
+                    'closed_at' => now(),
+                ]);
+        });
+
+        // 3. Non-blocking MikroTik Router Sync
+        $mikrotikSynced = false;
+        if (!$deferActivation && $sub->mikrotik_id) {
+            try {
+                $mikrotikSynced = $this->mikrotikService->syncSubscriberToRouter($sub->fresh());
+                if (!$mikrotikSynced) {
+                    $warnings[] = 'MikroTik router did not accept live sync (check router reachability).';
+                }
+            } catch (\Throwable $e) {
+                $warnings[] = 'MikroTik sync skipped/error: ' . $e->getMessage();
+            }
+        }
+
+        AuditLog::log('FieldApp', 'Activate Installation', "Activated {$sub->full_name} ({$sub->connection_type}) by " . $user->username);
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Installation saved & configured.',
+            'subscriber' => $this->serializeInstallJob($sub->fresh()),
+            'credentials' => [
+                'pppoe_username' => $sub->pppoe_username,
+                'pppoe_password' => $sub->pppoe_password,
+                'static_ip' => $sub->static_ip,
+            ],
+            'olt_result' => $oltResult,
+            'mikrotik_synced' => $mikrotikSynced,
+            'warnings' => $warnings,
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Online Payment Flow (Razorpay / Cashfree / Hosted WebView Checkout)
+    // -------------------------------------------------------------------------
+
+    public function createPaymentOrder(Request $request, Subscriber $subscriber): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && $subscriber->zone_id && !in_array((int) $subscriber->zone_id, $allowed, true)) {
+            return response()->json(['status' => 'error', 'message' => 'Subscriber is outside your assigned zone.'], 403);
+        }
+
+        $data = $request->validate([
+            'gateway' => 'nullable|in:razorpay,cashfree,payu',
+            'plan_id' => 'nullable|exists:plans,id',
+            'include_installation' => 'nullable|boolean',
+            'amount' => 'nullable|numeric|min:1',
+            'purpose' => 'nullable|in:installation,renewal,due',
+        ]);
+
+        $plan = !empty($data['plan_id']) ? Plan::find($data['plan_id']) : $subscriber->plan;
+        $planPrice = (float) ($plan?->monthly_price ?? $subscriber->monthly_price ?? 0);
+        $gstPct = (float) ($plan?->gst_percentage ?? 18);
+        $taxAmount = round($planPrice * ($gstPct / 100), 2);
+        $includeInstall = $request->boolean('include_installation', $subscriber->status === 'Not Activated' || !$subscriber->installed_at);
+        $installFee = $includeInstall ? (float) ($subscriber->kyc?->installation_charges ?? 0) : 0.0;
+        $deposit = $includeInstall ? (float) ($subscriber->kyc?->security_deposit ?? 0) : 0.0;
+
+        $computedTotal = round($planPrice + $taxAmount + $installFee + $deposit, 2);
+        $finalAmount = !empty($data['amount']) ? round((float) $data['amount'], 2) : $computedTotal;
+        if ($finalAmount <= 0) {
+            return response()->json(['status' => 'error', 'message' => 'Payable amount must be greater than zero. Select a plan or enter amount.'], 422);
+        }
+
+        $pg = $this->paymentSettings();
+        $gateway = $data['gateway'] ?? (array_key_first($pg['active']) ?: 'razorpay');
+        if (empty($pg['active'][$gateway])) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "Online gateway '{$gateway}' is not enabled/configured in System Settings.",
+            ], 422);
+        }
+
+        $raw = $pg['raw'];
+        $orderToken = Str::random(40);
+        $receipt = 'ENG-' . $subscriber->id . '-' . time();
+        $gatewayOrderId = null;
+        $paymentSessionId = null;
+
+        if ($gateway === 'razorpay') {
+            $keyId = $raw['razorpay_key_id'];
+            $keySecret = $raw['razorpay_key_secret'];
+            try {
+                $resp = Http::withBasicAuth($keyId, $keySecret)
+                    ->connectTimeout(5)
+                    ->timeout(15)
+                    ->post('https://api.razorpay.com/v1/orders', [
+                        'amount' => (int) round($finalAmount * 100),
+                        'currency' => 'INR',
+                        'receipt' => $receipt,
+                        'notes' => [
+                            'subscriber_id' => (string) $subscriber->id,
+                            'engineer_id' => (string) $user->id,
+                            'purpose' => $data['purpose'] ?? 'installation',
+                        ],
+                    ]);
+                if (!$resp->successful()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Razorpay order error: ' . ($resp->json('error.description') ?? $resp->body()),
+                    ], 502);
+                }
+                $gatewayOrderId = (string) $resp->json('id');
+            } catch (\Throwable $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Unable to connect to Razorpay API: ' . $e->getMessage(),
+                ], 502);
+            }
+        } elseif ($gateway === 'cashfree') {
+            $appId = $raw['cashfree_app_id'];
+            $secret = $raw['cashfree_secret_key'];
+            $env = ($raw['cashfree_environment'] ?? 'sandbox') === 'production' ? 'production' : 'sandbox';
+            $baseUrl = $env === 'production' ? 'https://api.cashfree.com/pg/orders' : 'https://sandbox.cashfree.com/pg/orders';
+            $gatewayOrderId = $receipt;
+            try {
+                $resp = Http::withHeaders([
+                    'x-client-id' => $appId,
+                    'x-client-secret' => $secret,
+                    'x-api-version' => '2023-08-01',
+                    'Content-Type' => 'application/json',
+                ])->timeout(15)->post($baseUrl, [
+                    'order_id' => $gatewayOrderId,
+                    'order_amount' => $finalAmount,
+                    'order_currency' => 'INR',
+                    'customer_details' => [
+                        'customer_id' => 'sub_' . $subscriber->id,
+                        'customer_name' => $subscriber->full_name ?: $subscriber->username,
+                        'customer_phone' => preg_replace('/\D/', '', (string) $subscriber->phone) ?: '9999999999',
+                        'customer_email' => $subscriber->email ?: 'customer@absnet.in',
+                    ],
+                    'order_meta' => [
+                        'return_url' => url("/engineer/pay/{$orderToken}/callback?order_id={order_id}"),
+                    ],
+                ]);
+                if (!$resp->successful()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Cashfree order error: ' . ($resp->json('message') ?? $resp->body()),
+                    ], 502);
+                }
+                $paymentSessionId = $resp->json('payment_session_id');
+            } catch (\Throwable $e) {
+                return response()->json(['status' => 'error', 'message' => 'Unable to reach Cashfree API: ' . $e->getMessage()], 502);
+            }
+        }
+
+        $orderPayload = [
+            'order_token' => $orderToken,
+            'subscriber_id' => (int) $subscriber->id,
+            'engineer_id' => (int) $user->id,
+            'gateway' => $gateway,
+            'gateway_order_id' => $gatewayOrderId,
+            'payment_session_id' => $paymentSessionId,
+            'receipt' => $receipt,
+            'amount' => $finalAmount,
+            'subtotal' => !empty($data['amount']) ? $finalAmount : round($planPrice + $installFee + $deposit, 2),
+            'tax_amount' => !empty($data['amount']) ? 0.0 : $taxAmount,
+            'plan_id' => $plan?->id ? (int) $plan->id : null,
+            'plan_name' => $plan?->plan_name,
+            'months' => (int) ($plan?->duration_months ?: 1),
+            'purpose' => $data['purpose'] ?? 'installation',
+            'status' => 'created',
+            'customer_name' => $subscriber->full_name ?: $subscriber->username,
+            'customer_phone' => $subscriber->phone,
+            'customer_email' => $subscriber->email,
+            'created_at' => now()->toIso8601String(),
+        ];
+
+        Cache::put("eng_pay_{$orderToken}", $orderPayload, now()->addMinutes(45));
+
+        return response()->json([
+            'status' => 'ok',
+            'order' => $orderPayload,
+            'key_id' => $gateway === 'razorpay' ? ($raw['razorpay_key_id'] ?? null) : null,
+            'checkout_url' => url("/engineer/pay/{$orderToken}"),
+        ]);
+    }
+
+    public function checkoutPage(string $orderToken)
+    {
+        $order = Cache::get("eng_pay_{$orderToken}");
+        if (!$order) {
+            abort(404, 'Payment link expired or invalid.');
+        }
+        $pg = $this->paymentSettings();
+        $raw = $pg['raw'];
+
+        return view('payments.engineer_checkout', [
+            'order' => $order,
+            'orderToken' => $orderToken,
+            'razorpayKeyId' => $raw['razorpay_key_id'] ?? '',
+            'cashfreeEnv' => $raw['cashfree_environment'] ?? 'sandbox',
+            'companyName' => config('app.name', 'ABSNET Broadband'),
+        ]);
+    }
+
+    public function checkoutCallback(Request $request, string $orderToken)
+    {
+        $order = Cache::get("eng_pay_{$orderToken}");
+        if (!$order) {
+            return response('<h3>Payment session expired.</h3>', 404);
+        }
+
+        if ($order['gateway'] === 'razorpay') {
+            $razorpayPaymentId = (string) $request->input('razorpay_payment_id');
+            $razorpayOrderId = (string) ($request->input('razorpay_order_id') ?: $order['gateway_order_id']);
+            $signature = (string) $request->input('razorpay_signature');
+
+            $pg = $this->paymentSettings();
+            $secret = (string) ($pg['raw']['razorpay_key_secret'] ?? '');
+            if ($razorpayPaymentId === '' || $signature === '' || $secret === '') {
+                return response()->json(['status' => 'error', 'message' => 'Missing payment verification details.'], 422);
+            }
+
+            $expected = hash_hmac('sha256', $razorpayOrderId . '|' . $razorpayPaymentId, $secret);
+            if (!hash_equals($expected, $signature)) {
+                return response()->json(['status' => 'error', 'message' => 'Invalid Razorpay signature.'], 422);
+            }
+
+            $result = $this->recordVerifiedPayment($order, $razorpayPaymentId);
+            Cache::put("eng_pay_{$orderToken}", array_merge($order, ['status' => 'paid', 'payment_id' => $razorpayPaymentId, 'receipt_number' => $result['payment']->receipt_number]), now()->addMinutes(45));
+
+            if ($request->expectsJson()) {
+                return response()->json(['status' => 'ok', 'message' => 'Payment verified.', 'receipt_number' => $result['payment']->receipt_number, 'subscriber_status' => $result['subscriber']->status]);
+            }
+            return view('payments.engineer_checkout', [
+                'order' => Cache::get("eng_pay_{$orderToken}"),
+                'orderToken' => $orderToken,
+                'razorpayKeyId' => $pg['raw']['razorpay_key_id'] ?? '',
+                'cashfreeEnv' => $pg['raw']['cashfree_environment'] ?? 'sandbox',
+                'companyName' => config('app.name', 'ABSNET Broadband'),
+                'completed' => true,
+            ]);
+        }
+
+        return redirect("/engineer/pay/{$orderToken}");
+    }
+
+    public function verifyPayment(Request $request, Subscriber $subscriber): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'order_token' => 'required|string',
+            'gateway_order_id' => 'required|string',
+            'gateway_payment_id' => 'required|string',
+            'gateway_signature' => 'required|string',
+        ]);
+
+        $order = Cache::get("eng_pay_{$data['order_token']}");
+        if (!$order || (int) $order['subscriber_id'] !== (int) $subscriber->id) {
+            return response()->json(['status' => 'error', 'message' => 'Payment order expired or does not match subscriber.'], 404);
+        }
+
+        if ($order['gateway'] === 'razorpay') {
+            $pg = $this->paymentSettings();
+            $secret = (string) ($pg['raw']['razorpay_key_secret'] ?? '');
+            $expected = hash_hmac('sha256', $data['gateway_order_id'] . '|' . $data['gateway_payment_id'], $secret);
+            if ($secret === '' || !hash_equals($expected, $data['gateway_signature'])) {
+                return response()->json(['status' => 'error', 'message' => 'Payment signature verification failed.'], 422);
+            }
+        } else {
+            return response()->json(['status' => 'error', 'message' => 'Unsupported gateway verification.'], 422);
+        }
+
+        $result = $this->recordVerifiedPayment($order, $data['gateway_payment_id'], (int) $user->id);
+        Cache::put("eng_pay_{$data['order_token']}", array_merge($order, ['status' => 'paid', 'payment_id' => $data['gateway_payment_id'], 'receipt_number' => $result['payment']->receipt_number]), now()->addMinutes(45));
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Online payment verified & subscriber renewed/activated.',
+            'payment' => [
+                'id' => (int) $result['payment']->id,
+                'receipt_number' => $result['payment']->receipt_number,
+                'amount' => (float) $result['payment']->amount,
+                'gateway' => $result['payment']->gateway,
+                'gateway_payment_id' => $result['payment']->gateway_payment_id,
+            ],
+            'subscriber' => $this->serializeInstallJob($result['subscriber']),
+        ]);
+    }
+
+    public function paymentOrderStatus(Request $request, string $orderToken): JsonResponse
+    {
+        if (!$this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $order = Cache::get("eng_pay_{$orderToken}");
+        if (!$order) {
+            return response()->json(['status' => 'error', 'message' => 'Payment order not found or expired.'], 404);
+        }
+        return response()->json(['status' => 'ok', 'order' => $order]);
+    }
+
+    public function paymentsHistory(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $payments = Payment::with('subscriber')
+            ->when(!$user->is_admin, fn ($q) => $q->where('collected_by', $user->id))
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get()
+            ->map(fn ($p) => [
+                'id' => (int) $p->id,
+                'subscriber_id' => (int) $p->subscriber_id,
+                'subscriber_name' => $p->subscriber?->full_name ?: $p->subscriber?->username,
+                'subscriber_phone' => $p->subscriber?->phone,
+                'receipt_number' => $p->receipt_number,
+                'amount' => (float) $p->amount,
+                'payment_method' => $p->payment_method,
+                'gateway' => $p->gateway,
+                'gateway_payment_id' => $p->gateway_payment_id,
+                'settlement_status' => $p->settlement_status,
+                'date' => (string) $p->date,
+            ])->values();
+
+        return response()->json([
+            'status' => 'ok',
+            'today_total' => (float) Payment::whereDate('date', today())->when(!$user->is_admin, fn ($q) => $q->where('collected_by', $user->id))->sum('amount'),
+            'payments' => $payments,
+        ]);
+    }
+
+    private function recordVerifiedPayment(array $order, string $gatewayPaymentId, ?int $collectedBy = null): array
+    {
+        return DB::transaction(function () use ($order, $gatewayPaymentId, $collectedBy) {
+            $existing = Payment::where('gateway_payment_id', $gatewayPaymentId)->first();
+            $sub = Subscriber::lockForUpdate()->findOrFail($order['subscriber_id']);
+            if ($existing) {
+                return ['payment' => $existing, 'subscriber' => $sub];
+            }
+
+            $invoice = Invoice::create([
+                'subscriber_id' => $sub->id,
+                'invoice_number' => 'INV-ENG-' . date('Ymd') . '-' . strtoupper(Str::random(5)),
+                'issue_date' => today()->toDateString(),
+                'due_date' => today()->toDateString(),
+                'subtotal' => (float) ($order['subtotal'] ?? $order['amount']),
+                'tax_amount' => (float) ($order['tax_amount'] ?? 0),
+                'discount_amount' => 0,
+                'total_amount' => (float) $order['amount'],
+                'status' => 'Paid',
+                'is_prorated' => false,
+                'related_month' => now()->format('Y-m'),
+                'notes' => 'Field App Online Payment (' . strtoupper($order['gateway']) . ')',
+            ]);
+
+            $payment = Payment::create([
+                'subscriber_id' => $sub->id,
+                'collected_by' => $collectedBy ?: ($order['engineer_id'] ?? null),
+                'invoice_id' => $invoice->id,
+                'receipt_number' => 'RCPT-' . date('Ymd') . '-' . strtoupper(Str::random(5)),
+                'amount' => (float) $order['amount'],
+                'payment_method' => strtoupper($order['gateway']),
+                'gateway' => $order['gateway'],
+                'gateway_order_id' => $order['gateway_order_id'],
+                'gateway_payment_id' => $gatewayPaymentId,
+                'settlement_status' => 'paid',
+                'reference_number' => $gatewayPaymentId,
+                'date' => today()->toDateString(),
+                'notes' => 'Online collection via Engineer App',
+            ]);
+
+            $months = max(1, (int) ($order['months'] ?? 1));
+            $baseDate = ($sub->expiry_date && strtotime($sub->expiry_date) > time())
+                ? \Carbon\Carbon::parse($sub->expiry_date)
+                : now();
+            $sub->expiry_date = $baseDate->addMonths($months)->toDateString();
+            $sub->status = 'Active';
+            if (!empty($order['plan_id'])) {
+                $sub->plan_id = $order['plan_id'];
+            }
+            if (!empty($order['plan_name'])) {
+                $sub->plan_name = $order['plan_name'];
+            }
+            $sub->save();
+
+            Recharge::create([
+                'subscriber_id' => $sub->id,
+                'plan_id' => $sub->plan_id,
+                'plan_name' => $sub->plan_name ?: 'Online Payment',
+                'months' => $months,
+                'amount' => (float) $order['amount'],
+                'reference' => $gatewayPaymentId,
+            ]);
+
+            try {
+                $sub->reconcileInvoicesAndPayments();
+            } catch (\Throwable $e) {
+                Log::warning('Reconcile after mobile payment failed: ' . $e->getMessage());
+            }
+
+            if ($sub->mikrotik_id) {
+                try {
+                    $this->mikrotikService->syncSubscriberToRouter($sub->fresh());
+                } catch (\Throwable $e) {
+                    Log::warning('MikroTik sync after payment skipped: ' . $e->getMessage());
+                }
+            }
+
+            return ['payment' => $payment, 'subscriber' => $sub->fresh()];
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // Area-Scoped Customers & Mobile KYC Registration
+    // -------------------------------------------------------------------------
+
+    public function customers(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $zoneIds = $this->resolveZoneScope($user, $requestedZone);
+
+        $query = Subscriber::with(['plan', 'zone', 'oltOnus.odb', 'wirelessAp'])
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($subQ) use ($zoneIds, $user) {
+                    $subQ->where('assigned_engineer_id', $user->id);
+                    if (!empty($zoneIds)) {
+                        $subQ->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q);
+
+        if ($request->filled('status')) {
+            $query->where('status', (string) $request->query('status'));
+        }
+        if ($request->filled('connection_type')) {
+            $query->where('connection_type', (string) $request->query('connection_type'));
+        }
+        if ($request->filled('q')) {
+            $s = trim((string) $request->query('q'));
+            $query->where(function ($sq) use ($s) {
+                $sq->where('full_name', 'like', "%{$s}%")
+                    ->orWhere('phone', 'like', "%{$s}%")
+                    ->orWhere('pppoe_username', 'like', "%{$s}%")
+                    ->orWhere('address', 'like', "%{$s}%");
+            });
+        }
+
+        $items = $query->orderByDesc('id')->limit(100)->get()->map(function (Subscriber $sub) {
+            $onu = $sub->oltOnus->first();
+            return [
+                'id' => (int) $sub->id,
+                'full_name' => $sub->full_name ?: $sub->username,
+                'phone' => $sub->phone,
+                'address' => $sub->address,
+                'area' => $sub->area,
+                'zone_id' => $sub->zone_id ? (int) $sub->zone_id : null,
+                'zone_name' => $sub->zone?->name ?: $sub->area,
+                'status' => $sub->status,
+                'connection_type' => $sub->connection_type,
+                'plan_name' => $sub->plan?->plan_name ?? $sub->plan_name,
+                'monthly_price' => (float) ($sub->plan?->monthly_price ?? $sub->monthly_price ?? 0),
+                'expiry_date' => $sub->expiry_date,
+                'pppoe_username' => $sub->pppoe_username,
+                'static_ip' => $sub->static_ip,
+                'balance' => (float) ($sub->balance ?? 0),
+                'ont_serial' => $onu?->serial_number,
+                'ont_rx_power' => $onu?->rx_power,
+                'ont_oper_status' => $onu?->oper_status,
+                'odb_code' => $onu?->odb?->name,
+                'odb_port' => $onu?->odb_port ? (int) $onu->odb_port : null,
+                'wireless_ap_name' => $sub->wirelessAp?->name,
+                'wireless_signal' => $sub->wireless_signal,
+            ];
+        })->values();
+
+        return response()->json(['status' => 'ok', 'count' => $items->count(), 'customers' => $items]);
+    }
+
+    public function customerDetail(Request $request, Subscriber $subscriber): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $allowed = $this->allowedZoneIds($user);
+        if (!$user->is_admin && $subscriber->zone_id && !in_array((int) $subscriber->zone_id, $allowed, true) && (int) $subscriber->assigned_engineer_id !== (int) $user->id) {
+            return response()->json(['status' => 'error', 'message' => 'Customer is outside your assigned area.'], 403);
+        }
+
+        $subscriber->load(['plan', 'zone', 'kyc', 'oltOnus.odb', 'oltOnus.olt', 'wirelessAp', 'payments', 'tickets']);
+        $onu = $subscriber->oltOnus->first();
+
+        return response()->json([
+            'status' => 'ok',
+            'customer' => array_merge($this->serializeInstallJob($subscriber), [
+                'pppoe_username' => $subscriber->pppoe_username,
+                'pppoe_password' => $subscriber->pppoe_password,
+                'static_ip' => $subscriber->static_ip,
+                'mac_address' => $subscriber->mac_address,
+                'expiry_date' => $subscriber->expiry_date,
+                'balance' => (float) ($subscriber->balance ?? 0),
+                'wireless_ap' => $subscriber->wirelessAp ? [
+                    'id' => (int) $subscriber->wirelessAp->id,
+                    'name' => $subscriber->wirelessAp->name,
+                    'ssid' => $subscriber->wirelessAp->ssid,
+                ] : null,
+                'wireless_cpe_mac' => $subscriber->wireless_cpe_mac,
+                'wireless_cpe_ip' => $subscriber->wireless_cpe_ip,
+                'wireless_signal' => $subscriber->wireless_signal,
+                'onu' => $onu ? [
+                    'id' => (int) $onu->id,
+                    'olt_name' => $onu->olt?->name,
+                    'pon_port' => $onu->pon_port,
+                    'ont_id' => $onu->ont_id,
+                    'serial_number' => $onu->serial_number,
+                    'rx_power' => $onu->rx_power,
+                    'tx_power' => $onu->tx_power,
+                    'distance' => $onu->distance,
+                    'oper_status' => $onu->oper_status,
+                    'los_alarm' => (bool) $onu->los_alarm,
+                    'odb_code' => $onu->odb?->name,
+                    'odb_port' => $onu->odb_port,
+                ] : null,
+                'recent_payments' => $subscriber->payments->sortByDesc('id')->take(10)->values(),
+                'recent_tickets' => $subscriber->tickets->sortByDesc('id')->take(10)->map(fn ($t) => $this->serializeTicket($t))->values(),
+            ]),
+        ]);
+    }
+
+    public function submitKyc(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'full_name' => 'required|string|max:255',
+            'phone' => 'required|string|max:40',
+            'national_id' => 'required|string|max:100',
+            'zone_id' => 'required|exists:olt_zones,id',
+            'connection_type' => 'nullable|in:Optical Fiber,Wireless,PPPoE,Static',
+            'plan_id' => 'nullable|exists:plans,id',
+            'address' => 'nullable|string|max:500',
+            'building' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'gps_coordinates' => 'nullable|string|max:100',
+            'installation_charges' => 'nullable|numeric|min:0',
+            'security_deposit' => 'nullable|numeric|min:0',
+            'identity_proof_type' => 'nullable|string|max:60',
+            'identity_proof_front' => 'nullable|file|max:5120',
+            'identity_proof_back' => 'nullable|file|max:5120',
+            'customer_photo' => 'nullable|file|max:5120',
+        ]);
+
+        $zone = OltZone::findOrFail($data['zone_id']);
+        $sub = DB::transaction(function () use ($request, $data, $zone, $user) {
+            $sub = Subscriber::create([
+                'full_name' => $data['full_name'],
+                'phone' => $data['phone'],
+                'username' => preg_replace('/[^0-9+]/', '', $data['phone']) ?: $data['phone'],
+                'password' => bcrypt(Str::random(10)),
+                'national_id' => $data['national_id'],
+                'email' => $data['email'] ?? null,
+                'building' => $data['building'] ?? null,
+                'address' => $data['address'] ?? null,
+                'zone_id' => $zone->id,
+                'area' => $zone->name,
+                'assigned_engineer_id' => $user->id,
+                'connection_type' => $data['connection_type'] ?? 'Optical Fiber',
+                'plan_id' => $data['plan_id'] ?? null,
+                'status' => 'Not Activated',
+                'kyc_submitted_at' => now(),
+                'happy_code' => (string) random_int(100000, 999999),
+            ]);
+
+            $kycAttrs = [
+                'subscriber_id' => $sub->id,
+                'caf_number' => 'CAF-' . strtoupper(Str::random(6)) . '-' . random_int(1000, 9999),
+                'identity_proof_type' => $data['identity_proof_type'] ?? 'Aadhaar',
+                'identity_proof_number' => $data['national_id'],
+                'gps_coordinates' => $data['gps_coordinates'] ?? null,
+                'installation_charges' => (float) ($data['installation_charges'] ?? 0),
+                'security_deposit' => (float) ($data['security_deposit'] ?? 0),
+            ];
+            foreach (['identity_proof_front', 'identity_proof_back', 'customer_photo'] as $fk) {
+                if ($request->hasFile($fk)) {
+                    $kycAttrs[$fk] = $request->file($fk)->store('kyc_documents', 'public');
+                }
+            }
+            SubscriberKyc::create($kycAttrs);
+
+            Ticket::create([
+                'subscriber_id' => $sub->id,
+                'assigned_to' => $user->id,
+                'zone_id' => $zone->id,
+                'category' => 'installation',
+                'subject' => 'New ' . ($sub->connection_type ?: 'Optical Fiber') . ' Installation - ' . $sub->full_name,
+                'description' => 'Field KYC registered by ' . ($user->full_name ?: $user->username),
+                'priority' => 'High',
+                'status' => 'Open',
+                'happy_code' => $sub->happy_code,
+            ]);
+
+            return $sub;
+        });
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Mobile KYC registered & queued for activation.',
+            'job' => $this->serializeInstallJob($sub),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Complaints / Field Tickets & Optical / TR-069 Wi-Fi Diagnostics
+    // -------------------------------------------------------------------------
+
+    private function serializeTicket(Ticket $t): array
+    {
+        $t->loadMissing(['subscriber.oltOnus.odb', 'zone', 'assignee', 'comments.user']);
+        $onu = $t->subscriber?->oltOnus?->first();
+
+        return [
+            'id' => (int) $t->id,
+            'subscriber_id' => (int) $t->subscriber_id,
+            'subscriber_name' => $t->subscriber?->full_name ?: $t->subscriber?->username,
+            'subscriber_phone' => $t->subscriber?->phone,
+            'subscriber_address' => $t->subscriber?->address,
+            'connection_type' => $t->subscriber?->connection_type,
+            'pppoe_username' => $t->subscriber?->pppoe_username,
+            'zone_id' => $t->zone_id ? (int) $t->zone_id : $t->subscriber?->zone_id,
+            'zone_name' => $t->zone?->name ?: $t->subscriber?->area,
+            'assigned_to' => $t->assigned_to ? (int) $t->assigned_to : null,
+            'assigned_name' => $t->assignee?->full_name ?: $t->assignee?->username,
+            'category' => $t->category ?: 'complaint',
+            'subject' => $t->subject,
+            'description' => $t->description,
+            'status' => $t->status,
+            'priority' => $t->priority,
+            'happy_code' => $t->happy_code,
+            'opm_dbm' => $t->opm_dbm !== null ? (float) $t->opm_dbm : null,
+            'closure_notes' => $t->closure_notes,
+            'ont_serial' => $onu?->serial_number,
+            'ont_rx_power' => $onu?->rx_power,
+            'odb_code' => $onu?->odb?->name,
+            'odb_port' => $onu?->odb_port,
+            'started_at' => $t->started_at?->toIso8601String(),
+            'closed_at' => $t->closed_at?->toIso8601String(),
+            'created_at' => $t->created_at?->toIso8601String(),
+            'comments' => $t->comments->map(fn ($c) => [
+                'id' => (int) $c->id,
+                'user' => $c->user?->full_name ?: ($c->user?->username ?: 'Staff'),
+                'comment' => $c->comment,
+                'created_at' => $c->created_at?->toIso8601String(),
+            ])->values(),
+        ];
+    }
+
+    public function tickets(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $zoneIds = $this->resolveZoneScope($user, $requestedZone);
+
+        $query = Ticket::with(['subscriber.oltOnus.odb', 'zone', 'assignee', 'comments.user'])
+            ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
+                $q->where(function ($tq) use ($zoneIds, $user) {
+                    $tq->where('assigned_to', $user->id);
+                    if (!empty($zoneIds)) {
+                        $tq->orWhereIn('zone_id', $zoneIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q);
+
+        if ($request->filled('status')) {
+            $query->where('status', (string) $request->query('status'));
+        }
+        if ($request->filled('category')) {
+            $query->where('category', (string) $request->query('category'));
+        }
+
+        $items = $query->orderByRaw("CASE WHEN status IN ('Open','Pending') THEN 0 ELSE 1 END")
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(fn ($t) => $this->serializeTicket($t))
+            ->values();
+
+        return response()->json(['status' => 'ok', 'count' => $items->count(), 'tickets' => $items]);
+    }
+
+    public function createTicket(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'subscriber_id' => 'required|exists:subscribers,id',
+            'subject' => 'required|string|max:255',
+            'description' => 'required|string',
+            'priority' => 'nullable|in:Low,Medium,High',
+            'category' => 'nullable|in:complaint,installation,los,shifting,disconnection',
+        ]);
+
+        $sub = Subscriber::findOrFail($data['subscriber_id']);
+        $ticket = Ticket::create([
+            'subscriber_id' => $sub->id,
+            'assigned_to' => $user->id,
+            'zone_id' => $sub->zone_id,
+            'category' => $data['category'] ?? 'complaint',
+            'subject' => $data['subject'],
+            'description' => $data['description'],
+            'priority' => $data['priority'] ?? 'Medium',
+            'status' => 'Open',
+            'happy_code' => (string) random_int(100000, 999999),
+        ]);
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Ticket created.',
+            'ticket' => $this->serializeTicket($ticket->fresh()),
+        ]);
+    }
+
+    public function updateTicketStatus(Request $request, Ticket $ticket): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'status' => 'required|in:Open,Pending,Resolved,Closed',
+            'comment' => 'nullable|string|max:1000',
+            'closure_notes' => 'nullable|string|max:1000',
+            'opm_dbm' => 'nullable|numeric|between:-50,10',
+            'happy_code' => 'nullable|string|max:12',
+            'proof_photo' => 'nullable|file|max:5120',
+        ]);
+
+        if (in_array($data['status'], ['Resolved', 'Closed'], true) && !empty($ticket->happy_code)) {
+            if (!empty($data['happy_code']) && trim((string) $data['happy_code']) !== trim((string) $ticket->happy_code)) {
+                return response()->json(['status' => 'error', 'message' => 'Happy Code OTP mismatch. Ask subscriber for the 6-digit code.'], 422);
+            }
+        }
+
+        if ($data['status'] === 'Pending' && !$ticket->started_at) {
+            $ticket->started_at = now();
+        }
+        if (in_array($data['status'], ['Resolved', 'Closed'], true)) {
+            $ticket->closed_at = now();
+        }
+        if (!$ticket->assigned_to) {
+            $ticket->assigned_to = $user->id;
+        }
+        $ticket->status = $data['status'];
+        if (array_key_exists('opm_dbm', $data) && $data['opm_dbm'] !== null) {
+            $ticket->opm_dbm = $data['opm_dbm'];
+        }
+        if (!empty($data['closure_notes'])) {
+            $ticket->closure_notes = $data['closure_notes'];
+        }
+        if ($request->hasFile('proof_photo')) {
+            $ticket->proof_photo = $request->file('proof_photo')->store('ticket_proofs', 'public');
+        }
+        $ticket->save();
+
+        if (!empty($data['comment'])) {
+            $ticket->comments()->create([
+                'user_id' => $user->id,
+                'comment' => $data['comment'],
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => 'Ticket updated to ' . $ticket->status . '.',
+            'ticket' => $this->serializeTicket($ticket->fresh()),
+        ]);
+    }
+
+    public function subscriberDiagnostics(Request $request, Subscriber $subscriber): JsonResponse
+    {
+        if (!$this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $subscriber->load(['oltOnus.olt', 'oltOnus.odb', 'wirelessAp', 'acsDevice']);
+        $onu = $subscriber->oltOnus->first();
+
+        $liveOptics = null;
+        if ($onu && $onu->olt && $onu->ont_id && $request->boolean('live', true)) {
+            try {
+                $diag = $this->oltService->fetchOnuDiagnostics($onu->olt, $onu->pon_port, (int) $onu->ont_id);
+                if (!empty($diag) && empty($diag['error'])) {
+                    $liveOptics = $diag;
+                }
+            } catch (\Throwable $e) {
+                $liveOptics = ['error' => $e->getMessage()];
+            }
+        }
+
+        $acsInfo = null;
+        $acsDevice = $subscriber->acsDevice ?: AcsDevice::where('subscriber_id', $subscriber->id)->first();
+        if ($acsDevice) {
+            $acsInfo = ['serial_number' => $acsDevice->serial_number, 'ip_address' => $acsDevice->ip_address];
+            try {
+                $acsService = app(GenieAcsService::class);
+                $rawDev = $acsService->getDeviceData($acsDevice->serial_number);
+                if (is_array($rawDev)) {
+                    $acsInfo['telemetry'] = $acsService->extractTelemetry($rawDev);
+                    $acsInfo['ssid_2g'] = data_get($rawDev, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID._value');
+                    $acsInfo['ssid_5g'] = data_get($rawDev, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.SSID._value');
+                }
+            } catch (\Throwable $e) {
+                $acsInfo['acs_error'] = $e->getMessage();
+            }
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'subscriber' => [
+                'id' => (int) $subscriber->id,
+                'full_name' => $subscriber->full_name ?: $subscriber->username,
+                'connection_type' => $subscriber->connection_type,
+                'status' => $subscriber->status,
+                'pppoe_username' => $subscriber->pppoe_username,
+                'static_ip' => $subscriber->static_ip,
+            ],
+            'onu' => $onu ? [
+                'olt_name' => $onu->olt?->name,
+                'pon_port' => $onu->pon_port,
+                'ont_id' => $onu->ont_id,
+                'serial_number' => $onu->serial_number,
+                'rx_power' => $liveOptics['rx_power'] ?? $onu->rx_power,
+                'tx_power' => $liveOptics['tx_power'] ?? $onu->tx_power,
+                'olt_rx_power' => $liveOptics['olt_rx_power'] ?? $onu->olt_rx_power,
+                'distance' => $onu->distance,
+                'oper_status' => $onu->oper_status,
+                'los_alarm' => (bool) $onu->los_alarm,
+                'odb_code' => $onu->odb?->name,
+                'odb_port' => $onu->odb_port,
+            ] : null,
+            'wireless' => $subscriber->wirelessAp ? [
+                'ap_name' => $subscriber->wirelessAp->name,
+                'ssid' => $subscriber->wirelessAp->ssid,
+                'cpe_mac' => $subscriber->wireless_cpe_mac,
+                'cpe_ip' => $subscriber->wireless_cpe_ip,
+                'signal' => $subscriber->wireless_signal,
+            ] : null,
+            'acs' => $acsInfo,
+        ]);
+    }
+
+    public function updateWifi(Request $request, Subscriber $subscriber): JsonResponse
+    {
+        if (!$this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'band_index' => 'nullable|integer|min:1|max:10',
+            'ssid' => 'nullable|string|min:2|max:32',
+            'password' => 'nullable|string|min:8|max:63',
+        ]);
+
+        $acsDevice = $subscriber->acsDevice ?: AcsDevice::where('subscriber_id', $subscriber->id)->first();
+        if (!$acsDevice) {
+            return response()->json(['status' => 'error', 'message' => 'No TR-069 / ACS router linked to this subscriber.'], 404);
+        }
+
+        $idx = (int) ($data['band_index'] ?? 1);
+        $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
+        $params = [];
+        if (!empty($data['ssid'])) {
+            $params[] = [$prefix . 'SSID', trim($data['ssid']), 'xsd:string'];
+        }
+        if (!empty($data['password'])) {
+            $params[] = [$prefix . 'KeyPassphrase', trim($data['password']), 'xsd:string'];
+            $params[] = [$prefix . 'PreSharedKey.1.PreSharedKey', trim($data['password']), 'xsd:string'];
+        }
+        if (empty($params)) {
+            return response()->json(['status' => 'error', 'message' => 'Provide new SSID or Wi-Fi password.'], 422);
+        }
+
+        try {
+            $acs = app(GenieAcsService::class);
+            $acs->setParameterValues($acsDevice->serial_number, $params);
+            return response()->json(['status' => 'ok', 'message' => 'Wi-Fi update queued via TR-069 ACS.']);
+        } catch (\Throwable $e) {
+            return response()->json(['status' => 'error', 'message' => 'ACS error: ' . $e->getMessage()], 502);
+        }
+    }
+}

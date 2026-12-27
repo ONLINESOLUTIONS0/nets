@@ -109,6 +109,24 @@
                 <input type="text" name="area" class="kyc-input">
             </div>
             <div>
+                <label class="kyc-label">Service Zone / Dispatch Area</label>
+                <select name="zone_id" class="kyc-input">
+                    <option value="">-- Auto Match by Area Name --</option>
+                    @foreach(($zones ?? \App\Models\OltZone::orderBy('name')->get()) as $z)
+                        <option value="{{ $z->id }}">{{ $z->name }} ({{ $z->code }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="kyc-label">Assign Field Engineer</label>
+                <select name="assigned_engineer_id" class="kyc-input">
+                    <option value="">-- Auto-Assign Engineer in Zone --</option>
+                    @foreach(($engineers ?? []) as $eng)
+                        <option value="{{ $eng->id }}">{{ $eng->full_name ?: $eng->username }} ({{ $eng->role }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
                 <label class="kyc-label">State</label>
                 <select name="state" id="state" class="kyc-input" onchange="populateDistricts('state', 'district')">
                     <option value="">Select State</option>
@@ -273,8 +291,10 @@
             <div>
                 <label class="kyc-label">Connection Type</label>
                 <select name="connection_type" class="kyc-input">
+                    <option value="Optical Fiber">Optical Fiber (FTTH / GPON)</option>
+                    <option value="Wireless">Wireless (PTP / Sector / AirFiber)</option>
                     <option value="PPPoE">Home / PPPoE</option>
-                    <option value="Static">Business / Static</option>
+                    <option value="Static">Business / Static IP</option>
                 </select>
             </div>
             <div>

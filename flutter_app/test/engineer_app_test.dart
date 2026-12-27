@@ -1,0 +1,406 @@
+import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:absnet_engineer/app.dart';
+import 'package:absnet_engineer/models/engineer_models.dart';
+import 'package:absnet_engineer/screens/activation_wizard_screen.dart';
+import 'package:absnet_engineer/services/api_client.dart';
+import 'package:absnet_engineer/state/app_state.dart';
+
+MockClient _buildMockHttp() {
+  return MockClient((http.Request req) async {
+    final path = req.url.path;
+
+    if (path == '/api/engineer/login') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'token': 'mock_bearer_token_123',
+          'user': {
+            'id': 5,
+            'username': 'tariq_eng',
+            'full_name': 'Tariq Engineer',
+            'phone': '9906000111',
+            'employee_code': 'ENG-05',
+            'role': 'Field Engineer',
+            'is_admin': false,
+            'is_active': true,
+            'wallet_balance': 0,
+            'zones': [
+              {'id': 2, 'name': 'Main Town', 'code': 'TWN-01', 'city': 'Pulwama', 'default_vlan': 200, 'is_primary': true}
+            ],
+          },
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/engineer/dashboard') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'zones': [
+            {'id': 2, 'name': 'Main Town', 'code': 'TWN-01', 'city': 'Pulwama', 'default_vlan': 200}
+          ],
+          'kpis': {
+            'pending_kyc_installs': 2,
+            'open_tickets': 1,
+            'active_customers': 48,
+            'expiring_soon': 3,
+            'today_online_collected': 1598,
+            'today_total_collected': 1598,
+            'olts_online': 1,
+            'olts_total': 1,
+            'unprovisioned_onus': 1,
+          },
+          'urgent_installs': [
+            {
+              'subscriber_id': 91,
+              'caf_number': 'CAF-ABS101',
+              'full_name': 'Aamir KYC Customer',
+              'phone': '9906554433',
+              'address': 'Main Town Lane 4',
+              'zone_id': 2,
+              'zone_name': 'Main Town',
+              'connection_type': 'Optical Fiber',
+              'status': 'Not Activated',
+              'plan_id': 1,
+              'plan_name': 'Fiber 100M',
+              'plan_price': 799,
+              'gst_percentage': 18,
+              'gst_amount': 143.82,
+              'installation_charges': 500,
+              'security_deposit': 0,
+              'total_payable': 1442.82,
+              'paid_amount': 0,
+              'payment_status': 'unpaid',
+            }
+          ],
+          'urgent_tickets': [
+            {
+              'id': 41,
+              'subscriber_id': 77,
+              'subscriber_name': 'Zubair Ahmad',
+              'category': 'los',
+              'subject': 'Red LOS Alarm',
+              'description': 'Signal dropped after storm',
+              'status': 'Open',
+              'priority': 'High',
+              'comments': [],
+            }
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/engineer/install/context') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'selected_zone_id': 2,
+          'zones': [
+            {'id': 2, 'name': 'Main Town', 'code': 'TWN-01', 'default_vlan': 200}
+          ],
+          'olts': [
+            {
+              'id': 2,
+              'name': 'MainTown-OLT',
+              'ip_address': '192.168.77.251',
+              'vendor': 'Nokia',
+              'status': 'online',
+              'zone_id': 2,
+              'pon_port_capacity': 16,
+              'ports': [],
+              'primaries': [
+                {
+                  'id': 10,
+                  'code': 'PRI-TWN-01',
+                  'name': 'Primary TWN 01',
+                  'pon_port': 'GPON 1/1/1/2',
+                  'split_ratio': '1:16',
+                  'total_ports': 16,
+                  'fats': [
+                    {
+                      'id': 20,
+                      'olt_id': 2,
+                      'parent_odb_id': 10,
+                      'pon_port': 'GPON 1/1/1/2',
+                      'zone_id': 2,
+                      'code': 'FAT-TWN-01',
+                      'name': 'FAT TWN 01',
+                      'split_ratio': '1:8',
+                      'total_ports': 8,
+                      'used_ports': 1,
+                      'free_ports': 7,
+                    }
+                  ],
+                }
+              ],
+              'orphan_fats': [],
+            }
+          ],
+          'wireless_aps': [
+            {
+              'id': 5,
+              'name': 'Tower-MainTown-AP1',
+              'ip_address': '10.99.2.10',
+              'ssid': 'ABSNET-MT-N',
+              'frequency': '5.8 GHz',
+              'zone_id': 2,
+              'status': 'online',
+            }
+          ],
+          'unprovisioned_onus': [],
+          'plans': [
+            {
+              'id': 1,
+              'plan_name': 'Fiber 100M',
+              'download_mbps': 100,
+              'upload_mbps': 100,
+              'monthly_price': 799,
+              'gst_percentage': 18,
+              'total_price': 942.82,
+              'duration_months': 1,
+            }
+          ],
+          'routers': [
+            {'id': 1, 'name': 'Core-MikroTik', 'ip_address': '10.0.0.1'}
+          ],
+          'gateways': {
+            'razorpay': {'enabled': true, 'label': 'Razorpay'}
+          },
+          'olt_write_mode': 'dry_run',
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/engineer/fats/20/ports') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'fat': {
+            'id': 20,
+            'code': 'FAT-TWN-01',
+            'slots': [
+              {'port': 1, 'state': 'occupied', 'subscriber_name': 'Existing User'},
+              for (int i = 2; i <= 8; i++) {'port': i, 'state': 'free'},
+            ],
+          },
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/engineer/olts/2/check-unprovisioned-ont') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'match_state': 'unprovisioned_connected',
+          'headline': 'Unprovisioned ONT ALCL99887766 is connected to OLT MainTown-OLT (GPON 1/1/1/2).',
+          'olt': {'id': 2, 'name': 'MainTown-OLT', 'live_reachable': true, 'source': 'live_olt'},
+          'detected_ont': {
+            'serial_number': 'ALCL99887766',
+            'pon_port': 'GPON 1/1/1/2',
+            'signal_strength': '-18.4 dBm',
+          },
+          'pon_matches_fat': true,
+          'warning': null,
+          'unprovisioned_on_olt': [
+            {
+              'id': 1,
+              'olt_id': 2,
+              'pon_port': 'GPON 1/1/1/2',
+              'serial_number': 'ALCL99887766',
+              'signal_strength': '-18.4 dBm',
+              'status': 'unauthorized',
+              'live_verified': true,
+            }
+          ],
+        }),
+        200,
+      );
+    }
+
+    if (path == '/api/engineer/install/activate') {
+      return http.Response(
+        jsonEncode({
+          'status': 'ok',
+          'message': 'Installation saved & configured.',
+          'subscriber': {
+            'subscriber_id': 91,
+            'caf_number': 'CAF-ABS101',
+            'full_name': 'Aamir KYC Customer',
+            'phone': '9906554433',
+            'zone_id': 2,
+            'zone_name': 'Main Town',
+            'connection_type': 'Optical Fiber',
+            'status': 'Active',
+            'plan_id': 1,
+            'plan_name': 'Fiber 100M',
+            'plan_price': 799,
+            'gst_percentage': 18,
+            'gst_amount': 143.82,
+            'installation_charges': 500,
+            'security_deposit': 0,
+            'total_payable': 1442.82,
+            'paid_amount': 0,
+            'payment_status': 'unpaid',
+            'ont_serial': 'ALCL99887766',
+            'odb_code': 'FAT-TWN-01',
+            'odb_port': 2,
+          },
+          'credentials': {'pppoe_username': '9906554433', 'pppoe_password': 'pass1234'},
+          'warnings': [],
+        }),
+        200,
+      );
+    }
+
+    return http.Response(jsonEncode({'status': 'error', 'message': 'Unmocked $path'}), 404);
+  });
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('InstallContext & OntProbeResult parse OLT and ONT probe JSON accurately', () {
+    final ctx = InstallContext.fromJson({
+      'selected_zone_id': 2,
+      'zones': [
+        {'id': 2, 'name': 'Main Town', 'code': 'TWN-01'}
+      ],
+      'olts': [
+        {'id': 2, 'name': 'MainTown-OLT', 'ip_address': '192.168.77.251', 'vendor': 'Nokia', 'primaries': [], 'orphan_fats': []}
+      ],
+      'wireless_aps': [],
+      'unprovisioned_onus': [],
+      'plans': [],
+      'routers': [],
+      'gateways': {},
+      'olt_write_mode': 'dry_run',
+    });
+    expect(ctx.selectedZoneId, 2);
+    expect(ctx.olts.single.name, 'MainTown-OLT');
+
+    final probe = OntProbeResult.fromJson({
+      'match_state': 'unprovisioned_connected',
+      'headline': 'Unprovisioned ONT ALCL99887766 is connected to OLT MainTown-OLT.',
+      'olt': {'live_reachable': true, 'source': 'live_olt'},
+      'pon_matches_fat': true,
+      'unprovisioned_on_olt': [],
+    });
+    expect(probe.matchState, 'unprovisioned_connected');
+    expect(probe.ponMatchesFat, isTrue);
+    expect(probe.liveReachable, isTrue);
+  });
+
+  testWidgets('Login flows to Engineer Command Center and shows urgent KYC jobs', (tester) async {
+    final api = EngineerApiClient(baseUrl: 'http://127.0.0.1:8080', client: _buildMockHttp());
+    final appState = AppState(apiClient: api)..initialized = true;
+
+    await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ABSNET Field Work'), findsOneWidget);
+    expect(find.text('Sign In to Field App'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'tariq_eng');
+    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
+    await tester.tap(find.text('Sign In to Field App'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tariq Engineer'), findsOneWidget);
+    expect(find.text('Pending KYC Installs'), findsOneWidget);
+    expect(find.text('Main Town (TWN-01)'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Aamir KYC Customer'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Aamir KYC Customer'), findsOneWidget);
+  });
+
+  testWidgets('Activation Wizard checks live unprovisioned ONT on OLT and provisions Fiber install', (tester) async {
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'mock_bearer_token_123',
+      client: _buildMockHttp(),
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: [ZoneModel(id: 2, name: 'Main Town', code: 'TWN-01', defaultVlan: 200, isPrimary: true)],
+      )
+      ..selectedZoneId = 2;
+
+    final kycJob = InstallJob.fromJson({
+      'subscriber_id': 91,
+      'caf_number': 'CAF-ABS101',
+      'full_name': 'Aamir KYC Customer',
+      'phone': '9906554433',
+      'address': 'Main Town Lane 4',
+      'zone_id': 2,
+      'zone_name': 'Main Town',
+      'connection_type': 'Optical Fiber',
+      'status': 'Not Activated',
+      'plan_id': 1,
+      'plan_name': 'Fiber 100M',
+      'plan_price': 799,
+      'gst_percentage': 18,
+      'gst_amount': 143.82,
+      'installation_charges': 500,
+      'security_deposit': 0,
+      'total_payable': 1442.82,
+      'paid_amount': 0,
+      'payment_status': 'unpaid',
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivationWizardScreen(appState: appState, job: kycJob),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Aamir KYC Customer'), findsWidgets);
+    await tester.tap(find.text('Next: Select OLT, FAT & Check ONT'));
+    await tester.pumpAndSettle();
+
+    // Area OLT & FAT slots loaded
+    expect(find.text('FAT FAT-TWN-01 (1:8) • GPON 1/1/1/2'), findsOneWidget);
+    expect(find.text('P2'), findsOneWidget);
+
+    await tester.ensureVisible(find.widgetWithText(TextField, 'ONT Serial Number *'));
+    await tester.enterText(find.widgetWithText(TextField, 'ONT Serial Number *'), 'ALCL99887766');
+    await tester.ensureVisible(find.text('Check OLT'));
+    await tester.tap(find.text('Check OLT'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.textContaining('Unprovisioned ONT ALCL99887766 is connected'));
+    expect(find.textContaining('Unprovisioned ONT ALCL99887766 is connected'), findsOneWidget);
+    expect(find.text('PON Matches FAT'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Next: Plan & Credentials'));
+    await tester.tap(find.text('Next: Plan & Credentials'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Activate Customer Now'));
+    await tester.tap(find.text('Activate Customer Now'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Installation Provisioned'), findsOneWidget);
+    expect(find.textContaining('Collect Online Payment'), findsOneWidget);
+  });
+}

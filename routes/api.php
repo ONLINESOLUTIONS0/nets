@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\DeviceApiController;
+use App\Http\Controllers\Api\InstallerApiController;
 use App\Http\Controllers\Api\SubscriberApiController;
 use App\Http\Controllers\Api\PlanApiController;
 use App\Http\Controllers\Api\MikrotikRouterApiController;
@@ -85,4 +86,42 @@ Route::middleware('auth:web')->group(function () {
     Route::get('/tools/ip-pools', [\App\Http\Controllers\Api\MikrotikRouterApiController::class, 'ipPools']);
     Route::get('/tools/ip-pools/available', [\App\Http\Controllers\Api\MikrotikRouterApiController::class, 'availableIps']);
     Route::get('/tools/interfaces', [\App\Http\Controllers\Api\MikrotikRouterApiController::class, 'interfaces']);
+});
+
+// Mobile Field Installer API (works with logged-in web session OR Bearer token from POST /api/installer/login)
+Route::post('/installer/login', [InstallerApiController::class, 'login'])->middleware('throttle:20,1');
+Route::get('/installer/tree', [InstallerApiController::class, 'tree']);
+Route::get('/installer/lookups', [InstallerApiController::class, 'lookups']);
+Route::get('/installer/fats/{odb}/ports', [InstallerApiController::class, 'fatPorts']);
+Route::post('/installer/install', [InstallerApiController::class, 'install']);
+
+// Mobile Field Engineer & Worker App API (Flutter App — Airtel Work / HomeApp style)
+Route::prefix('engineer')->group(function () {
+    Route::post('/login', [\App\Http\Controllers\Api\EngineerApiController::class, 'login'])->middleware('throttle:20,1');
+    Route::post('/logout', [\App\Http\Controllers\Api\EngineerApiController::class, 'logout']);
+    Route::get('/me', [\App\Http\Controllers\Api\EngineerApiController::class, 'me']);
+    Route::get('/dashboard', [\App\Http\Controllers\Api\EngineerApiController::class, 'dashboard']);
+
+    Route::get('/installations', [\App\Http\Controllers\Api\EngineerApiController::class, 'installations']);
+    Route::get('/install/context', [\App\Http\Controllers\Api\EngineerApiController::class, 'installContext']);
+    Route::get('/fats/{odb}/ports', [\App\Http\Controllers\Api\EngineerApiController::class, 'fatPorts']);
+    Route::get('/olts/{olt}/unprovisioned-onts', [\App\Http\Controllers\Api\EngineerApiController::class, 'unprovisionedOnts']);
+    Route::post('/olts/{olt}/check-unprovisioned-ont', [\App\Http\Controllers\Api\EngineerApiController::class, 'checkUnprovisionedOnt']);
+    Route::post('/install/activate', [\App\Http\Controllers\Api\EngineerApiController::class, 'activateInstall']);
+
+    Route::get('/customers', [\App\Http\Controllers\Api\EngineerApiController::class, 'customers']);
+    Route::get('/customers/{subscriber}', [\App\Http\Controllers\Api\EngineerApiController::class, 'customerDetail']);
+    Route::post('/customers/kyc', [\App\Http\Controllers\Api\EngineerApiController::class, 'submitKyc']);
+
+    Route::post('/customers/{subscriber}/payment-order', [\App\Http\Controllers\Api\EngineerApiController::class, 'createPaymentOrder']);
+    Route::post('/customers/{subscriber}/payment-verify', [\App\Http\Controllers\Api\EngineerApiController::class, 'verifyPayment']);
+    Route::get('/payment-orders/{orderToken}/status', [\App\Http\Controllers\Api\EngineerApiController::class, 'paymentOrderStatus']);
+    Route::get('/payments', [\App\Http\Controllers\Api\EngineerApiController::class, 'paymentsHistory']);
+
+    Route::get('/tickets', [\App\Http\Controllers\Api\EngineerApiController::class, 'tickets']);
+    Route::post('/tickets', [\App\Http\Controllers\Api\EngineerApiController::class, 'createTicket']);
+    Route::post('/tickets/{ticket}/update-status', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateTicketStatus']);
+
+    Route::get('/subscribers/{subscriber}/diagnostics', [\App\Http\Controllers\Api\EngineerApiController::class, 'subscriberDiagnostics']);
+    Route::post('/subscribers/{subscriber}/wifi', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateWifi']);
 });

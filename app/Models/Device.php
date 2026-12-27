@@ -10,8 +10,11 @@ class Device extends Model
     use HasFactory;
 
     protected $fillable = [
+        'zone_id',
         'name',
         'location',
+        'ssid',
+        'frequency',
         'ip_address',
         'mac_address',
         'vendor',
@@ -28,4 +31,9 @@ class Device extends Model
         'snmp_community',
         'enable_alerts'
     ];
+
+    public function zone()
+    {
+        return $this->belongsTo(OltZone::class, 'zone_id');
+    }
 }

@@ -1,0 +1,924 @@
+double _asDouble(dynamic v, [double fallback = 0.0]) {
+  if (v == null) return fallback;
+  if (v is num) return v.toDouble();
+  return double.tryParse(v.toString()) ?? fallback;
+}
+
+int _asInt(dynamic v, [int fallback = 0]) {
+  if (v == null) return fallback;
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  return int.tryParse(v.toString()) ?? fallback;
+}
+
+int? _asIntOrNull(dynamic v) {
+  if (v == null) return null;
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  return int.tryParse(v.toString());
+}
+
+class ZoneModel {
+  final int id;
+  final String name;
+  final String code;
+  final String? city;
+  final int? defaultVlan;
+  final bool isPrimary;
+
+  ZoneModel({
+    required this.id,
+    required this.name,
+    required this.code,
+    this.city,
+    this.defaultVlan,
+    this.isPrimary = false,
+  });
+
+  factory ZoneModel.fromJson(Map<String, dynamic> j) => ZoneModel(
+        id: _asInt(j['id']),
+        name: (j['name'] ?? '').toString(),
+        code: (j['code'] ?? '').toString(),
+        city: j['city']?.toString(),
+        defaultVlan: _asIntOrNull(j['default_vlan']),
+        isPrimary: j['is_primary'] == true,
+      );
+}
+
+class EngineerUser {
+  final int id;
+  final String username;
+  final String fullName;
+  final String? phone;
+  final String? employeeCode;
+  final String role;
+  final bool isAdmin;
+  final bool isActive;
+  final double walletBalance;
+  final List<ZoneModel> zones;
+
+  EngineerUser({
+    required this.id,
+    required this.username,
+    required this.fullName,
+    this.phone,
+    this.employeeCode,
+    required this.role,
+    required this.isAdmin,
+    required this.isActive,
+    required this.walletBalance,
+    required this.zones,
+  });
+
+  factory EngineerUser.fromJson(Map<String, dynamic> j) => EngineerUser(
+        id: _asInt(j['id']),
+        username: (j['username'] ?? '').toString(),
+        fullName: (j['full_name'] ?? j['username'] ?? '').toString(),
+        phone: j['phone']?.toString(),
+        employeeCode: j['employee_code']?.toString(),
+        role: (j['role'] ?? 'Field Engineer').toString(),
+        isAdmin: j['is_admin'] == true,
+        isActive: j['is_active'] != false,
+        walletBalance: _asDouble(j['wallet_balance']),
+        zones: (j['zones'] as List? ?? [])
+            .map((e) => ZoneModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+}
+
+class InstallJob {
+  final int subscriberId;
+  final int? ticketId;
+  final String? ticketStatus;
+  final String? cafNumber;
+  final String fullName;
+  final String phone;
+  final String? email;
+  final String? address;
+  final String? building;
+  final String? area;
+  final int? zoneId;
+  final String? zoneName;
+  final String? gpsCoordinates;
+  final String connectionType;
+  final String status;
+  final int? planId;
+  final String? planName;
+  final double planPrice;
+  final double gstPercentage;
+  final double gstAmount;
+  final double installationCharges;
+  final double securityDeposit;
+  final double totalPayable;
+  final double paidAmount;
+  final String paymentStatus;
+  final String? assignedEngineerName;
+  final String? happyCode;
+  final String? kycSubmittedAt;
+  final String? installedAt;
+  final String? ontSerial;
+  final int? odbId;
+  final String? odbCode;
+  final int? odbPort;
+
+  InstallJob({
+    required this.subscriberId,
+    this.ticketId,
+    this.ticketStatus,
+    this.cafNumber,
+    required this.fullName,
+    required this.phone,
+    this.email,
+    this.address,
+    this.building,
+    this.area,
+    this.zoneId,
+    this.zoneName,
+    this.gpsCoordinates,
+    required this.connectionType,
+    required this.status,
+    this.planId,
+    this.planName,
+    required this.planPrice,
+    required this.gstPercentage,
+    required this.gstAmount,
+    required this.installationCharges,
+    required this.securityDeposit,
+    required this.totalPayable,
+    required this.paidAmount,
+    required this.paymentStatus,
+    this.assignedEngineerName,
+    this.happyCode,
+    this.kycSubmittedAt,
+    this.installedAt,
+    this.ontSerial,
+    this.odbId,
+    this.odbCode,
+    this.odbPort,
+  });
+
+  factory InstallJob.fromJson(Map<String, dynamic> j) => InstallJob(
+        subscriberId: _asInt(j['subscriber_id']),
+        ticketId: _asIntOrNull(j['ticket_id']),
+        ticketStatus: j['ticket_status']?.toString(),
+        cafNumber: j['caf_number']?.toString(),
+        fullName: (j['full_name'] ?? '').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        email: j['email']?.toString(),
+        address: j['address']?.toString(),
+        building: j['building']?.toString(),
+        area: j['area']?.toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        zoneName: j['zone_name']?.toString(),
+        gpsCoordinates: j['gps_coordinates']?.toString(),
+        connectionType: (j['connection_type'] ?? 'Optical Fiber').toString(),
+        status: (j['status'] ?? 'Not Activated').toString(),
+        planId: _asIntOrNull(j['plan_id']),
+        planName: j['plan_name']?.toString(),
+        planPrice: _asDouble(j['plan_price']),
+        gstPercentage: _asDouble(j['gst_percentage'], 18),
+        gstAmount: _asDouble(j['gst_amount']),
+        installationCharges: _asDouble(j['installation_charges']),
+        securityDeposit: _asDouble(j['security_deposit']),
+        totalPayable: _asDouble(j['total_payable']),
+        paidAmount: _asDouble(j['paid_amount']),
+        paymentStatus: (j['payment_status'] ?? 'unpaid').toString(),
+        assignedEngineerName: j['assigned_engineer_name']?.toString(),
+        happyCode: j['happy_code']?.toString(),
+        kycSubmittedAt: j['kyc_submitted_at']?.toString(),
+        installedAt: j['installed_at']?.toString(),
+        ontSerial: j['ont_serial']?.toString(),
+        odbId: _asIntOrNull(j['odb_id']),
+        odbCode: j['odb_code']?.toString(),
+        odbPort: _asIntOrNull(j['odb_port']),
+      );
+}
+
+class PonPortNode {
+  final int id;
+  final String name;
+  final String displayName;
+  final int onuCount;
+  final int activeCount;
+  final String? txPower;
+
+  PonPortNode({
+    required this.id,
+    required this.name,
+    required this.displayName,
+    required this.onuCount,
+    required this.activeCount,
+    this.txPower,
+  });
+
+  factory PonPortNode.fromJson(Map<String, dynamic> j) => PonPortNode(
+        id: _asInt(j['id']),
+        name: (j['name'] ?? '').toString(),
+        displayName: (j['display_name'] ?? j['name'] ?? '').toString(),
+        onuCount: _asInt(j['onu_count']),
+        activeCount: _asInt(j['active_count']),
+        txPower: j['tx_power']?.toString(),
+      );
+}
+
+class FatBox {
+  final int id;
+  final int oltId;
+  final int? parentOdbId;
+  final int? parentPort;
+  final int? oltPortId;
+  final String? ponPort;
+  final int? zoneId;
+  final String code;
+  final String name;
+  final String splitRatio;
+  final int totalPorts;
+  final int usedPorts;
+  final int freePorts;
+  final double? inputPowerDbm;
+  final String? location;
+
+  FatBox({
+    required this.id,
+    required this.oltId,
+    this.parentOdbId,
+    this.parentPort,
+    this.oltPortId,
+    this.ponPort,
+    this.zoneId,
+    required this.code,
+    required this.name,
+    required this.splitRatio,
+    required this.totalPorts,
+    required this.usedPorts,
+    required this.freePorts,
+    this.inputPowerDbm,
+    this.location,
+  });
+
+  factory FatBox.fromJson(Map<String, dynamic> j) => FatBox(
+        id: _asInt(j['id']),
+        oltId: _asInt(j['olt_id']),
+        parentOdbId: _asIntOrNull(j['parent_odb_id']),
+        parentPort: _asIntOrNull(j['parent_port']),
+        oltPortId: _asIntOrNull(j['olt_port_id']),
+        ponPort: j['pon_port']?.toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        code: (j['code'] ?? '').toString(),
+        name: (j['name'] ?? j['code'] ?? '').toString(),
+        splitRatio: (j['split_ratio'] ?? '1:8').toString(),
+        totalPorts: _asInt(j['total_ports'], 8),
+        usedPorts: _asInt(j['used_ports']),
+        freePorts: _asInt(j['free_ports']),
+        inputPowerDbm: j['input_power_dbm'] != null ? _asDouble(j['input_power_dbm']) : null,
+        location: j['location']?.toString(),
+      );
+}
+
+class PrimarySplitter {
+  final int id;
+  final String code;
+  final String name;
+  final String? ponPort;
+  final int? oltPortId;
+  final String splitRatio;
+  final int totalPorts;
+  final String? location;
+  final List<FatBox> fats;
+
+  PrimarySplitter({
+    required this.id,
+    required this.code,
+    required this.name,
+    this.ponPort,
+    this.oltPortId,
+    required this.splitRatio,
+    required this.totalPorts,
+    this.location,
+    required this.fats,
+  });
+
+  factory PrimarySplitter.fromJson(Map<String, dynamic> j) => PrimarySplitter(
+        id: _asInt(j['id']),
+        code: (j['code'] ?? '').toString(),
+        name: (j['name'] ?? j['code'] ?? '').toString(),
+        ponPort: j['pon_port']?.toString(),
+        oltPortId: _asIntOrNull(j['olt_port_id']),
+        splitRatio: (j['split_ratio'] ?? '1:16').toString(),
+        totalPorts: _asInt(j['total_ports'], 16),
+        location: j['location']?.toString(),
+        fats: (j['fats'] as List? ?? [])
+            .map((e) => FatBox.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+}
+
+class OltNode {
+  final int id;
+  final String name;
+  final String ipAddress;
+  final String vendor;
+  final String? hardwareModel;
+  final String? status;
+  final int? zoneId;
+  final String? zoneName;
+  final int ponPortCapacity;
+  final List<PonPortNode> ports;
+  final List<PrimarySplitter> primaries;
+  final List<FatBox> orphanFats;
+
+  OltNode({
+    required this.id,
+    required this.name,
+    required this.ipAddress,
+    required this.vendor,
+    this.hardwareModel,
+    this.status,
+    this.zoneId,
+    this.zoneName,
+    required this.ponPortCapacity,
+    required this.ports,
+    required this.primaries,
+    required this.orphanFats,
+  });
+
+  factory OltNode.fromJson(Map<String, dynamic> j) => OltNode(
+        id: _asInt(j['id']),
+        name: (j['name'] ?? '').toString(),
+        ipAddress: (j['ip_address'] ?? '').toString(),
+        vendor: (j['vendor'] ?? 'Nokia').toString(),
+        hardwareModel: j['hardware_model']?.toString(),
+        status: j['status']?.toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        zoneName: j['zone_name']?.toString(),
+        ponPortCapacity: _asInt(j['pon_port_capacity'], 16),
+        ports: (j['ports'] as List? ?? [])
+            .map((e) => PonPortNode.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        primaries: (j['primaries'] as List? ?? [])
+            .map((e) => PrimarySplitter.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        orphanFats: (j['orphan_fats'] as List? ?? [])
+            .map((e) => FatBox.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+}
+
+class FatSlot {
+  final int port;
+  final String? label;
+  final String state;
+  final int? subscriberId;
+  final String? subscriberName;
+  final String? serialNumber;
+  final String? rxPower;
+  final String? operStatus;
+
+  FatSlot({
+    required this.port,
+    this.label,
+    required this.state,
+    this.subscriberId,
+    this.subscriberName,
+    this.serialNumber,
+    this.rxPower,
+    this.operStatus,
+  });
+
+  factory FatSlot.fromJson(Map<String, dynamic> j) => FatSlot(
+        port: _asInt(j['port']),
+        label: j['label']?.toString(),
+        state: (j['state'] ?? 'free').toString(),
+        subscriberId: _asIntOrNull(j['subscriber_id']),
+        subscriberName: j['subscriber_name']?.toString(),
+        serialNumber: j['serial_number']?.toString(),
+        rxPower: j['rx_power']?.toString(),
+        operStatus: j['oper_status']?.toString(),
+      );
+}
+
+class WirelessAp {
+  final int id;
+  final String name;
+  final String ipAddress;
+  final String? macAddress;
+  final String? vendor;
+  final String? location;
+  final String? ssid;
+  final String? frequency;
+  final int? zoneId;
+  final String status;
+
+  WirelessAp({
+    required this.id,
+    required this.name,
+    required this.ipAddress,
+    this.macAddress,
+    this.vendor,
+    this.location,
+    this.ssid,
+    this.frequency,
+    this.zoneId,
+    required this.status,
+  });
+
+  factory WirelessAp.fromJson(Map<String, dynamic> j) => WirelessAp(
+        id: _asInt(j['id']),
+        name: (j['name'] ?? '').toString(),
+        ipAddress: (j['ip_address'] ?? '').toString(),
+        macAddress: j['mac_address']?.toString(),
+        vendor: j['vendor']?.toString(),
+        location: j['location']?.toString(),
+        ssid: j['ssid']?.toString(),
+        frequency: j['frequency']?.toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        status: (j['status'] ?? 'unknown').toString(),
+      );
+}
+
+class UnprovisionedOnt {
+  final int id;
+  final int oltId;
+  final String ponPort;
+  final String serialNumber;
+  final String? vendor;
+  final String? signalStrength;
+  final String? rxPower;
+  final String status;
+  final String? operStatus;
+  final bool liveVerified;
+
+  UnprovisionedOnt({
+    required this.id,
+    required this.oltId,
+    required this.ponPort,
+    required this.serialNumber,
+    this.vendor,
+    this.signalStrength,
+    this.rxPower,
+    required this.status,
+    this.operStatus,
+    this.liveVerified = false,
+  });
+
+  factory UnprovisionedOnt.fromJson(Map<String, dynamic> j) => UnprovisionedOnt(
+        id: _asInt(j['id']),
+        oltId: _asInt(j['olt_id']),
+        ponPort: (j['pon_port'] ?? '').toString(),
+        serialNumber: (j['serial_number'] ?? '').toString(),
+        vendor: j['vendor']?.toString(),
+        signalStrength: j['signal_strength']?.toString(),
+        rxPower: j['rx_power']?.toString(),
+        status: (j['status'] ?? 'unauthorized').toString(),
+        operStatus: j['oper_status']?.toString(),
+        liveVerified: j['live_verified'] == true,
+      );
+}
+
+class OntProbeResult {
+  final String matchState;
+  final String headline;
+  final bool liveReachable;
+  final String source;
+  final String? probeError;
+  final Map<String, dynamic>? detectedOnt;
+  final bool? ponMatchesFat;
+  final String? warning;
+  final List<UnprovisionedOnt> unprovisionedOnOlt;
+
+  OntProbeResult({
+    required this.matchState,
+    required this.headline,
+    required this.liveReachable,
+    required this.source,
+    this.probeError,
+    this.detectedOnt,
+    this.ponMatchesFat,
+    this.warning,
+    required this.unprovisionedOnOlt,
+  });
+
+  factory OntProbeResult.fromJson(Map<String, dynamic> j) {
+    final oltMap = Map<String, dynamic>.from(j['olt'] as Map? ?? {});
+    return OntProbeResult(
+      matchState: (j['match_state'] ?? 'not_found').toString(),
+      headline: (j['headline'] ?? '').toString(),
+      liveReachable: oltMap['live_reachable'] == true,
+      source: (oltMap['source'] ?? 'cached_olt_db').toString(),
+      probeError: oltMap['probe_error']?.toString(),
+      detectedOnt: j['detected_ont'] is Map ? Map<String, dynamic>.from(j['detected_ont'] as Map) : null,
+      ponMatchesFat: j['pon_matches_fat'] is bool ? j['pon_matches_fat'] as bool : null,
+      warning: j['warning']?.toString(),
+      unprovisionedOnOlt: (j['unprovisioned_on_olt'] as List? ?? [])
+          .map((e) => UnprovisionedOnt.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
+  }
+}
+
+class PlanOption {
+  final int id;
+  final String planName;
+  final String? category;
+  final double downloadMbps;
+  final double uploadMbps;
+  final double monthlyPrice;
+  final double gstPercentage;
+  final double totalPrice;
+  final int durationMonths;
+
+  PlanOption({
+    required this.id,
+    required this.planName,
+    this.category,
+    required this.downloadMbps,
+    required this.uploadMbps,
+    required this.monthlyPrice,
+    required this.gstPercentage,
+    required this.totalPrice,
+    required this.durationMonths,
+  });
+
+  factory PlanOption.fromJson(Map<String, dynamic> j) => PlanOption(
+        id: _asInt(j['id']),
+        planName: (j['plan_name'] ?? '').toString(),
+        category: j['category']?.toString(),
+        downloadMbps: _asDouble(j['download_mbps']),
+        uploadMbps: _asDouble(j['upload_mbps']),
+        monthlyPrice: _asDouble(j['monthly_price']),
+        gstPercentage: _asDouble(j['gst_percentage'], 18),
+        totalPrice: _asDouble(j['total_price']),
+        durationMonths: _asInt(j['duration_months'], 1),
+      );
+}
+
+class RouterOption {
+  final int id;
+  final String name;
+  final String ipAddress;
+
+  RouterOption({required this.id, required this.name, required this.ipAddress});
+
+  factory RouterOption.fromJson(Map<String, dynamic> j) => RouterOption(
+        id: _asInt(j['id']),
+        name: (j['name'] ?? '').toString(),
+        ipAddress: (j['ip_address'] ?? '').toString(),
+      );
+}
+
+class InstallContext {
+  final int? selectedZoneId;
+  final List<ZoneModel> zones;
+  final List<OltNode> olts;
+  final List<WirelessAp> wirelessAps;
+  final List<UnprovisionedOnt> unprovisionedOnus;
+  final List<PlanOption> plans;
+  final List<RouterOption> routers;
+  final Map<String, dynamic> gateways;
+  final String oltWriteMode;
+
+  InstallContext({
+    this.selectedZoneId,
+    required this.zones,
+    required this.olts,
+    required this.wirelessAps,
+    required this.unprovisionedOnus,
+    required this.plans,
+    required this.routers,
+    required this.gateways,
+    required this.oltWriteMode,
+  });
+
+  factory InstallContext.fromJson(Map<String, dynamic> j) => InstallContext(
+        selectedZoneId: _asIntOrNull(j['selected_zone_id']),
+        zones: (j['zones'] as List? ?? [])
+            .map((e) => ZoneModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        olts: (j['olts'] as List? ?? [])
+            .map((e) => OltNode.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        wirelessAps: (j['wireless_aps'] as List? ?? [])
+            .map((e) => WirelessAp.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        unprovisionedOnus: (j['unprovisioned_onus'] as List? ?? [])
+            .map((e) => UnprovisionedOnt.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        plans: (j['plans'] as List? ?? [])
+            .map((e) => PlanOption.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        routers: (j['routers'] as List? ?? [])
+            .map((e) => RouterOption.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        gateways: j['gateways'] is Map ? Map<String, dynamic>.from(j['gateways'] as Map) : {},
+        oltWriteMode: (j['olt_write_mode'] ?? 'dry_run').toString(),
+      );
+}
+
+class CustomerSummary {
+  final int id;
+  final String fullName;
+  final String phone;
+  final String? address;
+  final String? area;
+  final int? zoneId;
+  final String? zoneName;
+  final String status;
+  final String? connectionType;
+  final String? planName;
+  final double monthlyPrice;
+  final String? expiryDate;
+  final String? pppoeUsername;
+  final String? staticIp;
+  final double balance;
+  final String? ontSerial;
+  final String? ontRxPower;
+  final String? ontOperStatus;
+  final String? odbCode;
+  final int? odbPort;
+  final String? wirelessApName;
+  final String? wirelessSignal;
+
+  CustomerSummary({
+    required this.id,
+    required this.fullName,
+    required this.phone,
+    this.address,
+    this.area,
+    this.zoneId,
+    this.zoneName,
+    required this.status,
+    this.connectionType,
+    this.planName,
+    required this.monthlyPrice,
+    this.expiryDate,
+    this.pppoeUsername,
+    this.staticIp,
+    required this.balance,
+    this.ontSerial,
+    this.ontRxPower,
+    this.ontOperStatus,
+    this.odbCode,
+    this.odbPort,
+    this.wirelessApName,
+    this.wirelessSignal,
+  });
+
+  factory CustomerSummary.fromJson(Map<String, dynamic> j) => CustomerSummary(
+        id: _asInt(j['id']),
+        fullName: (j['full_name'] ?? '').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        address: j['address']?.toString(),
+        area: j['area']?.toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        zoneName: j['zone_name']?.toString(),
+        status: (j['status'] ?? 'Unknown').toString(),
+        connectionType: j['connection_type']?.toString(),
+        planName: j['plan_name']?.toString(),
+        monthlyPrice: _asDouble(j['monthly_price']),
+        expiryDate: j['expiry_date']?.toString(),
+        pppoeUsername: j['pppoe_username']?.toString(),
+        staticIp: j['static_ip']?.toString(),
+        balance: _asDouble(j['balance']),
+        ontSerial: j['ont_serial']?.toString(),
+        ontRxPower: j['ont_rx_power']?.toString(),
+        ontOperStatus: j['ont_oper_status']?.toString(),
+        odbCode: j['odb_code']?.toString(),
+        odbPort: _asIntOrNull(j['odb_port']),
+        wirelessApName: j['wireless_ap_name']?.toString(),
+        wirelessSignal: j['wireless_signal']?.toString(),
+      );
+}
+
+class TicketCommentItem {
+  final int id;
+  final String user;
+  final String comment;
+  final String? createdAt;
+
+  TicketCommentItem({required this.id, required this.user, required this.comment, this.createdAt});
+
+  factory TicketCommentItem.fromJson(Map<String, dynamic> j) => TicketCommentItem(
+        id: _asInt(j['id']),
+        user: (j['user'] ?? 'Staff').toString(),
+        comment: (j['comment'] ?? '').toString(),
+        createdAt: j['created_at']?.toString(),
+      );
+}
+
+class TicketItem {
+  final int id;
+  final int subscriberId;
+  final String? subscriberName;
+  final String? subscriberPhone;
+  final String? subscriberAddress;
+  final String? connectionType;
+  final String? pppoeUsername;
+  final int? zoneId;
+  final String? zoneName;
+  final String? assignedName;
+  final String category;
+  final String subject;
+  final String description;
+  final String status;
+  final String priority;
+  final String? happyCode;
+  final double? opmDbm;
+  final String? closureNotes;
+  final String? ontSerial;
+  final String? ontRxPower;
+  final String? odbCode;
+  final int? odbPort;
+  final String? createdAt;
+  final List<TicketCommentItem> comments;
+
+  TicketItem({
+    required this.id,
+    required this.subscriberId,
+    this.subscriberName,
+    this.subscriberPhone,
+    this.subscriberAddress,
+    this.connectionType,
+    this.pppoeUsername,
+    this.zoneId,
+    this.zoneName,
+    this.assignedName,
+    required this.category,
+    required this.subject,
+    required this.description,
+    required this.status,
+    required this.priority,
+    this.happyCode,
+    this.opmDbm,
+    this.closureNotes,
+    this.ontSerial,
+    this.ontRxPower,
+    this.odbCode,
+    this.odbPort,
+    this.createdAt,
+    required this.comments,
+  });
+
+  factory TicketItem.fromJson(Map<String, dynamic> j) => TicketItem(
+        id: _asInt(j['id']),
+        subscriberId: _asInt(j['subscriber_id']),
+        subscriberName: j['subscriber_name']?.toString(),
+        subscriberPhone: j['subscriber_phone']?.toString(),
+        subscriberAddress: j['subscriber_address']?.toString(),
+        connectionType: j['connection_type']?.toString(),
+        pppoeUsername: j['pppoe_username']?.toString(),
+        zoneId: _asIntOrNull(j['zone_id']),
+        zoneName: j['zone_name']?.toString(),
+        assignedName: j['assigned_name']?.toString(),
+        category: (j['category'] ?? 'complaint').toString(),
+        subject: (j['subject'] ?? '').toString(),
+        description: (j['description'] ?? '').toString(),
+        status: (j['status'] ?? 'Open').toString(),
+        priority: (j['priority'] ?? 'Medium').toString(),
+        happyCode: j['happy_code']?.toString(),
+        opmDbm: j['opm_dbm'] != null ? _asDouble(j['opm_dbm']) : null,
+        closureNotes: j['closure_notes']?.toString(),
+        ontSerial: j['ont_serial']?.toString(),
+        ontRxPower: j['ont_rx_power']?.toString(),
+        odbCode: j['odb_code']?.toString(),
+        odbPort: _asIntOrNull(j['odb_port']),
+        createdAt: j['created_at']?.toString(),
+        comments: (j['comments'] as List? ?? [])
+            .map((e) => TicketCommentItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
+}
+
+class DashboardData {
+  final List<ZoneModel> zones;
+  final int pendingKycInstalls;
+  final int openTickets;
+  final int activeCustomers;
+  final int expiringSoon;
+  final double todayOnlineCollected;
+  final double todayTotalCollected;
+  final int oltsOnline;
+  final int oltsTotal;
+  final int unprovisionedOnus;
+  final List<InstallJob> urgentInstalls;
+  final List<TicketItem> urgentTickets;
+
+  DashboardData({
+    required this.zones,
+    required this.pendingKycInstalls,
+    required this.openTickets,
+    required this.activeCustomers,
+    required this.expiringSoon,
+    required this.todayOnlineCollected,
+    required this.todayTotalCollected,
+    required this.oltsOnline,
+    required this.oltsTotal,
+    required this.unprovisionedOnus,
+    required this.urgentInstalls,
+    required this.urgentTickets,
+  });
+
+  factory DashboardData.fromJson(Map<String, dynamic> j) {
+    final k = Map<String, dynamic>.from(j['kpis'] as Map? ?? {});
+    return DashboardData(
+      zones: (j['zones'] as List? ?? [])
+          .map((e) => ZoneModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      pendingKycInstalls: _asInt(k['pending_kyc_installs']),
+      openTickets: _asInt(k['open_tickets']),
+      activeCustomers: _asInt(k['active_customers']),
+      expiringSoon: _asInt(k['expiring_soon']),
+      todayOnlineCollected: _asDouble(k['today_online_collected']),
+      todayTotalCollected: _asDouble(k['today_total_collected']),
+      oltsOnline: _asInt(k['olts_online']),
+      oltsTotal: _asInt(k['olts_total']),
+      unprovisionedOnus: _asInt(k['unprovisioned_onus']),
+      urgentInstalls: (j['urgent_installs'] as List? ?? [])
+          .map((e) => InstallJob.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      urgentTickets: (j['urgent_tickets'] as List? ?? [])
+          .map((e) => TicketItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    );
+  }
+}
+
+class PaymentOrder {
+  final String orderToken;
+  final int subscriberId;
+  final String gateway;
+  final String gatewayOrderId;
+  final String receipt;
+  final double amount;
+  final String? planName;
+  final String checkoutUrl;
+  final String customerName;
+  final String status;
+
+  PaymentOrder({
+    required this.orderToken,
+    required this.subscriberId,
+    required this.gateway,
+    required this.gatewayOrderId,
+    required this.receipt,
+    required this.amount,
+    this.planName,
+    required this.checkoutUrl,
+    required this.customerName,
+    required this.status,
+  });
+
+  factory PaymentOrder.fromJson(Map<String, dynamic> j) {
+    final o = Map<String, dynamic>.from(j['order'] as Map? ?? j);
+    return PaymentOrder(
+      orderToken: (o['order_token'] ?? '').toString(),
+      subscriberId: _asInt(o['subscriber_id']),
+      gateway: (o['gateway'] ?? 'razorpay').toString(),
+      gatewayOrderId: (o['gateway_order_id'] ?? '').toString(),
+      receipt: (o['receipt'] ?? '').toString(),
+      amount: _asDouble(o['amount']),
+      planName: o['plan_name']?.toString(),
+      checkoutUrl: (j['checkout_url'] ?? '').toString(),
+      customerName: (o['customer_name'] ?? '').toString(),
+      status: (o['status'] ?? 'created').toString(),
+    );
+  }
+}
+
+class PaymentRecord {
+  final int id;
+  final int subscriberId;
+  final String subscriberName;
+  final String? subscriberPhone;
+  final String receiptNumber;
+  final double amount;
+  final String paymentMethod;
+  final String? gateway;
+  final String? gatewayPaymentId;
+  final String date;
+
+  PaymentRecord({
+    required this.id,
+    required this.subscriberId,
+    required this.subscriberName,
+    this.subscriberPhone,
+    required this.receiptNumber,
+    required this.amount,
+    required this.paymentMethod,
+    this.gateway,
+    this.gatewayPaymentId,
+    required this.date,
+  });
+
+  factory PaymentRecord.fromJson(Map<String, dynamic> j) => PaymentRecord(
+        id: _asInt(j['id']),
+        subscriberId: _asInt(j['subscriber_id']),
+        subscriberName: (j['subscriber_name'] ?? '').toString(),
+        subscriberPhone: j['subscriber_phone']?.toString(),
+        receiptNumber: (j['receipt_number'] ?? '').toString(),
+        amount: _asDouble(j['amount']),
+        paymentMethod: (j['payment_method'] ?? '').toString(),
+        gateway: j['gateway']?.toString(),
+        gatewayPaymentId: j['gateway_payment_id']?.toString(),
+        date: (j['date'] ?? '').toString(),
+      );
+}

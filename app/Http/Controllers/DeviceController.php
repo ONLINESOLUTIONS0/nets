@@ -32,16 +32,20 @@ class DeviceController extends Controller
 
     public function create()
     {
-        return view('devices.create');
+        $zones = \App\Models\OltZone::orderBy('name')->get();
+        return view('devices.create', compact('zones'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
+            'zone_id' => 'nullable|exists:olt_zones,id',
             'name' => 'required|string|max:255',
             'ip_address' => 'required|ip|unique:devices,ip_address',
             'mac_address' => 'nullable|string|max:255',
             'location' => 'nullable|string|max:255',
+            'ssid' => 'nullable|string|max:100',
+            'frequency' => 'nullable|string|max:40',
             'vendor' => 'nullable|string|max:255',
             'device_type' => 'nullable|string|max:255',
             'monitoring_protocol' => 'nullable|string|max:255',
@@ -63,16 +67,20 @@ class DeviceController extends Controller
 
     public function edit(Device $device)
     {
-        return view('devices.edit', compact('device'));
+        $zones = \App\Models\OltZone::orderBy('name')->get();
+        return view('devices.edit', compact('device', 'zones'));
     }
 
     public function update(Request $request, Device $device)
     {
         $validated = $request->validate([
+            'zone_id' => 'nullable|exists:olt_zones,id',
             'name' => 'required|string|max:255',
             'ip_address' => 'required|ip|unique:devices,ip_address,' . $device->id,
             'mac_address' => 'nullable|string|max:255',
             'location' => 'nullable|string|max:255',
+            'ssid' => 'nullable|string|max:100',
+            'frequency' => 'nullable|string|max:40',
             'vendor' => 'nullable|string|max:255',
             'device_type' => 'nullable|string|max:255',
             'monitoring_protocol' => 'nullable|string|max:255',

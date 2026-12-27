@@ -1,0 +1,352 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/engineer_models.dart';
+
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+
+  ApiException(this.message, [this.statusCode]);
+
+  @override
+  String toString() => message;
+}
+
+class EngineerApiClient {
+  String baseUrl;
+  String? token;
+  final http.Client _http;
+
+  EngineerApiClient({
+    required this.baseUrl,
+    this.token,
+    http.Client? client,
+  }) : _http = client ?? http.Client();
+
+  Uri _uri(String path, [Map<String, String>? query]) {
+    final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse('$cleanBase$path');
+    if (query == null || query.isEmpty) return uri;
+    return uri.replace(queryParameters: query);
+  }
+
+  Map<String, String> _headers() => {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+      };
+
+  Map<String, dynamic> _decode(http.Response resp) {
+    Map<String, dynamic> body = {};
+    try {
+      final parsed = jsonDecode(resp.body);
+      if (parsed is Map<String, dynamic>) {
+        body = parsed;
+      }
+    } catch (_) {}
+
+    if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      return body;
+    }
+
+    String msg = (body['message'] ?? 'Request failed (HTTP ${resp.statusCode})').toString();
+    if (body['errors'] is Map) {
+      final firstList = (body['errors'] as Map).values.first;
+      if (firstList is List && firstList.isNotEmpty) {
+        msg = firstList.first.toString();
+      }
+    }
+    throw ApiException(msg, resp.statusCode);
+  }
+
+  Future<Map<String, dynamic>> login(String username, String password) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/login'),
+          headers: _headers(),
+          body: jsonEncode({'username': username.trim(), 'password': password}),
+        )
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    token = body['token']?.toString();
+    return body;
+  }
+
+  Future<EngineerUser> me() async {
+    final resp = await _http
+        .get(_uri('/api/engineer/me'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final body = _decode(resp);
+    return EngineerUser.fromJson(Map<String, dynamic>.from(body['user'] as Map));
+  }
+
+  Future<void> logout() async {
+    try {
+      await _http
+          .post(_uri('/api/engineer/logout'), headers: _headers())
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
+    token = null;
+  }
+
+  Future<DashboardData> dashboard({int? zoneId}) async {
+    final resp = await _http
+        .get(
+          _uri('/api/engineer/dashboard', zoneId != null ? {'zone_id': '$zoneId'} : null),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 20));
+    return DashboardData.fromJson(_decode(resp));
+  }
+
+  Future<List<InstallJob>> installations({int? zoneId, String status = 'pending', String? q}) async {
+    final params = <String, String>{'status': status};
+    if (zoneId != null) params['zone_id'] = '$zoneId';
+    if (q != null && q.trim().isNotEmpty) params['q'] = q.trim();
+    final resp = await _http
+        .get(_uri('/api/engineer/installations', params), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return (body['installations'] as List? ?? [])
+        .map((e) => InstallJob.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<InstallContext> installContext({int? zoneId}) async {
+    final resp = await _http
+        .get(
+          _uri('/api/engineer/install/context', zoneId != null ? {'zone_id': '$zoneId'} : null),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 20));
+    return InstallContext.fromJson(_decode(resp));
+  }
+
+  Future<List<FatSlot>> fatPorts(int odbId) async {
+    final resp = await _http
+        .get(_uri('/api/engineer/fats/$odbId/ports'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    final body = _decode(resp);
+    final fat = Map<String, dynamic>.from(body['fat'] as Map? ?? {});
+    return (fat['slots'] as List? ?? [])
+        .map((e) => FatSlot.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<OntProbeResult> checkUnprovisionedOnt({
+    required int oltId,
+    required String serialNumber,
+    int? odbId,
+    bool forceLiveProbe = true,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/olts/$oltId/check-unprovisioned-ont'),
+          headers: _headers(),
+          body: jsonEncode({
+            'serial_number': serialNumber.trim(),
+            'odb_id': ?odbId,
+            'force_live_probe': forceLiveProbe,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    return OntProbeResult.fromJson(_decode(resp));
+  }
+
+  Future<Map<String, dynamic>> activateInstall(Map<String, dynamic> payload) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/install/activate'),
+          headers: _headers(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 35));
+    return _decode(resp);
+  }
+
+  Future<List<CustomerSummary>> customers({
+    int? zoneId,
+    String? q,
+    String? status,
+    String? connectionType,
+  }) async {
+    final params = <String, String>{};
+    if (zoneId != null) params['zone_id'] = '$zoneId';
+    if (q != null && q.trim().isNotEmpty) params['q'] = q.trim();
+    if (status != null && status.isNotEmpty) params['status'] = status;
+    if (connectionType != null && connectionType.isNotEmpty) params['connection_type'] = connectionType;
+
+    final resp = await _http
+        .get(_uri('/api/engineer/customers', params), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return (body['customers'] as List? ?? [])
+        .map((e) => CustomerSummary.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> customerDetail(int subscriberId) async {
+    final resp = await _http
+        .get(_uri('/api/engineer/customers/$subscriberId'), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    return _decode(resp);
+  }
+
+  Future<InstallJob> submitKyc(Map<String, dynamic> fields, {Map<String, String>? filePaths}) async {
+    final req = http.MultipartRequest('POST', _uri('/api/engineer/customers/kyc'));
+    req.headers.addAll({
+      'Accept': 'application/json',
+      if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+    });
+    fields.forEach((k, v) {
+      if (v != null) req.fields[k] = v.toString();
+    });
+    if (filePaths != null) {
+      for (final entry in filePaths.entries) {
+        if (entry.value.isNotEmpty) {
+          req.files.add(await http.MultipartFile.fromPath(entry.key, entry.value));
+        }
+      }
+    }
+    final streamed = await req.send().timeout(const Duration(seconds: 30));
+    final resp = await http.Response.fromStream(streamed);
+    final body = _decode(resp);
+    return InstallJob.fromJson(Map<String, dynamic>.from(body['job'] as Map));
+  }
+
+  Future<PaymentOrder> createPaymentOrder({
+    required int subscriberId,
+    int? planId,
+    double? amount,
+    String? gateway,
+    bool includeInstallation = true,
+    String purpose = 'installation',
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/customers/$subscriberId/payment-order'),
+          headers: _headers(),
+          body: jsonEncode({
+            'plan_id': ?planId,
+            'amount': ?amount,
+            'gateway': ?gateway,
+            'include_installation': includeInstallation,
+            'purpose': purpose,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    return PaymentOrder.fromJson(_decode(resp));
+  }
+
+  Future<Map<String, dynamic>> paymentOrderStatus(String orderToken) async {
+    final resp = await _http
+        .get(_uri('/api/engineer/payment-orders/$orderToken/status'), headers: _headers())
+        .timeout(const Duration(seconds: 15));
+    return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> paymentsHistory() async {
+    final resp = await _http
+        .get(_uri('/api/engineer/payments'), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return {
+      'today_total': (body['today_total'] as num?)?.toDouble() ?? 0.0,
+      'payments': (body['payments'] as List? ?? [])
+          .map((e) => PaymentRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    };
+  }
+
+  Future<List<TicketItem>> tickets({int? zoneId, String? status, String? category}) async {
+    final params = <String, String>{};
+    if (zoneId != null) params['zone_id'] = '$zoneId';
+    if (status != null && status.isNotEmpty) params['status'] = status;
+    if (category != null && category.isNotEmpty) params['category'] = category;
+
+    final resp = await _http
+        .get(_uri('/api/engineer/tickets', params), headers: _headers())
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return (body['tickets'] as List? ?? [])
+        .map((e) => TicketItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<TicketItem> createTicket({
+    required int subscriberId,
+    required String subject,
+    required String description,
+    String priority = 'Medium',
+    String category = 'complaint',
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/tickets'),
+          headers: _headers(),
+          body: jsonEncode({
+            'subscriber_id': subscriberId,
+            'subject': subject,
+            'description': description,
+            'priority': priority,
+            'category': category,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return TicketItem.fromJson(Map<String, dynamic>.from(body['ticket'] as Map));
+  }
+
+  Future<TicketItem> updateTicketStatus({
+    required int ticketId,
+    required String status,
+    String? comment,
+    String? closureNotes,
+    double? opmDbm,
+    String? happyCode,
+    String? proofPhotoPath,
+  }) async {
+    final req = http.MultipartRequest('POST', _uri('/api/engineer/tickets/$ticketId/update-status'));
+    req.headers.addAll({
+      'Accept': 'application/json',
+      if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+    });
+    req.fields['status'] = status;
+    if (comment != null && comment.isNotEmpty) req.fields['comment'] = comment;
+    if (closureNotes != null && closureNotes.isNotEmpty) req.fields['closure_notes'] = closureNotes;
+    if (opmDbm != null) req.fields['opm_dbm'] = opmDbm.toString();
+    if (happyCode != null && happyCode.isNotEmpty) req.fields['happy_code'] = happyCode.trim();
+    if (proofPhotoPath != null && proofPhotoPath.isNotEmpty) {
+      req.files.add(await http.MultipartFile.fromPath('proof_photo', proofPhotoPath));
+    }
+    final streamed = await req.send().timeout(const Duration(seconds: 30));
+    final resp = await http.Response.fromStream(streamed);
+    final body = _decode(resp);
+    return TicketItem.fromJson(Map<String, dynamic>.from(body['ticket'] as Map));
+  }
+
+  Future<Map<String, dynamic>> subscriberDiagnostics(int subscriberId, {bool live = true}) async {
+    final resp = await _http
+        .get(
+          _uri('/api/engineer/subscribers/$subscriberId/diagnostics', {'live': live ? '1' : '0'}),
+          headers: _headers(),
+        )
+        .timeout(const Duration(seconds: 25));
+    return _decode(resp);
+  }
+
+  Future<void> updateWifi(int subscriberId, {int bandIndex = 1, String? ssid, String? password}) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/subscribers/$subscriberId/wifi'),
+          headers: _headers(),
+          body: jsonEncode({
+            'band_index': bandIndex,
+            if (ssid != null && ssid.isNotEmpty) 'ssid': ssid,
+            if (password != null && password.isNotEmpty) 'password': password,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+    _decode(resp);
+  }
+}

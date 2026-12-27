@@ -8,6 +8,8 @@ try {
 
     $jobsList = [
         'devices:check-status' => 'everyTwoMinutes',
+        'olts:poll' => 'everyFiveMinutes',
+        'olts:process-removals' => 'everyTenMinutes',
         'subscribers:expire' => 'everyFiveMinutes',
         'mikrotik:poll-sessions' => 'everyMinute',
         'billing:check-overdue' => 'daily',
@@ -46,5 +48,7 @@ try {
     // Fallback if DB not accessible during early console boot
     Schedule::command('mikrotik:poll-sessions')->everyFiveMinutes();
     Schedule::command('devices:check-status')->everyTwoMinutes();
+    Schedule::command('olts:poll')->everyFiveMinutes();
+    Schedule::command('olts:process-removals')->everyTenMinutes();
     Schedule::command('subscribers:expire')->everyFiveMinutes();
 }

@@ -138,6 +138,30 @@
                         <option value="High" {{ $ticket->priority == 'High' ? 'selected' : '' }}>High</option>
                     </select>
                 </div>
+
+                <div style="margin-bottom:16px;">
+                    <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px; font-weight:600;">Assigned Field Engineer</label>
+                    <select name="assigned_to" onchange="this.form.submit()" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;">
+                        <option value="">-- Unassigned --</option>
+                        @foreach(($engineers ?? []) as $eng)
+                            <option value="{{ $eng->id }}" {{ (int) $ticket->assigned_to === (int) $eng->id ? 'selected' : '' }}>{{ $eng->full_name ?: $eng->username }} ({{ $eng->role }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                @if($ticket->happy_code || $ticket->opm_dbm || $ticket->closure_notes)
+                <div style="margin-bottom:16px; padding:12px; border-radius:8px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.2); font-size:0.85rem;">
+                    @if($ticket->happy_code)
+                        <div><strong>Happy Code OTP:</strong> <span style="font-family:monospace; color:#38bdf8; font-weight:700;">{{ $ticket->happy_code }}</span></div>
+                    @endif
+                    @if($ticket->opm_dbm)
+                        <div style="margin-top:4px;"><strong>Field OPM Signal:</strong> {{ $ticket->opm_dbm }} dBm</div>
+                    @endif
+                    @if($ticket->closure_notes)
+                        <div style="margin-top:4px;"><strong>Resolution:</strong> {{ $ticket->closure_notes }}</div>
+                    @endif
+                </div>
+                @endif
             </form>
 
             <div style="margin-top:24px; border-top:1px solid var(--border-color); padding-top:16px;">

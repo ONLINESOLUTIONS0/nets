@@ -1,0 +1,132 @@
+import 'package:material_ui/material_ui.dart';
+import '../core/app_config.dart';
+import '../models/engineer_models.dart';
+import '../services/api_client.dart';
+
+class AppState extends ChangeNotifier {
+  EngineerApiClient api;
+  bool initialized = false;
+  bool loading = false;
+  bool isDark = true;
+  EngineerUser? user;
+  DashboardData? dashboard;
+  InstallContext? installContext;
+  int? selectedZoneId;
+  String? errorMessage;
+
+  AppState({EngineerApiClient? apiClient})
+      : api = apiClient ?? EngineerApiClient(baseUrl: AppConfig.defaultBaseUrl);
+
+  bool get isAuthenticated => user != null && (api.token?.isNotEmpty ?? false);
+
+  List<ZoneModel> get availableZones {
+    if (dashboard != null && dashboard!.zones.isNotEmpty) return dashboard!.zones;
+    if (user != null && user!.zones.isNotEmpty) return user!.zones;
+    return const [];
+  }
+
+  int? _pickDefaultZoneId(EngineerUser? u) {
+    if (u == null || u.zones.isEmpty) return null;
+    for (final z in u.zones) {
+      if (z.isPrimary) return z.id;
+    }
+    return u.zones.first.id;
+  }
+
+  Future<void> init() async {
+    final baseUrl = await AppConfig.getBaseUrl();
+    final savedToken = await AppConfig.getToken();
+    isDark = await AppConfig.getDarkTheme();
+    api = EngineerApiClient(baseUrl: baseUrl, token: savedToken);
+
+    if (savedToken != null && savedToken.isNotEmpty) {
+      try {
+        user = await api.me();
+        selectedZoneId = _pickDefaultZoneId(user);
+        await refreshHome();
+      } catch (_) {
+        await AppConfig.setToken(null);
+        api.token = null;
+        user = null;
+      }
+    }
+    initialized = true;
+    notifyListeners();
+  }
+
+  Future<void> toggleTheme() async {
+    isDark = !isDark;
+    await AppConfig.setDarkTheme(isDark);
+    notifyListeners();
+  }
+
+  Future<void> setServerUrl(String url) async {
+    await AppConfig.setBaseUrl(url);
+    api.baseUrl = await AppConfig.getBaseUrl();
+    notifyListeners();
+  }
+
+  Future<void> login(String username, String password, {String? serverUrl}) async {
+    loading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      if (serverUrl != null && serverUrl.trim().isNotEmpty) {
+        await setServerUrl(serverUrl);
+      }
+      final body = await api.login(username, password);
+      await AppConfig.setToken(api.token);
+      user = EngineerUser.fromJson(Map<String, dynamic>.from(body['user'] as Map));
+      selectedZoneId = _pickDefaultZoneId(user);
+      await refreshHome();
+    } catch (e) {
+      errorMessage = e.toString();
+      rethrow;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> selectZone(int? zoneId) async {
+    selectedZoneId = zoneId;
+    notifyListeners();
+    await refreshHome();
+  }
+
+  Future<void> refreshHome() async {
+    if (!isAuthenticated) return;
+    try {
+      dashboard = await api.dashboard(zoneId: selectedZoneId);
+      if (selectedZoneId == null && dashboard!.zones.isNotEmpty) {
+        selectedZoneId = dashboard!.zones.first.id;
+      }
+      notifyListeners();
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<InstallContext> loadInstallContext({int? zoneId, bool forceRefresh = false}) async {
+    final targetZone = zoneId ?? selectedZoneId;
+    if (!forceRefresh &&
+        installContext != null &&
+        installContext!.selectedZoneId == targetZone) {
+      return installContext!;
+    }
+    installContext = await api.installContext(zoneId: targetZone);
+    notifyListeners();
+    return installContext!;
+  }
+
+  Future<void> logout() async {
+    await api.logout();
+    await AppConfig.setToken(null);
+    user = null;
+    dashboard = null;
+    installContext = null;
+    selectedZoneId = null;
+    notifyListeners();
+  }
+}

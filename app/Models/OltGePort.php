@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Uplink GE/XGE optical or copper port on an OLT.
+ */
 class OltGePort extends Model
 {
     protected $fillable = [
@@ -11,7 +14,7 @@ class OltGePort extends Model
         'name',
         'speed',
         'status',
-        'type'
+        'type',
     ];
 
     public function olt()

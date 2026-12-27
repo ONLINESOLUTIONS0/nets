@@ -112,6 +112,24 @@
                 <input type="text" name="area" class="kyc-input" value="{{ old('area', $subscriber->area) }}">
             </div>
             <div>
+                <label class="kyc-label">Service Zone / Dispatch Area</label>
+                <select name="zone_id" class="kyc-input">
+                    <option value="">-- Auto Match by Area Name --</option>
+                    @foreach(($zones ?? \App\Models\OltZone::orderBy('name')->get()) as $z)
+                        <option value="{{ $z->id }}" {{ (int) old('zone_id', $subscriber->zone_id) === (int) $z->id ? 'selected' : '' }}>{{ $z->name }} ({{ $z->code }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="kyc-label">Assign Field Engineer</label>
+                <select name="assigned_engineer_id" class="kyc-input">
+                    <option value="">-- Unassigned / Auto --</option>
+                    @foreach(($engineers ?? []) as $eng)
+                        <option value="{{ $eng->id }}" {{ (int) old('assigned_engineer_id', $subscriber->assigned_engineer_id) === (int) $eng->id ? 'selected' : '' }}>{{ $eng->full_name ?: $eng->username }} ({{ $eng->role }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
                 <label class="kyc-label">State</label>
                 <select name="state" id="state" class="kyc-input" onchange="populateDistricts('state', 'district')">
                     <option value="">Select State</option>
@@ -293,8 +311,11 @@
             <div>
                 <label class="kyc-label">Connection Type</label>
                 <select name="connection_type" class="kyc-input">
-                    <option value="PPPoE">Home / PPPoE</option>
-                    <option value="Static">Business / Static</option>
+                    @php $ct = old('connection_type', $subscriber->connection_type); @endphp
+                    <option value="Optical Fiber" {{ $ct === 'Optical Fiber' ? 'selected' : '' }}>Optical Fiber (FTTH / GPON)</option>
+                    <option value="Wireless" {{ $ct === 'Wireless' ? 'selected' : '' }}>Wireless (PTP / Sector / AirFiber)</option>
+                    <option value="PPPoE" {{ $ct === 'PPPoE' ? 'selected' : '' }}>Home / PPPoE</option>
+                    <option value="Static" {{ $ct === 'Static' ? 'selected' : '' }}>Business / Static IP</option>
                 </select>
             </div>
             <div>
@@ -302,7 +323,7 @@
                 <select name="plan_id" class="kyc-input">
                     <option value="">-- Select --</option>
                     @foreach($plans as $plan)
-                        <option value="{{ $plan->id }}">{{ $plan->plan_name }} (Rs {{ $plan->monthly_price }})</option>
+                        <option value="{{ $plan->id }}" {{ (int) old('plan_id', $subscriber->plan_id) === (int) $plan->id ? 'selected' : '' }}>{{ $plan->plan_name }} (Rs {{ $plan->monthly_price }})</option>
                     @endforeach
                 </select>
             </div>

@@ -279,10 +279,12 @@ class SettingController extends Controller{
         
         // Define all valid jobs so we can detect unchecked toggles
         $expectedJobs = [
-            'devices:check-status', 
-            'subscribers:expire', 
-            'mikrotik:poll-sessions', 
-            'billing:check-overdue', 
+            'devices:check-status',
+            'olts:poll',
+            'olts:process-removals',
+            'subscribers:expire',
+            'mikrotik:poll-sessions',
+            'billing:check-overdue',
             'billing:generate-monthly'
         ];
         
@@ -311,7 +313,7 @@ class SettingController extends Controller{
         $job = $request->input('job');
         try {
             if ($job === 'all') {
-                $jobs = ['devices:check-status', 'subscribers:expire', 'mikrotik:poll-sessions', 'billing:check-overdue', 'billing:generate-monthly'];
+                $jobs = ['devices:check-status', 'olts:poll', 'olts:process-removals', 'subscribers:expire', 'mikrotik:poll-sessions', 'billing:check-overdue', 'billing:generate-monthly'];
                 $out = [];
                 foreach ($jobs as $j) {
                     \Illuminate\Support\Facades\Artisan::call($j);

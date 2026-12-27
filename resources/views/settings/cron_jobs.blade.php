@@ -35,6 +35,8 @@
         @php
             $jobsList = [
                 ['id' => 'devices:check-status', 'name' => 'Device Status Check', 'desc' => 'Pings devices to update online/offline status.', 'default_freq' => 'everyTwoMinutes'],
+                ['id' => 'olts:poll', 'name' => 'SmartOLT Optical & ONU Poller', 'desc' => 'Polls OLTs (read-only) for PON optics, ONU state/signal, pending ONUs, then raises outage alerts.', 'default_freq' => 'everyFiveMinutes'],
+                ['id' => 'olts:process-removals', 'name' => 'ONT Removal Queue', 'desc' => 'Removes ONTs of deleted subscribers from the OLT (verified, capped, obeys OLT dry-run mode).', 'default_freq' => 'everyTenMinutes'],
                 ['id' => 'subscribers:expire', 'name' => 'Subscriber Expiration', 'desc' => 'Suspends subscribers whose expiry date has passed.', 'default_freq' => 'everyFiveMinutes'],
                 ['id' => 'mikrotik:poll-sessions', 'name' => 'Mikrotik Session Poller', 'desc' => 'Polls routers for active sessions and data usage.', 'default_freq' => 'everyMinute'],
                 ['id' => 'billing:check-overdue', 'name' => 'Overdue Invoice Checker', 'desc' => 'Marks unpaid invoices as overdue and applies late fees.', 'default_freq' => 'daily'],

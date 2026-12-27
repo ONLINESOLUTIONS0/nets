@@ -30,6 +30,7 @@
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">ID</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Username</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Role</th>
+                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Assigned Areas / Zones</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Created</th>
                 <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05); text-align:right;">Actions</th>
             </tr>
@@ -53,13 +54,35 @@
                     @if($user->is_admin)
                         <i class="fas fa-crown" style="color:#eab308; margin-left:6px; font-size:0.8rem;" title="System Administrator"></i>
                     @endif
+                    @if(!$user->is_active)
+                        <span style="background:rgba(239,68,68,0.15); color:#ef4444; padding:2px 6px; border-radius:4px; font-size:0.75rem; margin-left:6px;">Inactive</span>
+                    @endif
+                </td>
+                <td style="padding:16px;">
+                    @if($user->zones->isNotEmpty())
+                        <div style="display:flex; flex-wrap:wrap; gap:4px;">
+                            @foreach($user->zones as $z)
+                                <span style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:600;">{{ $z->name }}</span>
+                            @endforeach
+                        </div>
+                    @elseif($user->is_admin)
+                        <span style="color:#22c55e; font-size:0.8rem; font-weight:600;">All Areas (Admin)</span>
+                    @else
+                        <span style="color:var(--text-muted); font-size:0.8rem;">No Area Assigned</span>
+                    @endif
                 </td>
                 <td style="padding:16px; color:var(--text-muted); font-size:0.9rem;">
                     {{ $user->created_at ? $user->created_at->format('M d, Y') : 'Unknown' }}
                 </td>
                 <td style="padding:16px; text-align:right;">
                     <button onclick="viewUser({{ $user->id }}, '{{ htmlspecialchars($user->username) }}', '{{ htmlspecialchars($user->role) }}', '{{ $user->created_at ? $user->created_at->format('M d, Y') : 'Unknown' }}')" style="background:rgba(34,197,94,0.1); color:#22c55e; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; margin-right:8px; transition:0.2s;"><i class="fas fa-eye"></i> View</button>
-                    <button onclick="editUser({{ $user->id }}, '{{ htmlspecialchars($user->username) }}', '{{ htmlspecialchars($user->role) }}')" style="background:rgba(56,189,248,0.1); color:var(--accent-blue); border:none; padding:6px 12px; border-radius:6px; cursor:pointer; margin-right:8px; transition:0.2s;"><i class="fas fa-edit"></i> Edit</button>
+                    <button onclick="editUser({{ $user->id }}, '{{ htmlspecialchars($user->username) }}', '{{ htmlspecialchars($user->role) }}', {{ json_encode([
+                        'full_name' => $user->full_name,
+                        'phone' => $user->phone,
+                        'employee_code' => $user->employee_code,
+                        'is_active' => (bool) ($user->is_active ?? true),
+                        'zone_ids' => $user->zones->pluck('id')->map(fn($zid) => (int)$zid)->values()->all(),
+                    ]) }})" style="background:rgba(56,189,248,0.1); color:var(--accent-blue); border:none; padding:6px 12px; border-radius:6px; cursor:pointer; margin-right:8px; transition:0.2s;"><i class="fas fa-edit"></i> Edit</button>
                     
                     @if($user->id !== 1 && $user->username !== 'admin' && auth()->id() !== $user->id)
                     <form action="{{ route('users.destroy', $user->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this user?');">
@@ -137,6 +160,28 @@
                 <input type="text" name="username" id="usernameInput" required style="width:100%; padding:12px 16px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:1rem; outline:none; transition:0.2s;" placeholder="Enter username" onfocus="this.style.borderColor='var(--accent-blue)'" onblur="this.style.borderColor='var(--border-color)'">
             </div>
 
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+                <div>
+                    <label style="display:block; font-size:0.9rem; font-weight:600; color:var(--text-primary); margin-bottom:6px;">Full Name</label>
+                    <input type="text" name="full_name" id="fullNameInput" style="width:100%; padding:10px 14px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:0.95rem; outline:none;" placeholder="e.g. Tariq Ahmad">
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.9rem; font-weight:600; color:var(--text-primary); margin-bottom:6px;">Mobile / Phone</label>
+                    <input type="text" name="phone" id="phoneInput" style="width:100%; padding:10px 14px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:0.95rem; outline:none;" placeholder="e.g. 9906xxxxxx">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; align-items:end;">
+                <div>
+                    <label style="display:block; font-size:0.9rem; font-weight:600; color:var(--text-primary); margin-bottom:6px;">Employee Code</label>
+                    <input type="text" name="employee_code" id="empCodeInput" style="width:100%; padding:10px 14px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:0.95rem; outline:none;" placeholder="e.g. ENG-01">
+                </div>
+                <label style="display:flex; align-items:center; gap:8px; color:var(--text-primary); font-weight:600; padding-bottom:10px; cursor:pointer;">
+                    <input type="checkbox" name="is_active" id="isActiveInput" value="1" checked>
+                    Active Staff / Login Enabled
+                </label>
+            </div>
+
             <div style="margin-bottom:16px;">
                 <label style="display:block; font-size:0.95rem; font-weight:600; color:var(--text-primary); margin-bottom:8px;">Password <span id="pwdAsterisk" style="color:var(--accent-red);">*</span></label>
                 <input type="password" name="password" id="passwordInput" style="width:100%; padding:12px 16px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:1rem; outline:none; transition:0.2s;" placeholder="Enter password" onfocus="this.style.borderColor='var(--accent-blue)'" onblur="this.style.borderColor='var(--border-color)'">
@@ -155,6 +200,22 @@
                         @endif
                     @endforeach
                 </select>
+            </div>
+
+            <div style="margin-bottom:24px;">
+                <input type="hidden" name="zones_submitted" value="1">
+                <label style="display:block; font-size:0.95rem; font-weight:600; color:var(--text-primary); margin-bottom:8px;">Assigned Service Areas / Zones</label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:130px; overflow-y:auto; padding:10px; border:1px solid var(--border-color); border-radius:8px; background:rgba(255,255,255,0.02);">
+                    @forelse(($zones ?? []) as $z)
+                        <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; color:var(--text-primary); cursor:pointer;">
+                            <input type="checkbox" class="zone-checkbox" name="zones[]" value="{{ $z->id }}">
+                            <span>{{ $z->name }} <small style="color:var(--text-muted);">({{ $z->code }})</small></span>
+                        </label>
+                    @empty
+                        <span style="color:var(--text-muted); font-size:0.85rem;">No zones configured yet under OLT/ODN Zones.</span>
+                    @endforelse
+                </div>
+                <div style="color:var(--text-muted); font-size:0.8rem; margin-top:6px;">Field Engineers automatically see OLTs, KYC installations, customers, and tickets for their assigned areas.</div>
             </div>
 
             <div style="display:flex; justify-content:flex-end; gap:16px; border-top:1px solid var(--border-color); padding-top:20px;">
@@ -183,6 +244,11 @@ function openUserModal() {
     document.getElementById('userForm').action = "{{ route('users.store') }}";
     document.getElementById('userMethod').value = 'POST';
     document.getElementById('usernameInput').value = '';
+    document.getElementById('fullNameInput').value = '';
+    document.getElementById('phoneInput').value = '';
+    document.getElementById('empCodeInput').value = '';
+    document.getElementById('isActiveInput').checked = true;
+    document.querySelectorAll('.zone-checkbox').forEach(cb => cb.checked = false);
     document.getElementById('passwordInput').value = '';
     document.getElementById('passwordInput').required = true;
     document.getElementById('pwdAsterisk').style.display = 'inline';
@@ -192,11 +258,19 @@ function openUserModal() {
     document.getElementById('userModal').style.display = 'flex';
 }
 
-function editUser(id, username, role) {
+function editUser(id, username, role, meta = {}) {
     document.getElementById('userModalTitle').innerText = 'Edit User';
     document.getElementById('userForm').action = "{{ url('/users') }}/" + id;
     document.getElementById('userMethod').value = 'PUT';
     document.getElementById('usernameInput').value = username;
+    document.getElementById('fullNameInput').value = meta.full_name || '';
+    document.getElementById('phoneInput').value = meta.phone || '';
+    document.getElementById('empCodeInput').value = meta.employee_code || '';
+    document.getElementById('isActiveInput').checked = meta.is_active !== false;
+    const assignedZones = Array.isArray(meta.zone_ids) ? meta.zone_ids.map(Number) : [];
+    document.querySelectorAll('.zone-checkbox').forEach(cb => {
+        cb.checked = assignedZones.includes(Number(cb.value));
+    });
     
     document.getElementById('passwordInput').value = '';
     document.getElementById('passwordInput').required = false;

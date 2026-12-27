@@ -10,12 +10,26 @@ class Subscriber extends Authenticatable
     use Notifiable;
     
     protected $fillable = [
-        'username', 'password', 'router_id', 'plan_name', 'status', 'expires_at', 'full_name', 'phone', 'email', 'address', 'national_id', 'package', 'acs_device_id', 'notes', 'plan_id', 'pppoe_username', 'pppoe_password', 'connection_type', 'static_ip', 'mac_address', 'mikrotik_profile', 'mikrotik_queue', 'installation_date', 'expiry_date', 'monthly_price', 'due_day', 'balance', 'area', 'building', 'mikrotik_id', 'isp_route', 'public_ip', 'nat_out_interface', 'fathers_name', 'district', 'state', 'user_id'
+        'username', 'password', 'router_id', 'plan_name', 'status', 'expires_at', 'full_name', 'phone', 'email', 'address', 'national_id', 'package', 'acs_device_id', 'notes', 'installation_notes', 'happy_code', 'plan_id', 'pppoe_username', 'pppoe_password', 'connection_type', 'wireless_ap_id', 'wireless_cpe_mac', 'wireless_cpe_ip', 'wireless_signal', 'static_ip', 'mac_address', 'mikrotik_profile', 'mikrotik_queue', 'installation_date', 'expiry_date', 'monthly_price', 'due_day', 'balance', 'area', 'zone_id', 'assigned_engineer_id', 'installed_by', 'building', 'mikrotik_id', 'isp_route', 'public_ip', 'nat_out_interface', 'fathers_name', 'district', 'state', 'user_id', 'kyc_submitted_at', 'installed_at'
+    ];
+
+    protected $casts = [
+        'kyc_submitted_at' => 'datetime',
+        'installed_at' => 'datetime',
     ];
 
     protected static function boot()
     {
         parent::boot();
+
+        // When a subscriber is deleted, queue the ONT(s) linked to it for removal from the OLT.
+        static::deleted(function ($subscriber) {
+            try {
+                app(\App\Services\OltOnuRemoval::class)->queueForDeletedSubscriber($subscriber);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Queueing ONT removal for deleted subscriber failed: ' . $e->getMessage());
+            }
+        });
 
         static::saving(function ($subscriber) {
             if (!empty($subscriber->phone)) {
@@ -40,6 +54,11 @@ class Subscriber extends Authenticatable
     public function acsDevice()
     {
         return $this->hasOne(AcsDevice::class, 'subscriber_id');
+    }
+
+    public function oltOnus()
+    {
+        return $this->hasMany(OltDiscoveredOnu::class, 'subscriber_id');
     }
 
     public function plan()
@@ -85,6 +104,26 @@ class Subscriber extends Authenticatable
     public function kyc()
     {
         return $this->hasOne(SubscriberKyc::class);
+    }
+
+    public function zone()
+    {
+        return $this->belongsTo(OltZone::class, 'zone_id');
+    }
+
+    public function assignedEngineer()
+    {
+        return $this->belongsTo(User::class, 'assigned_engineer_id');
+    }
+
+    public function installer()
+    {
+        return $this->belongsTo(User::class, 'installed_by');
+    }
+
+    public function wirelessAp()
+    {
+        return $this->belongsTo(Device::class, 'wireless_ap_id');
     }
 
     public function reconcileInvoicesAndPayments()

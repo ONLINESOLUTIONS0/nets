@@ -87,6 +87,7 @@
                     <th style="padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; font-weight: 600; text-transform: uppercase;">Ticket #</th>
                     <th style="padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; font-weight: 600; text-transform: uppercase;">Subscriber</th>
                     <th style="padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; font-weight: 600; text-transform: uppercase;">Subject</th>
+                    <th style="padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; font-weight: 600; text-transform: uppercase;">Engineer / Area</th>
                     <th style="padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; font-weight: 600; text-transform: uppercase;">Status</th>
                     <th style="padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; font-weight: 600; text-transform: uppercase;">Priority</th>
                     <th style="padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 12px; font-weight: 600; text-transform: uppercase;">Date</th>
@@ -104,7 +105,18 @@
                             <span style="color:var(--text-secondary)">Unknown</span>
                         @endif
                     </td>
-                    <td style="padding: 14px 20px; color: var(--text-primary); font-size: 14px;">{{ Str::limit($item->subject, 45) }}</td>
+                    <td style="padding: 14px 20px; color: var(--text-primary); font-size: 14px;">
+                        {{ Str::limit($item->subject, 45) }}
+                        @if(!empty($item->category) && $item->category !== 'complaint')
+                            <span style="margin-left:6px; background:rgba(168,85,247,0.16); color:#c084fc; padding:2px 7px; border-radius:999px; font-size:0.7rem; font-weight:600; text-transform:uppercase;">{{ $item->category }}</span>
+                        @endif
+                    </td>
+                    <td style="padding: 14px 20px; font-size: 13px;">
+                        <div style="color:var(--text-primary); font-weight:600;">{{ $item->assignee ? ($item->assignee->full_name ?: $item->assignee->username) : 'Unassigned' }}</div>
+                        @if($item->zone)
+                            <div style="color:#38bdf8; font-size:0.75rem;">{{ $item->zone->name }}</div>
+                        @endif
+                    </td>
                     <td style="padding: 14px 20px;">
                         @if($item->status == 'Open')
                             <span style="background:rgba(56,189,248,0.18); color:#38bdf8; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600;">{{ $item->status }}</span>
@@ -180,12 +192,34 @@
             <input type="text" name="subject" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;" placeholder="Brief issue description">
         </div>
 
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+            <div>
+                <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px; font-weight:600;">Category</label>
+                <select name="category" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;">
+                    <option value="complaint" selected>Complaint / Slow Speed</option>
+                    <option value="los">LOS / Fiber Cut</option>
+                    <option value="installation">New Installation</option>
+                    <option value="shifting">Shifting</option>
+                    <option value="disconnection">Disconnection</option>
+                </select>
+            </div>
+            <div>
+                <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px; font-weight:600;">Priority</label>
+                <select name="priority" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;">
+                    <option value="Low">Low</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="High">High</option>
+                </select>
+            </div>
+        </div>
+
         <div style="margin-bottom:16px;">
-            <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px; font-weight:600;">Priority</label>
-            <select name="priority" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;">
-                <option value="Low">Low</option>
-                <option value="Medium" selected>Medium</option>
-                <option value="High">High</option>
+            <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px; font-weight:600;">Assign Field Engineer</label>
+            <select name="assigned_to" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--bg-color); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;">
+                <option value="">-- Auto / Unassigned --</option>
+                @foreach(($engineers ?? []) as $eng)
+                    <option value="{{ $eng->id }}">{{ $eng->full_name ?: $eng->username }} ({{ $eng->role }})</option>
+                @endforeach
             </select>
         </div>
 

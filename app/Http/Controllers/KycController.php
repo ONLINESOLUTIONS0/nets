@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\OltZone;
 use App\Models\Subscriber;
 use App\Models\SubscriberKyc;
 use App\Models\Plan;
+use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 class KycController extends Controller
@@ -68,7 +71,47 @@ class KycController extends Controller
     public function create()
     {
         $plans = Plan::all();
-        return view('kyc.create', compact('plans'));
+        $zones = OltZone::orderBy('name')->get();
+        $engineers = User::where('is_active', true)->orderBy('username')->get();
+        return view('kyc.create', compact('plans', 'zones', 'engineers'));
+    }
+
+    protected function resolveZone(?int $zoneId, ?string $area): ?OltZone
+    {
+        if ($zoneId) {
+            $zone = OltZone::find($zoneId);
+            if ($zone) {
+                return $zone;
+            }
+        }
+        $area = trim((string) $area);
+        if ($area === '') {
+            return null;
+        }
+        $lower = strtolower($area);
+        return OltZone::whereRaw('LOWER(name) = ?', [$lower])
+            ->orWhereRaw('LOWER(code) = ?', [$lower])
+            ->orWhereRaw('LOWER(city) = ?', [$lower])
+            ->orWhere('name', 'like', "%{$area}%")
+            ->first();
+    }
+
+    protected function pickEngineerForZone(?int $zoneId, ?int $explicitEngineerId = null): ?int
+    {
+        if ($explicitEngineerId) {
+            return $explicitEngineerId;
+        }
+        if (!$zoneId) {
+            return null;
+        }
+        $engineer = User::where('is_active', true)
+            ->where('is_admin', false)
+            ->whereHas('zones', fn ($q) => $q->where('olt_zones.id', $zoneId))
+            ->withCount(['assignedTickets' => fn ($q) => $q->whereIn('status', ['Open', 'Pending'])])
+            ->orderBy('assigned_tickets_count')
+            ->orderBy('id')
+            ->first();
+        return $engineer?->id;
     }
 
     public function store(Request $request)
@@ -105,8 +148,23 @@ class KycController extends Controller
             $subscriber->district = $request->district;
             $subscriber->state = $request->state;
             $subscriber->address = $request->address;
-            
-            $subscriber->connection_type = $request->connection_type;
+
+            $zone = $this->resolveZone($request->filled('zone_id') ? (int) $request->zone_id : null, $request->area);
+            if ($zone) {
+                $subscriber->zone_id = $zone->id;
+                if (empty($subscriber->area)) {
+                    $subscriber->area = $zone->name;
+                }
+            }
+            $assignedEngineerId = $this->pickEngineerForZone(
+                $subscriber->zone_id,
+                $request->filled('assigned_engineer_id') ? (int) $request->assigned_engineer_id : null
+            );
+            $subscriber->assigned_engineer_id = $assignedEngineerId;
+            $subscriber->kyc_submitted_at = now();
+            $subscriber->happy_code = (string) random_int(100000, 999999);
+
+            $subscriber->connection_type = $request->connection_type ?: 'Optical Fiber';
             $subscriber->plan_id = $request->plan_id;
             $subscriber->notes = $request->notes;
             
@@ -153,7 +211,32 @@ class KycController extends Controller
 
             $kyc->save();
 
-            return response()->json(['success' => true, 'message' => 'Customer registered successfully.']);
+            // Auto-create installation dispatch job for the area field engineer
+            Ticket::create([
+                'subscriber_id' => $subscriber->id,
+                'assigned_to' => $subscriber->assigned_engineer_id,
+                'zone_id' => $subscriber->zone_id,
+                'subject' => 'New ' . ($subscriber->connection_type ?: 'FTTH') . ' Installation - ' . $subscriber->full_name,
+                'category' => 'installation',
+                'description' => trim(
+                    'CAF: ' . $kyc->caf_number . "\n" .
+                    'Customer: ' . $subscriber->full_name . ' (' . $subscriber->phone . ")\n" .
+                    'Address: ' . ($subscriber->address ?: $subscriber->area ?: 'N/A') . "\n" .
+                    'Requested Connection: ' . ($subscriber->connection_type ?: 'Optical Fiber')
+                ),
+                'priority' => 'High',
+                'status' => 'Open',
+                'happy_code' => $subscriber->happy_code,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Customer registered successfully and queued for field installation.',
+                'subscriber_id' => $subscriber->id,
+                'caf_number' => $kyc->caf_number,
+                'zone_id' => $subscriber->zone_id,
+                'assigned_engineer_id' => $subscriber->assigned_engineer_id,
+            ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()]);
         }
@@ -171,7 +254,9 @@ class KycController extends Controller
         $subscriber = $this->getSubscriberQuery()->findOrFail($id);
         $kyc = SubscriberKyc::where('subscriber_id', $id)->first() ?? new SubscriberKyc(['subscriber_id' => $id]);
         $plans = Plan::all();
-        return view('kyc.edit', compact('subscriber', 'kyc', 'plans'));
+        $zones = OltZone::orderBy('name')->get();
+        $engineers = User::where('is_active', true)->orderBy('username')->get();
+        return view('kyc.edit', compact('subscriber', 'kyc', 'plans', 'zones', 'engineers'));
     }
 
     public function update(Request $request, $id)
@@ -184,11 +269,18 @@ class KycController extends Controller
             ]);
 
             $subscriber = $this->getSubscriberQuery()->findOrFail($id);
-            $subscriber->update($request->only([
+            $subData = $request->only([
                 'full_name', 'fathers_name', 'phone', 'email', 'national_id',
-                'building', 'area', 'district', 'state', 'address',
+                'building', 'area', 'zone_id', 'assigned_engineer_id', 'district', 'state', 'address',
                 'connection_type', 'plan_id', 'notes'
-            ]));
+            ]);
+            if (empty($subData['zone_id']) && !empty($subData['area'])) {
+                $matchedZone = $this->resolveZone(null, $subData['area']);
+                if ($matchedZone) {
+                    $subData['zone_id'] = $matchedZone->id;
+                }
+            }
+            $subscriber->update($subData);
 
             $kyc = SubscriberKyc::where('subscriber_id', $id)->first();
             if (!$kyc) {
@@ -201,7 +293,7 @@ class KycController extends Controller
                 $kyc->save();
             }
             if ($kyc) {
-                $kycData = $request->except(['_token', '_method', 'full_name', 'fathers_name', 'phone', 'email', 'national_id', 'building', 'area', 'district', 'state', 'address', 'connection_type', 'plan_id', 'notes', 'identity_proof_front', 'identity_proof_back', 'address_proof_document', 'customer_photo', 'customer_photo_cropped', 'reseller']);
+                $kycData = $request->except(['_token', '_method', 'full_name', 'fathers_name', 'phone', 'email', 'national_id', 'building', 'area', 'zone_id', 'assigned_engineer_id', 'district', 'state', 'address', 'connection_type', 'plan_id', 'notes', 'identity_proof_front', 'identity_proof_back', 'address_proof_document', 'customer_photo', 'customer_photo_cropped', 'reseller']);
                 
                 // Handle file uploads
                 $files = ['identity_proof_front', 'identity_proof_back', 'address_proof_document'];

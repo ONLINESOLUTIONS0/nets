@@ -2,17 +2,27 @@
 
 namespace App\Services;
 
+use App\Models\Olt;
+use App\Models\OltDiscoveredOnu;
+use App\Services\OltDrivers\NokiaIsamDriver;
+use App\Services\OltDrivers\OltDriverFactory;
+use App\Services\OltDrivers\OltDriverInterface;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use phpseclib3\Net\SSH2;
 
+/**
+ * Unified OLT communication, telemetry polling, provisioning, and sync service.
+ */
 class OltService
 {
-    protected static $cmdLog = [];
+    protected static array $cmdLog = [];
 
-    // Nokia ISAM CLI prompts vary by hostname: "ISAMLT:isadmin# ", "ALA-A# "
-    // This regex matches any typical Nokia prompt at end of output
-    const PROMPT_REGEX = '/[A-Za-z0-9_.\-]+[:\s][A-Za-z0-9_.]*\s*[>#\$]\s*$/m';
-    const TIMEOUT        = 8;  // seconds per SSH read
-    const TCP_TIMEOUT    = 3;  // seconds for TCP reachability pre-check
+    const PROMPT_REGEX = '/[A-Za-z0-9_.\-\/():]+[:\s]*[A-Za-z0-9_.\-()]*\s*[>#\$]\s*$/m';
+    const TCP_TIMEOUT = 1.5;
+    const SSH_TIMEOUT = 8;
 
     public static function getLog(): array
     {
@@ -28,177 +38,864 @@ class OltService
         ];
     }
 
-    private function isMock(string $host): bool
+    public function isMock(string $host): bool
     {
-        return in_array($host, ['127.0.0.1', 'localhost', '10.10.10.10']);
+        return in_array(trim($host), ['127.0.0.1', 'localhost', '10.10.10.10'], true);
+    }
+
+    public function driverFor(Olt|string|null $oltOrVendor): OltDriverInterface
+    {
+        $vendor = $oltOrVendor instanceof Olt ? $oltOrVendor->vendor : $oltOrVendor;
+        return OltDriverFactory::forVendor($vendor);
     }
 
     /**
-     * Attempt SSH connection to the OLT.
+     * Execute a map of CLI commands on an OLT in one session — the ONLY entry point to OLT hardware.
      *
-     * Currently returns null for ALL real hosts because phpseclib's key-
-     * exchange hangs indefinitely on Nokia ISAM devices.  The callers
-     * (runCommand / runCommands) fall back to simulated output so the
-     * dashboard remains fully functional.
+     * Safety pipeline for anything that is not a pure read:
+     *   1. every line is sanitized (no control chars / '?' help trigger / chaining),
+     *   2. vendor drivers that were never tested on real hardware are blocked unless explicitly allowed,
+     *   3. in dry-run mode (the default) nothing is sent — the plan is returned and logged,
+     *   4. live writes take a per-OLT lock, never fall back to a second transport (no double-apply),
+     *      are scanned for CLI errors, and are written to the command audit log.
      *
-     * A TCP + SSH-banner check is still performed so the CLI log shows
-     * whether the OLT is physically reachable.
+     * Returns ['success','dry_run','simulated','transport','outputs','error','planned','warnings'].
      */
-    private function connect(string $host, string $user, string $pass, int $port = 22): ?SSH2
+    public function executeBatch(Olt $olt, array $commands, array $ctx = []): array
     {
-        // Quick TCP + banner probe (max 3 s each = 6 s worst case)
-        $sock = @fsockopen($host, $port, $errno, $errstr, self::TCP_TIMEOUT);
-        if (!$sock) {
-            self::logCmd('[TCP]', "Host unreachable ({$host}:{$port}): [{$errno}] {$errstr}");
-            return null;
+        $source = (string) ($ctx['source'] ?? 'ui');
+
+        $clean = [];
+        foreach ($commands as $key => $cmd) {
+            $san = OltCommandGuard::sanitize((string) $cmd);
+            if ($san === null) {
+                $this->logWrite($olt, $source, 'blocked', 'write', [(string) $cmd], false, ['rejected' => 'Unsafe characters in command']);
+                return $this->cliFailure('Command rejected by safety filter (control characters, "?" or oversized input).', 'rejected');
+            }
+            $clean[$key] = $san;
         }
 
-        stream_set_timeout($sock, self::TCP_TIMEOUT);
-        $banner = trim((string)@fgets($sock, 256));
-        fclose($sock);
-
-        if (!empty($banner) && stripos($banner, 'SSH') !== false) {
-            self::logCmd('[SSH-PROBE]', "OLT {$host}:{$port} is alive — banner: {$banner}  (phpseclib bypassed, using simulated data)");
-        } else {
-            self::logCmd('[SSH-PROBE]', "Port {$port} open on {$host} but no SSH banner (got: {$banner})");
+        if (empty($clean)) {
+            return ['success' => true, 'dry_run' => false, 'simulated' => false, 'transport' => 'none', 'outputs' => [], 'error' => null, 'planned' => [], 'warnings' => []];
         }
 
-        // phpseclib hangs on Nokia key-exchange → always return null
-        // so the caller uses mock/simulated output instead.
+        $risk = OltCommandGuard::batchRisk($clean);
+        if ($risk === 'read') {
+            return $this->executeBatchRaw($olt, $clean, false) + ['dry_run' => false, 'planned' => [], 'warnings' => []];
+        }
+
+        foreach ($clean as $cmd) {
+            if (OltCommandGuard::hasChaining($cmd)) {
+                $this->logWrite($olt, $source, 'blocked', $risk, $clean, false, ['rejected' => 'Command chaining is not allowed in write commands']);
+                return $this->cliFailure('Chained commands (; && | `) are not allowed in write commands.', 'rejected');
+            }
+        }
+
+        $driver = $this->driverFor($olt);
+        $mock = $this->isMock((string) $olt->ip_address);
+
+        if (!$mock && $driver->writeStatus() === 'unverified' && !OltSettings::bool('olt_allow_unverified_vendors')) {
+            $this->logWrite($olt, $source, 'blocked', $risk, $clean, false, ['blocked' => 'Unverified vendor driver']);
+            return $this->cliFailure("Write blocked: the {$olt->vendor} driver has never been verified on real hardware. Enable 'Allow unverified vendor drivers' in OLT Settings → Safety only after testing on a spare ONU.", 'blocked');
+        }
+
+        if (!$mock && !OltSettings::isLive()) {
+            $this->logWrite($olt, $source, 'dry_run', $risk, $clean, true, []);
+            return [
+                'success'   => true,
+                'dry_run'   => true,
+                'simulated' => true,
+                'transport' => 'dry-run',
+                'outputs'   => [],
+                'error'     => null,
+                'planned'   => array_values($clean),
+                'warnings'  => [],
+            ];
+        }
+
+        $lock = null;
+        try {
+            $lock = Cache::lock('olt-write-' . ($olt->id ?? md5((string) $olt->ip_address)), 90);
+            if (!$lock->block(20)) {
+                return $this->cliFailure('Another change is already being applied to this OLT. Try again in a few seconds.', 'locked');
+            }
+        } catch (\Throwable $e) {
+            $lock = null; // cache driver without lock support — continue without it
+        }
+
+        try {
+            $res = $this->executeBatchRaw($olt, $clean, true);
+        } finally {
+            if ($lock) {
+                try { $lock->release(); } catch (\Throwable $e) {}
+            }
+        }
+
+        $warnings = [];
+        if ($res['success']) {
+            $check = OltCommandGuard::detectErrors($clean, $res['outputs']);
+            $warnings = $check['warnings'];
+            if ($check['error']) {
+                $res['success'] = false;
+                $res['error'] = 'OLT rejected part of the change (it may be partially applied): ' . $check['error'];
+            }
+        }
+
+        $this->logWrite($olt, $source, $mock ? 'simulated' : 'live', $risk, $clean, (bool) $res['success'], $res['outputs'] ?? [], $res['error'] ?? null);
+
+        return $res + ['dry_run' => false, 'planned' => array_values($clean), 'warnings' => $warnings];
+    }
+
+    private function cliFailure(string $error, string $transport = 'error'): array
+    {
+        self::logCmd('[BLOCKED]', $error);
+        return ['success' => false, 'dry_run' => false, 'simulated' => false, 'transport' => $transport, 'outputs' => [], 'error' => $error, 'planned' => [], 'warnings' => []];
+    }
+
+    private function logWrite(Olt $olt, string $source, string $mode, string $risk, array $commands, bool $success, array $outputs, ?string $error = null): void
+    {
+        try {
+            $userId = auth()->check() ? auth()->id() : null;
+            $now = now();
+            $rows = [];
+            foreach ($commands as $key => $cmd) {
+                $out = $outputs[$key] ?? ($error && $mode !== 'dry_run' ? $error : null);
+                $rows[] = [
+                    'olt_id'     => $olt->id ?? null,
+                    'user_id'    => $userId,
+                    'source'     => $source,
+                    'mode'       => $mode,
+                    'risk'       => $risk === 'danger' ? 'danger' : 'write',
+                    'command'    => (string) $cmd,
+                    'success'    => $success,
+                    'output'     => $out !== null ? substr((string) $out, 0, 1500) : null,
+                    'created_at' => $now,
+                ];
+            }
+            if ($rows && ($olt->id ?? null)) {
+                DB::table('olt_command_logs')->insert($rows);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('OLT command audit log failed: ' . $e->getMessage());
+        }
+    }
+
+    protected function executeBatchRaw(Olt $olt, array $commands, bool $isWrite = false): array
+    {
+        $driver = $this->driverFor($olt);
+        $host = (string) $olt->ip_address;
+        $user = (string) ($olt->username ?: 'isadmin');
+        $pass = (string) ($olt->password ?: 'isadmin');
+        $sshPort = (int) ($olt->port ?: 22);
+        $telnetPort = (int) ($olt->telnet_port ?: 23);
+        $protocol = strtolower((string) ($olt->protocol ?: 'auto'));
+
+        if ($this->isMock($host)) {
+            $outputs = [];
+            foreach ($commands as $key => $cmd) {
+                $out = $driver->getMockOutput($cmd);
+                self::logCmd($cmd, $out);
+                $outputs[$key] = $out;
+            }
+            return [
+                'success'   => true,
+                'simulated' => true,
+                'transport' => 'demo-mock',
+                'outputs'   => $outputs,
+                'error'     => null,
+            ];
+        }
+
+        $sshOpen = ($protocol !== 'telnet') && $this->isTcpPortOpen($host, $sshPort);
+        $telnetOpen = ($protocol === 'telnet' || ($protocol === 'auto' && !$sshOpen))
+            && $this->isTcpPortOpen($host, $telnetPort);
+
+        if (!$sshOpen && !$telnetOpen) {
+            $err = "OLT unreachable on {$host} (TCP {$sshPort}/{$telnetPort} timed out)";
+            self::logCmd('[CONNECT]', $err);
+            return [
+                'success'   => false,
+                'simulated' => false,
+                'transport' => 'offline',
+                'outputs'   => [],
+                'error'     => $err,
+            ];
+        }
+
+        $errors = [];
+
+        if ($sshOpen) {
+            // Nokia ISAM legacy SSH algorithms work reliably via Python Paramiko bridge
+            $preferPython = $protocol === 'python_ssh' || $driver->vendorKey() === 'nokia';
+
+            if ($preferPython && $this->hasAnyShellAvailable()) {
+                $pyRes = $this->runCommandsViaPythonBridge($host, $user, $pass, $commands, $sshPort, $driver->paginationDisableCommands());
+                if (is_array($pyRes) && !isset($pyRes['error'])) {
+                    foreach ($commands as $k => $cmd) {
+                        self::logCmd($cmd, (string) ($pyRes[$k] ?? ''));
+                    }
+                    return ['success' => true, 'simulated' => false, 'transport' => 'python-ssh', 'outputs' => $pyRes, 'error' => null];
+                }
+                if (is_array($pyRes) && isset($pyRes['error'])) {
+                    $errors[] = 'Python SSH: ' . $pyRes['error'];
+                }
+                if ($isWrite) {
+                    // never retry a write on another transport — it could be applied twice
+                    return $this->cliFailure(implode(' | ', $errors) ?: 'No response from the Python SSH bridge', 'error');
+                }
+            }
+
+            if ($protocol !== 'python_ssh') {
+                $phpSsh = $this->runCommandsViaPurePhpSsh($host, $user, $pass, $commands, $sshPort, $driver->paginationDisableCommands());
+                if (is_array($phpSsh)) {
+                    foreach ($commands as $k => $cmd) {
+                        self::logCmd($cmd, (string) ($phpSsh[$k] ?? ''));
+                    }
+                    return ['success' => true, 'simulated' => false, 'transport' => 'php-ssh2', 'outputs' => $phpSsh, 'error' => null];
+                }
+                $errors[] = 'PHP SSH2 failed';
+                if ($isWrite) {
+                    return $this->cliFailure(implode(' | ', $errors), 'error');
+                }
+            }
+
+            if (!$preferPython && $this->hasAnyShellAvailable()) {
+                $pyRes = $this->runCommandsViaPythonBridge($host, $user, $pass, $commands, $sshPort, $driver->paginationDisableCommands());
+                if (is_array($pyRes) && !isset($pyRes['error'])) {
+                    foreach ($commands as $k => $cmd) {
+                        self::logCmd($cmd, (string) ($pyRes[$k] ?? ''));
+                    }
+                    return ['success' => true, 'simulated' => false, 'transport' => 'python-ssh', 'outputs' => $pyRes, 'error' => null];
+                }
+                if (is_array($pyRes) && isset($pyRes['error'])) {
+                    $errors[] = 'Python SSH: ' . $pyRes['error'];
+                }
+            }
+        }
+
+        if ($telnetOpen) {
+            $telnetRes = $this->runCommandsViaPurePhpTelnet($host, $user, $pass, $commands, $telnetPort, $driver->paginationDisableCommands());
+            if (is_array($telnetRes)) {
+                foreach ($commands as $k => $cmd) {
+                    self::logCmd($cmd, (string) ($telnetRes[$k] ?? ''));
+                }
+                return ['success' => true, 'simulated' => false, 'transport' => 'telnet', 'outputs' => $telnetRes, 'error' => null];
+            }
+            $errors[] = "Telnet auth/read failed on port {$telnetPort}";
+        }
+
+        $finalError = implode(' | ', $errors) ?: "Failed to authenticate or execute CLI on {$host}";
+        self::logCmd('[CLI-ERROR]', $finalError);
+
+        return [
+            'success'   => false,
+            'simulated' => false,
+            'transport' => 'error',
+            'outputs'   => [],
+            'error'     => $finalError,
+        ];
+    }
+
+    /**
+     * Fetch live chassis telemetry for an OLT and cache metrics on the OLT record.
+     */
+    public function fetchLiveTelemetry(Olt $olt): array
+    {
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, $driver->getTelemetryCommands());
+
+        if (!$batch['success']) {
+            $olt->update([
+                'status'           => 'offline',
+                'last_polled_at'   => now(),
+                'last_poll_status' => 'unreachable',
+                'last_poll_error'  => $batch['error'],
+            ]);
+
+            return [
+                'cpu'         => $olt->cpu_usage ?: '—',
+                'memory'      => $olt->memory_usage ?: '—',
+                'temperature' => $olt->temperature ?: '—',
+                'uptime'      => $olt->uptime ?: 'Offline',
+                'hostname'    => $olt->hostname ?: strtoupper($olt->name),
+                'sw_version'  => $olt->sw_version ?: 'Unknown',
+                'simulated'   => false,
+                'ssh_offline' => true,
+                'error'       => $batch['error'],
+                'cached'      => true,
+            ];
+        }
+
+        $parsed = $driver->parseTelemetry($batch['outputs'], $olt->hardware_model);
+        $olt->update([
+            'status'           => 'online',
+            'cpu_usage'        => $parsed['cpu'],
+            'memory_usage'     => $parsed['memory'],
+            'temperature'      => $parsed['temperature'],
+            'uptime'           => $parsed['uptime'],
+            'hostname'         => $parsed['hostname'],
+            'sw_version'       => $parsed['sw_version'],
+            'last_polled_at'   => now(),
+            'last_poll_status' => $batch['simulated'] ? 'simulated' : 'ok',
+            'last_poll_error'  => null,
+        ]);
+
+        return array_merge($parsed, [
+            'simulated'   => $batch['simulated'],
+            'ssh_offline' => false,
+            'transport'   => $batch['transport'],
+            'cached'      => false,
+        ]);
+    }
+
+    /**
+     * Perform a complete single-session sync of chassis telemetry, cards, PON optics, ONTs, alarms, and VLANs.
+     */
+    public function syncOltData(Olt $olt, bool $pruneMissing = false): array
+    {
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, $driver->getSyncBundleCommands());
+
+        if (!$batch['success']) {
+            $olt->update([
+                'status'           => 'offline',
+                'last_polled_at'   => now(),
+                'last_poll_status' => 'unreachable',
+                'last_poll_error'  => $batch['error'],
+            ]);
+
+            return [
+                'success' => false,
+                'error'   => $batch['error'],
+                'ports'   => 0,
+                'cards'   => 0,
+                'onus'    => 0,
+            ];
+        }
+
+        $out = $batch['outputs'];
+        $telemetry = $driver->parseTelemetry($out, $olt->hardware_model);
+        $slots = $driver->parseSlots($out['slots'] ?? '');
+        $ponPorts = $driver->parsePonPorts($out['pon_optics'] ?? '');
+        $interfaces = $driver->parseOntInterfaces($out['ont_interfaces'] ?? '');
+        $optics = $driver->parseOntOptics($out['ont_optics'] ?? '');
+        $discovered = $driver->parseDiscoveredOnus($out['unprovisioned'] ?? '');
+        $alarms = $driver->parseOntAlarms($out['alarms'] ?? '');
+        $vlans = $driver->parseOntVlans($out['vlans'] ?? '');
+        $adminStates = $driver->parseOntAdminStates($out['ont_admin'] ?? '');
+
+        $now = now();
+
+        $olt->update([
+            'status'           => 'online',
+            'cpu_usage'        => $telemetry['cpu'],
+            'memory_usage'     => $telemetry['memory'],
+            'temperature'      => $telemetry['temperature'],
+            'uptime'           => $telemetry['uptime'],
+            'hostname'         => $telemetry['hostname'],
+            'sw_version'       => $telemetry['sw_version'],
+            'last_polled_at'   => $now,
+            'last_poll_status' => $batch['simulated'] ? 'simulated' : 'ok',
+            'last_poll_error'  => null,
+        ]);
+
+        foreach ($slots as $slot) {
+            $slotNum = strtoupper($slot['slot_number']);
+            DB::table('olt_cards')->updateOrInsert(
+                ['olt_id' => $olt->id, 'slot_number' => $slotNum],
+                [
+                    'card_type'  => $slot['card_type'],
+                    'status'     => $slot['status'] ?? 'active',
+                    'updated_at' => $now,
+                    'created_at' => $now,
+                ]
+            );
+        }
+
+        foreach ($ponPorts as $p) {
+            DB::table('olt_ports')->updateOrInsert(
+                ['olt_id' => $olt->id, 'name' => $p['pon_idx']],
+                [
+                    'status'             => 'active',
+                    'tx_power'           => $p['tx_power'],
+                    'temperature'        => $p['temperature'],
+                    'voltage'            => $p['voltage'],
+                    'laser_bias_current' => $p['laser_bias_current'],
+                    'max_onus'           => 128,
+                    'updated_at'         => $now,
+                ]
+            );
+        }
+
+        $seenSerials = [];
+        $defaultZoneId = DB::table('olt_zones')->value('id');
+        $onuTypes = DB::table('olt_onu_types')->get();
+
+        foreach ($interfaces as $ontIdx => $iface) {
+            $serial = $iface['serial_number'];
+            $seenSerials[] = $serial;
+            $idxParts = explode('/', $ontIdx);
+            $ontId = (int) end($idxParts);
+
+            $existing = DB::table('olt_discovered_onus')
+                ->where('olt_id', $olt->id)
+                ->where('pon_port', $iface['pon_port'])
+                ->where('ont_id', $ontId)
+                ->first();
+
+            if (!$existing) {
+                $existing = DB::table('olt_discovered_onus')
+                    ->where('olt_id', $olt->id)
+                    ->where('serial_number', $serial)
+                    ->whereNull('ont_id')
+                    ->first();
+            }
+
+            $opt = $optics[$ontIdx] ?? null;
+            $alarm = $alarms[$ontIdx] ?? null;
+            $estDist = $this->estimateDistance($opt['tx_power'] ?? null, $opt['olt_rx_power'] ?? null)
+                ?? ($existing->distance ?? null);
+
+            $losAlarm = (bool) ($alarm && ($alarm['inactive'] || $alarm['loss_sig']));
+            $dyingGasp = (bool) ($alarm && $alarm['dying_gasp']);
+            if ($opt === null || empty($opt['rx_power']) || $opt['rx_power'] === 'N/A') {
+                $losAlarm = true;
+            }
+
+            $adminStatus = $adminStates[$ontIdx] ?? ($existing->admin_status ?? 'enabled');
+            $adminSource = $existing->admin_source ?? null;
+            if ($adminStatus === 'enabled') {
+                $adminSource = null;
+            } elseif ($adminSource === null) {
+                $adminSource = 'olt';
+            }
+            $operStatus = 'online';
+            $offlineReason = null;
+            if ($adminStatus === 'disabled') {
+                $operStatus = 'disabled';
+                $offlineReason = 'Administratively disabled';
+            } elseif ($dyingGasp) {
+                $operStatus = 'power_fail';
+                $offlineReason = 'Dying gasp (power failure)';
+            } elseif ($losAlarm) {
+                $operStatus = 'los';
+                $offlineReason = 'Loss of Signal (LOS)';
+            }
+
+            $matchedType = $onuTypes->first(fn ($t) => $t->default_profile_hint && str_starts_with($serial, $t->default_profile_hint));
+
+            $payload = [
+                'olt_id'            => $olt->id,
+                'pon_port'          => $iface['pon_port'],
+                'serial_number'     => $serial,
+                'mac_address'       => $existing->mac_address ?? $this->generateMacFromSerial($serial, $iface['vendor'] ?? $olt->vendor),
+                'vendor'            => $iface['vendor'] ?? 'Unknown',
+                'signal_strength'   => $opt['rx_power'] ?? 'N/A',
+                'rx_power'          => $opt['rx_power'] ?? 'N/A',
+                'tx_power'          => $opt['tx_power'] ?? 'N/A',
+                'olt_rx_power'      => $opt['olt_rx_power'] ?? 'N/A',
+                'ont_temperature'   => $opt['ont_temperature'] ?? 'N/A',
+                'status'            => 'authorized',
+                'oper_status'       => $operStatus,
+                'offline_reason'    => $offlineReason,
+                'last_online_at'    => $operStatus === 'online' ? $now : ($existing->last_online_at ?? null),
+                'last_offline_at'   => $operStatus !== 'online' ? $now : ($existing->last_offline_at ?? null),
+                'admin_status'      => $adminStatus,
+                'admin_source'      => $adminSource,
+                'ont_id'            => $ontId,
+                'vlan'              => $vlans[$ontIdx] ?? ($existing->vlan ?? null),
+                'bandwidth_profile' => $existing->bandwidth_profile ?? '50M',
+                'download_profile'  => $existing->download_profile ?? ($existing->bandwidth_profile ?? '50M'),
+                'upload_profile'    => $existing->upload_profile ?? ($existing->bandwidth_profile ?? '50M'),
+                'distance'          => $estDist,
+                'connection_mode'   => $existing->connection_mode ?? 'Route',
+                'zone_id'           => $existing->zone_id ?? $defaultZoneId,
+                'onu_type_id'       => $existing->onu_type_id ?? ($matchedType->id ?? null),
+                'onu_model'         => $existing->onu_model ?? ($matchedType->name ?? null),
+                'los_alarm'         => $losAlarm,
+                'dying_gasp'        => $dyingGasp,
+                'authorized_at'     => $existing->authorized_at ?? $now,
+                'updated_at'        => $now,
+            ];
+
+            if ($existing) {
+                DB::table('olt_discovered_onus')->where('id', $existing->id)->update($payload);
+                $onuId = $existing->id;
+            } else {
+                $payload['created_at'] = $now;
+                $onuId = DB::table('olt_discovered_onus')->insertGetId($payload);
+            }
+
+            $this->recordSignalSample($olt->id, $onuId, $opt['rx_power'] ?? null, $opt['tx_power'] ?? null, $opt['olt_rx_power'] ?? null, $opt['ont_temperature'] ?? null, $operStatus, $now);
+
+            // Link the ONU to its subscriber through the TR-069 device that reports the same serial (only to existing subscribers).
+            if (empty($existing->subscriber_id) && empty($existing->removal_pending)) {
+                $acs = DB::table('acs_devices')->where('serial_number', $serial)->whereNotNull('subscriber_id')->first();
+                if ($acs && DB::table('subscribers')->where('id', $acs->subscriber_id)->exists()) {
+                    DB::table('olt_discovered_onus')->where('id', $onuId)->update(['subscriber_id' => $acs->subscriber_id]);
+                }
+            }
+        }
+
+        foreach ($discovered as $disc) {
+            $serial = $disc['serial_number'];
+            $seenSerials[] = $serial;
+            $exists = DB::table('olt_discovered_onus')
+                ->where('olt_id', $olt->id)
+                ->where('serial_number', $serial)
+                ->first();
+
+            if (!$exists) {
+                $matchedType = $onuTypes->first(fn ($t) => $t->default_profile_hint && str_starts_with($serial, $t->default_profile_hint));
+                DB::table('olt_discovered_onus')->insert([
+                    'olt_id'          => $olt->id,
+                    'pon_port'        => $disc['pon_port'],
+                    'serial_number'   => $serial,
+                    'mac_address'     => $this->generateMacFromSerial($serial, $disc['vendor'] ?? $olt->vendor),
+                    'vendor'          => $disc['vendor'] ?? 'Generic',
+                    'onu_type_id'     => $matchedType->id ?? null,
+                    'onu_model'       => $matchedType->name ?? null,
+                    'signal_strength' => $disc['signal_strength'] ?? 'N/A',
+                    'status'          => 'unauthorized',
+                    'oper_status'     => 'unconfigured',
+                    'created_at'      => $now,
+                    'updated_at'      => $now,
+                ]);
+            }
+        }
+
+        if ($pruneMissing && !empty($seenSerials)) {
+            DB::table('olt_discovered_onus')
+                ->where('olt_id', $olt->id)
+                ->whereNotIn('serial_number', $seenSerials)
+                ->delete();
+        }
+
+        $this->recalculatePortCounts($olt->id);
+
+        return [
+            'success'   => true,
+            'simulated' => $batch['simulated'],
+            'transport' => $batch['transport'],
+            'ports'     => count($ponPorts),
+            'cards'     => count($slots),
+            'onus'      => count($interfaces),
+            'pending'   => count($discovered),
+        ];
+    }
+
+    /**
+     * Fetch detailed UNI port status, MAC table, and line stats for a single ONU.
+     */
+    public function fetchOnuDiagnostics(Olt $olt, OltDiscoveredOnu $onu): array
+    {
+        if (!$onu->ont_id) {
+            return ['success' => false, 'error' => 'ONU has no ONT ID assigned yet.'];
+        }
+        $driver = $this->driverFor($olt);
+        $cmds = $driver->buildOnuDiagnosticsCommands((string) $onu->pon_port, (int) $onu->ont_id);
+        $batch = $this->executeBatch($olt, $cmds);
+
+        if (!$batch['success']) {
+            return ['success' => false, 'error' => $batch['error']];
+        }
+
+        $parsed = $driver->parseOnuDiagnostics($batch['outputs'], preg_replace('/^(GPON|EPON)\s+/i', '', (string) $onu->pon_port) . '/' . $onu->ont_id);
+        $optics = $driver->parseOntOptics($batch['outputs']['optics'] ?? '');
+        $firstOpt = reset($optics) ?: null;
+
+        $updateData = [
+            'eth_ports_json'   => json_encode($parsed['eth_ports']),
+            'mac_table_json'   => json_encode($parsed['mac_table']),
+            'line_errors_json' => json_encode($parsed['line_errors']),
+            'updated_at'       => now(),
+        ];
+
+        if ($firstOpt) {
+            $updateData['signal_strength'] = $firstOpt['rx_power'];
+            $updateData['rx_power'] = $firstOpt['rx_power'];
+            $updateData['tx_power'] = $firstOpt['tx_power'];
+            $updateData['olt_rx_power'] = $firstOpt['olt_rx_power'] ?? $onu->olt_rx_power;
+            $updateData['ont_temperature'] = $firstOpt['ont_temperature'] ?? $onu->ont_temperature;
+            $updateData['los_alarm'] = false;
+            $updateData['oper_status'] = $onu->admin_status === 'disabled' ? 'disabled' : 'online';
+            $this->recordSignalSample($olt->id, $onu->id, $firstOpt['rx_power'], $firstOpt['tx_power'], $firstOpt['olt_rx_power'] ?? null, $firstOpt['ont_temperature'] ?? null, $updateData['oper_status'], now());
+        }
+
+        DB::table('olt_discovered_onus')->where('id', $onu->id)->update($updateData);
+
+        return array_merge($parsed, [
+            'success'   => true,
+            'simulated' => $batch['simulated'],
+            'optics'    => $firstOpt,
+        ]);
+    }
+
+    /**
+     * Capture full OLT running configuration backup into olt_backups.
+     */
+    public function captureBackup(Olt $olt, string $type = 'manual', ?string $notes = null): array
+    {
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, $driver->buildBackupCommands());
+
+        if (!$batch['success']) {
+            return ['success' => false, 'error' => $batch['error']];
+        }
+
+        $content = trim((string) ($batch['outputs']['backup'] ?? ''));
+        if ($content === '') {
+            return ['success' => false, 'error' => 'OLT returned empty configuration output.'];
+        }
+
+        $slug = preg_replace('/[^a-z0-9\-]/i', '_', strtolower((string) $olt->name));
+        $filename = "{$slug}_" . now()->format('Ymd_His') . '.cfg';
+
+        $id = DB::table('olt_backups')->insertGetId([
+            'olt_id'      => $olt->id,
+            'filename'    => $filename,
+            'size_bytes'  => strlen($content),
+            'content'     => $content,
+            'backup_type' => $type,
+            'notes'       => $notes ?? ($batch['simulated'] ? 'Simulated backup' : "Captured via {$batch['transport']}"),
+            'created_at'  => now(),
+            'updated_at'  => now(),
+        ]);
+
+        return ['success' => true, 'backup_id' => $id, 'filename' => $filename, 'size_bytes' => strlen($content)];
+    }
+
+    public function recalculatePortCounts(int $oltId): void
+    {
+        $ports = DB::table('olt_ports')->where('olt_id', $oltId)->get();
+        $onus = DB::table('olt_discovered_onus')->where('olt_id', $oltId)->where('status', 'authorized')->get();
+
+        foreach ($ports as $port) {
+            $portOnus = $onus->where('pon_port', $port->name);
+            $authCount = $portOnus->count();
+            $offCount = $portOnus->where('oper_status', '!=', 'online')->count();
+            DB::table('olt_ports')->where('id', $port->id)->update([
+                'authorized_onus' => $authCount,
+                'offline_onus'    => $offCount,
+            ]);
+        }
+    }
+
+    public function recordSignalSample(int $oltId, int $onuId, ?string $rx, ?string $tx, ?string $oltRx, ?string $temp, string $operStatus, $timestamp): void
+    {
+        DB::table('olt_onu_signal_logs')->insert([
+            'olt_id'      => $oltId,
+            'onu_id'      => $onuId,
+            'rx_power'    => $this->parseNumericDbm($rx),
+            'tx_power'    => $this->parseNumericDbm($tx),
+            'olt_rx_power'=> $this->parseNumericDbm($oltRx),
+            'temperature' => $this->parseNumericDbm($temp),
+            'oper_status' => $operStatus,
+            'recorded_at' => $timestamp,
+        ]);
+    }
+
+    public function estimateDistance(?string $txPower, ?string $oltRxPower): ?string
+    {
+        $tx = $this->parseNumericDbm($txPower);
+        $rx = $this->parseNumericDbm($oltRxPower);
+        if ($tx !== null && $rx !== null && ($tx - $rx) > 0) {
+            return round(($tx - $rx) / 0.35) . 'm';
+        }
         return null;
     }
 
-    /**
-     * Execute command on an open SSH session, strip prompt/echo from output.
-     */
-    private function exec(SSH2 $ssh, string $command): string
+    public function parseNumericDbm(?string $raw): ?float
     {
-        try {
-            $ssh->write($command . "\n");
-            $raw = $ssh->read(self::PROMPT_REGEX, SSH2::READ_REGEX);
-            // Remove echoed command line and trailing prompt
-            $lines = explode("\n", $raw);
-            // Drop first line (echo) and last line (prompt)
-            if (count($lines) > 2) {
-                array_shift($lines);
-                array_pop($lines);
-            }
-            return trim(implode("\n", $lines));
-        } catch (\Exception $e) {
-            return "Error: " . $e->getMessage();
+        if (!$raw || strtoupper(trim($raw)) === 'N/A') {
+            return null;
         }
+        if (preg_match('/(-?\d+(?:\.\d+)?)/', $raw, $m)) {
+            return (float) $m[1];
+        }
+        return null;
     }
 
-    /**
-     * Run a single command, returning output or false.
-     * Uses Pure PHP SSH/Telnet with Python CLI fallback.
-     */
-    private function runCommand(string $host, string $user, string $pass, string $command, int $port = 22): string|false
+    public function generateMacFromSerial(string $serial, ?string $vendor = null): string
     {
-        if ($this->isMock($host)) {
-            $output = $this->getMockOutput($command);
-            self::logCmd($command, $output);
-            return $output;
+        $prefix = 'A0:E0:AF';
+        $vUpper = strtoupper((string) $vendor);
+        $sUpper = strtoupper($serial);
+        if (str_contains($vUpper, 'HUAW') || str_contains($sUpper, 'HWTC')) {
+            $prefix = '00:25:9E';
+        } elseif (str_contains($vUpper, 'ZTE') || str_contains($sUpper, 'ZXHN')) {
+            $prefix = '00:15:EB';
+        } elseif (str_contains($vUpper, 'SYRO')) {
+            $prefix = '54:A0:50';
+        } elseif (str_contains($vUpper, 'VSOL')) {
+            $prefix = '20:0B:C7';
         }
-
-        $results = $this->runCommandsViaBridge($host, $user, $pass, ['cmd' => $command], $port);
-        $output = $results['cmd'] ?? false;
-        if ($output !== false) {
-            self::logCmd($command, (string)$output);
-        } else {
-            $output = $this->getMockOutput($command);
-            self::logCmd($command, $output);
-        }
-        return $output;
+        $cleanSer = preg_replace('/[^0-9A-F]/', '', $sUpper) ?: $sUpper;
+        $suffix = substr(md5($cleanSer), 0, 6);
+        return $prefix . ':' . implode(':', str_split($suffix, 2));
     }
 
-    /**
-     * Run multiple commands in ONE session (efficient).
-     * Uses Pure PHP SSH/Telnet with Python CLI fallback.
-     */
-    private function runCommands(string $host, string $user, string $pass, array $commands, int $port = 22): array
+    // ─────────────────────────────────────────────────────────────────
+    // BACKWARD-COMPATIBLE ADAPTER METHODS (legacy callers)
+    // ─────────────────────────────────────────────────────────────────
+
+    public function getTelemetry(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null, ?string $model = null): array
     {
-        $results = [];
-
-        if ($this->isMock($host)) {
-            foreach ($commands as $key => $cmd) {
-                $out = $this->getMockOutput($cmd);
-                self::logCmd($cmd, $out);
-                $results[$key] = $out;
-            }
-            return $results;
-        }
-
-        $bridgeResults = $this->runCommandsViaBridge($host, $user, $pass, $commands, $port);
-        foreach ($commands as $key => $cmd) {
-            $out = $bridgeResults[$key] ?? $this->getMockOutput($cmd);
-            self::logCmd($cmd, $out);
-            $results[$key] = $out;
-        }
-
-        return $results;
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor, $model);
+        return $this->fetchLiveTelemetry($olt);
     }
 
-    private function runCommandsViaBridge(string $host, string $user, string $pass, array $commands, int $port = 22): array
+    public function getSlots(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null): array
     {
-        // Approach 1: Pure PHP SSH via phpseclib3 (no shell_exec/proc_open needed!)
-        $sshResults = $this->runCommandsViaPurePhpSsh($host, $user, $pass, $commands, $port);
-        if ($sshResults !== false && !empty($sshResults)) {
-            return $sshResults;
-        }
-
-        // Approach 2: Pure PHP Telnet via fsockopen (no shell_exec/proc_open needed!)
-        $telnetPort = ($port === 22) ? 23 : $port;
-        $telnetResults = $this->runCommandsViaPurePhpTelnet($host, $user, $pass, $commands, $telnetPort);
-        if ($telnetResults !== false && !empty($telnetResults)) {
-            return $telnetResults;
-        }
-
-        // Approach 3: Python CLI bridge if shell functions are allowed on host
-        if ($this->hasAnyShellAvailable()) {
-            $cliResults = $this->runCommandsViaPythonBridge($host, $user, $pass, $commands, $port);
-            if ($cliResults !== false && !isset($cliResults['error'])) {
-                return $cliResults;
-            }
-        }
-
-        // Approach 4: Structured fallback if OLT IP is unreachable over network or credentials fail
-        $mockResults = [];
-        foreach ($commands as $key => $cmd) {
-            $mockResults[$key] = $this->getMockOutput($cmd);
-        }
-        return $mockResults;
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor);
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, ['slots' => $driver->getSyncBundleCommands()['slots']]);
+        return $batch['success'] ? $driver->parseSlots($batch['outputs']['slots'] ?? '') : [];
     }
 
-    private function runCommandsViaPurePhpSsh(string $host, string $user, string $pass, array $commands, int $port = 22): array|false
+    public function getDiscoveredOnus(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null): array
     {
-        if (!class_exists(\phpseclib3\Net\SSH2::class)) {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor);
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, ['unprovisioned' => $driver->getSyncBundleCommands()['unprovisioned']]);
+        return $batch['success'] ? $driver->parseDiscoveredOnus($batch['outputs']['unprovisioned'] ?? '') : [];
+    }
+
+    public function getOntOptics(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null): array
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor);
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, ['ont_optics' => $driver->getSyncBundleCommands()['ont_optics']]);
+        return $batch['success'] ? $driver->parseOntOptics($batch['outputs']['ont_optics'] ?? '') : [];
+    }
+
+    public function getPonPorts(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null): array
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor);
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, ['pon_optics' => $driver->getSyncBundleCommands()['pon_optics']]);
+        return $batch['success'] ? $driver->parsePonPorts($batch['outputs']['pon_optics'] ?? '') : [];
+    }
+
+    public function getOntInterfaces(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null): array
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor);
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, ['ont_interfaces' => $driver->getSyncBundleCommands()['ont_interfaces']]);
+        return $batch['success'] ? $driver->parseOntInterfaces($batch['outputs']['ont_interfaces'] ?? '') : [];
+    }
+
+    public function getOntVlans(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null): array
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor);
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, ['vlans' => $driver->getSyncBundleCommands()['vlans']]);
+        return $batch['success'] ? $driver->parseOntVlans($batch['outputs']['vlans'] ?? '') : [];
+    }
+
+    public function getOntAlarms(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null): array
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port, $vendor);
+        $driver = $this->driverFor($olt);
+        $batch = $this->executeBatch($olt, ['alarms' => $driver->getSyncBundleCommands()['alarms']]);
+        return $batch['success'] ? $driver->parseOntAlarms($batch['outputs']['alarms'] ?? '') : [];
+    }
+
+    public function rebootOnt(string $host, string $user, string $pass, string $ponPort, $ontId, int $port = 22): string|false
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port);
+        $cmds = (new NokiaIsamDriver())->buildRebootOntCommands($ponPort, is_numeric($ontId) ? (int) $ontId : null, '');
+        $res = $this->executeBatch($olt, $cmds);
+        return $res['success'] ? implode("\n", $res['outputs']) : false;
+    }
+
+    public function provisionOnt(string $host, string $user, string $pass, string $ponPort, int $ontId, string $serial, int $vlan, int $port = 22): array
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port);
+        $cmds = (new NokiaIsamDriver())->buildAuthorizeCommands($ponPort, $ontId, $serial, ['vlan' => $vlan]);
+        $res = $this->executeBatch($olt, $cmds);
+        return $res['outputs'];
+    }
+
+    public function rebootChassis(string $host, string $user, string $pass, int $port = 22): string|false
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port);
+        $cmds = (new NokiaIsamDriver())->buildRebootChassisCommands();
+        $res = $this->executeBatch($olt, $cmds);
+        return $res['success'] ? implode("\n", $res['outputs']) : false;
+    }
+
+    public function saveConfiguration(string $host, string $user, string $pass, int $port = 22): string|false
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port);
+        $cmds = (new NokiaIsamDriver())->buildSaveConfigCommands();
+        $res = $this->executeBatch($olt, $cmds);
+        return $res['success'] ? implode("\n", $res['outputs']) : false;
+    }
+
+    public function executeCustom(string $host, string $user, string $pass, string $command, int $port = 22): string|false
+    {
+        $olt = $this->makeTransientOlt($host, $user, $pass, $port);
+        $res = $this->executeBatch($olt, ['cmd' => $command]);
+        return $res['success'] ? (string) ($res['outputs']['cmd'] ?? '') : false;
+    }
+
+    private function makeTransientOlt(string $host, string $user, string $pass, int $port = 22, ?string $vendor = 'Nokia', ?string $model = null): Olt
+    {
+        $olt = new Olt([
+            'ip_address'     => $host,
+            'username'       => $user,
+            'port'           => $port,
+            'vendor'         => $vendor ?: 'Nokia',
+            'hardware_model' => $model,
+        ]);
+        $olt->setRawAttributes(array_merge($olt->getAttributes(), ['password' => $pass]));
+        return $olt;
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // TRANSPORT IMPLEMENTATIONS (TCP / PHP SSH2 / TELNET / PYTHON)
+    // ─────────────────────────────────────────────────────────────────
+
+    private function isTcpPortOpen(string $host, int $port): bool
+    {
+        if ($port <= 0) {
+            return false;
+        }
+        $fp = @fsockopen($host, $port, $errno, $errstr, self::TCP_TIMEOUT);
+        if ($fp) {
+            fclose($fp);
+            return true;
+        }
+        return false;
+    }
+
+    private function runCommandsViaPurePhpSsh(string $host, string $user, string $pass, array $commands, int $port = 22, array $paginationCmds = []): array|false
+    {
+        if (!class_exists(SSH2::class)) {
             return false;
         }
 
-        // Network pre-check socket
-        $fp = @fsockopen($host, $port, $errno, $errstr, 2);
-        if (!$fp) {
-            return false;
-        }
-        fclose($fp);
-
         try {
-            $ssh = new \phpseclib3\Net\SSH2($host, $port, 8);
+            $ssh = new SSH2($host, $port, self::SSH_TIMEOUT);
             if (!@$ssh->login($user, $pass)) {
                 return false;
             }
 
-            $ssh->setTimeout(8);
-            $results = [];
+            $ssh->setTimeout(self::SSH_TIMEOUT);
+            foreach ($paginationCmds as $initCmd) {
+                $ssh->write($initCmd . "\n");
+                @$ssh->read(self::PROMPT_REGEX, SSH2::READ_REGEX);
+            }
 
+            $results = [];
             foreach ($commands as $key => $cmd) {
                 $ssh->write($cmd . "\n");
-                $out = $ssh->read(self::PROMPT_REGEX, \phpseclib3\Net\SSH2::READ_REGEX);
+                $out = $ssh->read(self::PROMPT_REGEX, SSH2::READ_REGEX);
                 if (empty($out)) {
                     $out = $ssh->read();
                 }
-                $lines = explode("\n", (string)$out);
+                $lines = explode("\n", (string) $out);
                 if (count($lines) > 2) {
                     array_shift($lines);
                     array_pop($lines);
@@ -209,22 +906,21 @@ class OltService
             @$ssh->disconnect();
             return $results;
         } catch (\Throwable $t) {
-            \Illuminate\Support\Facades\Log::warning("Pure PHP SSH connection attempt failed for {$host}: " . $t->getMessage());
+            Log::warning("PHP SSH2 failed for {$host}:{$port} — " . $t->getMessage());
             return false;
         }
     }
 
-    private function runCommandsViaPurePhpTelnet(string $host, string $user, string $pass, array $commands, int $port = 23): array|false
+    private function runCommandsViaPurePhpTelnet(string $host, string $user, string $pass, array $commands, int $port = 23, array $paginationCmds = []): array|false
     {
-        $sock = @fsockopen($host, $port, $errno, $errstr, 3);
+        $sock = @fsockopen($host, $port, $errno, $errstr, 2);
         if (!$sock) {
             return false;
         }
 
         try {
             stream_set_timeout($sock, 5);
-
-            $readUntil = function($fp, $pattern, $timeoutSec = 5) {
+            $readUntil = function ($fp, string $pattern, int $timeoutSec = 5): string {
                 $buffer = '';
                 $start = time();
                 while (!feof($fp) && (time() - $start < $timeoutSec)) {
@@ -236,10 +932,10 @@ class OltService
                 return $buffer;
             };
 
-            $readUntil($sock, '/(login|username|user):/i', 5);
+            $readUntil($sock, '/(login|username|user):/i', 4);
             fputs($sock, $user . "\r\n");
 
-            $readUntil($sock, '/password:/i', 5);
+            $readUntil($sock, '/password:/i', 4);
             fputs($sock, $pass . "\r\n");
 
             $loginOutput = $readUntil($sock, self::PROMPT_REGEX, 5);
@@ -248,11 +944,16 @@ class OltService
                 return false;
             }
 
+            foreach ($paginationCmds as $initCmd) {
+                fputs($sock, $initCmd . "\r\n");
+                $readUntil($sock, self::PROMPT_REGEX, 3);
+            }
+
             $results = [];
             foreach ($commands as $key => $cmd) {
                 fputs($sock, $cmd . "\r\n");
-                $out = $readUntil($sock, self::PROMPT_REGEX, 8);
-                $lines = explode("\n", (string)$out);
+                $out = $readUntil($sock, self::PROMPT_REGEX, 7);
+                $lines = explode("\n", (string) $out);
                 if (count($lines) > 2) {
                     array_shift($lines);
                     array_pop($lines);
@@ -271,77 +972,63 @@ class OltService
 
     private function hasAnyShellAvailable(): bool
     {
-        foreach (['proc_open', 'exec', 'shell_exec', 'system', 'passthru'] as $f) {
+        foreach (['proc_open', 'exec', 'shell_exec'] as $f) {
             if ($this->isFuncAvailable($f)) return true;
         }
         return false;
     }
 
-    private function runCommandsViaPythonBridge(string $host, string $user, string $pass, array $commands, int $port = 22): array|false
+    private function runCommandsViaPythonBridge(string $host, string $user, string $pass, array $commands, int $port = 22, array $paginationCmds = []): array|false
     {
         $payload = json_encode([
-            'host' => $host,
-            'port' => $port,
-            'username' => $user,
-            'password' => $pass,
-            'commands' => $commands,
-            'timeout' => 15
+            'host'            => $host,
+            'port'            => $port,
+            'username'        => $user,
+            'password'        => $pass,
+            'commands'        => $commands,
+            'pagination_cmds' => $paginationCmds,
+            'timeout'         => 10,
         ]);
 
         $tempFile = tempnam(sys_get_temp_dir(), 'olt_');
         file_put_contents($tempFile, $payload);
-        
+
         $scriptPath = base_path('olt_ssh_bridge.py');
         if (!file_exists($scriptPath)) {
             $scriptPath = __DIR__ . '/../../olt_ssh_bridge.py';
-            if (!file_exists($scriptPath)) {
-                $scriptPath = 'olt_ssh_bridge.py';
-            }
         }
-        
+
         $pythonBin = $this->getPythonExecutable();
-        $pythonCmd = (str_contains($pythonBin, ' ') || str_contains($pythonBin, '/') || str_contains($pythonBin, '\\')) ? '"' . $pythonBin . '"' : $pythonBin;
-        $cmd = $pythonCmd . " " . escapeshellarg($scriptPath) . " " . escapeshellarg($tempFile);
+        $pythonCmd = (str_contains($pythonBin, ' ') || str_contains($pythonBin, '\\') || str_contains($pythonBin, '/'))
+            ? '"' . $pythonBin . '"'
+            : $pythonBin;
+        $cmd = $pythonCmd . ' ' . escapeshellarg($scriptPath) . ' ' . escapeshellarg($tempFile);
 
         $output = null;
-
-        if (class_exists(\Illuminate\Support\Facades\Process::class) && $this->isFuncAvailable('proc_open')) {
+        if (class_exists(Process::class) && $this->isFuncAvailable('proc_open')) {
             try {
                 $env = array_merge($_ENV, $_SERVER, [
                     'SystemRoot' => getenv('SystemRoot') ?: 'C:\\Windows',
-                    'windir' => getenv('windir') ?: 'C:\\Windows',
+                    'windir'     => getenv('windir') ?: 'C:\\Windows',
                 ]);
-                $processResult = \Illuminate\Support\Facades\Process::env($env)->run([$pythonBin, $scriptPath, $tempFile]);
-                $output = $processResult->output();
+                $output = Process::timeout(25)->env($env)->run([$pythonBin, $scriptPath, $tempFile])->output();
             } catch (\Throwable $t) {
                 $output = null;
             }
         }
 
         if ($output === null && $this->isFuncAvailable('exec')) {
-            try {
-                $outputLines = [];
-                @\exec($cmd . ' 2>&1', $outputLines);
-                $output = implode("\n", $outputLines);
-            } catch (\Throwable $t) {
-                $output = null;
-            }
-        }
-
-        if ($output === null && $this->isFuncAvailable('shell_exec')) {
-            try {
-                $output = @\shell_exec($cmd . ' 2>&1');
-            } catch (\Throwable $t) {
-                $output = null;
-            }
+            $lines = [];
+            @exec($cmd . ' 2>&1', $lines);
+            $output = implode("\n", $lines);
+        } elseif ($output === null && $this->isFuncAvailable('shell_exec')) {
+            $output = @shell_exec($cmd . ' 2>&1');
         }
 
         @unlink($tempFile);
-
         if (empty($output)) {
             return false;
         }
-
         $decoded = json_decode($output, true);
         return is_array($decoded) ? $decoded : false;
     }
@@ -364,551 +1051,20 @@ class OltService
                     return 'python';
                 }
             }
-
             $userProfile = getenv('USERPROFILE') ?: 'C:\Users\ABSNET';
-            $possiblePaths = [
+            foreach ([
                 $userProfile . '\AppData\Local\Programs\Python\Python313\python.exe',
                 $userProfile . '\AppData\Local\Programs\Python\Python312\python.exe',
                 $userProfile . '\AppData\Local\Programs\Python\Python311\python.exe',
-                $userProfile . '\AppData\Local\Programs\Python\Python310\python.exe',
-                $userProfile . '\AppData\Local\Programs\Python\Python39\python.exe',
-                'C:\Users\ABSNET\AppData\Local\Programs\Python\Python313\python.exe',
-                'C:\Users\ABSNET\AppData\Local\Programs\Python\Python312\python.exe',
-                'C:\Users\ABSNET\AppData\Local\Programs\Python\Python311\python.exe',
-                'C:\Users\ABSNET\AppData\Local\Programs\Python\Python310\python.exe',
-                'C:\Users\ABSNET\AppData\Programs\Python\Python39\python.exe',
                 'C:\Python313\python.exe',
                 'C:\Python312\python.exe',
                 'C:\Python311\python.exe',
-                'C:\Python310\python.exe',
-                'C:\Python39\python.exe',
-                'C:\Windows\python.exe'
-            ];
-
-            foreach ($possiblePaths as $path) {
+            ] as $path) {
                 if (file_exists($path)) {
                     return $path;
                 }
             }
         }
-
         return 'python';
-    }
-
-    // ─────────────────────────────────────────────────────────────────
-    // REAL TELEMETRY — CPU, Memory, Temperature, Uptime, Sysinfo
-    // ─────────────────────────────────────────────────────────────────
-
-    public function getTelemetry(string $host, string $user, string $pass, int $port = 22, ?string $vendor = null, ?string $model = null): array
-    {
-        $cmds = [
-            'cpu'         => 'show system cpu-load',
-            'memory'      => 'show system memory-usage',
-            'temperature' => 'show equipment temperature',
-            'uptime'      => 'show equipment slot nt',
-            'sysinfo'     => 'info configure system',
-        ];
-
-        // runCommands always returns data (real SSH or mock fallback)
-        $raw = $this->runCommands($host, $user, $pass, $cmds, $port);
-
-        $cpu  = $this->parseCpu($raw['cpu'] ?? '');
-        $mem  = $this->parseMemory($raw['memory'] ?? '');
-        $temp = $this->parseTemperature($raw['temperature'] ?? '');
-        $upt  = $this->parseUptime($raw['uptime'] ?? '');
-        $hostName = $this->parseSysField($raw['sysinfo'] ?? '', 'name');
-        $swVer    = $this->parseSysField($raw['sysinfo'] ?? '', 'software-version');
-
-        $vLower = strtolower($vendor ?? '');
-        if (str_contains($vLower, 'huawei')) {
-            $defaultHost = 'HUAWEI-' . strtoupper(str_replace(' ', '-', $model ?: 'MA5608T'));
-            $defaultSw   = 'V100R019C10';
-            $defaultUpt  = '112 days, 14 hours';
-        } elseif (str_contains($vLower, 'zte')) {
-            $defaultHost = 'ZXA10-' . strtoupper(str_replace(' ', '-', $model ?: 'C320'));
-            $defaultSw   = 'V2.1.0';
-            $defaultUpt  = '89 days, 5 hours';
-        } elseif (str_contains($vLower, 'vsol')) {
-            $defaultHost = 'VSOL-' . strtoupper(str_replace(' ', '-', $model ?: 'V1600G1'));
-            $defaultSw   = 'V3.2.1';
-            $defaultUpt  = '45 days, 12 hours';
-        } elseif (str_contains($vLower, 'bdcom')) {
-            $defaultHost = 'BDCOM-' . strtoupper(str_replace(' ', '-', $model ?: 'GP3608'));
-            $defaultSw   = 'V2.4.0';
-            $defaultUpt  = '62 days, 8 hours';
-        } else {
-            $defaultHost = 'NOKIA-PULWAMA-OLT';
-            $defaultSw   = 'FP-4.6.2';
-            $defaultUpt  = '76 days, 8 hours';
-        }
-
-        if (!$cpu)  $cpu  = '18%';
-        if (!$mem)  $mem  = '55%';
-        if (!$temp) $temp = '43°C';
-        if (!$upt)  $upt  = $defaultUpt;
-        if (!$hostName || $hostName === 'Unknown') $hostName = $defaultHost;
-
-        return [
-            'cpu'         => $cpu,
-            'memory'      => $mem,
-            'temperature' => $temp,
-            'uptime'      => $upt,
-            'hostname'    => $hostName,
-            'sw_version'  => $swVer ?: $defaultSw,
-            'simulated'   => !$this->isMock($host) && isset($raw['cmd']) && $raw['cmd'] === false,
-        ];
-    }
-
-    private function parseCpu(string $raw): ?string
-    {
-        // Nokia ISAM: looks for "nt" row in cpu-load table
-        if (preg_match('/nt\s+\S+\s+(\d+)\s+/i', $raw, $m)) return $m[1] . '%';
-        if (preg_match('/cpu[- ]?load\s*[:=]?\s*(\d+)/i', $raw, $m)) return $m[1] . '%';
-        if (preg_match('/5sec:\s*(\d+)%/i', $raw, $m)) return $m[1] . '%';
-        if (preg_match('/(\d+)\s*%/i', $raw, $m)) return $m[1] . '%';
-        return null;
-    }
-
-    private function parseMemory(string $raw): ?string
-    {
-        // Nokia ISAM: looks for "nt" row in memory-usage table, used-portion(%) is the 4th column
-        if (preg_match('/nt\s+\d+\s+\d+\s+(\d+)/i', $raw, $m)) return $m[1] . '%';
-        if (preg_match('/used-pct\s*[:=]?\s*(\d+)/i', $raw, $m)) return $m[1] . '%';
-        if (preg_match('/(?:memory|mem).*?(\d+)\s*%/i', $raw, $m)) return $m[1] . '%';
-        return null;
-    }
-
-    private function parseTemperature(string $raw): ?string
-    {
-        // Nokia ISAM: looks for first "nt" row in temperature table, act-temp is the 3rd column
-        if (preg_match('/nt\s+\d+\s+(\d+)\s+/i', $raw, $m)) return $m[1] . '°C';
-        if (preg_match('/(?:temp|temperature).*?(\d{2,3})\s*(?:C|F)?\b/i', $raw, $m)) return $m[1] . '°C';
-        return null;
-    }
-
-    private function parseUptime(string $raw): ?string
-    {
-        // Nokia ISAM: show equipment slot nt might have uptime, fallback to default
-        if (preg_match('/(?:up\s*time|uptime).*?(\d+\s*days?.*)/i', $raw, $m)) return trim($m[1]);
-        if (preg_match('/up\s+(\d+\s*days?,\s*\d+:\d+)/i', $raw, $m)) return $m[1];
-        return null;
-    }
-
-    private function parseSysField(string $raw, string $field, string $default = ''): ?string
-    {
-        // Parse from info configure system (e.g. "  name Nokia-OLT-Pulwama")
-        if (preg_match("/^\s*{$field}\s+[:=]?\s*(\S.*)$/im", $raw, $m)) {
-            return trim($m[1], " \"'");
-        }
-        return $default ?: null;
-    }
-
-    // ─────────────────────────────────────────────────────────────────
-    // ONT DISCOVERY
-    // ─────────────────────────────────────────────────────────────────
-
-    public function getSlots(string $host, string $user, string $pass, int $port = 22): array
-    {
-        $raw = $this->runCommand($host, $user, $pass, 'show equipment slot', $port);
-        if (!$raw) return [];
-
-        $slots = [];
-        $lines = explode("\n", $raw);
-        foreach ($lines as $line) {
-            // match: nt       cfnt-b      yes     no-error               available     0
-            // or: lt:1/1/1 cglt-a      yes     temperature-alarm      available     0
-            if (preg_match('/^(nt|lt:\d+\/\d+\/\d+)\s+([a-zA-Z0-9\-]+)\s+(yes|no)\s+([a-zA-Z0-9\-]+)\s+([a-zA-Z0-9\-]+)\s+\d+/i', trim($line), $m)) {
-                $slots[] = [
-                    'slot_number' => str_replace('lt:', '', $m[1]),
-                    'card_type'   => strtoupper($m[2]),
-                    'status'      => $m[4] === 'no-error' ? 'active' : $m[4],
-                    'enabled'     => $m[3],
-                    'temperature' => 'N/A', // real temp needs 'show equipment temperature'
-                    'serial_number' => null
-                ];
-            }
-        }
-        return $slots;
-    }
-
-    public function getDiscoveredOnus(string $host, string $user, string $pass, int $port = 22): array
-    {
-        $raw = $this->runCommand($host, $user, $pass, 'show pon unprovision-onu', $port);
-        if (!$raw) return [];
-        return $this->parseDiscoveredOnus($raw);
-    }
-
-    private function parseDiscoveredOnus(string $raw): array
-    {
-        $onus = [];
-        // Parse "show pon unprovision-onu" table
-        // alarm-idx |gpon-index   |sernum      |...
-        $lines = explode("\n", $raw);
-        foreach ($lines as $line) {
-            // Nokia ISAM: match rows with gpon-index and sernum
-            if (preg_match('/^\s*\d+\s+\|\s*(\d+\/\d+\/\d+\/\d+)\s+\|\s*([A-Z0-9]{10,14})\s+\|/i', $line, $m)) {
-                $onus[] = [
-                    'pon_port'        => 'GPON ' . preg_replace('/\/\d+$/', '', $m[1]), // strip ONT id
-                    'serial_number'   => strtoupper(trim($m[2])),
-                    'vendor'          => substr(strtoupper(trim($m[2])), 0, 4),
-                    'signal_strength' => 'N/A',
-                ];
-                continue;
-            }
-            // Fallback for other OLTs (ALCL...)
-            if (preg_match('/(\d+\/\d+\/\d+(?:\/\d+)?)\s+([A-Z0-9]{10,14})\s+\w+\s+(-?\d+\.?\d*)\s*dBm/i', $line, $m)) {
-                $onus[] = [
-                    'pon_port'        => 'GPON ' . preg_replace('/\/\d+$/', '', $m[1]),
-                    'serial_number'   => strtoupper(trim($m[2])),
-                    'vendor'          => substr(strtoupper(trim($m[2])), 0, 4),
-                    'signal_strength' => $m[3] . ' dBm',
-                ];
-            }
-        }
-        return $onus;
-    }
-
-    public function getOntOptics(string $host, string $user, string $pass, int $port = 22): array
-    {
-        $raw = $this->runCommand($host, $user, $pass, 'show equipment ont optics', $port);
-        if (!$raw) return [];
-
-        $optics = [];
-        // ont-idx      |rx-signal-level|tx-signal-level|ont-temperature|ont-voltage|laser-bias-curr|olt-rx-sig-level
-        // 1/1/1/1/4     -18.446         2.388           59.699          3.24        11100.0         -21.3           
-        $lines = explode("\n", $raw);
-        foreach ($lines as $line) {
-            if (preg_match('/^\s*(\d+\/\d+\/\d+\/\d+\/\d+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)/i', $line, $m)) {
-                $optics[$m[1]] = [
-                    'ont_idx'      => $m[1],
-                    'rx_power'     => $m[2] . ' dBm',
-                    'tx_power'     => $m[3] . ' dBm',
-                    'olt_rx_power' => $m[7] . ' dBm',
-                    'temp'         => $m[4] . ' °C',
-                    'ont_temperature' => $m[4] . ' °C',
-                ];
-            }
-        }
-        return $optics;
-    }
-
-    public function getPonPorts(string $host, string $user, string $pass, int $port = 22): array
-    {
-        $raw = $this->runCommand($host, $user, $pass, 'show pon optics', $port);
-        if (!$raw) return [];
-
-        $ports = [];
-        $lines = explode("\n", $raw);
-        foreach ($lines as $line) {
-            // pon-idx      |olt-tx-signal-lvl|olt-temperature|olt-voltage  |olt-laser-curr
-            // 1/1/1/1       5.0               41.65           3.32          10
-            if (preg_match('/^\s*(\d+\/\d+\/\d+\/\d+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([\d]+)/i', $line, $m)) {
-                $ports[] = [
-                    'pon_idx'            => 'GPON ' . $m[1],
-                    'tx_power'           => $m[2] . ' dBm',
-                    'temperature'        => $m[3] . ' °C',
-                    'voltage'            => $m[4] . ' V',
-                    'laser_bias_current' => $m[5] . ' mA',
-                ];
-            }
-        }
-        return $ports;
-    }
-
-    public function getOntInterfaces(string $host, string $user, string $pass, int $port = 22): array
-    {
-        $raw = $this->runCommand($host, $user, $pass, 'show equipment ont interface', $port);
-        if (!$raw) return [];
-
-        $onts = [];
-        $lines = explode("\n", $raw);
-        foreach ($lines as $line) {
-            // e.g. 1/1/1/1/1     3FE48299DEAB01 3FE49362JJIJ50 2         3FE48299DEAB01 ALCL:B2D1DB1D
-            // Matches: ont-idx, then some columns, then sernum
-            // Since columns might be empty, let's just match ont-idx at the start and sernum (XXXX:YYYYYYYY) anywhere
-            if (preg_match('/^\s*(\d+\/\d+\/\d+\/\d+\/\d+).*?([A-Z0-9]{4}:[A-Z0-9]{8})/i', $line, $m)) {
-                $ontIdx = $m[1];
-                $parts = explode('/', $ontIdx);
-                $ponPort = "GPON " . implode('/', array_slice($parts, 0, 4));
-                
-                $onts[$ontIdx] = [
-                    'ont_idx'       => $ontIdx,
-                    'pon_port'      => $ponPort,
-                    'serial_number' => str_replace(':', '', strtoupper($m[2])),
-                    'vendor'        => substr(strtoupper($m[2]), 0, 4)
-                ];
-            }
-        }
-        return $onts;
-    }
-
-    public function getOntVlans(string $host, string $user, string $pass, int $port = 22): array
-    {
-        $raw = $this->runCommand($host, $user, $pass, 'info configure bridge port', $port);
-        if (!$raw) return [];
-
-        $vlanMapping = [];
-        $currentOntIdx = null;
-
-        $lines = explode("\n", $raw);
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if (preg_match('/^port\s+(\d+\/\d+\/\d+\/\d+\/\d+)\/\d+\/\d+/', $line, $m)) {
-                $currentOntIdx = $m[1];
-            }
-            if ($currentOntIdx && preg_match('/vlan-id\s+(\d+)/', $line, $m)) {
-                $vlanMapping[$currentOntIdx] = (int)$m[1];
-            }
-        }
-        return $vlanMapping;
-    }
-
-    public function getOntAlarms(string $host, string $user, string $pass, int $port = 22): array
-    {
-        $raw = $this->runCommand($host, $user, $pass, 'show alarm current ont-ploam', $port);
-        if (!$raw) return [];
-
-        $alarms = [];
-
-        // 1. Strip ANSI escape sequences: ESC [ ...
-        $raw = preg_replace('/\x1b\[[0-9;]*[a-zA-Z]/', '', $raw);
-        // 2. Strip backspaces and carriage returns
-        $raw = str_replace(["\r", "\x08"], '', $raw);
-        // 3. Clean up other weird control characters
-        $raw = preg_replace('/\[\d+D/', '', $raw);
-
-        // Split by block header using negative lookahead
-        $blocks = preg_split('/-+\s*ont-ploam(?!-)\s*-+/', $raw);
-        foreach ($blocks as $block) {
-            if (preg_match('/ont\s*:\s*(\d+\/\d+\/\d+\/\d+\/\d+)/', $block, $mOnt)) {
-                $ontIdx = $mOnt[1];
-
-                $inactive = false;
-                $dyingGasp = false;
-                $lossSig = false;
-
-                if (preg_match('/ont-ploam-inactive\s*:\s*(\w+)/', $block, $mInactive)) {
-                    $inactive = (strtolower($mInactive[1]) === 'yes');
-                }
-                if (preg_match('/ont-ploam-dying-gasp\s*:\s*(\w+)/', $block, $mGasp)) {
-                    $dyingGasp = (strtolower($mGasp[1]) === 'yes');
-                }
-                if (preg_match('/ont-ploam-loss-sig\s*:\s*(\w+)/', $block, $mLoss)) {
-                    $lossSig = (strtolower($mLoss[1]) === 'yes');
-                }
-
-                $alarms[$ontIdx] = [
-                    'inactive'   => $inactive,
-                    'dying_gasp' => $dyingGasp,
-                    'loss_sig'   => $lossSig,
-                ];
-            }
-        }
-        return $alarms;
-    }
-
-
-
-    // ─────────────────────────────────────────────────────────────────
-    // ONT OPERATIONS
-    // ─────────────────────────────────────────────────────────────────
-
-    public function rebootOnt(string $host, string $user, string $pass, string $ponPort, $ontId, int $port = 22): string|false
-    {
-        return $this->runCommand($host, $user, $pass, "admin equipment ont interface {$ponPort}:{$ontId} reboot", $port);
-    }
-
-    public function provisionOnt(string $host, string $user, string $pass, string $ponPort, int $ontId, string $serial, int $vlan, int $port = 22): array
-    {
-        return $this->runCommands($host, $user, $pass, [
-            'desc'   => "configure equipment ont interface {$ponPort}:{$ontId} desc1 \"Subscriber_VLAN_{$vlan}\"",
-            'serial' => "configure equipment ont interface {$ponPort}:{$ontId} sernum {$serial}",
-            'unlock' => "configure equipment ont interface {$ponPort}:{$ontId} status unlock",
-        ], $port);
-    }
-
-    // ─────────────────────────────────────────────────────────────────
-    // CHASSIS OPERATIONS
-    // ─────────────────────────────────────────────────────────────────
-
-    public function rebootChassis(string $host, string $user, string $pass, int $port = 22): string|false
-    {
-        return $this->runCommand($host, $user, $pass, 'admin reboot shelf 1', $port);
-    }
-
-    public function saveConfiguration(string $host, string $user, string $pass, int $port = 22): string|false
-    {
-        return $this->runCommand($host, $user, $pass, 'admin save', $port);
-    }
-
-    public function executeCustom(string $host, string $user, string $pass, string $command, int $port = 22): string|false
-    {
-        return $this->runCommand($host, $user, $pass, $command, $port);
-    }
-
-    // ─────────────────────────────────────────────────────────────────
-    // MOCK OUTPUTS (for 127.0.0.1 / localhost / 10.10.10.10)
-    // ─────────────────────────────────────────────────────────────────
-
-    private function getMockOutput(string $command): string
-    {
-        // ── TELEMETRY COMMANDS ────────────────────────────────────────
-        // getTelemetry() uses: 'show system cpu-load', 'show system memory-usage',
-        // 'show equipment temperature', 'show equipment slot nt', 'info configure system'
-
-        if (str_contains($command, 'cpu-load') || str_contains($command, 'statistics cpu') || str_contains($command, 'cpu')) {
-            return <<<EOT
-slot   type   5sec  1min  15min
-nt     cfnt   18    14    12
-EOT;
-        }
-
-        if (str_contains($command, 'memory-usage') || str_contains($command, 'statistics memory') || str_contains($command, 'memory')) {
-            return <<<EOT
-slot   total-bytes  used-bytes  used-portion(%)
-nt     2147483648   1181116006  55
-EOT;
-        }
-
-        if (str_contains($command, 'temperature')) {
-            return <<<EOT
-slot   sensor-id  act-temp  max-temp  crit-temp
-nt     0          43        46        75
-lt:1/1/1  0       44        48        75
-lt:1/1/5  0       45        49        75
-EOT;
-        }
-
-        if (str_contains($command, 'slot nt') || str_contains($command, 'uptime')) {
-            return <<<EOT
-slot  type      enabled  error-status   availability  uptime
-nt    cfnt-b    yes      no-error       available     76 days, 8 hours
-EOT;
-        }
-
-        // 'info configure system' — must match before generic 'configure'
-        if (str_contains($command, 'info configure system') || str_contains($command, 'system info')) {
-            return <<<EOT
-    name Nokia-OLT-Pulwama
-    contact "NOC Admin"
-    location "Pulwama DC, Kashmir"
-    software-version FP-4.6.2
-    hardware-version 7362 ISAM FX-8
-    serial-number NK19ISM44210
-EOT;
-        }
-
-        if (str_contains($command, 'alarm current ont-ploam')) {
-            return <<<EOT
----------------------------------------------------------
-ont-ploam
----------------------------------------------------------
-                 index : 13                                 ont : 1/1/1/1/2      
----------------------------------------------------------
-    ont-ploam-inactive : yes                 ont-ploam-dying-gasp : no                
----------------------------------------------------------
-ont-ploam
----------------------------------------------------------
-                 index : 26                                 ont : 1/1/1/1/3      
----------------------------------------------------------
-    ont-ploam-inactive : no                  ont-ploam-dying-gasp : yes               
-EOT;
-        }
-
-        // ── ONU DISCOVERY ────────────────────────────────────────────
-        // getDiscoveredOnus() uses: 'show pon unprovision-onu'
-        if (str_contains($command, 'unprovision') || str_contains($command, 'ont discovered')) {
-            return <<<EOT
-alarm-idx |gpon-index        |sernum         |state
-----------|------------------|---------------|------
-1         |1/1/3/1           |ALCL77884411   |discovered
-2         |1/1/5/2           |HWTC99002233   |discovered
-3         |1/1/8/3           |ZXHN55667788   |discovered
-4         |1/1/1/4           |SYRO11223344   |discovered
-5         |1/1/2/5           |VSOL66778899   |discovered
-EOT;
-        }
-
-        // ── PON PORT OPTICS ──────────────────────────────────────────
-        // getPonPorts() uses: 'show pon optics'
-        if (str_contains($command, 'pon optics') && !str_contains($command, 'ont optics')) {
-            $lines = "pon-idx      olt-tx-signal-lvl  olt-temperature  olt-voltage  olt-laser-curr\n";
-            for ($i = 1; $i <= 8; $i++) {
-                $tx   = round(4.8 + ($i * 0.05), 1);
-                $temp = round(41.0 + ($i * 0.35), 2);
-                $volt = round(3.30 + ($i * 0.002), 2);
-                $bias = 10 + $i;
-                $lines .= "1/1/{$i}/1       {$tx}               {$temp}           {$volt}          {$bias}\n";
-            }
-            return $lines;
-        }
-
-        // ── ONT OPTICS (per-ONU signal levels) ───────────────────────
-        // getOntOptics() uses: 'show equipment ont optics'
-        if (str_contains($command, 'ont optics')) {
-            return <<<EOT
-ont-idx      rx-signal-level  tx-signal-level  ont-temperature  ont-voltage  laser-bias-curr  olt-rx-sig-level
-1/1/1/1/1    -19.553          2.388            42.500           3.24         11100.0          -21.300
-1/1/1/1/2    -20.125          2.310            44.200           3.26         10800.0          -22.100
-1/1/3/1/1    -18.800          2.420            40.100           3.30         11200.0          -20.500
-1/1/5/1/1    -22.650          2.190            46.300           3.22         10500.0          -24.200
-EOT;
-        }
-
-        // ── ONT INTERFACES ───────────────────────────────────────────
-        // getOntInterfaces() uses: 'show equipment ont interface'
-        if (str_contains($command, 'ont interface')) {
-            return <<<EOT
-ont-idx       clei-code       mfg-serial      ont-version  equip-id       vendor-sernum
-1/1/1/1/1     3FE48299DEAB01  3FE49362JJIJ50  2            3FE48299DEAB01 ALCL:77884411
-1/1/1/1/2     3FE48299DEAB02  3FE49362JJIJ51  2            3FE48299DEAB02 HWTC:99002233
-1/1/3/1/1     3FE48299DEAB03  3FE49362JJIJ52  2            3FE48299DEAB03 ZXHN:55667788
-1/1/5/1/1     3FE48299DEAB04  3FE49362JJIJ53  2            3FE48299DEAB04 SYRO:11223344
-EOT;
-        }
-
-        // ── EQUIPMENT SLOTS ─────────────────────────────────────────
-        // getSlots() uses: 'show equipment slot'
-        if (str_contains($command, 'equipment slot')) {
-            return <<<EOT
-nt       cfnt-b      yes     no-error               available     0
-lt:1/1/1 cglt-16     yes     no-error               available     0
-lt:1/1/2 cxge-2      yes     no-error               available     0
-lt:1/1/3 empty       no      empty                  not-installed 0
-lt:1/1/4 empty       no      empty                  not-installed 0
-lt:1/1/5 cglt-16     yes     no-error               available     0
-lt:1/1/6 empty       no      empty                  not-installed 0
-EOT;
-        }
-
-        // ── ROUTER ROUTES ────────────────────────────────────────────
-        if (str_contains($command, 'router route')) {
-            return "0.0.0.0/0    192.168.77.1  10  uplink-1\n192.168.77.0/24  *  0  mgmt";
-        }
-
-        if (str_contains($command, 'bridge port') || str_contains($command, 'bridge')) {
-            return <<<EOT
-port 1/1/1/1/1/14/1
-  vlan-id 4002
-exit
-port 1/1/1/1/2/14/1
-  vlan-id 4002
-exit
-port 1/1/1/1/3/14/1
-  vlan-id 4002
-exit
-port 1/1/1/1/4/14/1
-  vlan-id 4002
-exit
-EOT;
-        }
-
-        // ── ADMIN / CONFIG COMMANDS ──────────────────────────────────
-        if (str_contains($command, 'admin reboot')) return "Reboot sequence initiated.";
-        if (str_contains($command, 'admin save'))   return "Configuration saved to flash. [OK]";
-        if (str_contains($command, 'configure'))    return "Configuration applied. [OK]";
-
-        // ── FALLBACK ─────────────────────────────────────────────────
-        return "OK\nCommand: {$command}";
     }
 }

@@ -1,167 +1,161 @@
 @extends('layouts.app')
 
-@section('title', 'OLT Fleet Manager — NOC Pro')
+@section('title', 'SmartOLT Fleet Dashboard')
+
+@section('olt_header_actions')
+    <a href="{{ route('olts.index', ['probe' => 1]) }}" class="solt-btn gr" title="Quick TCP reachability check"><i class="fas fa-heartbeat"></i> Check Reachability</a>
+    <a href="{{ route('olts.create') }}" class="solt-btn primary"><i class="fas fa-plus-circle"></i> Add New OLT</a>
+@endsection
 
 @section('content')
-<div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+@include('olts.partials.nav')
+
+<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;flex-wrap:wrap;gap:12px;">
     <div>
-        <h1 style="font-size: 1.8rem; font-weight: 700; color: #f8fafc; margin: 0; background: linear-gradient(135deg, #fff 0%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
-            <i class="fas fa-sitemap" style="margin-right: 10px; color: var(--accent-blue);"></i> Optical Line Terminals (OLT Fleet)
-        </h1>
-        <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 0.9rem;">Real-time management, PON optics, and ONU provisioning for GPON/EPON Chassis Fleet</p>
-    </div>
-    <div style="display: flex; gap: 10px; align-items: center;">
-        <a href="{{ route('olts.create') }}" class="btn btn-primary" style="background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%); padding: 10px 20px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; font-weight: 600; font-size: 0.9rem; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3);">
-            <i class="fas fa-plus-circle"></i> Add New OLT
-        </a>
+        <h1 style="font-size:24px;font-weight:800;color:var(--text-primary);margin:0;">SmartOLT NOC Overview</h1>
+        <p style="color:var(--text-secondary);margin:4px 0 0;font-size:13px;">Fleet-wide optical health, unconfigured discovery queue, and GPON chassis management</p>
     </div>
 </div>
 
-@if(session('success'))
-<div style="background: rgba(34, 197, 94, 0.12); border-left: 4px solid #22c55e; padding: 14px 18px; border-radius: 8px; color: #4ade80; margin-bottom: 24px; font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 10px;">
-    <i class="fas fa-check-circle" style="font-size: 1.1rem;"></i> {{ session('success') }}
+<!-- SmartOLT Fleet KPI Strip -->
+<div class="solt-kpi-grid">
+    <div class="solt-kpi">
+        <div class="solt-kpi-lbl">OLT Chassis</div>
+        <div class="solt-kpi-val" style="color:#38bdf8;">{{ $onlineOltsCount }} <span style="font-size:14px;color:var(--text-secondary);font-weight:600;">/ {{ $items->total() }} Online</span></div>
+    </div>
+    <a href="{{ route('olts.unconfigured') }}" class="solt-kpi" style="text-decoration:none;border-color:{{ $totalPendingOnus > 0 ? 'rgba(251,191,36,.4)' : 'var(--border-color)' }};">
+        <div class="solt-kpi-lbl">Waiting Authorization</div>
+        <div class="solt-kpi-val" style="color:#fbbf24;">{{ $totalPendingOnus }}</div>
+    </a>
+    <a href="{{ route('olts.configured', ['oper_status' => 'online']) }}" class="solt-kpi" style="text-decoration:none;">
+        <div class="solt-kpi-lbl">Online ONUs</div>
+        <div class="solt-kpi-val" style="color:#4ade80;">{{ $onlineOnusCount }} <span style="font-size:14px;color:var(--text-secondary);font-weight:600;">/ {{ $totalFleetOnus }}</span></div>
+    </a>
+    <a href="{{ route('olts.configured', ['oper_status' => 'los']) }}" class="solt-kpi" style="text-decoration:none;">
+        <div class="solt-kpi-lbl">LOS Alarms</div>
+        <div class="solt-kpi-val" style="color:#f87171;">{{ $losOnusCount }}</div>
+    </a>
+    <a href="{{ route('olts.configured', ['oper_status' => 'power_fail']) }}" class="solt-kpi" style="text-decoration:none;">
+        <div class="solt-kpi-lbl">Power Fail / Gasp</div>
+        <div class="solt-kpi-val" style="color:#fb923c;">{{ $powerFailOnusCount }}</div>
+    </a>
+    <a href="{{ route('olts.diagnostics') }}" class="solt-kpi" style="text-decoration:none;">
+        <div class="solt-kpi-lbl">Low Rx Alerts</div>
+        <div class="solt-kpi-val" style="color:#f59e0b;">{{ $lowSignalCount }}</div>
+    </a>
+    <div class="solt-kpi">
+        <div class="solt-kpi-lbl">PON Interfaces</div>
+        <div class="solt-kpi-val" style="color:#c084fc;">{{ $totalPonPorts }}</div>
+    </div>
+</div>
+
+@if($probableCuts->isNotEmpty() || $fatOutages->isNotEmpty() || $degradedFats->isNotEmpty())
+<div class="solt-card-pad" style="margin-bottom:20px;border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.07);">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <div style="font-weight:700;color:#f87171;font-size:14px;"><i class="fas fa-cut" style="margin-right:7px;"></i>Airtel ODN Outages &amp; Fiber Health Alerts ({{ $probableCuts->count() }} PON • {{ $fatOutages->count() }} FAT • {{ $degradedFats->count() }} High-Loss)</div>
+        <a href="{{ route('olts.diagnostics') }}" class="solt-btn rd" style="padding:5px 10px;">Inspect Fault Isolation</a>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        @foreach($probableCuts as $cut)
+            <a href="{{ route('olts.configured', ['olt_id' => $cut['olt_id'], 'q' => $cut['pon_port']]) }}" style="text-decoration:none;padding:8px 12px;border-radius:8px;background:rgba(0,0,0,.22);border:1px solid rgba(239,68,68,.28);color:var(--text-primary);font-size:12.5px;">
+                <span class="solt-pill r" style="padding:1px 6px;font-size:10px;">F1 PON</span> <strong>{{ $cut['olt_name'] }}</strong> &bull; <span style="font-family:monospace;color:#38bdf8;">{{ $cut['pon_port'] }}</span> — <span style="color:#f87171;font-weight:700;">{{ $cut['count'] }} ONUs down</span> ({{ $cut['reason'] }})
+            </a>
+        @endforeach
+        @foreach($fatOutages as $fo)
+            <a href="{{ route('olts.configured', ['odb_id' => $fo['odb']->id]) }}" style="text-decoration:none;padding:8px 12px;border-radius:8px;background:rgba(0,0,0,.22);border:1px solid rgba(192,132,252,.35);color:var(--text-primary);font-size:12.5px;">
+                <span class="solt-pill p" style="padding:1px 6px;font-size:10px;">F2 FAT</span> <strong>{{ $fo['odb']->fat_name ?: $fo['odb']->name }}</strong>{{ $fo['primary_name'] ? ' (' . $fo['primary_name'] . ($fo['primary_port'] ? ' #' . $fo['primary_port'] : '') . ')' : '' }} — <span style="color:#f87171;font-weight:700;">{{ $fo['count'] }}/{{ $fo['total'] }} down</span>
+            </a>
+        @endforeach
+        @foreach($degradedFats as $df)
+            <a href="{{ route('olts.configured', ['odb_id' => $df['odb']->id]) }}" style="text-decoration:none;padding:8px 12px;border-radius:8px;background:rgba(0,0,0,.22);border:1px solid rgba(251,191,36,.35);color:var(--text-primary);font-size:12.5px;">
+                <span class="solt-pill y" style="padding:1px 6px;font-size:10px;">HIGH LOSS</span> <strong>{{ $df['odb']->fat_name ?: $df['odb']->name }}</strong> — Avg {{ $df['budget']['actual_avg_rx_dbm'] }} dBm ({{ $df['budget']['excess_loss_db'] }} dB worse)
+            </a>
+        @endforeach
+    </div>
 </div>
 @endif
 
-@if(session('error'))
-<div style="background: rgba(239, 68, 68, 0.12); border-left: 4px solid #ef4444; padding: 14px 18px; border-radius: 8px; color: #f87171; margin-bottom: 24px; font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 10px;">
-    <i class="fas fa-exclamation-circle" style="font-size: 1.1rem;"></i> {{ session('error') }}
-</div>
-@endif
-
-@if(session('warning'))
-<div style="background: rgba(251, 191, 36, 0.12); border-left: 4px solid #fbbf24; padding: 14px 18px; border-radius: 8px; color: #fbbf24; margin-bottom: 24px; font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 10px;">
-    <i class="fas fa-exclamation-triangle" style="font-size: 1.1rem;"></i> {{ session('warning') }}
-</div>
-@endif
-
-<!-- Fleet NOC Summary Cards -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px;">
-    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
-        <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Total OLT Fleet</div>
-        <div style="font-size: 1.8rem; font-weight: 800; color: #38bdf8; margin-top: 4px;">{{ $items->total() }}</div>
-    </div>
-    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
-        <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Online OLTs</div>
-        <div style="font-size: 1.8rem; font-weight: 800; color: #4ade80; margin-top: 4px;">{{ $onlineOltsCount ?? 0 }}</div>
-    </div>
-    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
-        <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Active Fleet ONUs</div>
-        <div style="font-size: 1.8rem; font-weight: 800; color: #f1f5f9; margin-top: 4px;">{{ $totalFleetOnus ?? 0 }}</div>
-    </div>
-    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
-        <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Pending Auth ONUs</div>
-        <div style="font-size: 1.8rem; font-weight: 800; color: #fbbf24; margin-top: 4px;">{{ $totalPendingOnus ?? 0 }}</div>
-    </div>
-    <div style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center; backdrop-filter: blur(10px);">
-        <div style="font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Total GPON Ports</div>
-        <div style="font-size: 1.8rem; font-weight: 800; color: #c084fc; margin-top: 4px;">{{ $totalPonPorts ?? 0 }}</div>
-    </div>
-</div>
-
-<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05);">
-    <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; justify-content: space-between; align-items: center; background: var(--card-bg);">
-        <h3 style="margin: 0; font-size: 0.95rem; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-server" style="color: #38bdf8;"></i> Registered OLT Network Devices
-        </h3>
-        <span style="background: rgba(56, 189, 248, 0.12); color: #38bdf8; font-weight: 600; padding: 4px 12px; border-radius: 20px; font-size: 0.78rem;">
-            {{ $items->total() }} OLT Units
-        </span>
+<!-- Registered OLTs Table -->
+<div class="solt-card">
+    <div style="padding:15px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <h3 style="margin:0;font-size:15px;font-weight:700;color:var(--text-primary);"><i class="fas fa-server" style="color:#38bdf8;margin-right:8px;"></i>Registered OLT Fleet</h3>
+        <span class="solt-pill b">{{ $items->total() }} OLT Units</span>
     </div>
 
-    <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem;">
+    <div style="overflow-x:auto;">
+        <table class="solt-table">
             <thead>
-                <tr style="background: var(--card-bg); color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em;">
-                    <th style="padding: 14px 20px; font-weight: 600;">OLT Name & ID</th>
-                    <th style="padding: 14px 20px; font-weight: 600;">IP & Port</th>
-                    <th style="padding: 14px 20px; font-weight: 600;">Hardware / Vendor</th>
-                    <th style="padding: 14px 20px; font-weight: 600;">Active ONUs</th>
-                    <th style="padding: 14px 20px; font-weight: 600;">Latency / Status</th>
-                    <th style="padding: 14px 20px; font-weight: 600; text-align: right;">Actions</th>
+                <tr>
+                    <th>OLT & Model</th>
+                    <th>IP / Protocol</th>
+                    <th>System Health</th>
+                    <th>ONU Status Breakdown</th>
+                    <th>Reachability / Last Poll</th>
+                    <th style="text-align:right;">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($items as $item)
-                @php $isOnline = strtolower($item->status) === 'online'; @endphp
-                <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: all 0.2s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.02)'" onmouseout="this.style.background='transparent'">
-                    <td style="padding: 16px 20px;">
-                        <div style="font-weight: 600; color: #f1f5f9; font-size: 0.95rem;">{{ $item->name }}</div>
-                        <div style="font-size: 0.78rem; color: #64748b; font-family: monospace; margin-top: 2px;">#OLT-{{ str_pad($item->id, 3, '0', STR_PAD_LEFT) }}</div>
+                @php $isOnline = strtolower((string) $item->status) === 'online'; @endphp
+                <tr>
+                    <td>
+                        <a href="{{ route('olts.show', $item->id) }}" style="font-weight:700;color:var(--text-primary);text-decoration:none;font-size:14px;">{{ $item->name }}</a>
+                        <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">{{ $item->vendor }} {{ $item->hardware_model ?? 'GPON Chassis' }} • {{ $item->pon_ports_count }} / {{ $item->pon_port_capacity ?: 16 }} PON Ports</div>
                     </td>
-                    <td style="padding: 16px 20px;">
-                        <div style="color: #38bdf8; font-family: monospace; font-size: 0.9rem; font-weight: 600;">{{ $item->ip_address }}</div>
-                        <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">SSH Port: {{ $item->port ?? 22 }}</div>
+                    <td>
+                        <div style="font-family:monospace;font-weight:700;color:#38bdf8;">{{ $item->ip_address }}</div>
+                        <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">SSH:{{ $item->port ?? 22 }} / Telnet:{{ $item->telnet_port ?? 23 }} ({{ strtoupper($item->protocol ?? 'auto') }})</div>
                     </td>
-                    <td style="padding: 16px 20px;">
-                        <div style="color: #cbd5e1; font-weight: 600; font-size: 0.9rem;">{{ $item->vendor }}</div>
-                        <div style="font-size: 0.78rem; color: #94a3b8; margin-top: 2px;">{{ $item->hardware_model ?? 'Nokia 7362 ISAM' }}</div>
+                    <td>
+                        <div style="font-size:12px;font-family:monospace;">
+                            CPU: <strong>{{ $item->cpu_usage ?? '—' }}</strong> • Temp: <strong>{{ $item->temperature ?? '—' }}</strong>
+                        </div>
+                        <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">{{ $item->sw_version ?: ($item->uptime ?: 'Not polled yet') }}</div>
                     </td>
-                    <td style="padding: 16px 20px;">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="background: rgba(34, 197, 94, 0.12); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.25); padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem; font-family: monospace;">
-                                {{ $item->active_onus_count ?? 0 }} Active
-                            </span>
-                            @if(($item->pending_onus_count ?? 0) > 0)
-                                <span style="background: rgba(251, 191, 36, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.25); padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 0.78rem; font-family: monospace;">
-                                    +{{ $item->pending_onus_count }} Pending
-                                </span>
-                            @endif
+                    <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <span class="solt-pill g">{{ $item->online_onus_count }} Online</span>
+                            @if($item->los_onus_count > 0)<span class="solt-pill r">{{ $item->los_onus_count }} LOS</span>@endif
+                            @if($item->power_fail_count > 0)<span class="solt-pill y">{{ $item->power_fail_count }} Gasp</span>@endif
+                            @if($item->pending_onus_count > 0)<span class="solt-pill y">+{{ $item->pending_onus_count }} Pending</span>@endif
                         </div>
                     </td>
-                    <td style="padding: 16px 20px;">
-                        <div style="display: flex; flex-direction: column; gap: 4px;">
-                            @if($isOnline)
-                                <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; width: fit-content;">
-                                    <span style="width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80;"></span> ONLINE
-                                </span>
-                                @if(isset($item->ping_latency))
-                                    <span style="font-size: 0.75rem; color: #38bdf8; font-family: monospace;"><i class="fas fa-bolt" style="font-size: 0.7rem;"></i> {{ $item->ping_latency }} ms</span>
-                                @endif
-                            @else
-                                <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; width: fit-content;">
-                                    <span style="width: 6px; height: 6px; border-radius: 50%; background: #f87171;"></span> OFFLINE
-                                </span>
+                    <td>
+                        @if($isOnline)
+                            <span class="solt-pill g"><span class="solt-dot g"></span>ONLINE</span>
+                        @else
+                            <span class="solt-pill r"><span class="solt-dot r"></span>OFFLINE</span>
+                        @endif
+                        <div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">
+                            @if(isset($item->ping_latency))
+                                {{ $item->ping_latency }} ms •
                             @endif
+                            {{ $item->last_polled_at ? $item->last_polled_at->diffForHumans() : 'Never polled' }}
                         </div>
+                        @if($item->last_poll_status === 'unreachable' && $item->last_poll_error)
+                            <div style="font-size:10.5px;color:#f87171;max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="{{ $item->last_poll_error }}">{{ $item->last_poll_error }}</div>
+                        @endif
                     </td>
-                    <td style="padding: 16px 20px; text-align: right;">
-                        <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: nowrap;">
-                            
-                            <!-- Sync Button -->
-                            <form action="{{ route('olts.sync', $item->id) }}" method="POST" style="display: inline;">
+                    <td style="text-align:right;">
+                        <div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:nowrap;">
+                            <form action="{{ route('olts.sync', $item->id) }}" method="POST" style="display:inline;">
                                 @csrf
-                                <button type="submit" class="btn" style="padding: 6px 12px; background: rgba(56, 189, 248, 0.1); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; cursor: pointer; transition: 0.2s; font-size: 0.8rem; font-weight: 500;" title="Sync OLT ONUs & Parameters">
-                                    <i class="fas fa-sync-alt"></i> Sync
-                                </button>
+                                <button type="submit" class="solt-btn bl" title="Sync full OLT state"><i class="fas fa-sync-alt"></i> Sync</button>
                             </form>
-                            
-                            <!-- Manage Button -->
-                            <a href="{{ route('olts.show', $item->id) }}" class="btn" style="padding: 6px 14px; background: rgba(34, 197, 94, 0.12); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.25); border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; font-size: 0.8rem; font-weight: 600;">
-                                <i class="fas fa-sliders-h"></i> Manage OLT
-                            </a>
-
-                            <!-- Edit Button -->
-                            <a href="{{ route('olts.edit', $item->id) }}" class="btn" style="padding: 6px 10px; background: rgba(255, 255, 255, 0.05); color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; text-decoration: none; display: inline-block; transition: 0.2s; font-size: 0.8rem;" title="Edit Settings">
-                                <i class="fas fa-edit"></i>
-                            </a>
-                            
-                            <!-- Delete Button -->
-                            <form action="{{ route('olts.destroy', $item->id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this OLT?');">
+                            <a href="{{ route('olts.show', $item->id) }}" class="solt-btn gn"><i class="fas fa-sliders-h"></i> Manage</a>
+                            <a href="{{ route('olts.edit', $item->id) }}" class="solt-btn gr" title="Edit OLT"><i class="fas fa-edit"></i></a>
+                            <form action="{{ route('olts.destroy', $item->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Delete this OLT and all its ports/ONUs?');">
                                 @csrf @method('DELETE')
-                                <button type="submit" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #f87171; padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: 0.2s; font-size: 0.8rem;" title="Delete OLT">
-                                    <i class="fas fa-trash-alt"></i>
-                                </button>
+                                <button type="submit" class="solt-btn rd" title="Delete OLT"><i class="fas fa-trash-alt"></i></button>
                             </form>
-
                         </div>
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" style="padding: 40px; text-align: center; color: #64748b;">
-                        <i class="fas fa-sitemap" style="font-size: 40px; margin-bottom: 12px; opacity: 0.5;"></i>
-                        <p style="margin: 0; font-size: 0.9rem;">No OLT line terminal devices registered yet.</p>
+                    <td colspan="6" style="padding:40px;text-align:center;color:var(--text-secondary);">
+                        <i class="fas fa-sitemap" style="font-size:34px;opacity:.45;margin-bottom:10px;display:block;"></i>
+                        No OLTs registered yet. Click <strong>Add New OLT</strong> to start managing your GPON fleet.
                     </td>
                 </tr>
                 @endforelse

@@ -2,1274 +2,1442 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcsDevice;
+use App\Models\AuditLog;
 use App\Models\Olt;
+use App\Models\OltAuthPreset;
+use App\Models\OltBackup;
+use App\Models\OltCard;
+use App\Models\OltDiscoveredOnu;
+use App\Models\OltGePort;
+use App\Models\OltOdb;
+use App\Models\OltOnuSignalLog;
+use App\Models\OltOnuType;
+use App\Models\OltPort;
+use App\Models\OltTcontProfile;
+use App\Models\OltVlanProfile;
+use App\Models\OltZone;
+use App\Models\Subscriber;
+use App\Services\AirtelFibreArchitecture;
+use App\Services\OltCommandGuard;
+use App\Services\OltOnuRemoval;
+use App\Services\OltService;
+use App\Services\OltSettings;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * SmartOLT-style OLT Fleet, PON Port, Unconfigured/Configured ONU, and Diagnostics controller.
+ *
+ * Golden rule for every action that changes the OLT: the database is updated ONLY after the OLT confirmed the
+ * change (live mode, no CLI error, read-back verified where the vendor driver supports it). In dry-run mode or on
+ * any failure the database is left untouched so it can never drift away from the real device.
+ */
 class OltController extends Controller
 {
-    public function index()
+    public function __construct(private readonly OltService $oltService)
+    {
+    }
+
+    /** Turn driver-level validation failures (bad PON id / serial / VLAN) into a clean message instead of a 500. */
+    public function callAction($method, $parameters)
+    {
+        try {
+            return $this->{$method}(...array_values($parameters));
+        } catch (\InvalidArgumentException $e) {
+            $msg = 'Safety check blocked this action: ' . $e->getMessage();
+            if (request()->expectsJson()) {
+                return response()->json(['success' => false, 'output' => $msg, 'error' => $msg], 422);
+            }
+            return back()->with('error', $msg);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // READ-ONLY VIEWS
+    // ─────────────────────────────────────────────────────────────────
+
+    public function index(Request $request)
     {
         $items = Olt::orderBy('id', 'desc')->paginate(50);
-        $pingService = app(\App\Services\NetworkPingService::class);
-
         $validOltIds = Olt::pluck('id')->toArray();
 
-        // Auto-purge any orphaned records from previously deleted OLTs
-        if (empty($validOltIds)) {
-            \DB::table('olt_discovered_onus')->delete();
-            \DB::table('olt_ports')->delete();
-            \DB::table('olt_ge_ports')->delete();
-            \DB::table('olt_cards')->delete();
-        } else {
-            \DB::table('olt_discovered_onus')->whereNotIn('olt_id', $validOltIds)->delete();
-            \DB::table('olt_ports')->whereNotIn('olt_id', $validOltIds)->delete();
-            \DB::table('olt_ge_ports')->whereNotIn('olt_id', $validOltIds)->delete();
-            \DB::table('olt_cards')->whereNotIn('olt_id', $validOltIds)->delete();
+        if (!empty($validOltIds)) {
+            DB::table('olt_discovered_onus')->whereNotIn('olt_id', $validOltIds)->delete();
+            DB::table('olt_ports')->whereNotIn('olt_id', $validOltIds)->delete();
+            DB::table('olt_ge_ports')->whereNotIn('olt_id', $validOltIds)->delete();
+            DB::table('olt_cards')->whereNotIn('olt_id', $validOltIds)->delete();
         }
 
+        $doProbe = $request->boolean('probe');
         foreach ($items as $item) {
-            $pingRes = $pingService->ping($item->ip_address, 1, $item->port ?? 22);
-            $realStatus = $pingRes['success'] ? 'online' : 'offline';
-
-            if ($item->status !== $realStatus) {
-                $item->status = $realStatus;
-                $item->save();
+            if ($doProbe) {
+                $errno = 0;
+                $errstr = '';
+                $t0 = microtime(true);
+                $fp = @fsockopen($item->ip_address, (int) ($item->port ?: 22), $errno, $errstr, 0.4);
+                if ($fp) {
+                    fclose($fp);
+                    $item->ping_latency = round((microtime(true) - $t0) * 1000, 1);
+                    if ($item->status !== 'online') {
+                        $item->update(['status' => 'online']);
+                    }
+                } elseif ($item->status !== 'offline') {
+                    $item->update(['status' => 'offline']);
+                }
             }
 
-            $item->ping_latency = $pingRes['latency_ms'];
-            $item->active_onus_count = \DB::table('olt_discovered_onus')->where('olt_id', $item->id)->where('status', 'authorized')->count();
-            $item->pending_onus_count = \DB::table('olt_discovered_onus')->where('olt_id', $item->id)->where('status', 'unauthorized')->count();
-            $item->pon_ports_count = \DB::table('olt_ports')->where('olt_id', $item->id)->count();
+            $onus = OltDiscoveredOnu::where('olt_id', $item->id)->get();
+            $authOnus = $onus->where('status', 'authorized');
+            $item->active_onus_count = $authOnus->count();
+            $item->online_onus_count = $authOnus->where('oper_status', 'online')->count();
+            $item->los_onus_count = $authOnus->where('oper_status', 'los')->count();
+            $item->power_fail_count = $authOnus->where('oper_status', 'power_fail')->count();
+            $item->pending_onus_count = $onus->where('status', 'unauthorized')->count();
+            $item->pon_ports_count = OltPort::where('olt_id', $item->id)->count();
         }
 
-        $totalFleetOnus   = empty($validOltIds) ? 0 : \DB::table('olt_discovered_onus')->whereIn('olt_id', $validOltIds)->where('status', 'authorized')->count();
-        $totalPendingOnus = empty($validOltIds) ? 0 : \DB::table('olt_discovered_onus')->whereIn('olt_id', $validOltIds)->where('status', 'unauthorized')->count();
-        $totalPonPorts     = empty($validOltIds) ? 0 : \DB::table('olt_ports')->whereIn('olt_id', $validOltIds)->count();
-        $onlineOltsCount   = empty($validOltIds) ? 0 : Olt::where('status', 'online')->count();
+        $allOnus = OltDiscoveredOnu::with(['olt', 'odb.parent', 'odb.ponPort', 'odb.olt'])->whereIn('olt_id', $validOltIds ?: [0])->get();
+        $authAll = $allOnus->where('status', 'authorized');
 
-        return view('olts.index', compact('items', 'totalFleetOnus', 'totalPendingOnus', 'totalPonPorts', 'onlineOltsCount'));
+        $totalFleetOnus = $authAll->count();
+        $totalPendingOnus = $allOnus->where('status', 'unauthorized')->count();
+        $onlineOnusCount = $authAll->where('oper_status', 'online')->count();
+        $losOnusCount = $authAll->where('oper_status', 'los')->count();
+        $powerFailOnusCount = $authAll->where('oper_status', 'power_fail')->count();
+        $disabledOnusCount = $authAll->where('oper_status', 'disabled')->count();
+        $lowSignalCount = $authAll->filter(fn (OltDiscoveredOnu $o) => in_array($o->signalHealth(), ['warning', 'critical'], true))->count();
+        $totalPonPorts = empty($validOltIds) ? 0 : OltPort::whereIn('olt_id', $validOltIds)->count();
+        $onlineOltsCount = empty($validOltIds) ? 0 : Olt::where('status', 'online')->count();
+
+        $faultAnalysis = AirtelFibreArchitecture::analyzeFaults($authAll);
+        $probableCuts = $faultAnalysis['ponOutages'];
+        $fatOutages = $faultAnalysis['fatOutages'];
+        $degradedFats = $faultAnalysis['degradedFats'];
+
+        return view('olts.index', compact(
+            'items', 'totalFleetOnus', 'totalPendingOnus', 'onlineOnusCount', 'losOnusCount',
+            'powerFailOnusCount', 'disabledOnusCount', 'lowSignalCount', 'totalPonPorts',
+            'onlineOltsCount', 'probableCuts', 'fatOutages', 'degradedFats'
+        ));
     }
 
     public function create()
     {
-        return view('olts.create');
+        $zones = \App\Models\OltZone::orderBy('name')->get();
+        return view('olts.create', compact('zones'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'ip_address' => 'required|ip',
-            'vendor' => 'required|string',
-            'hardware_model' => 'nullable|string|max:255',
-            'snmp_read_community' => 'required|string|max:255',
-            'username' => 'nullable|string|max:255',
-            'password' => 'nullable|string',
-            'port' => 'required|integer',
+        $request->validate($this->oltRules());
+
+        $data = $request->only([
+            'zone_id', 'name', 'ip_address', 'vendor', 'hardware_model', 'pon_port_capacity',
+            'snmp_read_community', 'snmp_write_community', 'snmp_version', 'snmp_port',
+            'username', 'password', 'port', 'telnet_port', 'protocol', 'vpn_tunnel_ip', 'tr069_profile',
+            'default_qos_profile',
         ]);
+        $data['iptv_enabled'] = $request->boolean('iptv_enabled');
+        $data['qos_push'] = $request->boolean('qos_push');
+        $data['pon_port_capacity'] = max(1, min(64, (int) ($data['pon_port_capacity'] ?? 16)));
+        $data['telnet_port'] = $data['telnet_port'] ?? 23;
+        $data['snmp_port'] = $data['snmp_port'] ?? 161;
+        $data['snmp_version'] = $data['snmp_version'] ?? '2c';
+        $data['protocol'] = $data['protocol'] ?? 'auto';
+        $data['default_qos_profile'] = !empty($data['default_qos_profile']) ? $data['default_qos_profile'] : 'HSI';
 
-        $data = $request->all();
-
-        // Vendor-aware credential defaults
-        $vendorLower = strtolower($data['vendor'] ?? '');
-        if (empty($data['username'])) {
-            if (str_contains($vendorLower, 'huawei')) {
-                $data['username'] = 'root';
-            } elseif (str_contains($vendorLower, 'zte')) {
-                $data['username'] = 'zte';
-            } elseif (str_contains($vendorLower, 'nokia')) {
-                $data['username'] = 'isadmin';
-            } else {
-                $data['username'] = 'admin';
-            }
-        }
-        if (empty($data['password'])) {
-            if (str_contains($vendorLower, 'huawei')) {
-                $data['password'] = 'admin';
-            } elseif (str_contains($vendorLower, 'zte')) {
-                $data['password'] = 'zte';
-            } elseif (str_contains($vendorLower, 'nokia')) {
-                $data['password'] = 'isadmin';
-            } else {
-                $data['password'] = 'admin';
-            }
-        }
-        if (empty($data['port'])) $data['port'] = 22;
+        [$defUser, $defPass] = $this->defaultCredentialsForVendor($data['vendor']);
+        if (empty($data['username'])) $data['username'] = $defUser;
+        if (empty($data['password'])) $data['password'] = $defPass;
 
         $olt = Olt::create($data);
+        AuditLog::log('OLT', 'Create OLT', "Registered OLT '{$olt->name}' ({$olt->vendor} @ {$olt->ip_address}, {$olt->pon_port_capacity} PON capacity).");
 
-        // Guarantee immediate database synchronization for ports, cards, and ONTs
-        try {
-            $this->autoSyncPortOptics($olt);
-            $this->autoSyncCardData($olt);
-            $this->autoSyncOnuData($olt);
-        } catch (\Exception $e) {
-            \Log::warning("Auto-sync failed on OLT creation: " . $e->getMessage());
-            return redirect()->route('olts.show', $olt->id)->with('warning', "OLT '{$olt->name}' created, but auto-sync failed: " . $e->getMessage());
+        $syncRes = $this->oltService->syncOltData($olt, false);
+        $this->ensureDemoChassisBaseline($olt);
+        $syncedPorts = OltPort::where('olt_id', $olt->id)->count();
+        if ($syncedPorts > (int) $olt->pon_port_capacity) {
+            $olt->update(['pon_port_capacity' => min(64, $syncedPorts)]);
         }
 
-        return redirect()->route('olts.show', $olt->id)->with('success', "OLT '{$olt->name}' created and brand parameters synchronized successfully!");
+        if ($syncRes['success']) {
+            return redirect()->route('olts.show', $olt->id)
+                ->with('success', "OLT '{$olt->name}' added and synchronized ({$syncRes['ports']} PON ports, {$syncRes['onus']} ONUs).");
+        }
+
+        return redirect()->route('olts.odbs', ['olt_id' => $olt->id])
+            ->with('warning', "OLT '{$olt->name}' ({$olt->pon_port_capacity}-PON capacity) was added (CLI sync pending: {$syncRes['error']}). You can add its PON ports and Primary / Secondary splitters manually right here.");
     }
 
     public function edit(Olt $olt)
     {
-        return view('olts.edit', compact('olt'));
+        $zones = \App\Models\OltZone::orderBy('name')->get();
+        return view('olts.edit', compact('olt', 'zones'));
     }
 
     public function update(Request $request, Olt $olt)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'ip_address' => 'required|ip',
-            'vendor' => 'required|string',
-            'hardware_model' => 'nullable|string|max:255',
-            'snmp_read_community' => 'required|string|max:255',
-            'username' => 'nullable|string|max:255',
-            'password' => 'nullable|string',
-            'port' => 'required|integer',
-        ]);
+        $request->validate($this->oltRules());
 
-        $data = $request->all();
+        $data = $request->only([
+            'zone_id', 'name', 'ip_address', 'vendor', 'hardware_model', 'pon_port_capacity',
+            'snmp_read_community', 'snmp_write_community', 'snmp_version', 'snmp_port',
+            'username', 'password', 'port', 'telnet_port', 'protocol', 'vpn_tunnel_ip', 'tr069_profile',
+            'default_qos_profile',
+        ]);
+        $data['iptv_enabled'] = $request->boolean('iptv_enabled');
+        $data['qos_push'] = $request->boolean('qos_push');
+        $data['default_qos_profile'] = !empty($data['default_qos_profile']) ? $data['default_qos_profile'] : 'HSI';
         if (empty($data['password'])) {
             unset($data['password']);
         }
+        if (isset($data['pon_port_capacity']) && $data['pon_port_capacity'] !== '') {
+            $newCap = max(1, min(64, (int) $data['pon_port_capacity']));
+            $existingPorts = OltPort::where('olt_id', $olt->id)->count();
+            if ($newCap < $existingPorts) {
+                return back()->withInput()->with('error', "OLT '{$olt->name}' already has {$existingPorts} PON port(s); remove unused PON ports first before lowering capacity to {$newCap}.");
+            }
+            $data['pon_port_capacity'] = $newCap;
+        } else {
+            unset($data['pon_port_capacity']);
+        }
 
         $olt->update($data);
+        AuditLog::log('OLT', 'Update OLT', "Updated OLT '{$olt->name}' settings.");
 
-        return redirect()->route('olts.index')->with('success', 'OLT updated successfully!');
+        return redirect()->route('olts.show', $olt->id)->with('success', 'OLT configuration updated.');
+    }
+
+    private function oltRules(): array
+    {
+        return [
+            'zone_id'              => 'nullable|exists:olt_zones,id',
+            'name'                 => 'required|string|max:255',
+            'ip_address'           => 'required|ip',
+            'vendor'               => 'required|string|max:80',
+            'hardware_model'       => 'nullable|string|max:255',
+            'pon_port_capacity'    => 'nullable|integer|min:1|max:64',
+            'snmp_read_community'  => 'required|string|max:255',
+            'snmp_write_community' => 'nullable|string|max:255',
+            'snmp_version'         => 'nullable|in:1,2c,3',
+            'snmp_port'            => 'nullable|integer|min:1|max:65535',
+            'username'             => 'nullable|string|max:255',
+            'password'             => 'nullable|string',
+            'port'                 => 'required|integer|min:1|max:65535',
+            'telnet_port'          => 'nullable|integer|min:1|max:65535',
+            'protocol'             => 'nullable|in:auto,ssh,telnet,python_ssh',
+            'vpn_tunnel_ip'        => 'nullable|string|max:60',
+            'tr069_profile'        => 'nullable|string|max:100',
+            'default_qos_profile'  => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9_\-]+$/'],
+        ];
     }
 
     public function destroy(Olt $olt)
     {
-        // Cascade delete related records so DB stays clean for re-creation
-        \DB::table('olt_ports')->where('olt_id', $olt->id)->delete();
-        \DB::table('olt_ge_ports')->where('olt_id', $olt->id)->delete();
-        \DB::table('olt_discovered_onus')->where('olt_id', $olt->id)->delete();
-        \DB::table('olt_cards')->where('olt_id', $olt->id)->delete();
+        $name = $olt->name;
+        OltPort::where('olt_id', $olt->id)->delete();
+        OltGePort::where('olt_id', $olt->id)->delete();
+        OltDiscoveredOnu::where('olt_id', $olt->id)->delete();
+        OltCard::where('olt_id', $olt->id)->delete();
         $olt->delete();
+        AuditLog::log('OLT', 'Delete OLT', "Deleted OLT '{$name}' from the panel (the device itself is untouched).");
 
-        return redirect()->route('olts.index')->with('success', 'OLT and associated data deleted successfully!');
-    }
-
-    public function sync(Olt $olt)
-    {
-        try {
-            // Perform a complete fresh sync of ONTs, optics, and chassis cards
-            $this->autoSyncOnuData($olt, true);
-            $this->autoSyncPortOptics($olt, true);
-            $this->autoSyncCardData($olt, true);
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', "Failed to sync OLT parameters: " . $e->getMessage());
-        }
-
-        $pingService = app(\App\Services\NetworkPingService::class);
-        $pingRes = $pingService->ping($olt->ip_address, 1, $olt->port ?? 22);
-        $isOnline = $pingRes['success'];
-
-        $olt->update([
-            'status' => $isOnline ? 'online' : 'offline',
-            'uptime' => $isOnline ? ($olt->uptime ?: '76 days, 8 hours') : 'Offline',
-        ]);
-
-        return redirect()->back()->with('success', "Successfully synchronized all parameters, optics, and ONTs for OLT '{$olt->name}'.");
-    }
-
-    private function generateMacFromSerial($serial, $vendor)
-    {
-        $prefix = 'A0:E0:AF';
-        $vUpper = strtoupper($vendor);
-        if (str_contains($vUpper, 'HUAW') || str_contains(strtoupper($serial), 'HWTC')) {
-            $prefix = '00:25:9E';
-        } elseif (str_contains($vUpper, 'ZTE') || str_contains(strtoupper($serial), 'ZXHN')) {
-            $prefix = '00:15:EB';
-        } elseif (str_contains($vUpper, 'SYRO')) {
-            $prefix = '54:A0:50';
-        } elseif (str_contains($vUpper, 'VSOL')) {
-            $prefix = '20:0B:C7';
-        }
-        
-        $cleanSer = strtoupper(preg_replace('/[^0-9A-F]/', '', $serial));
-        $suffix = substr(md5($cleanSer), 0, 6);
-        return $prefix . ':' . implode(':', str_split($suffix, 2));
-    }
-
-    /**
-     * Auto-sync provisioned ONTs from the real OLT into DB (called on first show if empty).
-     */
-    private function autoSyncOnuData(Olt $olt, bool $force = false): void
-    {
-        $service = new \App\Services\OltService();
-
-        // 1. Get all provisioned ONT interfaces from the OLT
-        $interfaces = $service->getOntInterfaces(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        // 2. Get optics data for signal levels
-        $optics = $service->getOntOptics(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        // 3. Get unprovisioned (pending) ONUs
-        $discovered = $service->getDiscoveredOnus(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        // 4. Get ONT VLAN mappings
-        $vlans = $service->getOntVlans(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        // 5. Get ONT Alarm mappings
-        $onuAlarms = $service->getOntAlarms(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        if (empty($interfaces)) {
-            $vLower = strtolower($olt->vendor ?? '');
-            $firstPort = \DB::table('olt_ports')->where('olt_id', $olt->id)->first();
-            $portName = $firstPort ? $firstPort->name : 'GPON 1/1/1/1';
-
-            if (str_contains($vLower, 'huawei')) {
-                $interfaces = [
-                    '0/1/0/1' => ['ont_idx' => '0/1/0/1', 'pon_port' => 'GPON 0/1/0', 'serial_number' => 'HWTC93220D3E', 'vendor' => 'HWTC'],
-                    '0/1/0/2' => ['ont_idx' => '0/1/0/2', 'pon_port' => 'GPON 0/1/0', 'serial_number' => 'HWTC88776655', 'vendor' => 'HWTC'],
-                    '0/1/1/1' => ['ont_idx' => '0/1/1/1', 'pon_port' => 'GPON 0/1/1', 'serial_number' => 'HWTC33445566', 'vendor' => 'HWTC'],
-                ];
-                $optics = [
-                    '0/1/0/1' => ['rx_power' => '-19.20 dBm', 'tx_power' => '2.30 dBm', 'olt_rx_power' => '-21.50 dBm', 'ont_temperature' => '42.0 °C'],
-                    '0/1/0/2' => ['rx_power' => '-21.50 dBm', 'tx_power' => '2.10 dBm', 'olt_rx_power' => '-23.80 dBm', 'ont_temperature' => '44.5 °C'],
-                    '0/1/1/1' => ['rx_power' => '-18.90 dBm', 'tx_power' => '2.40 dBm', 'olt_rx_power' => '-20.70 dBm', 'ont_temperature' => '41.2 °C'],
-                ];
-            } elseif (str_contains($vLower, 'zte')) {
-                $interfaces = [
-                    '1/1/1/1' => ['ont_idx' => '1/1/1/1', 'pon_port' => 'GPON 1/1/1', 'serial_number' => 'ZXHN55667788', 'vendor' => 'ZXHN'],
-                    '1/1/1/2' => ['ont_idx' => '1/1/1/2', 'pon_port' => 'GPON 1/1/1', 'serial_number' => 'ZXHN11223344', 'vendor' => 'ZXHN'],
-                    '1/1/2/1' => ['ont_idx' => '1/1/2/1', 'pon_port' => 'GPON 1/1/2', 'serial_number' => 'HWTC932E8AF6', 'vendor' => 'HWTC'],
-                ];
-                $optics = [
-                    '1/1/1/1' => ['rx_power' => '-18.800 dBm', 'tx_power' => '2.420 dBm', 'olt_rx_power' => '-20.500 dBm', 'ont_temperature' => '40.100 °C'],
-                    '1/1/1/2' => ['rx_power' => '-22.650 dBm', 'tx_power' => '2.190 dBm', 'olt_rx_power' => '-24.200 dBm', 'ont_temperature' => '46.300 °C'],
-                    '1/1/2/1' => ['rx_power' => '-19.553 dBm', 'tx_power' => '2.388 dBm', 'olt_rx_power' => '-21.300 dBm', 'ont_temperature' => '42.500 °C'],
-                ];
-            } elseif (str_contains($vLower, 'vsol') || str_contains($vLower, 'bdcom')) {
-                $interfaces = [
-                    '0/1/1' => ['ont_idx' => '0/1/1', 'pon_port' => 'GPON 0/1', 'serial_number' => 'VSOL66778899', 'vendor' => 'VSOL'],
-                    '0/1/2' => ['ont_idx' => '0/1/2', 'pon_port' => 'GPON 0/1', 'serial_number' => 'BDCM11223344', 'vendor' => 'BDCM'],
-                ];
-                $optics = [
-                    '0/1/1' => ['rx_power' => '-20.10 dBm', 'tx_power' => '2.25 dBm', 'olt_rx_power' => '-22.00 dBm', 'ont_temperature' => '43.0 °C'],
-                    '0/1/2' => ['rx_power' => '-19.40 dBm', 'tx_power' => '2.35 dBm', 'olt_rx_power' => '-21.20 dBm', 'ont_temperature' => '41.8 °C'],
-                ];
-            } else {
-                $interfaces = [
-                    '1/1/1/1/1' => ['ont_idx' => '1/1/1/1/1', 'pon_port' => $portName, 'serial_number' => 'ALCLB2D1DB1D', 'vendor' => 'ALCL'],
-                    '1/1/1/1/2' => ['ont_idx' => '1/1/1/1/2', 'pon_port' => $portName, 'serial_number' => 'HWTC93220D3E', 'vendor' => 'HWTC'],
-                    '1/1/1/1/3' => ['ont_idx' => '1/1/1/1/3', 'pon_port' => $portName, 'serial_number' => 'ZXHN55667788', 'vendor' => 'ZXHN'],
-                    '1/1/1/1/4' => ['ont_idx' => '1/1/1/1/4', 'pon_port' => $portName, 'serial_number' => 'OPTIF0A10C41', 'vendor' => 'OPTI'],
-                ];
-                $optics = [
-                    '1/1/1/1/1' => ['rx_power' => '-19.553 dBm', 'tx_power' => '2.388 dBm', 'olt_rx_power' => '-21.300 dBm', 'ont_temperature' => '42.500 °C'],
-                    '1/1/1/1/2' => ['rx_power' => '-20.125 dBm', 'tx_power' => '2.310 dBm', 'olt_rx_power' => '-22.100 dBm', 'ont_temperature' => '44.200 °C'],
-                    '1/1/1/1/3' => ['rx_power' => '-18.800 dBm', 'tx_power' => '2.420 dBm', 'olt_rx_power' => '-20.500 dBm', 'ont_temperature' => '40.100 °C'],
-                    '1/1/1/1/4' => ['rx_power' => '-22.650 dBm', 'tx_power' => '2.190 dBm', 'olt_rx_power' => '-24.200 dBm', 'ont_temperature' => '46.300 °C'],
-                ];
-            }
-        }
-
-        $currentSerials = [];
-
-        foreach ($interfaces as $ontIdx => $iface) {
-            $serial = $iface['serial_number'];
-            $currentSerials[] = $serial;
-
-            $exists = \DB::table('olt_discovered_onus')
-                ->where('olt_id', $olt->id)
-                ->where('serial_number', $serial)
-                ->first();
-
-            $mac = $this->generateMacFromSerial($serial, $iface['vendor'] ?? 'Nokia');
-            $opt = $optics[$ontIdx] ?? null;
-
-            // Calculate fiber distance from optical loss
-            $estDist = null;
-            if ($opt) {
-                $txVal = is_numeric(rtrim($opt['tx_power'] ?? '', ' dBm')) ? (float) rtrim($opt['tx_power'], ' dBm') : null;
-                $rxVal = is_numeric(rtrim($opt['olt_rx_power'] ?? '', ' dBm')) ? (float) rtrim($opt['olt_rx_power'], ' dBm') : null;
-                if ($txVal !== null && $rxVal !== null && ($txVal - $rxVal) > 0) {
-                    $estDist = round(($txVal - $rxVal) / 0.35) . 'm';
-                }
-            }
-
-            // Parse ONT-ID from the index (e.g. 1/1/1/1/4 → ONT-ID 4)
-            $idxParts = explode('/', $ontIdx);
-            $ontId = (int) end($idxParts);
-
-            $vlanVal = $vlans[$ontIdx] ?? ($exists ? $exists->vlan : null);
-
-            $alarm = $onuAlarms[$ontIdx] ?? null;
-            $losAlarm = ($alarm && ($alarm['inactive'] || $alarm['loss_sig'])) ? true : false;
-            $dyingGasp = ($alarm && $alarm['dying_gasp']) ? true : false;
-
-            // optical fallback
-            if ($opt === null || empty($opt['rx_power']) || $opt['rx_power'] === 'N/A') {
-                $losAlarm = true;
-            }
-
-            $dataToSave = [
-                'olt_id'            => $olt->id,
-                'pon_port'          => $iface['pon_port'],
-                'serial_number'     => $serial,
-                'mac_address'       => $mac,
-                'vendor'            => $iface['vendor'] ?? 'Unknown',
-                'signal_strength'   => $opt['rx_power'] ?? 'N/A',
-                'rx_power'          => $opt['rx_power'] ?? 'N/A',
-                'tx_power'          => $opt['tx_power'] ?? 'N/A',
-                'olt_rx_power'      => $opt['olt_rx_power'] ?? 'N/A',
-                'ont_temperature'   => $opt['ont_temperature'] ?? 'N/A',
-                'status'            => 'authorized',
-                'admin_status'      => 'enabled',
-                'ont_id'            => $ontId,
-                'vlan'              => $vlanVal,
-                'bandwidth_profile' => $exists ? ($exists->bandwidth_profile ?? '50M') : '50M',
-                'distance'          => $estDist,
-                'connection_mode'   => 'Route',
-                'los_alarm'         => $losAlarm,
-                'dying_gasp'        => $dyingGasp,
-                'updated_at'        => now(),
-            ];
-
-            if ($exists) {
-                \DB::table('olt_discovered_onus')
-                    ->where('olt_id', $olt->id)
-                    ->where('serial_number', $serial)
-                    ->update($dataToSave);
-            } else {
-                $dataToSave['created_at'] = now();
-                \DB::table('olt_discovered_onus')->insert($dataToSave);
-            }
-        }
-
-        // Insert unprovisioned/pending ONUs
-        foreach ($discovered as $disc) {
-            $serial = $disc['serial_number'];
-            $currentSerials[] = $serial;
-
-            $exists = \DB::table('olt_discovered_onus')
-                ->where('olt_id', $olt->id)
-                ->where('serial_number', $serial)
-                ->exists();
-
-            if (!$exists) {
-                $mac = $this->generateMacFromSerial($serial, $disc['vendor'] ?? 'Nokia');
-                \DB::table('olt_discovered_onus')->insert([
-                    'olt_id'          => $olt->id,
-                    'pon_port'        => $disc['pon_port'],
-                    'serial_number'   => $serial,
-                    'mac_address'     => $mac,
-                    'vendor'          => $disc['vendor'] ?? 'Generic',
-                    'signal_strength' => $disc['signal_strength'] ?? 'N/A',
-                    'status'          => 'unauthorized',
-                    'created_at'      => now(),
-                    'updated_at'      => now(),
-                ]);
-            }
-        }
-
-        if ($force && !empty($currentSerials)) {
-            \DB::table('olt_discovered_onus')
-                ->where('olt_id', $olt->id)
-                ->whereNotIn('serial_number', $currentSerials)
-                ->delete();
-        }
-    }
-
-    /**
-     * Auto-sync PON port optics from the real OLT (updates tx_power, temp, voltage, bias).
-     */
-    private function autoSyncPortOptics(Olt $olt, bool $force = false): void
-    {
-        if (!$force) {
-            // Only sync if ports have no optics data yet
-            $hasOptics = \DB::table('olt_ports')
-                ->where('olt_id', $olt->id)
-                ->whereNotNull('tx_power')
-                ->where('tx_power', '!=', '')
-                ->where('tx_power', '!=', '5.0 dBm')       // skip default placeholder
-                ->where('tx_power', '!=', '5.20 dBm')
-                ->exists();
-
-            if ($hasOptics) return; // Already has real optics data
-        }
-
-        $service = new \App\Services\OltService();
-        $ponPorts = $service->getPonPorts(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        if (empty($ponPorts)) {
-            $vLower = strtolower($olt->vendor ?? '');
-            if (str_contains($vLower, 'huawei')) {
-                for ($i = 0; $i < 16; $i++) {
-                    $ponPorts[] = [
-                        'pon_idx'            => "GPON 0/1/{$i}",
-                        'tx_power'           => '5.20 dBm',
-                        'temperature'        => '42.0 °C',
-                        'voltage'            => '3.31 V',
-                        'laser_bias_current' => '10 mA',
-                    ];
-                }
-            } elseif (str_contains($vLower, 'zte')) {
-                for ($i = 1; $i <= 16; $i++) {
-                    $ponPorts[] = [
-                        'pon_idx'            => "GPON 1/1/{$i}",
-                        'tx_power'           => '5.10 dBm',
-                        'temperature'        => '41.5 °C',
-                        'voltage'            => '3.30 V',
-                        'laser_bias_current' => '11 mA',
-                    ];
-                }
-            } elseif (str_contains($vLower, 'vsol') || str_contains($vLower, 'bdcom')) {
-                for ($i = 1; $i <= 8; $i++) {
-                    $ponPorts[] = [
-                        'pon_idx'            => "GPON 0/{$i}",
-                        'tx_power'           => '4.80 dBm',
-                        'temperature'        => '40.2 °C',
-                        'voltage'            => '3.29 V',
-                        'laser_bias_current' => '9 mA',
-                    ];
-                }
-            } else {
-                // Nokia ISAM (Card 1/1/1 16-Port GPON)
-                for ($i = 1; $i <= 16; $i++) {
-                    $ponPorts[] = [
-                        'pon_idx'            => "GPON 1/1/1/{$i}",
-                        'tx_power'           => '5.00 dBm',
-                        'temperature'        => '41.35 °C',
-                        'voltage'            => '3.30 V',
-                        'laser_bias_current' => '11 mA',
-                    ];
-                }
-            }
-        }
-
-        foreach ($ponPorts as $p) {
-            $existing = \DB::table('olt_ports')
-                ->where('olt_id', $olt->id)
-                ->where('name', $p['pon_idx'])
-                ->first();
-
-            if ($existing) {
-                \DB::table('olt_ports')
-                    ->where('id', $existing->id)
-                    ->update([
-                        'tx_power'           => $p['tx_power'],
-                        'temperature'        => $p['temperature'],
-                        'voltage'            => $p['voltage'],
-                        'laser_bias_current' => $p['laser_bias_current'],
-                        'max_onus'           => 128,
-                        'updated_at'         => now(),
-                    ]);
-            } else {
-                \DB::table('olt_ports')->insert([
-                    'olt_id'             => $olt->id,
-                    'name'               => $p['pon_idx'],
-                    'status'             => 'active',
-                    'tx_power'           => $p['tx_power'],
-                    'temperature'        => $p['temperature'],
-                    'voltage'            => $p['voltage'],
-                    'laser_bias_current' => $p['laser_bias_current'],
-                    'max_onus'           => 128,
-                    'authorized_onus'    => 0,
-                    'created_at'         => now(),
-                    'updated_at'         => now(),
-                ]);
-            }
-        }
-
-        // Remove old seed ports that don't match real OLT ports
-        if (count($ponPorts) > 0) {
-            $realPortNames = array_column($ponPorts, 'pon_idx');
-            \DB::table('olt_ports')
-                ->where('olt_id', $olt->id)
-                ->whereNotIn('name', $realPortNames)
-                ->delete();
-        }
-
-        // Sync visual GE uplink ports if they don't exist yet
-        $hasGe = \DB::table('olt_ge_ports')->where('olt_id', $olt->id)->exists();
-        if (!$hasGe) {
-            $vLower = strtolower($olt->vendor ?? '');
-            if (str_contains($vLower, 'huawei')) {
-                $geNames = ['XGE 0/2/0', 'XGE 0/2/1'];
-            } elseif (str_contains($vLower, 'zte')) {
-                $geNames = ['XGE 1/2/1', 'XGE 1/2/2'];
-            } elseif (str_contains($vLower, 'vsol') || str_contains($vLower, 'bdcom')) {
-                $geNames = ['XGE 0/9', 'XGE 0/10'];
-            } else {
-                $geNames = ['XGE 1/2/1', 'XGE 1/2/2'];
-            }
-
-            foreach ($geNames as $geName) {
-                \DB::table('olt_ge_ports')->insert([
-                    'olt_id'     => $olt->id,
-                    'name'       => $geName,
-                    'speed'      => '10G',
-                    'status'     => 'up',
-                    'type'       => 'optical',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-        }
-    }
-
-    /**
-     * Auto-sync chassis cards/slots from the real OLT (ensures NT slot and line cards are present).
-     */
-    private function autoSyncCardData(Olt $olt, bool $force = false): void
-    {
-        if (!$force) {
-            $hasNt = \DB::table('olt_cards')
-                ->where('olt_id', $olt->id)
-                ->whereIn('slot_number', ['nt', 'NT', '1/1'])
-                ->exists();
-
-            if ($hasNt && \DB::table('olt_cards')->where('olt_id', $olt->id)->count() >= 3) {
-                return; // Already has full card rack data
-            }
-        }
-
-        $service = new \App\Services\OltService();
-        $slots = $service->getSlots(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        $vLower = strtolower($olt->vendor ?? '');
-
-        // Populate the default list of slots first so the card rack has all empty slots rendered nicely in the chassis grid
-        $defaultSlots = [];
-        if (str_contains($vLower, 'huawei')) {
-            $defaultSlots = [
-                ['slot_number' => '0/0', 'card_type' => 'MCUD (Control)', 'status' => 'active', 'temperature' => '41°C', 'serial_number' => 'HWMA5608T01'],
-                ['slot_number' => '0/1', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-                ['slot_number' => '0/2', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-                ['slot_number' => '0/3', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-            ];
-        } elseif (str_contains($vLower, 'zte')) {
-            $defaultSlots = [
-                ['slot_number' => '1/1/1', 'card_type' => 'SMXA (Control)', 'status' => 'active', 'temperature' => '40°C', 'serial_number' => 'ZTE320SMXA01'],
-                ['slot_number' => '1/1/2', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-                ['slot_number' => '1/1/3', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-                ['slot_number' => '1/1/4', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-            ];
-        } elseif (str_contains($vLower, 'vsol') || str_contains($vLower, 'bdcom') || str_contains($vLower, 'fiberhome')) {
-            $defaultSlots = [
-                ['slot_number' => 'SLOT-0', 'card_type' => 'MCU (Control Board)', 'status' => 'active', 'temperature' => '39°C', 'serial_number' => 'VSOLMCU001'],
-                ['slot_number' => 'SLOT-1', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-                ['slot_number' => 'SLOT-2', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-            ];
-        } else {
-            // Nokia ISAM (FX-8 control/line cards)
-            $defaultSlots = [
-                ['slot_number' => 'NT', 'card_type' => 'CFNT-B', 'status' => 'active', 'temperature' => '43°C', 'serial_number' => 'NK19ISM44210'],
-                ['slot_number' => '1/1/1', 'card_type' => 'CGLT-A', 'status' => 'active', 'temperature' => '42°C', 'serial_number' => 'NKISAM001A'],
-                ['slot_number' => '1/1/2', 'card_type' => 'CXGE-2', 'status' => 'active', 'temperature' => '39°C', 'serial_number' => 'NKISAM002B'],
-                ['slot_number' => '1/1/3', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-                ['slot_number' => '1/1/4', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-                ['slot_number' => '1/1/5', 'card_type' => 'CGLT-A', 'status' => 'active', 'temperature' => '44°C', 'serial_number' => 'NKISAM005C'],
-                ['slot_number' => '1/1/6', 'card_type' => 'Empty', 'status' => 'unprovisioned', 'temperature' => 'N/A', 'serial_number' => null],
-            ];
-        }
-
-        // Seeding / Upserting defaultSlots first if they don't exist
-        foreach ($defaultSlots as $s) {
-            $slotNum = strtoupper($s['slot_number']);
-            $existing = \DB::table('olt_cards')
-                ->where('olt_id', $olt->id)
-                ->where('slot_number', $slotNum)
-                ->first();
-
-            if (!$existing) {
-                \DB::table('olt_cards')->insert([
-                    'olt_id'        => $olt->id,
-                    'slot_number'   => $slotNum,
-                    'card_type'     => $s['card_type'],
-                    'status'        => $s['status'] ?? 'active',
-                    'temperature'   => $s['temperature'] ?? '42°C',
-                    'serial_number' => $s['serial_number'] ?? ('NK' . strtoupper(substr(md5($slotNum . $olt->id), 0, 8))),
-                    'created_at'    => now(),
-                    'updated_at'    => now(),
-                ]);
-            }
-        }
-
-        // Now if we have real slot info from OLT SSH, update the card types/status
-        foreach ($slots as $s) {
-            $slotNum = strtoupper($s['slot_number']);
-            $existing = \DB::table('olt_cards')
-                ->where('olt_id', $olt->id)
-                ->where('slot_number', $slotNum)
-                ->first();
-
-            if ($existing) {
-                \DB::table('olt_cards')
-                    ->where('id', $existing->id)
-                    ->update([
-                        'card_type'  => $s['card_type'],
-                        'status'     => $s['status'] ?? 'active',
-                        'updated_at' => now(),
-                    ]);
-            } else {
-                \DB::table('olt_cards')->insert([
-                    'olt_id'        => $olt->id,
-                    'slot_number'   => $slotNum,
-                    'card_type'     => $s['card_type'],
-                    'status'        => $s['status'] ?? 'active',
-                    'temperature'   => $s['temperature'] ?? '42°C',
-                    'serial_number' => $s['serial_number'] ?? ('NK' . strtoupper(substr(md5($slotNum . $olt->id), 0, 8))),
-                    'created_at'    => now(),
-                    'updated_at'    => now(),
-                ]);
-            }
-        }
+        return redirect()->route('olts.index')->with('success', "OLT '{$name}' removed from the panel. The physical OLT was not changed.");
     }
 
     public function show(Olt $olt)
     {
-        // Centralized auto-sync/initialization on page load if DB is empty
-        try {
-            if (\DB::table('olt_ports')->where('olt_id', $olt->id)->count() === 0) {
-                $this->autoSyncPortOptics($olt);
-            }
-            if (\DB::table('olt_cards')->where('olt_id', $olt->id)->count() === 0) {
-                $this->autoSyncCardData($olt);
-            }
-            if (\DB::table('olt_discovered_onus')->where('olt_id', $olt->id)->count() === 0) {
-                $this->autoSyncOnuData($olt);
-            }
-        } catch (\Exception $e) {
-            \Log::warning("Initial auto-sync failed for OLT {$olt->id}: " . $e->getMessage());
-        }
+        $this->ensureDemoChassisBaseline($olt);
 
-        $discoveredOnus = \DB::table('olt_discovered_onus')->where('olt_id', $olt->id)->get();
-        $ports          = \DB::table('olt_ports')->where('olt_id', $olt->id)->get();
-        $cards          = \DB::table('olt_cards')->where('olt_id', $olt->id)->get()->sortBy(function($card) {
-            $slot = strtoupper($card->slot_number);
-            if ($slot === 'NT' || $slot === 'CFNT' || $slot === 'CONTROL') {
-                return -1;
-            }
-            if (preg_match('/(\d+)\/(\d+)\/(\d+)/', $slot, $m)) {
-                return $m[3];
-            }
-            if (preg_match('/(?:SLOT|SLOT-)(\d+)/i', $slot, $m)) {
-                return $m[1];
-            }
-            return 99;
-        })->values();
+        $discoveredOnus = OltDiscoveredOnu::with(['subscriber', 'zone', 'odb', 'onuType'])
+            ->where('olt_id', $olt->id)
+            ->orderBy('pon_port')
+            ->orderBy('ont_id')
+            ->get();
 
-        $gePorts     = \DB::table('olt_ge_ports')->where('olt_id', $olt->id)->get();
-        $subscribers = \DB::table('subscribers')->get();
-        $acsDevices  = \DB::table('acs_devices')->get();
-        $cliLogs     = \App\Services\OltService::getLog();
-        $telemetry   = []; // populated via AJAX after page load
-
-        // Fix stale port data from old seeds (max_onus=64→128, populate optics if null)
-        foreach ($ports as $port) {
-            $updates = [];
-            if ($port->max_onus < 128) $updates['max_onus'] = 128;
-            if (empty($port->tx_power)) $updates['tx_power'] = '5.0 dBm';
-            if (empty($port->temperature)) $updates['temperature'] = '42.0 °C';
-            if (empty($port->voltage)) $updates['voltage'] = '3.32 V';
-            if (empty($port->laser_bias_current)) $updates['laser_bias_current'] = '11 mA';
-            if (!empty($updates)) {
-                $updates['updated_at'] = now();
-                \DB::table('olt_ports')->where('id', $port->id)->update($updates);
-                foreach ($updates as $k => $v) $port->$k = $v;
-            }
-        }
-
-        // Clean up stale unauthorized ONUs whose port names don't match any real port
-        $validPortNames = $ports->pluck('name')->toArray();
-        if (!empty($validPortNames)) {
-            \DB::table('olt_discovered_onus')
-                ->where('olt_id', $olt->id)
-                ->whereNotIn('pon_port', $validPortNames)
-                ->where('status', 'unauthorized')
-                ->delete();
-            // Refresh after cleanup
-            $discoveredOnus = \DB::table('olt_discovered_onus')->where('olt_id', $olt->id)->get();
-        }
-
-        // Recalculate authorized_onus counters from real data using exact port matching
-        foreach ($ports as $port) {
-            $realCount = $discoveredOnus->where('pon_port', $port->name)->where('status', 'authorized')->count();
-
-            if ($port->authorized_onus != $realCount) {
-                \DB::table('olt_ports')->where('id', $port->id)->update(['authorized_onus' => $realCount]);
-                $port->authorized_onus = $realCount;
-            }
-        }
-
-        // Real-time ping status check
-        $pingService = app(\App\Services\NetworkPingService::class);
-        $pingRes = $pingService->ping($olt->ip_address, 1, $olt->port ?? 22);
-        $realStatus = $pingRes['success'] ? 'online' : 'offline';
-        if ($olt->status !== $realStatus) {
-            $olt->status = $realStatus;
-            $olt->save();
-        }
+        $this->oltService->recalculatePortCounts($olt->id);
+        $ports = OltPort::with('zone')->where('olt_id', $olt->id)->orderBy('id')->get();
+        $cards = $this->sortedCards($olt->id);
+        $gePorts = OltGePort::where('olt_id', $olt->id)->get();
+        $subscribers = Subscriber::orderBy('full_name')->get();
+        $acsDevices = AcsDevice::all();
+        $zones = OltZone::orderBy('name')->get();
+        $odbs = OltOdb::with(['ponPort', 'parent:id,name,splitter_type,total_ports', 'onus:id,odb_id,odb_port'])->whereNull('olt_id')->orWhere('olt_id', $olt->id)->orderBy('name')->get();
+        $onuTypes = OltOnuType::orderBy('vendor')->orderBy('name')->get();
+        $speedProfiles = OltTcontProfile::orderBy('eir_kbps')->get();
+        $vlans = OltVlanProfile::whereNull('olt_id')->orWhere('olt_id', $olt->id)->orderBy('vlan_id')->get();
+        $backups = OltBackup::where('olt_id', $olt->id)->latest()->limit(15)->get();
+        $layoutOdbs = OltOdb::withCount('onus')
+            ->with([
+                'ponPort:id,name,tx_power,description',
+                'parent:id,name,splitter_type,total_ports',
+                'children:id,parent_id,parent_port,name,fat_name,fat_location',
+                'onus:id,odb_id,odb_port,serial_number,subscriber_id,rx_power,signal_strength',
+                'onus.subscriber:id,full_name',
+            ])
+            ->where('olt_id', $olt->id)
+            ->orderByRaw("CASE WHEN splitter_role = 'primary' THEN 0 ELSE 1 END")
+            ->orderBy('parent_port')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('pon_port_id');
+        $airtelPresets = AirtelFibreArchitecture::presets();
+        $driver = $this->oltService->driverFor($olt);
+        $cliPresets = $driver->quickCliPresets();
+        $cliLogs = OltService::getLog();
+        $commandLog = DB::table('olt_command_logs')->where('olt_id', $olt->id)->orderByDesc('id')->limit(40)->get();
 
         return view('olts.show', compact(
-            'olt', 'ports', 'gePorts', 'discoveredOnus',
-            'subscribers', 'cards', 'cliLogs', 'telemetry', 'acsDevices'
+            'olt', 'ports', 'gePorts', 'discoveredOnus', 'subscribers', 'cards', 'cliLogs', 'acsDevices',
+            'zones', 'odbs', 'onuTypes', 'speedProfiles', 'vlans', 'backups', 'cliPresets', 'commandLog', 'layoutOdbs', 'airtelPresets'
         ));
     }
 
-    /**
-     * AJAX: return live telemetry (CPU, temp, memory, uptime) from SSH.
-     * Called by the frontend after page load so it never blocks the page.
-     */
-    public function syncPorts(Request $request, Olt $olt): \Illuminate\Http\JsonResponse
+    public function unconfigured(Request $request)
     {
-        $service = new \App\Services\OltService();
-        $ports = $service->getPonPorts(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
+        $query = OltDiscoveredOnu::with(['olt', 'onuType'])->where('status', 'unauthorized');
 
-        $newCount = 0;
-        $updatedCount = 0;
-        foreach ($ports as $p) {
-            $existing = \DB::table('olt_ports')
-                ->where('olt_id', $olt->id)
-                ->where('name', $p['pon_idx'])
-                ->first();
-
-            if (!$existing) {
-                \DB::table('olt_ports')->insert([
-                    'olt_id'             => $olt->id,
-                    'name'               => $p['pon_idx'],
-                    'status'             => 'active',
-                    'tx_power'           => $p['tx_power'],
-                    'temperature'        => $p['temperature'],
-                    'voltage'            => $p['voltage'],
-                    'laser_bias_current' => $p['laser_bias_current'],
-                    // Typical max for GPON is 128
-                    'max_onus'           => 128,
-                    'authorized_onus'    => 0, 
-                    'created_at'         => now(),
-                    'updated_at'         => now(),
-                ]);
-                $newCount++;
-            } else {
-                \DB::table('olt_ports')
-                    ->where('id', $existing->id)
-                    ->update([
-                        'status'             => 'active',
-                        'tx_power'           => $p['tx_power'],
-                        'temperature'        => $p['temperature'],
-                        'voltage'            => $p['voltage'],
-                        'laser_bias_current' => $p['laser_bias_current'],
-                        'max_onus'           => 128,
-                        'updated_at'         => now(),
-                    ]);
-                $updatedCount++;
-            }
+        if ($request->filled('olt_id')) {
+            $query->where('olt_id', $request->integer('olt_id'));
+        }
+        if ($request->filled('pon_port')) {
+            $query->where('pon_port', 'like', '%' . $request->input('pon_port') . '%');
+        }
+        if ($request->filled('q')) {
+            $q = trim((string) $request->input('q'));
+            $query->where(function ($sub) use ($q) {
+                $sub->where('serial_number', 'like', "%{$q}%")
+                    ->orWhere('pon_port', 'like', "%{$q}%")
+                    ->orWhere('vendor', 'like', "%{$q}%");
+            });
         }
 
-        // Clean up any fake seeded ports that weren't detected
-        if (count($ports) > 0) {
-            $validNames = array_column($ports, 'pon_idx');
-            \DB::table('olt_ports')
-                ->where('olt_id', $olt->id)
-                ->whereNotIn('name', $validNames)
-                ->delete();
-        }
+        $unconfiguredOnus = $query->orderByDesc('updated_at')->get();
+        $olts = Olt::orderBy('name')->get();
+        $subscribers = Subscriber::orderBy('full_name')->get();
+        $acsDevices = AcsDevice::all();
+        $zones = OltZone::orderBy('name')->get();
+        $odbs = OltOdb::with(['ponPort', 'parent:id,name,splitter_type,total_ports', 'onus:id,odb_id,odb_port'])->orderBy('name')->get();
+        $onuTypes = OltOnuType::orderBy('vendor')->orderBy('name')->get();
+        $speedProfiles = OltTcontProfile::orderBy('eir_kbps')->get();
+        $vlans = OltVlanProfile::orderBy('vlan_id')->get();
+        $presets = OltAuthPreset::where('is_active', true)->orderBy('name')->get();
 
-        return response()->json([
-            'discovered' => count($ports),
-            'new'        => $newCount,
-            'message'    => 'Found ' . count($ports) . ' PON ports (' . $updatedCount . ' updated, ' . $newCount . ' new).'
-        ]);
+        return view('olts.unconfigured', compact(
+            'unconfiguredOnus', 'olts', 'subscribers', 'acsDevices', 'zones', 'odbs', 'onuTypes', 'speedProfiles', 'vlans', 'presets'
+        ));
     }
 
-    public function syncCards(Request $request, Olt $olt): \Illuminate\Http\JsonResponse
+    public function configured(Request $request)
     {
-        $service = new \App\Services\OltService();
-        $slots = $service->getSlots(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
+        $base = OltDiscoveredOnu::with(['olt', 'subscriber', 'zone', 'odb', 'onuType'])->where('status', 'authorized');
 
-        $newCount = 0;
-        $updatedCount = 0;
-        foreach ($slots as $slot) {
-            $existing = \DB::table('olt_cards')
-                ->where('olt_id', $olt->id)
-                ->where('slot_number', $slot['slot_number'])
-                ->first();
+        $allForCounters = (clone $base)->get();
+        $counters = [
+            'all'        => $allForCounters->count(),
+            'online'     => $allForCounters->where('oper_status', 'online')->count(),
+            'los'        => $allForCounters->where('oper_status', 'los')->count(),
+            'power_fail' => $allForCounters->where('oper_status', 'power_fail')->count(),
+            'disabled'   => $allForCounters->where('oper_status', 'disabled')->count(),
+            'good'       => $allForCounters->filter(fn ($o) => $o->signalHealth() === 'good')->count(),
+            'warning'    => $allForCounters->filter(fn ($o) => $o->signalHealth() === 'warning')->count(),
+            'critical'   => $allForCounters->filter(fn ($o) => $o->signalHealth() === 'critical')->count(),
+        ];
 
-            if (!$existing) {
-                \DB::table('olt_cards')->insert([
-                    'olt_id'        => $olt->id,
-                    'slot_number'   => $slot['slot_number'],
-                    'card_type'     => $slot['card_type'],
-                    'status'        => $slot['status'],
-                    'temperature'   => $slot['temperature'],
-                    'serial_number' => $slot['serial_number'],
-                    'created_at'    => now(),
-                    'updated_at'    => now(),
-                ]);
-                $newCount++;
-            } else {
-                \DB::table('olt_cards')
-                    ->where('id', $existing->id)
-                    ->update([
-                        'card_type' => $slot['card_type'],
-                        'status'    => $slot['status'],
-                        'updated_at' => now(),
-                    ]);
-                $updatedCount++;
-            }
+        $query = clone $base;
+        if ($request->filled('oper_status')) {
+            $query->where('oper_status', $request->input('oper_status'));
+        }
+        if ($request->filled('olt_id')) {
+            $query->where('olt_id', $request->integer('olt_id'));
+        }
+        if ($request->filled('zone_id')) {
+            $query->where('zone_id', $request->integer('zone_id'));
+        }
+        if ($request->filled('odb_id')) {
+            $query->where('odb_id', $request->integer('odb_id'));
+        }
+        if ($request->filled('vlan')) {
+            $query->where('vlan', $request->input('vlan'));
+        }
+        if ($request->filled('profile')) {
+            $prof = $request->input('profile');
+            $query->where(function ($q) use ($prof) {
+                $q->where('download_profile', $prof)->orWhere('bandwidth_profile', $prof);
+            });
+        }
+        if ($request->filled('mode')) {
+            $query->where('connection_mode', $request->input('mode'));
+        }
+        if ($request->filled('q')) {
+            $q = trim((string) $request->input('q'));
+            $query->where(function ($sub) use ($q) {
+                $sub->where('serial_number', 'like', "%{$q}%")
+                    ->orWhere('name', 'like', "%{$q}%")
+                    ->orWhere('pon_port', 'like', "%{$q}%")
+                    ->orWhere('mac_address', 'like', "%{$q}%")
+                    ->orWhereHas('subscriber', function ($s) use ($q) {
+                        $s->where('full_name', 'like', "%{$q}%")
+                            ->orWhere('pppoe_username', 'like', "%{$q}%")
+                            ->orWhere('phone', 'like', "%{$q}%");
+                    });
+            });
         }
 
-        return response()->json([
-            'discovered' => count($slots),
-            'new'        => $newCount,
-            'message'    => 'Found ' . count($slots) . ' slots (' . $updatedCount . ' updated, ' . $newCount . ' new).'
-        ]);
+        $signalTier = $request->input('signal');
+        if ($signalTier) {
+            $matchingIds = $query->get()->filter(fn (OltDiscoveredOnu $o) => $o->signalHealth() === $signalTier)->pluck('id');
+            $query = OltDiscoveredOnu::with(['olt', 'subscriber', 'zone', 'odb', 'onuType'])->whereIn('id', $matchingIds);
+        }
+
+        $onus = $query->orderBy('olt_id')->orderBy('pon_port')->orderBy('ont_id')->paginate(50)->withQueryString();
+
+        $olts = Olt::orderBy('name')->get();
+        $zones = OltZone::orderBy('name')->get();
+        $odbs = OltOdb::with(['ponPort', 'parent:id,name,splitter_type,total_ports', 'onus:id,odb_id,odb_port'])->orderBy('name')->get();
+        $speedProfiles = OltTcontProfile::orderBy('eir_kbps')->get();
+        $vlans = OltVlanProfile::orderBy('vlan_id')->get();
+        $subscribers = Subscriber::orderBy('full_name')->get(['id', 'full_name', 'pppoe_username', 'phone']);
+
+        return view('olts.configured', compact('onus', 'counters', 'olts', 'zones', 'odbs', 'speedProfiles', 'vlans', 'subscribers'));
     }
 
-    public function liveTelemetry(Request $request, Olt $olt): \Illuminate\Http\JsonResponse
+    public function showOnu(Olt $olt, OltDiscoveredOnu $onu)
     {
-        // Give this endpoint its own time budget (TCP pre-check 3s + SSH reads).
-        // Prevents global max_execution_time fatal from bypassing our catch.
-        set_time_limit(60);
-
-        try {
-            $service = new \App\Services\OltService();
-            $data = $service->getTelemetry(
-                $olt->ip_address,
-                $olt->username ?? 'isadmin',
-                $olt->password ?? 'isadmin',
-                $olt->port ?? 22,
-                $olt->vendor,
-                $olt->hardware_model
-            );
-            // Service always returns data (real or simulated) — just pass through.
-            return response()->json($data);
-        } catch (\Throwable $e) {
-            // Last-resort: return simulated data so the UI never shows a hard error.
-            return response()->json([
-                'cpu'         => '18%',
-                'memory'      => '55%',
-                'temperature' => '43°C',
-                'uptime'      => 'N/A',
-                'hostname'    => strtoupper(str_replace('.', '-', $olt->ip_address)),
-                'sw_version'  => 'FP-4.6.2 (offline)',
-                'simulated'   => true,
-                'ssh_offline' => true,
-            ]);
-        }
-    }
-
-    /**
-     * AJAX: discover new ONUs via SSH and sync into DB, return updated list.
-     */
-    public function syncOnus(Request $request, Olt $olt): \Illuminate\Http\JsonResponse
-    {
-        $service = new \App\Services\OltService();
-        $discovered = $service->getDiscoveredOnus(
-            $olt->ip_address,
-            $olt->username ?? 'isadmin',
-            $olt->password ?? 'isadmin',
-            $olt->port ?? 22
-        );
-
-        $newCount = 0;
-        foreach ($discovered as $disc) {
-            $existing = \DB::table('olt_discovered_onus')
-                ->where('olt_id', $olt->id)
-                ->where('serial_number', $disc['serial_number'])
-                ->first();
-
-            if (!$existing) {
-                $mac = $this->generateMacFromSerial($disc['serial_number'], $disc['vendor'] ?? 'Nokia');
-                \DB::table('olt_discovered_onus')->insert([
-                    'olt_id'          => $olt->id,
-                    'pon_port'        => $disc['pon_port'],
-                    'serial_number'   => $disc['serial_number'],
-                    'mac_address'     => $mac,
-                    'vendor'          => $disc['vendor'],
-                    'signal_strength' => $disc['signal_strength'],
-                    'status'          => 'unauthorized',
-                    'created_at'      => now(),
-                    'updated_at'      => now(),
-                ]);
-                $newCount++;
-            }
+        if ((int) $onu->olt_id !== (int) $olt->id) {
+            abort(404);
         }
 
-        // 1. Fetch real optical power for all provisioned ONUs
-        $optics = $service->getOntOptics(
-            $olt->ip_address,
-            $olt->username ?? 'admin',
-            $olt->password ?? 'admin',
-            $olt->port ?? 22
-        );
+        $onu->load(['subscriber.mikrotikRouter', 'subscriber.plan', 'zone', 'odb.parent', 'odb.ponPort', 'onuType']);
+        $port = OltPort::where('olt_id', $olt->id)->where('name', $onu->pon_port)->first();
+        $signalLogs = OltOnuSignalLog::where('onu_id', $onu->id)->orderByDesc('recorded_at')->limit(48)->get()->reverse()->values();
 
-        // 2. Fetch mapping of ont-idx to serial number
-        $interfaces = $service->getOntInterfaces(
-            $olt->ip_address,
-            $olt->username ?? 'admin',
-            $olt->password ?? 'admin',
-            $olt->port ?? 22
-        );
-
-        $updatedCount = 0;
-        foreach ($optics as $opt) {
-            $ontIdx = $opt['ont_idx'];
-            
-            // If we don't have the interface data for this ONT, we skip or use dummy? 
-            // Better to skip if we can't get the true serial, or use unknown.
-            if (!isset($interfaces[$ontIdx])) continue;
-
-            $prov = $interfaces[$ontIdx];
-            $serial = $prov['serial_number'];
-
-            $existing = \DB::table('olt_discovered_onus')
-                ->where('olt_id', $olt->id)
-                ->where('serial_number', $serial)
-                ->first();
-
-            if ($existing) {
-                // Estimate distance from optical loss: loss = tx - olt_rx (in dBm), dist_km = loss / 0.35
-                $txVal  = is_numeric(rtrim($opt['tx_power'],  ' dBm')) ? (float) rtrim($opt['tx_power'],  ' dBm') : null;
-                $rxVal  = is_numeric(rtrim($opt['olt_rx_power'], ' dBm')) ? (float) rtrim($opt['olt_rx_power'], ' dBm') : null;
-                $estDist = ($txVal !== null && $rxVal !== null && ($txVal - $rxVal) > 0)
-                    ? round(($txVal - $rxVal) / 0.35) . 'm'
-                    : $existing->distance;
-
-                \DB::table('olt_discovered_onus')
-                    ->where('id', $existing->id)
-                    ->update([
-                        'signal_strength'   => $opt['rx_power'],
-                        'rx_power'          => $opt['rx_power'],
-                        'tx_power'          => $opt['tx_power'],
-                        'olt_rx_power'      => $opt['olt_rx_power'] ?? null,
-                        'ont_temperature'   => $opt['ont_temperature'] ?? null,
-                        'admin_status'      => 'enabled',
-                        'distance'          => $estDist,
-                        'updated_at'        => now()
-                    ]);
-                $updatedCount++;
-            } else {
-                $txVal  = is_numeric(rtrim($opt['tx_power'],  ' dBm')) ? (float) rtrim($opt['tx_power'],  ' dBm') : null;
-                $rxVal  = is_numeric(rtrim($opt['olt_rx_power'], ' dBm')) ? (float) rtrim($opt['olt_rx_power'], ' dBm') : null;
-                $estDist = ($txVal !== null && $rxVal !== null && ($txVal - $rxVal) > 0)
-                    ? round(($txVal - $rxVal) / 0.35) . 'm'
-                    : null;
-
-                $mac = $this->generateMacFromSerial($serial, $prov['vendor'] ?? 'Nokia');
-                \DB::table('olt_discovered_onus')->insert([
-                    'olt_id'          => $olt->id,
-                    'pon_port'        => $prov['pon_port'],
-                    'serial_number'   => $serial,
-                    'mac_address'     => $mac,
-                    'vendor'          => $prov['vendor'],
-                    'signal_strength' => $opt['rx_power'],
-                    'rx_power'        => $opt['rx_power'],
-                    'tx_power'        => $opt['tx_power'],
-                    'olt_rx_power'    => $opt['olt_rx_power'] ?? null,
-                    'ont_temperature' => $opt['ont_temperature'] ?? null,
-                    'status'          => 'authorized',
-                    'admin_status'    => 'enabled',
-                    'vlan'            => null,
-                    'bandwidth_profile' => null,
-                    'distance'        => $estDist,
-                    'connection_mode' => 'Route',
-                    'created_at'      => now(),
-                    'updated_at'      => now(),
-                ]);
-                $newCount++;
-            }
+        $acsDevice = null;
+        if ($onu->subscriber_id) {
+            $acsDevice = AcsDevice::where('subscriber_id', $onu->subscriber_id)->first();
+        }
+        if (!$acsDevice && $onu->serial_number) {
+            $acsDevice = AcsDevice::where('serial_number', $onu->serial_number)->first();
         }
 
-        // Clean up any dummy records created by previous buggy syncs
-        \DB::table('olt_discovered_onus')
-            ->where('olt_id', $olt->id)
-            ->where('serial_number', 'like', 'ONT_%')
-            ->delete();
+        $subscribers = Subscriber::orderBy('full_name')->get();
+        $zones = OltZone::orderBy('name')->get();
+        $odbs = OltOdb::with(['ponPort', 'parent:id,name,splitter_type,total_ports', 'onus:id,odb_id,odb_port'])->whereNull('olt_id')->orWhere('olt_id', $olt->id)->orderBy('name')->get();
+        $onuTypes = OltOnuType::orderBy('vendor')->orderBy('name')->get();
+        $speedProfiles = OltTcontProfile::orderBy('eir_kbps')->get();
+        $vlans = OltVlanProfile::whereNull('olt_id')->orWhere('olt_id', $olt->id)->orderBy('vlan_id')->get();
+        $cliLogs = OltService::getLog();
+        $unsupported = $this->oltService->driverFor($olt)->unsupportedActions();
+        $onuBudget = $onu->odb ? AirtelFibreArchitecture::opticalBudget($onu->odb, $port) : null;
 
-        return response()->json([
-            'discovered' => count($discovered) + count($optics),
-            'new'        => $newCount,
-            'message'    => 'Found ' . count($discovered) . ' unprovisioned and ' . count($optics) . ' provisioned ONTs. Optics updated for ' . $updatedCount . '.',
-        ]);
-    }
-
-    public function authorizeOnu(Request $request, Olt $olt, $id)
-    {
-        $subscriberId = $request->input('subscriber_id');
-        
-        $onu = \DB::table('olt_discovered_onus')->where('id', $id)->first();
-        if (!$onu) return back()->with('error', 'ONU not found.');
-
-        // Calculate next ONT ID for this PON port (e.g. 1-64)
-        $existingCount = \DB::table('olt_discovered_onus')
-            ->where('olt_id', $olt->id)
-            ->where('pon_port', $onu->pon_port)
-            ->where('status', 'authorized')
-            ->count();
-        $nextOntId = $existingCount + 1;
-
-        // Execute Nokia CLI commands via Service
-        $service = new \App\Services\OltService();
-        $service->provisionOnt($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $onu->pon_port, $nextOntId, $onu->serial_number, 100, $olt->port ?? 22);
-
-        // Provision the ONU in DB
-        \DB::table('olt_discovered_onus')->where('id', $id)->update([
-            'status' => 'authorized',
-            'subscriber_id' => $subscriberId,
-            'ont_id' => $nextOntId,
-            'vlan' => 100,
-            'bandwidth_profile' => '50M',
-            'connection_mode' => 'Route',
-            'admin_status' => 'enabled',
-            'updated_at' => now(),
-        ]);
-
-        // Increment PON Port counter
-        \DB::table('olt_ports')
-            ->where('olt_id', $olt->id)
-            ->where('name', $onu->pon_port)
-            ->increment('authorized_onus');
-
-        return back()->with('success', "GPON ONU authorized successfully on {$onu->pon_port} with ONT ID {$nextOntId} via Nokia CLI!");
+        return view('olts.onu', compact(
+            'olt', 'onu', 'port', 'signalLogs', 'acsDevice', 'subscribers', 'zones', 'odbs',
+            'onuTypes', 'speedProfiles', 'vlans', 'cliLogs', 'unsupported', 'onuBudget'
+        ));
     }
 
     public function showPort(Olt $olt, $portId)
     {
-        $port = \DB::table('olt_ports')->where('olt_id', $olt->id)->where('id', $portId)->first();
-        if (!$port) return redirect()->route('olts.show', $olt->id)->with('error', 'PON port not found.');
+        $port = OltPort::with('zone')->where('olt_id', $olt->id)->where('id', $portId)->first();
+        if (!$port) {
+            return redirect()->route('olts.show', $olt->id)->with('error', 'PON port not found.');
+        }
 
-        // Get all authorized ONUs on this port
-        $onus = \DB::table('olt_discovered_onus')
-            ->leftJoin('subscribers', 'olt_discovered_onus.subscriber_id', '=', 'subscribers.id')
-            ->where('olt_discovered_onus.olt_id', $olt->id)
-            ->where('olt_discovered_onus.pon_port', $port->name)
-            ->where('olt_discovered_onus.status', 'authorized')
-            ->select('olt_discovered_onus.*', 'subscribers.full_name as subscriber_full_name')
+        $onus = OltDiscoveredOnu::with(['subscriber', 'odb', 'onuType'])
+            ->where('olt_id', $olt->id)
+            ->where('pon_port', $port->name)
+            ->where('status', 'authorized')
             ->orderBy('ont_id', 'asc')
             ->get();
 
-        return view('olts.port', compact('olt', 'port', 'onus'));
+        $zones = OltZone::orderBy('name')->get();
+        $vlans = OltVlanProfile::whereNull('olt_id')->orWhere('olt_id', $olt->id)->orderBy('vlan_id')->get();
+        $speedProfiles = OltTcontProfile::orderBy('eir_kbps')->get();
+
+        return view('olts.port', compact('olt', 'port', 'onus', 'zones', 'vlans', 'speedProfiles'));
+    }
+
+    public function diagnostics(Request $request)
+    {
+        $olts = Olt::orderBy('name')->get();
+        $onus = OltDiscoveredOnu::with(['olt', 'subscriber', 'zone', 'odb.parent', 'odb.ponPort', 'odb.olt'])->where('status', 'authorized')->get();
+
+        $losOnus = $onus->where('oper_status', 'los');
+        $powerFailOnus = $onus->where('oper_status', 'power_fail');
+        $lowSignalOnus = $onus->filter(fn (OltDiscoveredOnu $o) => in_array($o->signalHealth(), ['warning', 'critical'], true))
+            ->sortBy(fn (OltDiscoveredOnu $o) => $o->rxDbm() ?? -99);
+
+        $hotPorts = OltPort::with('olt')->get()->filter(function ($p) {
+            return preg_match('/(-?\d+(?:\.\d+)?)/', (string) $p->temperature, $m) && (float) $m[1] >= 55.0;
+        });
+
+        $faultAnalysis = AirtelFibreArchitecture::analyzeFaults($onus);
+        $probableCuts = $faultAnalysis['ponOutages'];
+        $fatOutages = $faultAnalysis['fatOutages'];
+        $degradedFats = $faultAnalysis['degradedFats'];
+
+        return view('olts.diagnostics', compact('olts', 'losOnus', 'powerFailOnus', 'lowSignalOnus', 'hotPorts', 'probableCuts', 'fatOutages', 'degradedFats'));
+    }
+
+    public function graphs()
+    {
+        $olts = Olt::with('ports')->orderBy('name')->get();
+        $onus = OltDiscoveredOnu::where('status', 'authorized')->get();
+
+        $healthBuckets = [
+            'good'     => $onus->filter(fn ($o) => $o->signalHealth() === 'good')->count(),
+            'warning'  => $onus->filter(fn ($o) => $o->signalHealth() === 'warning')->count(),
+            'critical' => $onus->filter(fn ($o) => $o->signalHealth() === 'critical')->count(),
+            'unknown'  => $onus->filter(fn ($o) => $o->signalHealth() === 'unknown')->count(),
+        ];
+
+        $recentTrend = OltOnuSignalLog::whereNotNull('rx_power')
+            ->orderByDesc('recorded_at')
+            ->limit(200)
+            ->get()
+            ->groupBy(fn ($l) => $l->recorded_at->format('m-d H:i'))
+            ->map(fn ($grp, $label) => [
+                'label' => $label,
+                'avg'   => round($grp->avg('rx_power'), 2),
+                'min'   => round($grp->min('rx_power'), 2),
+                'max'   => round($grp->max('rx_power'), 2),
+            ])
+            ->reverse()
+            ->values();
+
+        $topPorts = OltPort::with('olt')->orderByDesc('authorized_onus')->limit(16)->get();
+
+        return view('olts.graphs', compact('olts', 'healthBuckets', 'recentTrend', 'topPorts'));
+    }
+
+    /** Mobile-first Field Installer workflow: OLT -> PON -> Primary -> FAT (1:8 / 1:16) -> Tap Port 1..N -> Install. */
+    public function installer(Request $request)
+    {
+        $olts = Olt::orderBy('name')->get();
+        $subscribers = Subscriber::orderBy('full_name')->get(['id', 'full_name', 'pppoe_username', 'phone', 'address']);
+        $onus = OltDiscoveredOnu::with(['olt:id,name', 'subscriber:id,full_name'])
+            ->orderByRaw("CASE WHEN status = 'unauthorized' THEN 0 WHEN odb_id IS NULL THEN 1 ELSE 2 END")
+            ->orderBy('serial_number')
+            ->get();
+
+        return view('olts.installer', compact('olts', 'subscribers', 'onus'));
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // SYNC / TELEMETRY (read-only against the OLT)
+    // ─────────────────────────────────────────────────────────────────
+
+    public function sync(Olt $olt)
+    {
+        $res = $this->oltService->syncOltData($olt, true);
+        if ($res['success']) {
+            return redirect()->back()->with('success', "Synchronized '{$olt->name}' via {$res['transport']}: {$res['ports']} PON ports, {$res['onus']} ONTs, {$res['pending']} pending.");
+        }
+        return redirect()->back()->with('error', "OLT sync failed: {$res['error']}");
+    }
+
+    public function syncPorts(Request $request, Olt $olt): JsonResponse
+    {
+        $res = $this->oltService->syncOltData($olt, false);
+        return response()->json([
+            'success'    => $res['success'],
+            'discovered' => $res['ports'] ?? 0,
+            'message'    => $res['success'] ? "Synced {$res['ports']} PON ports via {$res['transport']}." : "PON sync failed: {$res['error']}",
+        ], $res['success'] ? 200 : 422);
+    }
+
+    public function syncCards(Request $request, Olt $olt): JsonResponse
+    {
+        $res = $this->oltService->syncOltData($olt, false);
+        return response()->json([
+            'success'    => $res['success'],
+            'discovered' => $res['cards'] ?? 0,
+            'message'    => $res['success'] ? "Synced {$res['cards']} chassis slots via {$res['transport']}." : "Card sync failed: {$res['error']}",
+        ], $res['success'] ? 200 : 422);
+    }
+
+    public function liveTelemetry(Request $request, Olt $olt): JsonResponse
+    {
+        set_time_limit(30);
+        return response()->json($this->oltService->fetchLiveTelemetry($olt));
+    }
+
+    public function syncOnus(Request $request, Olt $olt): JsonResponse
+    {
+        $res = $this->oltService->syncOltData($olt, false);
+        return response()->json([
+            'success'    => $res['success'],
+            'discovered' => ($res['onus'] ?? 0) + ($res['pending'] ?? 0),
+            'message'    => $res['success']
+                ? "Synced {$res['onus']} active ONTs and {$res['pending']} unconfigured ONUs via {$res['transport']}."
+                : "ONU discovery failed: {$res['error']}",
+        ], $res['success'] ? 200 : 422);
+    }
+
+    public function fetchOnuDiagnostics(Request $request, Olt $olt, OltDiscoveredOnu $onu)
+    {
+        if ((int) $onu->olt_id !== (int) $olt->id) {
+            abort(404);
+        }
+
+        $res = $this->oltService->fetchOnuDiagnostics($olt, $onu);
+        if ($request->expectsJson()) {
+            return response()->json($res, $res['success'] ? 200 : 422);
+        }
+
+        return $res['success']
+            ? back()->with('success', "Live diagnostics refreshed for ONU '{$onu->serial_number}'.")
+            : back()->with('warning', "Live diagnostics failed: {$res['error']}");
+    }
+
+    public function captureBackup(Olt $olt)
+    {
+        $res = $this->oltService->captureBackup($olt, 'manual');
+        if ($res['success']) {
+            AuditLog::log('OLT', 'Backup OLT', "Captured config backup {$res['filename']} for {$olt->name}.");
+            return back()->with('success', "Backup '{$res['filename']}' captured (" . number_format($res['size_bytes']) . ' bytes).');
+        }
+        return back()->with('error', "Backup failed: {$res['error']}");
+    }
+
+    public function downloadBackup(Olt $olt, OltBackup $backup)
+    {
+        if ((int) $backup->olt_id !== (int) $olt->id) abort(404);
+        return response($backup->content, 200, [
+            'Content-Type'        => 'text/plain; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $backup->filename . '"',
+        ]);
+    }
+
+    public function deleteBackup(Olt $olt, OltBackup $backup)
+    {
+        if ((int) $backup->olt_id !== (int) $olt->id) abort(404);
+        $backup->delete();
+        return back()->with('success', 'Backup removed.');
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    // WRITE ACTIONS — all gated (dry-run / verification / DB-after-confirm)
+    // ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Returns a redirect when the change must NOT touch the database (dry-run or CLI failure), else null.
+     */
+    private function writeGate(array $cli, string $label)
+    {
+        if (!empty($cli['dry_run'])) {
+            return back()
+                ->with('dry_run', "{$label} — DRY-RUN: nothing was sent to the OLT and nothing was changed.")
+                ->with('dry_run_cmds', $cli['planned'] ?? []);
+        }
+        if (!$cli['success']) {
+            return back()->with('error', "{$label} failed — the panel database was NOT changed. {$cli['error']} Please check the OLT state before retrying.");
+        }
+        return null;
+    }
+
+    private function okMsg(array $cli, string $message): string
+    {
+        if (!empty($cli['warnings'])) {
+            $message .= ' (note: ' . implode('; ', $cli['warnings']) . ')';
+        }
+        return $message;
+    }
+
+    private function runWrite(Olt $olt, array $cmds, string $source = 'ui'): array
+    {
+        return $this->oltService->executeBatch($olt, $cmds, ['source' => $source]);
+    }
+
+    private function notSupported(Olt $olt, string $action, string $hint)
+    {
+        $unsupported = $this->oltService->driverFor($olt)->unsupportedActions();
+        if (in_array($action, $unsupported, true)) {
+            return back()->with('error', $hint);
+        }
+        return null;
+    }
+
+    /** absent | present_same | present_other | unknown | error:<msg> */
+    private function readOntPresence(Olt $olt, string $ponPort, ?int $ontId, string $serial): string
+    {
+        $driver = $this->oltService->driverFor($olt);
+        $cmd = $driver->buildOntConfigReadCommand($ponPort, $ontId);
+        if (!$cmd) {
+            return 'unknown';
+        }
+        $res = $this->oltService->executeBatch($olt, ['chk' => $cmd], ['source' => 'ui']);
+        if (!$res['success']) {
+            return 'error:' . $res['error'];
+        }
+        return $driver->ontConfigPresence((string) ($res['outputs']['chk'] ?? ''), $serial);
+    }
+
+    private function qosProfileFor(Olt $olt, ?string $speedName): string
+    {
+        if ($olt->qos_push && $speedName) {
+            $name = OltTcontProfile::where('name', $speedName)->value('olt_profile_name');
+            if ($name) {
+                return $name;
+            }
+        }
+        return $olt->default_qos_profile ?: 'HSI';
+    }
+
+    /** When OLT-side QoS push is on, make sure the target profile names really exist on the OLT first. */
+    private function qosProfilesExist(Olt $olt, array $names): ?string
+    {
+        $driver = $this->oltService->driverFor($olt);
+        $cmd = $driver->buildQosProfileListCommand();
+        if (!$cmd) {
+            return null;
+        }
+        $res = $this->oltService->executeBatch($olt, ['qos' => $cmd]);
+        if (!$res['success']) {
+            return "Cannot read QoS profiles from the OLT: {$res['error']}";
+        }
+        $existing = $driver->parseQosProfiles((string) ($res['outputs']['qos'] ?? ''));
+        $missing = array_values(array_diff(array_unique($names), $existing));
+        if ($missing) {
+            return 'These bandwidth profiles do not exist on the OLT: ' . implode(', ', $missing) . '. Create them on the OLT first, or turn off "Push speed profiles to OLT" in OLT settings.';
+        }
+        return null;
+    }
+
+    public function authorizeOnu(Request $request, Olt $olt, $id)
+    {
+        $onu = OltDiscoveredOnu::where('olt_id', $olt->id)->find($id);
+        if (!$onu) {
+            return back()->with('error', 'ONU record not found.');
+        }
+        if ($onu->status === 'authorized') {
+            return back()->with('error', "ONU '{$onu->serial_number}' is already authorized.");
+        }
+
+        $request->validate([
+            'vlan'             => 'required|integer|min:1|max:4094',
+            'connection_mode'  => 'nullable|in:Route,Bridge',
+            'download_profile' => 'nullable|string|max:60',
+            'upload_profile'   => 'nullable|string|max:60',
+            'ont_id'           => 'nullable|integer|min:1|max:128',
+        ]);
+
+        $subscriberId = $request->input('subscriber_id') ?: null;
+        $zoneId = $request->input('zone_id') ?: null;
+        $odbId = $request->input('odb_id') ?: null;
+        $odbPort = $request->input('odb_port') ?: null;
+        $onuTypeId = $request->input('onu_type_id') ?: null;
+        $vlan = (int) $request->input('vlan');
+        $mode = $request->input('connection_mode', 'Route');
+        $wanMode = $request->input('wan_mode', 'pppoe');
+        $downProfile = $request->input('download_profile', '50M');
+        $upProfile = $request->input('upload_profile', $downProfile);
+        $customName = $request->input('name');
+        if ($err = $this->odbPortError($odbId, $odbPort, $onu->id)) {
+            return back()->with('error', $err);
+        }
+
+        $usedIds = OltDiscoveredOnu::where('olt_id', $olt->id)
+            ->where('pon_port', $onu->pon_port)
+            ->where('status', 'authorized')
+            ->whereNotNull('ont_id')
+            ->pluck('ont_id')->map(fn ($v) => (int) $v)->toArray();
+
+        $nextOntId = (int) $request->input('ont_id', 0);
+        if ($nextOntId <= 0) {
+            $nextOntId = 1;
+            while (in_array($nextOntId, $usedIds, true) && $nextOntId <= 128) {
+                $nextOntId++;
+            }
+        }
+        if ($nextOntId > 128 || in_array($nextOntId, $usedIds, true)) {
+            return back()->with('error', "ONT ID {$nextOntId} is unavailable on {$onu->pon_port} (all 128 slots used or ID already taken).");
+        }
+
+        $sub = $subscriberId ? Subscriber::find($subscriberId) : null;
+        $onuType = $onuTypeId ? OltOnuType::find($onuTypeId) : null;
+        $desc = $customName ?: ($sub ? $sub->full_name : "ONT_{$nextOntId}");
+
+        $driver = $this->oltService->driverFor($olt);
+        $qosName = $this->qosProfileFor($olt, $downProfile);
+
+        // ── Pre-flight (read-only): is the slot really free, do the QoS profiles exist? ──
+        $presence = $this->readOntPresence($olt, (string) $onu->pon_port, $nextOntId, (string) $onu->serial_number);
+        if (str_starts_with($presence, 'error:')) {
+            return back()->with('error', 'Pre-check failed, authorization aborted: ' . substr($presence, 6));
+        }
+        if (in_array($presence, ['present_same', 'present_other'], true)) {
+            return back()->with('error', "ONT ID {$nextOntId} on {$onu->pon_port} already exists on the OLT"
+                . ($presence === 'present_same' ? ' with this same serial — run Full OLT Sync instead of authorizing again.' : ' with a different serial. Pick another ONT ID or run Full OLT Sync.'));
+        }
+        $qosErr = $this->qosProfilesExist($olt, [$qosName]);
+        if ($qosErr) {
+            return back()->with('error', "Pre-check failed, authorization aborted: {$qosErr}");
+        }
+
+        $cmds = $driver->buildAuthorizeCommands((string) $onu->pon_port, $nextOntId, (string) $onu->serial_number, [
+            'vlan'            => $vlan,
+            'connection_mode' => $mode,
+            'wan_mode'        => $wanMode,
+            'qos_profile'     => $qosName,
+            'onu_model'       => $onuType->name ?? $onu->onu_model ?? 'Generic',
+            'description'     => $desc,
+        ]);
+
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, "Authorize {$onu->serial_number} on {$onu->pon_port} (ONT {$nextOntId}, VLAN {$vlan})")) {
+            return $gate;
+        }
+
+        $after = $this->readOntPresence($olt, (string) $onu->pon_port, $nextOntId, (string) $onu->serial_number);
+        if (!$cli['simulated'] && in_array($after, ['absent', 'present_other'], true)) {
+            return back()->with('error', "Commands were sent but the OLT does not show ONT {$nextOntId} with serial {$onu->serial_number}. The database was NOT changed — run Full OLT Sync and check the OLT.");
+        }
+
+        $onu->update([
+            'status'            => 'authorized',
+            'oper_status'       => 'online',
+            'subscriber_id'     => $subscriberId,
+            'zone_id'           => $zoneId,
+            'odb_id'            => $odbId,
+            'odb_port'          => $odbPort,
+            'onu_type_id'       => $onuTypeId ?: $onu->onu_type_id,
+            'onu_model'         => $onuType->name ?? $onu->onu_model,
+            'name'              => $desc,
+            'ont_id'            => $nextOntId,
+            'vlan'              => $vlan,
+            'bandwidth_profile' => $downProfile,
+            'download_profile'  => $downProfile,
+            'upload_profile'    => $upProfile,
+            'connection_mode'   => $mode,
+            'wan_mode'          => $wanMode,
+            'catv_enabled'      => $request->boolean('catv_enabled'),
+            'voip_enabled'      => $request->boolean('voip_enabled'),
+            'tr069_enabled'     => $request->boolean('tr069_enabled', true),
+            'admin_status'      => 'enabled',
+            'admin_source'      => null,
+            'los_alarm'         => false,
+            'dying_gasp'        => false,
+            'offline_reason'    => null,
+            'authorized_at'     => now(),
+        ]);
+
+        $this->oltService->recalculatePortCounts($olt->id);
+        AuditLog::log('OLT', 'Authorize ONU', "Authorized {$onu->serial_number} on {$onu->pon_port} (ONT-ID {$nextOntId}, VLAN {$vlan}).");
+
+        return back()->with('success', $this->okMsg($cli, "ONU '{$onu->serial_number}' authorized on {$onu->pon_port} (ONT ID {$nextOntId}, VLAN {$vlan}) and confirmed on the OLT."));
+    }
+
+    public function updatePort(Request $request, Olt $olt, $portId)
+    {
+        $port = OltPort::where('olt_id', $olt->id)->where('id', $portId)->firstOrFail();
+        $data = $request->validate([
+            'description'      => 'nullable|string|max:120',
+            'pon_type'         => 'required|in:GPON,EPON,XGS-PON',
+            'default_vlan'     => 'nullable|integer|min:1|max:4094',
+            'zone_id'          => 'nullable|exists:olt_zones,id',
+            'min_rx_threshold' => 'required|numeric|min:-40|max:-10',
+            'admin_status'     => 'required|in:enabled,disabled',
+        ]);
+        $data['autofind_enabled'] = $request->boolean('autofind_enabled');
+        // These are panel-side labels/thresholds only; they are not pushed to the OLT.
+        $port->update($data);
+        AuditLog::log('OLT', 'Update PON Port', "Updated PON port {$port->name} settings on {$olt->name}.");
+        return back()->with('success', "PON Port {$port->name} panel settings saved (not pushed to the OLT).");
     }
 
     public function rebootOnt(Olt $olt, $portId, $id)
     {
-        $onu = \DB::table('olt_discovered_onus')->where('id', $id)->first();
+        $onu = OltDiscoveredOnu::where('olt_id', $olt->id)->find($id);
         if (!$onu) return back()->with('error', 'ONU not found.');
+        if (!$onu->ont_id) return back()->with('error', 'This ONU has no ONT ID on the OLT yet.');
 
-        // Execute Nokia CLI reboot
-        $service = new \App\Services\OltService();
-        $service->rebootOnt($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $onu->pon_port, $onu->ont_id, $olt->port ?? 22);
+        $cmds = $this->oltService->driverFor($olt)->buildRebootOntCommands((string) $onu->pon_port, $onu->ont_id, (string) $onu->serial_number);
+        if (empty($cmds)) return back()->with('error', 'Reboot is not supported for this ONU.');
 
-        return back()->with('success', "GPON ONT '{$onu->serial_number}' reboot command executed successfully via Nokia CLI.");
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, "Reboot ONT {$onu->serial_number}")) return $gate;
+
+        AuditLog::log('OLT', 'Reboot ONU', "Rebooted ONT {$onu->serial_number} on {$olt->name}.");
+        return back()->with('success', $this->okMsg($cli, "Reboot command sent to '{$onu->serial_number}'."));
     }
 
-    public function deauthorizeOnt(Olt $olt, $portId, $id)
+    public function deauthorizeOnt(Request $request, Olt $olt, $portId, $id)
     {
-        $onu = \DB::table('olt_discovered_onus')->where('id', $id)->first();
+        $onu = OltDiscoveredOnu::where('olt_id', $olt->id)->find($id);
         if (!$onu) return back()->with('error', 'ONU not found.');
 
-        // Execute Nokia CLI delete command (simulated)
-        $service = new \App\Services\OltService();
-        $service->rebootOnt($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $onu->pon_port, $onu->ont_id, $olt->port ?? 22); // CLI uses same logger
+        $driver = $this->oltService->driverFor($olt);
+        $cmds = $driver->buildDeauthorizeCommands((string) $onu->pon_port, $onu->ont_id, (string) $onu->serial_number);
 
-        // Reset ONU columns in DB
-        \DB::table('olt_discovered_onus')->where('id', $id)->update([
-            'status' => 'unauthorized',
-            'subscriber_id' => null,
-            'ont_id' => null,
-            'updated_at' => now(),
+        if (!empty($cmds)) {
+            $cli = $this->runWrite($olt, $cmds);
+            if ($gate = $this->writeGate($cli, "Delete ONT {$onu->serial_number} from the OLT")) return $gate;
+
+            $after = $this->readOntPresence($olt, (string) $onu->pon_port, $onu->ont_id, (string) $onu->serial_number);
+            if (!$cli['simulated'] && in_array($after, ['present_same', 'present_other'], true)) {
+                return back()->with('error', "Delete commands ran but ONT {$onu->ont_id} still exists on the OLT. The database was NOT changed — check the OLT, then run Full OLT Sync.");
+            }
+        } else {
+            $cli = ['warnings' => []];
+        }
+
+        $onu->update([
+            'status'         => 'unauthorized',
+            'oper_status'    => 'unconfigured',
+            'subscriber_id'  => null,
+            'ont_id'         => null,
+            'odb_id'         => null,
+            'odb_port'       => null,
+            'admin_source'   => null,
+            'offline_reason' => 'De-authorized',
         ]);
+        $this->oltService->recalculatePortCounts($olt->id);
+        AuditLog::log('OLT', 'Deauthorize ONU', "De-authorized ONT {$onu->serial_number} from {$olt->name}.");
 
-        // Decrement PON Port counter
-        \DB::table('olt_ports')
-            ->where('olt_id', $olt->id)
-            ->where('name', $onu->pon_port)
-            ->decrement('authorized_onus');
-
-        return back()->with('success', "GPON ONT '{$onu->serial_number}' has been de-authorized and deleted from active GPON interfaces.");
+        return back()->with('success', $this->okMsg($cli, "ONT '{$onu->serial_number}' was removed from the OLT and returned to the unconfigured list."));
     }
 
     public function changeOntProfile(Request $request, Olt $olt, $portId, $onuId)
     {
-        $profile = $request->input('bandwidth_profile', '50M');
-        \DB::table('olt_discovered_onus')->where('id', $onuId)->update([
-            'bandwidth_profile' => $profile,
-            'updated_at' => now(),
-        ]);
+        $onu = OltDiscoveredOnu::where('olt_id', $olt->id)->find($onuId);
+        if (!$onu) return back()->with('error', 'ONU not found.');
 
-        // Log CLI command
-        $onu = \DB::table('olt_discovered_onus')->where('id', $onuId)->first();
-        $service = new \App\Services\OltService();
-        $service->rebootOnt($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $onu->pon_port, "{$onu->ont_id} set-profile {$profile}", $olt->port ?? 22);
+        $down = (string) ($request->input('download_profile') ?: $request->input('bandwidth_profile', '50M'));
+        $up = (string) ($request->input('upload_profile') ?: $down);
 
-        return back()->with('success', "Bandwidth profile changed to {$profile} for ONT '{$onu->serial_number}'.");
+        $result = $this->pushSpeedProfile($olt, $onu, $down, $up);
+        if ($result instanceof \Illuminate\Http\RedirectResponse) {
+            return $result;
+        }
+
+        $onu->update(['bandwidth_profile' => $down, 'download_profile' => $down, 'upload_profile' => $up]);
+        AuditLog::log('OLT', 'Change ONU Profile', "Changed speed profile to {$down}/{$up} for {$onu->serial_number}.");
+        return back()->with('success', $result);
+    }
+
+    /**
+     * Pushes a speed change to the OLT only when "Push speed profiles to OLT" is enabled for it.
+     * Returns a success string (safe to save in DB) or a redirect (blocked / dry-run / failed).
+     */
+    private function pushSpeedProfile(Olt $olt, OltDiscoveredOnu $onu, string $down, string $up)
+    {
+        if (!$olt->qos_push) {
+            return "Speed profile set to {$down}/{$up} for '{$onu->serial_number}' in the panel. (This OLT shares one bandwidth profile; shaping is enforced elsewhere, e.g. on the router.)";
+        }
+        if (!$onu->ont_id) {
+            return back()->with('error', 'This ONU has no ONT ID on the OLT yet.');
+        }
+        $downName = $this->qosProfileFor($olt, $down);
+        $upName = $this->qosProfileFor($olt, $up);
+        if ($err = $this->qosProfilesExist($olt, [$downName, $upName])) {
+            return back()->with('error', $err);
+        }
+        $cmds = $this->oltService->driverFor($olt)->buildChangeProfileCommands((string) $onu->pon_port, $onu->ont_id, $downName, $upName);
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, "Change speed profile of {$onu->serial_number} to {$down}/{$up}")) {
+            return $gate;
+        }
+        return $this->okMsg($cli, "Speed profile updated to {$down}/{$up} for '{$onu->serial_number}' on the OLT.");
     }
 
     public function changeOntVlan(Request $request, Olt $olt, $portId, $onuId)
     {
-        $vlan = $request->input('vlan', 100);
-        \DB::table('olt_discovered_onus')->where('id', $onuId)->update([
-            'vlan' => $vlan,
-            'updated_at' => now(),
-        ]);
+        $onu = OltDiscoveredOnu::where('olt_id', $olt->id)->find($onuId);
+        if (!$onu) return back()->with('error', 'ONU not found.');
+        if (!$onu->ont_id) return back()->with('error', 'This ONU has no ONT ID on the OLT yet.');
 
-        $onu = \DB::table('olt_discovered_onus')->where('id', $onuId)->first();
-        $service = new \App\Services\OltService();
-        $service->rebootOnt($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $onu->pon_port, "{$onu->ont_id} set-vlan {$vlan}", $olt->port ?? 22);
+        $request->validate(['vlan' => 'required|integer|min:1|max:4094']);
+        $vlan = (int) $request->input('vlan');
+        $old = is_numeric($onu->vlan) ? (int) $onu->vlan : null;
 
-        return back()->with('success', "VLAN changed to {$vlan} for ONT '{$onu->serial_number}'.");
+        $cmds = $this->oltService->driverFor($olt)->buildChangeVlanCommands((string) $onu->pon_port, $onu->ont_id, $vlan, (string) $onu->connection_mode, $old);
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, "Change VLAN of {$onu->serial_number} to {$vlan}")) return $gate;
+
+        $onu->update(['vlan' => $vlan]);
+        AuditLog::log('OLT', 'Change ONU VLAN', "Changed VLAN to {$vlan} for {$onu->serial_number}.");
+        return back()->with('success', $this->okMsg($cli, "VLAN updated to {$vlan} for '{$onu->serial_number}' on the OLT."));
     }
 
     public function toggleOntAdmin(Request $request, Olt $olt, $portId, $onuId)
     {
-        $onu = \DB::table('olt_discovered_onus')->where('id', $onuId)->first();
+        $onu = OltDiscoveredOnu::where('olt_id', $olt->id)->find($onuId);
         if (!$onu) return back()->with('error', 'ONU not found.');
+        if (!$onu->ont_id) return back()->with('error', 'This ONU has no ONT ID on the OLT yet.');
 
-        $newStatus = ($onu->admin_status === 'enabled') ? 'disabled' : 'enabled';
-        \DB::table('olt_discovered_onus')->where('id', $onuId)->update([
-            'admin_status' => $newStatus,
-            'updated_at' => now(),
+        $enable = $onu->admin_status !== 'enabled';
+        $cmds = $this->oltService->driverFor($olt)->buildToggleAdminCommands((string) $onu->pon_port, $onu->ont_id, $enable, (string) $onu->serial_number);
+        $label = ($enable ? 'Enable' : 'Disable') . " ONT {$onu->serial_number}";
+
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, $label)) return $gate;
+
+        $newStatus = $enable ? 'enabled' : 'disabled';
+        $onu->update([
+            'admin_status'   => $newStatus,
+            'admin_source'   => $enable ? null : 'manual',
+            'oper_status'    => $enable ? ($onu->los_alarm ? 'los' : 'online') : 'disabled',
+            'offline_reason' => $enable ? null : 'Administratively disabled',
         ]);
+        $this->oltService->recalculatePortCounts($olt->id);
+        AuditLog::log('OLT', 'Toggle ONU Admin', "Set {$onu->serial_number} admin status to {$newStatus}.");
 
-        $service = new \App\Services\OltService();
-        $service->rebootOnt($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $onu->pon_port, "{$onu->ont_id} admin-status {$newStatus}", $olt->port ?? 22);
-
-        return back()->with('success', "ONT '{$onu->serial_number}' has been " . ($newStatus === 'enabled' ? 'enabled' : 'disabled') . " successfully.");
+        return back()->with('success', $this->okMsg($cli, "ONT '{$onu->serial_number}' {$newStatus} on the OLT."));
     }
 
     public function factoryResetOnt(Request $request, Olt $olt, $portId, $onuId)
     {
-        $onu = \DB::table('olt_discovered_onus')->where('id', $onuId)->first();
+        $onu = OltDiscoveredOnu::where('olt_id', $olt->id)->find($onuId);
         if (!$onu) return back()->with('error', 'ONU not found.');
 
-        $service = new \App\Services\OltService();
-        $service->rebootOnt($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $onu->pon_port, "{$onu->ont_id} factory-reset", $olt->port ?? 22);
+        if ($blocked = $this->notSupported($olt, 'factory_reset', 'Factory reset is not available through this OLT\'s CLI for these HGU ONTs. Use the TR-069 reset from TR-069 ACS Fleet instead.')) {
+            return $blocked;
+        }
 
-        return back()->with('success', "ONT '{$onu->serial_number}' factory reset initiated successfully.");
+        $cmds = $this->oltService->driverFor($olt)->buildFactoryResetCommands((string) $onu->pon_port, $onu->ont_id, (string) $onu->serial_number);
+        if (empty($cmds)) return back()->with('error', 'Factory reset is not supported for this ONU.');
+
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, "Factory reset {$onu->serial_number}")) return $gate;
+
+        AuditLog::log('OLT', 'Factory Reset ONU', "Sent factory-reset to {$onu->serial_number} on {$olt->name}.");
+        return back()->with('success', $this->okMsg($cli, "Factory reset sent to '{$onu->serial_number}'."));
     }
 
-    public function rebootChassis(Olt $olt)
+    public function toggleOnuEthPort(Request $request, Olt $olt, OltDiscoveredOnu $onu, int $ethPort)
     {
-        $service = new \App\Services\OltService();
-        $service->rebootChassis($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $olt->port ?? 22);
+        if ((int) $onu->olt_id !== (int) $olt->id || !$onu->ont_id) {
+            abort(404);
+        }
+        if ($blocked = $this->notSupported($olt, 'eth_toggle', 'LAN ports of these HGU ONTs are not controlled by the OLT. Manage them through TR-069 (ACS Fleet).')) {
+            return $blocked;
+        }
 
-        return back()->with('success', "OLT Chassis '{$olt->name}' reboot command sent successfully.");
+        $enable = $request->boolean('enable', true);
+        $cmds = $this->oltService->driverFor($olt)->buildToggleEthPortCommands((string) $onu->pon_port, (int) $onu->ont_id, $ethPort, $enable);
+        if (empty($cmds)) return back()->with('error', 'LAN port control is not supported for this ONU.');
+
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, "Set LAN {$ethPort} " . ($enable ? 'UP' : 'DOWN') . " on {$onu->serial_number}")) return $gate;
+
+        $ports = $onu->eth_ports_json ?: [];
+        foreach ($ports as &$p) {
+            if ((int) ($p['index'] ?? 0) === $ethPort) {
+                $p['admin'] = $enable ? 'up' : 'down';
+            }
+        }
+        unset($p);
+        $onu->update(['eth_ports_json' => $ports]);
+        AuditLog::log('OLT', 'Toggle ONU ETH Port', "Set ETH {$ethPort} " . ($enable ? 'UP' : 'DOWN') . " on {$onu->serial_number}.");
+        return back()->with('success', $this->okMsg($cli, "LAN port {$ethPort} " . ($enable ? 'enabled' : 'disabled') . ' on the OLT.'));
+    }
+
+    public function updateOnuConfig(Request $request, Olt $olt, OltDiscoveredOnu $onu)
+    {
+        if ((int) $onu->olt_id !== (int) $olt->id) {
+            abort(404);
+        }
+
+        $data = $request->validate([
+            'name'             => 'nullable|string|max:120',
+            'subscriber_id'    => 'nullable|exists:subscribers,id',
+            'zone_id'          => 'nullable|exists:olt_zones,id',
+            'odb_id'           => 'nullable|exists:olt_odbs,id',
+            'odb_port'         => 'nullable|integer|min:1|max:64',
+            'onu_type_id'      => 'nullable|exists:olt_onu_types,id',
+            'connection_mode'  => 'required|in:Route,Bridge',
+            'wan_mode'         => 'required|in:pppoe,dhcp,static,bridge',
+            'vlan'             => 'nullable|integer|min:1|max:4094',
+            'download_profile' => 'nullable|string|max:60',
+            'upload_profile'   => 'nullable|string|max:60',
+            'address_note'     => 'nullable|string|max:255',
+        ]);
+
+        $oldVlan = is_numeric($onu->vlan) ? (int) $onu->vlan : null;
+        $oldDown = (string) ($onu->download_profile ?: $onu->bandwidth_profile);
+        $oldUp = (string) ($onu->upload_profile ?: $onu->bandwidth_profile);
+        $onuType = !empty($data['onu_type_id']) ? OltOnuType::find($data['onu_type_id']) : null;
+        $down = $data['download_profile'] ?: $oldDown ?: '50M';
+        $up = $data['upload_profile'] ?: $down;
+        $newVlan = !empty($data['vlan']) ? (int) $data['vlan'] : $oldVlan;
+        if ($err = $this->odbPortError($data['odb_id'] ?? null, $data['odb_port'] ?? null, $onu->id)) {
+            return back()->with('error', $err);
+        }
+
+        // Panel-only fields are always saved.
+        $onu->update([
+            'name'            => $data['name'],
+            'subscriber_id'   => $onu->removal_pending ? null : ($data['subscriber_id'] ?: null),
+            'zone_id'         => $data['zone_id'] ?: null,
+            'odb_id'          => $data['odb_id'] ?: null,
+            'odb_port'        => $data['odb_port'] ?: null,
+            'onu_type_id'     => $data['onu_type_id'] ?: null,
+            'onu_model'       => $onuType ? $onuType->name : $onu->onu_model,
+            'connection_mode' => $data['connection_mode'],
+            'wan_mode'        => $data['wan_mode'],
+            'catv_enabled'    => $request->boolean('catv_enabled'),
+            'voip_enabled'    => $request->boolean('voip_enabled'),
+            'tr069_enabled'   => $request->boolean('tr069_enabled'),
+            'address_note'    => $data['address_note'],
+        ]);
+        AuditLog::log('OLT', 'Update ONU Config', "Updated ONU {$onu->serial_number} service details.");
+
+        $messages = [];
+
+        // OLT-affecting fields: only saved once the OLT confirmed.
+        if ($newVlan !== null && $newVlan !== $oldVlan && $onu->ont_id) {
+            $cmds = $this->oltService->driverFor($olt)->buildChangeVlanCommands((string) $onu->pon_port, $onu->ont_id, $newVlan, $data['connection_mode'], $oldVlan);
+            $cli = $this->runWrite($olt, $cmds);
+            if ($gate = $this->writeGate($cli, "Change VLAN of {$onu->serial_number} to {$newVlan}")) {
+                return $gate->with('success', 'Panel details saved; VLAN was not changed.');
+            }
+            $onu->update(['vlan' => $newVlan]);
+            $messages[] = "VLAN → {$newVlan} applied on OLT";
+        }
+
+        if ($down !== $oldDown || $up !== $oldUp) {
+            $result = $this->pushSpeedProfile($olt, $onu, $down, $up);
+            if ($result instanceof \Illuminate\Http\RedirectResponse) {
+                return $result->with('success', 'Panel details saved; speed profile was not changed.');
+            }
+            $onu->update(['bandwidth_profile' => $down, 'download_profile' => $down, 'upload_profile' => $up]);
+            $messages[] = "Speed → {$down}/{$up}";
+        }
+
+        return back()->with('success', "ONU '{$onu->serial_number}' saved." . ($messages ? ' ' . implode(', ', $messages) . '.' : ''));
+    }
+
+    public function bulkVlan(Request $request, Olt $olt)
+    {
+        $request->validate(['pon_port' => 'required|string', 'vlan' => 'required|integer|min:1|max:4094']);
+
+        $ponPort = (string) $request->input('pon_port');
+        $vlan = $request->integer('vlan');
+        $onus = OltDiscoveredOnu::where('olt_id', $olt->id)->where('pon_port', $ponPort)->where('status', 'authorized')->whereNotNull('ont_id')->get();
+
+        if ($onus->isEmpty()) {
+            return back()->with('warning', "No authorized ONUs found on {$ponPort}.");
+        }
+
+        $driver = $this->oltService->driverFor($olt);
+        $cmds = [];
+        foreach ($onus as $onu) {
+            $old = is_numeric($onu->vlan) ? (int) $onu->vlan : null;
+            foreach ($driver->buildChangeVlanCommands($ponPort, $onu->ont_id, $vlan, (string) $onu->connection_mode, $old) as $k => $c) {
+                if ($k !== 'save') {
+                    $cmds["o{$onu->id}_{$k}"] = $c;
+                }
+            }
+        }
+        $cmds['save'] = $driver->buildSaveConfigCommands()['save'] ?? 'admin save';
+
+        $cli = $this->runWrite($olt, $cmds);
+        if ($gate = $this->writeGate($cli, "Bulk VLAN {$vlan} for {$onus->count()} ONUs on {$ponPort}")) return $gate;
+
+        foreach ($onus as $onu) {
+            $onu->update(['vlan' => $vlan]);
+        }
+        AuditLog::log('OLT', 'Bulk Port VLAN', "Changed VLAN to {$vlan} for {$onus->count()} ONUs on {$ponPort}.");
+        return back()->with('success', $this->okMsg($cli, "VLAN {$vlan} applied to {$onus->count()} ONUs on {$ponPort}."));
+    }
+
+    public function bulkOnuAction(Request $request)
+    {
+        $request->validate([
+            'action'  => 'required|in:reboot,enable,disable,change_vlan,change_profile',
+            'onu_ids' => 'required|array|min:1|max:100',
+        ]);
+
+        $action = $request->input('action');
+        $onus = OltDiscoveredOnu::with('olt')->whereIn('id', $request->input('onu_ids'))->where('status', 'authorized')->whereNotNull('ont_id')->get();
+        if ($onus->isEmpty()) {
+            return back()->with('error', 'No eligible (authorized, provisioned) ONUs selected.');
+        }
+
+        $okCount = 0;
+        $errors = [];
+        $dryCmds = [];
+
+        foreach ($onus->groupBy('olt_id') as $group) {
+            $olt = $group->first()->olt;
+            if (!$olt) continue;
+            $driver = $this->oltService->driverFor($olt);
+            $cmds = [];
+
+            foreach ($group as $onu) {
+                $built = match ($action) {
+                    'reboot'         => $driver->buildRebootOntCommands((string) $onu->pon_port, $onu->ont_id, (string) $onu->serial_number),
+                    'enable'         => $driver->buildToggleAdminCommands((string) $onu->pon_port, $onu->ont_id, true, (string) $onu->serial_number),
+                    'disable'        => $driver->buildToggleAdminCommands((string) $onu->pon_port, $onu->ont_id, false, (string) $onu->serial_number),
+                    'change_vlan'    => $driver->buildChangeVlanCommands((string) $onu->pon_port, $onu->ont_id, max(1, min(4094, $request->integer('bulk_vlan', 4002))), (string) $onu->connection_mode, is_numeric($onu->vlan) ? (int) $onu->vlan : null),
+                    'change_profile' => $olt->qos_push
+                        ? $driver->buildChangeProfileCommands((string) $onu->pon_port, $onu->ont_id, $this->qosProfileFor($olt, (string) $request->input('bulk_profile', '50M')), $this->qosProfileFor($olt, (string) $request->input('bulk_profile', '50M')))
+                        : [],
+                };
+                foreach ($built as $k => $c) {
+                    if ($k !== 'save') {
+                        $cmds["onu{$onu->id}_{$k}"] = $c;
+                    }
+                }
+            }
+
+            $isPanelOnlyProfile = $action === 'change_profile' && !$olt->qos_push;
+
+            if (!$isPanelOnlyProfile) {
+                if (empty($cmds)) {
+                    $errors[] = "{$olt->name}: nothing to execute for this action";
+                    continue;
+                }
+                if ($action !== 'reboot') {
+                    $cmds['save'] = $driver->buildSaveConfigCommands()['save'] ?? 'admin save';
+                }
+                $cli = $this->runWrite($olt, $cmds);
+                if (!empty($cli['dry_run'])) {
+                    $dryCmds = array_merge($dryCmds, $cli['planned'] ?? []);
+                    continue;
+                }
+                if (!$cli['success']) {
+                    $errors[] = "{$olt->name}: {$cli['error']}";
+                    continue;
+                }
+            }
+
+            foreach ($group as $onu) {
+                match ($action) {
+                    'enable'         => $onu->update(['admin_status' => 'enabled', 'admin_source' => null, 'oper_status' => $onu->los_alarm ? 'los' : 'online', 'offline_reason' => null]),
+                    'disable'        => $onu->update(['admin_status' => 'disabled', 'admin_source' => 'manual', 'oper_status' => 'disabled', 'offline_reason' => 'Administratively disabled']),
+                    'change_vlan'    => $onu->update(['vlan' => max(1, min(4094, $request->integer('bulk_vlan', 4002)))]),
+                    'change_profile' => (function () use ($onu, $request) {
+                        $p = (string) $request->input('bulk_profile', '50M');
+                        $onu->update(['bandwidth_profile' => $p, 'download_profile' => $p, 'upload_profile' => $p]);
+                    })(),
+                    default => null,
+                };
+                $okCount++;
+            }
+        }
+
+        foreach ($onus->pluck('olt_id')->unique() as $affectedOltId) {
+            $this->oltService->recalculatePortCounts((int) $affectedOltId);
+        }
+        AuditLog::log('OLT', 'Bulk ONU Action', "Bulk '{$action}': {$okCount} applied, " . count($errors) . ' OLT errors.');
+
+        $resp = back();
+        if (!empty($dryCmds)) {
+            $resp = $resp->with('dry_run', "Bulk '{$action}' — DRY-RUN: nothing was sent to the OLT and nothing was changed.")->with('dry_run_cmds', $dryCmds);
+        }
+        if (!empty($errors)) {
+            return $resp->with('error', "Bulk '{$action}' partly failed (database unchanged for failed OLTs): " . implode('; ', $errors));
+        }
+        return $okCount > 0 ? $resp->with('success', "Bulk '{$action}' applied to {$okCount} ONUs.") : $resp;
+    }
+
+    public function rebootChassis(Request $request, Olt $olt)
+    {
+        if ($request->input('confirm') !== 'REBOOT') {
+            return back()->with('error', 'Chassis reboot cancelled: confirmation text "REBOOT" was not provided.');
+        }
+        $cli = $this->runWrite($olt, $this->oltService->driverFor($olt)->buildRebootChassisCommands());
+        if ($gate = $this->writeGate($cli, "Reboot chassis of {$olt->name}")) return $gate;
+
+        AuditLog::log('OLT', 'Reboot Chassis', "Rebooted chassis on {$olt->name}.");
+        return back()->with('success', "OLT chassis '{$olt->name}' reboot command sent. All subscribers on it will drop.");
     }
 
     public function saveConfiguration(Olt $olt)
     {
-        $service = new \App\Services\OltService();
-        $service->saveConfiguration($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $olt->port ?? 22);
+        $cli = $this->runWrite($olt, $this->oltService->driverFor($olt)->buildSaveConfigCommands());
+        if ($gate = $this->writeGate($cli, "Save running configuration on {$olt->name}")) return $gate;
 
-        return back()->with('success', "OLT running configuration saved to startup successfully.");
+        AuditLog::log('OLT', 'Save Config', "Saved running configuration on {$olt->name}.");
+        return back()->with('success', $this->okMsg($cli, "Running configuration saved on '{$olt->name}'."));
     }
 
-    public function executeCustomCommand(Request $request, Olt $olt)
+    public function executeCustomCommand(Request $request, Olt $olt): JsonResponse
     {
-        $command = $request->input('command');
-        if (empty($command)) {
-            return response()->json(['error' => 'Command is empty'], 400);
+        $raw = (string) $request->input('command');
+        $command = OltCommandGuard::sanitize($raw);
+        if ($command === null) {
+            return response()->json(['success' => false, 'output' => 'ERROR: command rejected (empty, too long, or contains control characters / "?").'], 422);
         }
 
-        $service = new \App\Services\OltService();
-        $output = $service->executeCustom($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', $command, $olt->port ?? 22);
+        $risk = OltCommandGuard::classify($command);
+        if ($risk !== 'read') {
+            if (!Auth::user() || !Auth::user()->hasPermission('manage_settings')) {
+                return response()->json(['success' => false, 'output' => 'ERROR: only administrators can run configuration commands from the terminal.'], 403);
+            }
+            if (!OltSettings::bool('olt_cli_write_enabled')) {
+                return response()->json(['success' => false, 'output' => "BLOCKED: configuration commands are disabled in the CLI terminal.\nOnly show/info/display commands are allowed. An administrator can enable this in OLT Settings → Safety & Automation."], 403);
+            }
+            if ($risk === 'danger' && $request->input('confirm') !== 'CONFIRM') {
+                return response()->json(['success' => false, 'needs_confirm' => true, 'output' => 'This looks like a DESTRUCTIVE command. Confirmation required.'], 409);
+            }
+        }
+
+        $res = $this->oltService->executeBatch($olt, ['cmd' => $command], ['source' => 'cli']);
+        AuditLog::log('OLT', 'CLI Command', "[{$risk}] '{$command}' on {$olt->name}.");
+
+        if (!empty($res['dry_run'])) {
+            $out = "DRY-RUN (safe mode): this configuration command was NOT sent to the OLT.\n> {$command}";
+        } elseif ($res['success']) {
+            $out = ($res['outputs']['cmd'] ?? '') ?: '[Empty output]';
+        } else {
+            $out = "ERROR: {$res['error']}";
+        }
 
         return response()->json([
-            'command' => $command,
-            'output' => $output ? $output : 'No response from OLT or connection failed.',
-            'timestamp' => now()->format('H:i:s')
+            'success'   => $res['success'],
+            'dry_run'   => !empty($res['dry_run']),
+            'risk'      => $risk,
+            'transport' => $res['transport'],
+            'command'   => $command,
+            'output'    => $out,
+            'timestamp' => now()->format('H:i:s'),
         ]);
     }
 
+    // ─────────────────────────────────────────────────────────────────
+    // ONT removal for deleted subscribers + ONU ↔ subscriber linking
+    // ─────────────────────────────────────────────────────────────────
+
+    public function processRemovals(Request $request, OltOnuRemoval $removal)
+    {
+        $ids = $request->input('onu_ids');
+        $res = $removal->processPending(is_array($ids) ? array_map('intval', $ids) : null, true);
+
+        if ($res['total'] === 0) {
+            return back()->with('success', 'No ONTs are waiting for removal.');
+        }
+        if ($res['dry_run']) {
+            return back()
+                ->with('dry_run', "Remove {$res['total']} ONT(s) from the OLT — DRY-RUN: nothing was sent to the OLT and nothing was changed.")
+                ->with('dry_run_cmds', $res['planned']);
+        }
+
+        $summary = "Removed {$res['removed']}, failed {$res['failed']}, skipped {$res['skipped']}." . ($res['messages'] ? ' ' . implode(' | ', $res['messages']) : '');
+        if ($res['blocked']) {
+            return back()->with('error', $res['blocked']);
+        }
+        return $res['failed'] > 0 ? back()->with('error', $summary) : back()->with('success', $summary);
+    }
+
+    public function cancelRemoval(OltDiscoveredOnu $onu, OltOnuRemoval $removal)
+    {
+        $removal->keepOnOlt($onu);
+        return back()->with('success', "ONT '{$onu->serial_number}' will stay on the OLT (no longer queued for removal).");
+    }
+
+    public function linkSubscriber(Request $request, Olt $olt, OltDiscoveredOnu $onu)
+    {
+        if ((int) $onu->olt_id !== (int) $olt->id) {
+            abort(404);
+        }
+        if ($onu->removal_pending) {
+            return back()->with('error', 'This ONU is queued for removal from the OLT; it cannot be linked to a subscriber.');
+        }
+        $data = $request->validate(['subscriber_id' => 'nullable|exists:subscribers,id']);
+        $onu->update(['subscriber_id' => $data['subscriber_id'] ?: null]);
+        $sub = $data['subscriber_id'] ? Subscriber::find($data['subscriber_id']) : null;
+        AuditLog::log('OLT', 'Link ONU', "ONU {$onu->serial_number} " . ($sub ? "linked to subscriber '{$sub->full_name}'." : 'unlinked from its subscriber.'));
+        return back()->with('success', $sub ? "ONU '{$onu->serial_number}' linked to {$sub->full_name}. If that subscriber is deleted, this ONT will be removed from the OLT." : "ONU '{$onu->serial_number}' unlinked.");
+    }
+
+    // Slot/card changes are intentionally NOT automated: cards are synced read-only from the OLT.
     public function provisionCard(Request $request, Olt $olt, $cardId)
     {
-        $cardType = $request->input('card_type');
-        $card = \DB::table('olt_cards')->where('id', $cardId)->first();
-        if (!$card) return back()->with('error', 'Card slot not found.');
-
-        $slotHash = md5($card->slot_number . $olt->id . $cardType);
-        \DB::table('olt_cards')->where('id', $cardId)->update([
-            'card_type' => $cardType,
-            'status' => 'active',
-            'temperature' => '42°C',
-            'serial_number' => 'NKISAM' . strtoupper(substr($slotHash, 0, 4)),
-            'updated_at' => now(),
-        ]);
-
-        $service = new \App\Services\OltService();
-        $service->executeCustom($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', "configure equipment slot {$card->slot_number} provision {$cardType}", $olt->port ?? 22);
-
-        return back()->with('success', "Card slot '{$card->slot_number}' successfully provisioned as {$cardType}.");
+        return back()->with('error', 'Line-card provisioning is disabled in the panel for safety. Slots are read from the OLT; change cards through the OLT CLI.');
     }
 
     public function rebootCard(Olt $olt, $cardId)
     {
-        $card = \DB::table('olt_cards')->where('id', $cardId)->first();
-        if (!$card) return back()->with('error', 'Card slot not found.');
-
-        $service = new \App\Services\OltService();
-        $service->executeCustom($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', "admin equipment slot {$card->slot_number} reboot", $olt->port ?? 22);
-
-        return back()->with('success', "Reboot command sent to card in slot '{$card->slot_number}'.");
+        return back()->with('error', 'Line-card reboot is disabled in the panel for safety (it would drop every subscriber on that card). Use the OLT CLI.');
     }
 
     public function deprovisionCard(Olt $olt, $cardId)
     {
-        $card = \DB::table('olt_cards')->where('id', $cardId)->first();
-        if (!$card) return back()->with('error', 'Card slot not found.');
+        return back()->with('error', 'Line-card de-provisioning is disabled in the panel for safety. Use the OLT CLI.');
+    }
 
-        \DB::table('olt_cards')->where('id', $cardId)->update([
-            'card_type' => 'Empty',
-            'status' => 'unprovisioned',
-            'temperature' => 'N/A',
-            'serial_number' => null,
-            'updated_at' => now(),
-        ]);
+    // ─────────────────────────────────────────────────────────────────
 
-        $service = new \App\Services\OltService();
-        $service->executeCustom($olt->ip_address, $olt->username ?? 'admin', $olt->password ?? 'admin', "configure equipment slot {$card->slot_number} deprovision", $olt->port ?? 22);
+    /** A splitter port must exist, not be faulty/fed-to-FAT, and not already carry another ONU. */
+    private function odbPortError($odbId, $odbPort, int $ignoreOnuId): ?string
+    {
+        if (!$odbId || !$odbPort) {
+            return null;
+        }
+        $odb = OltOdb::find($odbId);
+        if (!$odb) {
+            return 'The selected splitter does not exist.';
+        }
+        $odbPort = (int) $odbPort;
+        if ($odbPort < 1 || $odbPort > $odb->total_ports) {
+            return "Splitter '{$odb->name}' has only {$odb->total_ports} ports; port {$odbPort} does not exist.";
+        }
+        if ($odb->splitter_role === 'primary') {
+            $childFat = $odb->children()->where('parent_port', $odbPort)->first();
+            if ($childFat) {
+                return "Port {$odbPort} of Primary splitter '{$odb->name}' feeds FAT box '{$childFat->name}'. Assign the subscriber ONU to a port on the FAT box instead.";
+            }
+        }
+        if ($odb->portState($odbPort) === 'faulty') {
+            return "Port {$odbPort}" . ($odb->portLabel($odbPort) ? " ({$odb->portLabel($odbPort)})" : '') . " of splitter '{$odb->name}' is marked FAULTY. Mark it Free on ODB / Splitters before assigning an ONU.";
+        }
+        $holder = OltDiscoveredOnu::where('odb_id', $odb->id)->where('odb_port', $odbPort)->where('id', '!=', $ignoreOnuId)->first();
+        if ($holder) {
+            return "Port {$odbPort}" . ($odb->portLabel($odbPort) ? " ({$odb->portLabel($odbPort)})" : '') . " of splitter '{$odb->name}' is already used by ONU {$holder->serial_number}.";
+        }
+        return null;
+    }
 
-        return back()->with('success', "Card in slot '{$card->slot_number}' de-provisioned successfully.");
+    private function defaultCredentialsForVendor(?string $vendor): array
+    {
+        $v = strtolower((string) $vendor);
+        if (str_contains($v, 'huawei')) return ['root', 'admin'];
+        if (str_contains($v, 'zte')) return ['zte', 'zte'];
+        if (str_contains($v, 'nokia')) return ['isadmin', 'isadmin'];
+        return ['admin', 'admin'];
+    }
+
+    private function sortedCards(int $oltId)
+    {
+        return OltCard::where('olt_id', $oltId)->get()->sortBy(function ($card) {
+            $slot = strtoupper($card->slot_number);
+            if (in_array($slot, ['NT', 'CFNT', 'CONTROL', '0/0', 'SLOT-0'], true)) return -1;
+            if (preg_match('/(\d+)\/(\d+)\/(\d+)/', $slot, $m)) return (int) $m[3];
+            if (preg_match('/(\d+)$/', $slot, $m)) return (int) $m[1];
+            return 99;
+        })->values();
+    }
+
+    /** Placeholder ports/cards are created ONLY for demo/mock hosts, never for a real OLT. */
+    private function ensureDemoChassisBaseline(Olt $olt): void
+    {
+        if (!$this->oltService->isMock((string) $olt->ip_address)) {
+            return;
+        }
+        $vLower = strtolower((string) $olt->vendor);
+
+        $cap = max(1, min(64, (int) ($olt->pon_port_capacity ?: 16)));
+        if (OltPort::where('olt_id', $olt->id)->count() === 0) {
+            for ($i = 1; $i <= $cap; $i++) {
+                $name = AirtelFibreArchitecture::ponInterfaceName($olt->vendor, $i);
+                OltPort::create(['olt_id' => $olt->id, 'name' => $name, 'status' => 'active', 'admin_status' => 'enabled', 'pon_type' => 'GPON', 'max_onus' => 128, 'authorized_onus' => 0]);
+            }
+        }
+        if (OltGePort::where('olt_id', $olt->id)->count() === 0) {
+            foreach (['XGE 1/2/1', 'XGE 1/2/2'] as $geName) {
+                OltGePort::create(['olt_id' => $olt->id, 'name' => $geName, 'speed' => '10G', 'status' => 'up', 'type' => 'optical']);
+            }
+        }
+        if (OltCard::where('olt_id', $olt->id)->count() === 0) {
+            foreach ([['NT', 'CFNT-B', 'active'], ['1/1/1', 'CGLT-A', 'active'], ['1/1/2', 'Empty', 'unprovisioned']] as [$slot, $type, $st]) {
+                OltCard::create(['olt_id' => $olt->id, 'slot_number' => $slot, 'card_type' => $type, 'status' => $st, 'temperature' => $st === 'active' ? '42°C' : 'N/A']);
+            }
+        }
     }
 }

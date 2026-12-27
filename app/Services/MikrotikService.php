@@ -126,8 +126,8 @@ class MikrotikService
             $this->syncDhcpLease($subscriber);
         } elseif (in_array($connType, ['wireguard'])) {
             $this->syncWireGuardPeer($subscriber);
-        } elseif (in_array($connType, ['static', 'static ip', 'bridge']) && !empty($subscriber->static_ip)) {
-            $this->syncStaticIpBinding($subscriber);
+        } elseif ((in_array($connType, ['static', 'static ip', 'bridge']) || (in_array($connType, ['optical fiber', 'ftth', 'wireless']) && empty($subscriber->pppoe_username))) && !empty($subscriber->static_ip)) {
+            $success = $this->syncStaticIpBinding($subscriber) ?: $success;
         }
 
         $this->syncNatRule($subscriber);

@@ -1,93 +1,147 @@
 @extends('layouts.app')
 
-@section('title', 'Edit OLT')
+@section('title', 'Edit OLT — ' . $olt->name)
 
 @section('content')
-<div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+@include('olts.partials.nav')
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
     <div>
-        <h1 style="font-size: 28px; font-weight: 700; color: #f8fafc; margin: 0;">Edit OLT Configurations</h1>
-        <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 14px;">Modify connection settings for OLT: {{ $olt->name }}</p>
+        <h1 style="font-size:24px;font-weight:800;color:var(--text-primary);margin:0;">Edit OLT Settings — {{ $olt->name }}</h1>
+        <p style="color:var(--text-secondary);margin:4px 0 0;font-size:13px;">Update SSH, Telnet, SNMP, and TR-069 parameters</p>
     </div>
-    <div>
-        <a href="{{ route('olts.index') }}" class="btn btn-secondary" style="background: rgba(148, 163, 184, 0.1); color: #cbd5e1; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
-            <i class="fas fa-arrow-left"></i> Cancel
-        </a>
-    </div>
+    <a href="{{ route('olts.show', $olt->id) }}" class="solt-btn gr"><i class="fas fa-arrow-left"></i> Back to OLT Console</a>
 </div>
 
-<div class="glass-card" style="max-width: 600px; margin: 0 auto; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 30px;">
-    
+<div class="solt-card-pad" style="max-width:740px;margin:0 auto;">
     @if ($errors->any())
-        <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; padding: 16px; border-radius: 8px; color: #ef4444; margin-bottom: 20px;">
-            <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+        <div style="background:rgba(239,68,68,.12);border-left:4px solid #ef4444;padding:12px 16px;border-radius:8px;color:#f87171;margin-bottom:18px;font-size:13px;">
+            <ul style="margin:0;padding-left:18px;">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
 
-    <form action="{{ route('olts.update', $olt->id) }}" method="POST" style="display: flex; flex-direction: column; gap: 20px;">
-        @csrf
-        @method('PUT')
-        
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">OLT Name / Location Alias</label>
-            <input type="text" name="name" value="{{ $olt->name }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">IP Address</label>
-            <input type="text" name="ip_address" value="{{ $olt->ip_address }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Vendor</label>
-            <select name="vendor" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
-                <option value="Huawei" {{ $olt->vendor == 'Huawei' ? 'selected' : '' }}>Huawei</option>
-                <option value="ZTE" {{ $olt->vendor == 'ZTE' ? 'selected' : '' }}>ZTE</option>
-                <option value="Nokia" {{ $olt->vendor == 'Nokia' ? 'selected' : '' }}>Nokia</option>
-                <option value="Fiberhome" {{ $olt->vendor == 'Fiberhome' ? 'selected' : '' }}>Fiberhome</option>
-                <option value="BDCOM" {{ $olt->vendor == 'BDCOM' ? 'selected' : '' }}>BDCOM</option>
-                <option value="Generic" {{ $olt->vendor == 'Generic' ? 'selected' : '' }}>Generic</option>
-            </select>
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Hardware Model</label>
-            <input type="text" name="hardware_model" value="{{ $olt->hardware_model }}" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SNMP Read Community</label>
-            <input type="text" name="snmp_read_community" value="{{ $olt->snmp_read_community }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
-        </div>
-
-        <div style="border-top: 1px solid rgba(255,255,255,0.05); margin: 10px 0; padding-top: 15px;">
-            <h4 style="margin: 0 0 10px 0; color: #38bdf8; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em;">SSH Connection Settings</h4>
-        </div>
-
-        <div style="display: flex; gap: 15px;">
-            <div style="display: flex; flex-direction: column; gap: 8px; flex: 1;">
-                <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SSH Username</label>
-                <input type="text" name="username" value="{{ $olt->username }}" placeholder="e.g. admin" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc;">
+    <form action="{{ route('olts.update', $olt->id) }}" method="POST" style="display:flex;flex-direction:column;gap:16px;">
+        @csrf @method('PUT')
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div>
+                <label class="solt-label">OLT Name / Location Alias</label>
+                <input type="text" name="name" value="{{ $olt->name }}" class="solt-input" required>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 8px; width: 120px;">
-                <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SSH Port</label>
-                <input type="number" name="port" value="{{ $olt->port ?? 22 }}" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: monospace;">
+            <div>
+                <label class="solt-label">Service Area / Zone</label>
+                <select name="zone_id" class="solt-input">
+                    <option value="">-- Select Service Area --</option>
+                    @foreach(($zones ?? \App\Models\OltZone::orderBy('name')->get()) as $z)
+                        <option value="{{ $z->id }}" {{ (int) old('zone_id', $olt->zone_id) === (int) $z->id ? 'selected' : '' }}>{{ $z->name }} ({{ $z->code }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="solt-label">Management IP Address</label>
+                <input type="text" name="ip_address" value="{{ $olt->ip_address }}" class="solt-input" required style="font-family:monospace;">
             </div>
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">SSH Password (Leave blank to keep current)</label>
-            <input type="password" name="password" placeholder="••••••••" style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc;">
+        <div style="display:grid;grid-template-columns:1fr 1fr 140px 1fr;gap:14px;">
+            <div>
+                <label class="solt-label">Vendor</label>
+                <select name="vendor" class="solt-select" required>
+                    @foreach(['Nokia', 'Huawei', 'ZTE', 'VSOL', 'BDCOM', 'Fiberhome', 'Generic'] as $v)
+                        <option value="{{ $v }}" {{ strcasecmp($olt->vendor, $v) === 0 ? 'selected' : '' }}>{{ $v }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="solt-label">Hardware Model</label>
+                <input type="text" name="hardware_model" value="{{ $olt->hardware_model }}" class="solt-input">
+            </div>
+            <div>
+                <label class="solt-label">OLT PON Ports</label>
+                <input type="number" id="olt-pon-cap" name="pon_port_capacity" value="{{ old('pon_port_capacity', $olt->pon_port_capacity ?: 16) }}" min="1" max="64" class="solt-input" required style="font-family:monospace;font-weight:700;">
+                <div style="display:flex;gap:4px;margin-top:4px;">
+                    @foreach([4, 8, 16, 32] as $pc)
+                        <button type="button" onclick="document.getElementById('olt-pon-cap').value={{ $pc }};" class="solt-btn gr" style="padding:2px 6px;font-size:10.5px;">{{ $pc }}P</button>
+                    @endforeach
+                </div>
+            </div>
+            <div>
+                <label class="solt-label">CLI Transport Protocol</label>
+                <select name="protocol" class="solt-select">
+                    @foreach(['auto' => 'Auto (SSH → Telnet)', 'python_ssh' => 'Legacy SSH (Nokia ISAM)', 'ssh' => 'Standard SSH2', 'telnet' => 'Telnet'] as $k => $lbl)
+                        <option value="{{ $k }}" {{ ($olt->protocol ?? 'auto') === $k ? 'selected' : '' }}>{{ $lbl }}</option>
+                    @endforeach
+                </select>
+            </div>
         </div>
 
-        <div style="margin-top: 10px;">
-            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 14px; background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%); color: white; border: none; border-radius: 8px; font-weight: 600; font-size: 15px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 10px; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4);">
-                <i class="fas fa-save"></i> Save Changes
-            </button>
+        <div style="display:grid;grid-template-columns:1fr 1fr 110px 110px;gap:14px;">
+            <div>
+                <label class="solt-label">CLI Username</label>
+                <input type="text" name="username" value="{{ $olt->username }}" class="solt-input">
+            </div>
+            <div>
+                <label class="solt-label">CLI Password (blank keeps current)</label>
+                <input type="password" name="password" class="solt-input" placeholder="••••••••">
+            </div>
+            <div>
+                <label class="solt-label">SSH Port</label>
+                <input type="number" name="port" value="{{ $olt->port ?? 22 }}" class="solt-input" required style="font-family:monospace;">
+            </div>
+            <div>
+                <label class="solt-label">Telnet Port</label>
+                <input type="number" name="telnet_port" value="{{ $olt->telnet_port ?? 23 }}" class="solt-input" style="font-family:monospace;">
+            </div>
         </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr 110px 110px;gap:14px;">
+            <div>
+                <label class="solt-label">SNMP Read Community</label>
+                <input type="text" name="snmp_read_community" value="{{ $olt->snmp_read_community }}" class="solt-input" required style="font-family:monospace;">
+            </div>
+            <div>
+                <label class="solt-label">SNMP Write Community</label>
+                <input type="text" name="snmp_write_community" value="{{ $olt->snmp_write_community }}" class="solt-input" style="font-family:monospace;">
+            </div>
+            <div>
+                <label class="solt-label">SNMP Ver</label>
+                <select name="snmp_version" class="solt-select">
+                    @foreach(['2c', '1', '3'] as $sv)
+                        <option value="{{ $sv }}" {{ ($olt->snmp_version ?? '2c') === $sv ? 'selected' : '' }}>v{{ $sv }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="solt-label">SNMP Port</label>
+                <input type="number" name="snmp_port" value="{{ $olt->snmp_port ?? 161 }}" class="solt-input" style="font-family:monospace;">
+            </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div>
+                <label class="solt-label">VPN Tunnel / Gateway IP</label>
+                <input type="text" name="vpn_tunnel_ip" value="{{ $olt->vpn_tunnel_ip }}" class="solt-input" style="font-family:monospace;">
+            </div>
+            <div>
+                <label class="solt-label">TR-069 / ACS Profile</label>
+                <input type="text" name="tr069_profile" value="{{ $olt->tr069_profile }}" class="solt-input">
+            </div>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary);cursor:pointer;">
+            <input type="checkbox" name="iptv_enabled" value="1" {{ $olt->iptv_enabled ? 'checked' : '' }}> Enable IPTV / Multicast VLAN support
+        </label>
+
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:14px;padding:12px;border-radius:10px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.2);">
+            <div>
+                <label class="solt-label">Default OLT bandwidth profile</label>
+                <input type="text" name="default_qos_profile" value="{{ $olt->default_qos_profile ?: 'HSI' }}" class="solt-input" style="font-family:monospace;">
+            </div>
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;"><input type="checkbox" name="qos_push" value="1" {{ $olt->qos_push ? 'checked' : '' }}> <span><strong>Push per-speed profiles to this OLT</strong> (HSI_50M, HSI_100M …). Leave OFF if your OLT uses one shared profile and speed is limited on the router. When ON, the profiles must already exist on the OLT (checked before every change).</span></label>
+        </div>
+
+        <button type="submit" class="solt-btn primary" style="justify-content:center;padding:12px 18px;font-size:14px;">
+            <i class="fas fa-save"></i> Save OLT Configuration
+        </button>
     </form>
 </div>
 @endsection
