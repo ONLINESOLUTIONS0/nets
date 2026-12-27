@@ -19,13 +19,23 @@
         }
     }
 
-    $portsByOltJs = $ports->groupBy('olt_id')->map(function ($list) {
+    $oltCodeById = [];
+    foreach ($olts as $__o) {
+        $__firstWord = preg_split('/\s+/', trim((string) $__o->name))[0] ?? $__o->name;
+        $__clean = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $__firstWord));
+        $oltCodeById[$__o->id] = $__clean !== '' ? substr($__clean, 0, 8) : 'ABS';
+    }
+    $priCountByPon = $allPrimaries->groupBy('pon_port_id')->map->count();
+
+    $portsByOltJs = $ports->groupBy('olt_id')->map(function ($list) use ($oltCodeById, $priCountByPon) {
         return $list->map(fn ($p) => [
-            'id'     => $p->id,
-            'olt_id' => $p->olt_id,
-            'num'    => $p->port_number,
-            'name'   => $p->name,
-            'desc'   => $p->description,
+            'id'        => $p->id,
+            'olt_id'    => $p->olt_id,
+            'num'       => $p->port_number,
+            'name'      => $p->name,
+            'desc'      => $p->description,
+            'olt_code'  => $oltCodeById[$p->olt_id] ?? 'ABS',
+            'pri_count' => (int) $priCountByPon->get($p->id, 0),
         ])->values();
     });
     $activePonId = request('pon_port_id');
@@ -310,12 +320,13 @@
                 </div>
                 <div>
                     <label class="solt-label">2. PON Port</label>
-                    <select name="pon_port_id" id="apm-pon" class="solt-select" required></select>
+                    <select name="pon_port_id" id="apm-pon" class="solt-select" onchange="apmPonChanged()" required></select>
                 </div>
             </div>
             <div>
-                <label class="solt-label">3. Primary Splitter Name</label>
-                <input type="text" name="name" id="apm-name" class="solt-input" placeholder="e.g. pulwama-P1-PRI" required>
+                <label class="solt-label">3. Primary Splitter Name / Code</label>
+                <input type="text" name="name" id="apm-name" class="solt-input" placeholder="e.g. ABS0101 or ABSNET01" oninput="window.__apmNameEdited=true;apmUpdateChildHint();" required>
+                <div id="apm-fat-preview" style="font-size:11.5px;color:#38bdf8;margin-top:4px;"></div>
             </div>
             <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;">
                 <div>
@@ -409,6 +420,39 @@ function filterPrimaries() {
     });
 }
 
+function apmPad2(n) {
+    return String(n).padStart(2, '0');
+}
+
+function apmUpdateChildHint() {
+    var v = (document.getElementById('apm-name').value || '').trim();
+    var el = document.getElementById('apm-fat-preview');
+    if (!el) return;
+    if (!v) {
+        el.textContent = 'Child FATs inside this Primary will append 01, 02, 03… automatically.';
+        return;
+    }
+    el.textContent = 'Child FATs will auto-number as: ' + v + '01, ' + v + '02, ' + v + '03…';
+}
+
+function apmPonChanged() {
+    var oid = document.getElementById('apm-olt').value;
+    var pid = document.getElementById('apm-pon').value;
+    var list = (window.__portsByOlt && oid && window.__portsByOlt[oid]) ? window.__portsByOlt[oid] : [];
+    var meta = null;
+    for (var i = 0; i < list.length; i++) {
+        if (String(list[i].id) === String(pid)) {
+            meta = list[i];
+            break;
+        }
+    }
+    if (meta && !window.__apmNameEdited) {
+        var code = (meta.olt_code || 'ABS') + apmPad2(meta.num || 1) + apmPad2((meta.pri_count || 0) + 1);
+        document.getElementById('apm-name').value = code;
+    }
+    apmUpdateChildHint();
+}
+
 function apmOltChanged() {
     var oid = document.getElementById('apm-olt').value;
     var ponSel = document.getElementById('apm-pon');
@@ -419,6 +463,7 @@ function apmOltChanged() {
         empty.value = '';
         empty.textContent = 'No PON ports added on this OLT yet';
         ponSel.appendChild(empty);
+        apmPonChanged();
         return;
     }
     var activePon = '{{ $activePonId }}';
@@ -429,9 +474,11 @@ function apmOltChanged() {
         if (activePon && String(p.id) === String(activePon)) o.selected = true;
         ponSel.appendChild(o);
     });
+    apmPonChanged();
 }
 
 function openAddPrimaryModal() {
+    window.__apmNameEdited = false;
     apmOltChanged();
     document.getElementById('addPrimaryModal').classList.add('show');
     setTimeout(function () { document.getElementById('apm-name').focus(); }, 60);

@@ -42,10 +42,10 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
       body: IndexedStack(index: _tabIndex, children: pages),
       floatingActionButton: _tabIndex == 0 || _tabIndex == 1
           ? FloatingActionButton.extended(
-              elevation: 3,
+              elevation: 2,
               backgroundColor: AppTheme.cyan,
               foregroundColor: Colors.white,
-              shape: const StadiumBorder(),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               onPressed: () async {
                 final updated = await Navigator.push<bool>(
                   context,
@@ -55,47 +55,62 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
                   widget.appState.refreshHome();
                 }
               },
-              icon: const Icon(Icons.add_circle_outline_rounded),
-              label: const Text('New Install', style: TextStyle(fontWeight: FontWeight.w800)),
+              icon: const Icon(Icons.add_rounded, size: 20),
+              label: const Text('New Install', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.2)),
             )
           : null,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: AppTheme.borderOf(context))),
-        ),
-        child: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (i) => setState(() => _tabIndex = i),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.space_dashboard_outlined),
-              selectedIcon: Icon(Icons.space_dashboard_rounded),
-              label: 'Home',
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceOf(context),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppTheme.borderOf(context)),
+              boxShadow: AppTheme.cardShadow(context),
             ),
-            NavigationDestination(
-              icon: Badge.count(
-                count: widget.appState.dashboard?.pendingKycInstalls ?? 0,
-                isLabelVisible: (widget.appState.dashboard?.pendingKycInstalls ?? 0) > 0,
-                child: const Icon(Icons.handyman_outlined),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: NavigationBar(
+                height: 64,
+                elevation: 0,
+                backgroundColor: Colors.transparent,
+                selectedIndex: _tabIndex,
+                onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.space_dashboard_outlined, size: 21),
+                    selectedIcon: Icon(Icons.space_dashboard_rounded, size: 21),
+                    label: 'Home',
+                  ),
+                  NavigationDestination(
+                    icon: Badge.count(
+                      count: widget.appState.dashboard?.pendingKycInstalls ?? 0,
+                      isLabelVisible: (widget.appState.dashboard?.pendingKycInstalls ?? 0) > 0,
+                      child: const Icon(Icons.handyman_outlined, size: 21),
+                    ),
+                    selectedIcon: const Icon(Icons.handyman_rounded, size: 21),
+                    label: 'Installs',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.people_outline_rounded, size: 21),
+                    selectedIcon: Icon(Icons.people_rounded, size: 21),
+                    label: 'Customers',
+                  ),
+                  NavigationDestination(
+                    icon: Badge.count(
+                      count: widget.appState.dashboard?.openTickets ?? 0,
+                      isLabelVisible: (widget.appState.dashboard?.openTickets ?? 0) > 0,
+                      child: const Icon(Icons.support_agent_outlined, size: 21),
+                    ),
+                    selectedIcon: const Icon(Icons.support_agent_rounded, size: 21),
+                    label: 'Tickets',
+                  ),
+                ],
               ),
-              selectedIcon: const Icon(Icons.handyman_rounded),
-              label: 'Installs',
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.people_outline_rounded),
-              selectedIcon: Icon(Icons.people_rounded),
-              label: 'Customers',
-            ),
-            NavigationDestination(
-              icon: Badge.count(
-                count: widget.appState.dashboard?.openTickets ?? 0,
-                isLabelVisible: (widget.appState.dashboard?.openTickets ?? 0) > 0,
-                child: const Icon(Icons.support_agent_outlined),
-              ),
-              selectedIcon: const Icon(Icons.support_agent_rounded),
-              label: 'Tickets',
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -129,17 +144,18 @@ class _HomeCommandTab extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
             children: [
-              // Native Telecom Hero Header Banner
+              // Modern Obsidian Bento Header Banner
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: AppTheme.heroGradient,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF0F2A56).withValues(alpha: 0.32),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
                     ),
                   ],
                 ),
@@ -335,32 +351,35 @@ class _HomeCommandTab extends StatelessWidget {
               const SectionEyebrow(title: 'Engineer Workflows'),
               const SizedBox(height: 10),
 
-              // Airtel Work 6-Tile Native Command Grid
+              // Modern 2-Column Bento Workflow Cards
               GridView.count(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 3,
+                crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 0.96,
+                childAspectRatio: 2.08,
                 children: [
                   _ActionTile(
                     icon: Icons.rocket_launch_rounded,
-                    label: 'Activations\n& Installs',
+                    label: 'Activations & Installs',
+                    subtitle: 'FTTH & ONT setup',
                     color: AppTheme.cyan,
                     badgeCount: dash?.pendingKycInstalls ?? 0,
                     onTap: () => onNavigateTab(1),
                   ),
                   _ActionTile(
                     icon: Icons.settings_input_hdmi_rounded,
-                    label: 'OLT & ONT\nChecker',
+                    label: 'OLT & ONT Checker',
+                    subtitle: 'Probe PON & FAT',
                     color: AppTheme.emerald,
                     badgeCount: dash?.unprovisionedOnus ?? 0,
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OdnCheckerScreen(appState: appState))),
                   ),
                   _ActionTile(
                     icon: Icons.cell_tower_rounded,
-                    label: 'Wireless\nActivation',
+                    label: 'Wireless Activation',
+                    subtitle: 'AirFiber & tower AP',
                     color: AppTheme.indigo,
                     onTap: () async {
                       await Navigator.push(
@@ -374,7 +393,8 @@ class _HomeCommandTab extends StatelessWidget {
                   ),
                   _ActionTile(
                     icon: Icons.badge_rounded,
-                    label: 'Mobile\nNew KYC',
+                    label: 'Mobile New KYC',
+                    subtitle: 'CAF & docs capture',
                     color: AppTheme.violet,
                     onTap: () async {
                       final created = await Navigator.push<InstallJob>(
@@ -393,14 +413,16 @@ class _HomeCommandTab extends StatelessWidget {
                   ),
                   _ActionTile(
                     icon: Icons.build_circle_rounded,
-                    label: 'Faults &\nHappy Code',
+                    label: 'Faults & Happy Code',
+                    subtitle: 'Tickets & closure',
                     color: AppTheme.crimson,
                     badgeCount: dash?.openTickets ?? 0,
                     onTap: () => onNavigateTab(3),
                   ),
                   _ActionTile(
                     icon: Icons.currency_rupee_rounded,
-                    label: 'Online Pay\n& Ledger',
+                    label: 'Online Pay & Ledger',
+                    subtitle: 'UPI / QR receipts',
                     color: AppTheme.amber,
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentsScreen(appState: appState))),
                   ),
@@ -615,6 +637,7 @@ class _KpiCard extends StatelessWidget {
 class _ActionTile extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String subtitle;
   final Color color;
   final int badgeCount;
   final VoidCallback onTap;
@@ -622,6 +645,7 @@ class _ActionTile extends StatelessWidget {
   const _ActionTile({
     required this.icon,
     required this.label,
+    required this.subtitle,
     required this.color,
     this.badgeCount = 0,
     required this.onTap,
@@ -631,31 +655,43 @@ class _ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return TactileCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
         children: [
           Badge.count(
             count: badgeCount,
             isLabelVisible: badgeCount > 0,
             child: Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [color.withValues(alpha: 0.22), color.withValues(alpha: 0.10)],
-                ),
-                borderRadius: BorderRadius.circular(14),
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: color.withValues(alpha: 0.24)),
               ),
-              child: Icon(icon, color: color, size: 24),
+              child: Icon(icon, color: color, size: 20),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.15),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: -0.2),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10.5, color: AppTheme.mutedOf(context), fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
           ),
         ],
       ),

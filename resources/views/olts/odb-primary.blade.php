@@ -232,10 +232,14 @@
             <input type="hidden" name="pon_port_id" value="{{ $primary->pon_port_id }}">
             <input type="hidden" name="parent_id" value="{{ $primary->id }}">
 
-            <div style="display:grid;grid-template-columns:130px 1fr;gap:10px;">
+            <div style="display:grid;grid-template-columns:108px 132px 1fr;gap:10px;">
                 <div>
-                    <label class="solt-label">Primary Leg #</label>
-                    <select name="parent_port" id="afm-leg" class="solt-select">
+                    <label class="solt-label">FATs to Add</label>
+                    <input type="number" name="fat_count" id="afm-count" min="1" max="{{ max(1, $openLegsCount) }}" value="1" class="solt-input" oninput="afmCountChanged()">
+                </div>
+                <div>
+                    <label class="solt-label" id="afm-leg-label">Primary Leg #</label>
+                    <select name="parent_port" id="afm-leg" class="solt-select" onchange="afmLegChanged()">
                         <option value="">Auto Next Open</option>
                         @for($leg = 1; $leg <= $primary->total_ports; $leg++)
                             @php $busy = in_array($leg, $usedLegs, true); @endphp
@@ -244,10 +248,11 @@
                     </select>
                 </div>
                 <div>
-                    <label class="solt-label">FAT Box Name / Code</label>
-                    <input type="text" name="name" id="afm-name" class="solt-input" placeholder="e.g. {{ $primary->name }}-FAT1" required>
+                    <label class="solt-label" id="afm-name-label">FAT Box Name / Code</label>
+                    <input type="text" name="name" id="afm-name" class="solt-input" placeholder="e.g. {{ $primary->name }}01" oninput="window.__afmNameEdited=true;afmUpdatePreview();" required>
                 </div>
             </div>
+            <div id="afm-seq-preview" style="font-size:11.5px;color:#c084fc;margin-top:-4px;"></div>
 
             <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;">
                 <div>
@@ -267,7 +272,7 @@
             <div id="afm-hint" style="font-size:11.5px;color:#38bdf8;margin-top:-4px;"></div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div><label class="solt-label">FAT Short Label</label><input type="text" name="fat_name" id="afm-fat-name" class="solt-input" placeholder="e.g. FAT-Market-01"></div>
+                <div><label class="solt-label">FAT Short Label</label><input type="text" name="fat_name" id="afm-fat-name" class="solt-input" placeholder="Auto (= generated code)"></div>
                 <div><label class="solt-label">Status</label><select name="install_status" class="solt-select"><option value="installed">Installed</option><option value="not_installed">Planned</option></select></div>
             </div>
             <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;">
@@ -277,7 +282,7 @@
 
             <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
                 <button type="button" class="solt-btn gr" onclick="document.getElementById('addFatModal').classList.remove('show')">Cancel</button>
-                <button type="submit" class="solt-btn primary"><i class="fas fa-save"></i> Create FAT Box</button>
+                <button type="submit" class="solt-btn primary"><i class="fas fa-save"></i> <span id="afm-submit-label">Create FAT Box</span></button>
             </div>
         </form>
     </div>
@@ -339,19 +344,121 @@ function afmUpdateHint() {
     var tot = p * d;
     document.getElementById('afm-hint').textContent = 'Opens ' + d + ' drop ports (Port 1–' + d + '). Total PON split with ' + p + '-leg Primary = 1:' + tot + (tot > 128 ? ' (>128 limit warning)' : ' ✓');
 }
+window.__priName = @json($primary->name);
+window.__existingFatNames = @json($fats->pluck('name')->values());
+window.__openLegsMax = {{ max(1, (int) $openLegsCount) }};
+
+function afmPad2(n) {
+    return String(n).padStart(2, '0');
+}
+
+function afmEscapeRegex(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function afmHasName(candidate) {
+    var low = candidate.toLowerCase();
+    for (var i = 0; i < window.__existingFatNames.length; i++) {
+        if (String(window.__existingFatNames[i] || '').toLowerCase() === low) return true;
+    }
+    return false;
+}
+
+function afmNextStartSeq(prefix) {
+    var maxSeq = 0;
+    var rx = new RegExp('^' + afmEscapeRegex(prefix) + '(\\d+)$', 'i');
+    for (var i = 0; i < window.__existingFatNames.length; i++) {
+        var m = rx.exec(String(window.__existingFatNames[i] || ''));
+        if (m) {
+            var n = parseInt(m[1], 10);
+            if (n > maxSeq) maxSeq = n;
+        }
+    }
+    var seq = maxSeq + 1;
+    while (afmHasName(prefix + afmPad2(seq))) seq++;
+    return seq;
+}
+
+function afmUpdatePreview() {
+    var cnt = Math.max(1, Math.min(window.__openLegsMax, parseInt(document.getElementById('afm-count').value || '1', 10) || 1));
+    var nameVal = (document.getElementById('afm-name').value || '').trim() || window.__priName;
+    var previewEl = document.getElementById('afm-seq-preview');
+    var btnEl = document.getElementById('afm-submit-label');
+    if (cnt === 1) {
+        if (btnEl) btnEl.textContent = 'Create FAT Box';
+        if (previewEl) previewEl.textContent = 'Creates 1 FAT box: ' + nameVal;
+        return;
+    }
+    if (btnEl) btnEl.textContent = 'Create ' + cnt + ' FAT Boxes';
+    var seq = afmNextStartSeq(nameVal);
+    var list = [];
+    for (var i = 0; i < cnt; i++) {
+        while (afmHasName(nameVal + afmPad2(seq))) seq++;
+        list.push(nameVal + afmPad2(seq));
+        seq++;
+    }
+    if (previewEl) {
+        var shown = list.length > 5 ? (list.slice(0, 4).join(', ') + ' … ' + list[list.length - 1]) : list.join(', ');
+        previewEl.textContent = 'Will auto-number ' + cnt + ' FATs: ' + shown;
+    }
+}
+
+function afmCountChanged() {
+    var cntInput = document.getElementById('afm-count');
+    var cnt = Math.max(1, Math.min(window.__openLegsMax, parseInt(cntInput.value || '1', 10) || 1));
+    document.getElementById('afm-name-label').textContent = cnt > 1 ? 'FAT Numbering Base (Prefix)' : 'FAT Box Name / Code';
+    document.getElementById('afm-leg-label').textContent = cnt > 1 ? 'Start From Leg' : 'Primary Leg #';
+    if (!window.__afmNameEdited) {
+        if (cnt > 1) {
+            document.getElementById('afm-name').value = window.__priName;
+            document.getElementById('afm-fat-name').value = '';
+        } else {
+            var pick = parseInt(document.getElementById('afm-leg').value || '0', 10);
+            var code = (pick > 0 && !afmHasName(window.__priName + afmPad2(pick)))
+                ? (window.__priName + afmPad2(pick))
+                : (window.__priName + afmPad2(afmNextStartSeq(window.__priName)));
+            document.getElementById('afm-name').value = code;
+            document.getElementById('afm-fat-name').value = code;
+        }
+    }
+    afmUpdatePreview();
+}
+
+function afmLegChanged() {
+    var cnt = Math.max(1, parseInt(document.getElementById('afm-count').value || '1', 10) || 1);
+    if (cnt === 1 && !window.__afmNameEdited) {
+        var pick = parseInt(document.getElementById('afm-leg').value || '0', 10);
+        var code = (pick > 0 && !afmHasName(window.__priName + afmPad2(pick)))
+            ? (window.__priName + afmPad2(pick))
+            : (window.__priName + afmPad2(afmNextStartSeq(window.__priName)));
+        document.getElementById('afm-name').value = code;
+        document.getElementById('afm-fat-name').value = code;
+    }
+    afmUpdatePreview();
+}
+
 function openAddFatModal(pickLeg) {
+    window.__afmNameEdited = false;
     var legSel = document.getElementById('afm-leg');
+    document.getElementById('afm-count').value = '1';
+    document.getElementById('afm-name-label').textContent = 'FAT Box Name / Code';
+    document.getElementById('afm-leg-label').textContent = 'Primary Leg #';
     if (pickLeg) {
         legSel.value = String(pickLeg);
-        document.getElementById('afm-name').value = '{{ $primary->name }}-FAT' + pickLeg;
-        document.getElementById('afm-fat-name').value = 'FAT-' + pickLeg;
+        var code = !afmHasName(window.__priName + afmPad2(pickLeg))
+            ? (window.__priName + afmPad2(pickLeg))
+            : (window.__priName + afmPad2(afmNextStartSeq(window.__priName)));
+        document.getElementById('afm-name').value = code;
+        document.getElementById('afm-fat-name').value = code;
     } else {
         legSel.value = '';
-        document.getElementById('afm-name').value = '{{ $primary->name }}-FAT{{ $fats->count() + 1 }}';
-        document.getElementById('afm-fat-name').value = 'FAT-{{ $fats->count() + 1 }}';
+        var nextCode = window.__priName + afmPad2(afmNextStartSeq(window.__priName));
+        document.getElementById('afm-name').value = nextCode;
+        document.getElementById('afm-fat-name').value = nextCode;
     }
     document.getElementById('afm-manual').value = '';
     afmUpdateHint();
+    afmUpdatePreview();
     document.getElementById('addFatModal').classList.add('show');
     setTimeout(function () { document.getElementById('afm-name').focus(); }, 60);
 }

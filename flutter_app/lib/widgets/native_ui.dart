@@ -28,15 +28,15 @@ class TactileCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: gradient == null ? (backgroundColor ?? AppTheme.cardOf(context)) : null,
         gradient: gradient,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor ?? AppTheme.borderOf(context)),
         boxShadow: AppTheme.cardShadow(context),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(padding: padding, child: child),
         ),
@@ -67,12 +67,21 @@ class SectionEyebrow extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
+              Container(
+                width: 3,
+                height: 12,
+                margin: const EdgeInsets.only(right: 7),
+                decoration: BoxDecoration(
+                  color: badgeColor ?? AppTheme.cyan,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
               Text(
                 title.toUpperCase(),
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
+                  letterSpacing: 1.05,
                   color: AppTheme.mutedOf(context),
                 ),
               ),
@@ -212,10 +221,10 @@ class _TechTile extends StatelessWidget {
                 )
               : null,
           color: active ? null : AppTheme.cardOf(context),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: active ? accent : AppTheme.borderOf(context),
-            width: active ? 1.8 : 1,
+            width: active ? 1.5 : 1,
           ),
         ),
         child: Row(

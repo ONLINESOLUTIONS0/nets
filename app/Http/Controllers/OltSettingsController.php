@@ -461,7 +461,8 @@ class OltSettingsController extends Controller
     {
         $ratioRule = ['nullable', 'regex:' . AirtelFibreArchitecture::ratioRegex()];
         $data = $request->validate([
-            'name'           => 'required|string|max:100',
+            'name'           => 'nullable|string|max:100',
+            'fat_count'      => 'nullable|integer|min:1|max:64',
             'zone_id'        => 'nullable|exists:olt_zones,id',
             'olt_id'         => 'nullable|exists:olts,id',
             'pon_port_id'    => 'nullable|exists:olt_ports,id',
@@ -488,8 +489,19 @@ class OltSettingsController extends Controller
         );
         unset($data['manual_ports']);
 
+        $fatCount = max(1, (int) ($data['fat_count'] ?? 1));
+        unset($data['fat_count']);
+
         $role = $data['splitter_role'] ?? 'fat';
         $data['splitter_role'] = $role;
+        $rawName = trim((string) ($data['name'] ?? ''));
+
+        if ($fatCount > 1 && ($role !== 'fat' || empty($data['parent_id']))) {
+            return back()->withInput()->with('error', 'Batch FAT creation requires adding inside a Primary Splitter.');
+        }
+        if ($rawName === '' && ($role !== 'fat' || empty($data['parent_id']))) {
+            return back()->withInput()->with('error', 'Splitter name is required.');
+        }
 
         if (!empty($data['pon_port_id'])) {
             $selectedPon = OltPort::find($data['pon_port_id']);
@@ -501,11 +513,18 @@ class OltSettingsController extends Controller
             }
         }
 
+        $data['total_ports'] = AirtelFibreArchitecture::ratioDenominator($data['splitter_type']);
+        $data['install_status'] = $data['install_status'] ?? 'not_installed';
+        if ($data['install_status'] === 'installed') {
+            $data['installed_on'] = now()->toDateString();
+        }
+
         $parent = null;
         if ($role === 'primary') {
             if (empty($data['pon_port_id'])) {
                 return back()->withInput()->with('error', 'Select a PON port on the OLT to add a Primary splitter.');
             }
+            $data['name'] = $rawName;
             $data['parent_id'] = null;
             $data['parent_port'] = null;
         } elseif (!empty($data['parent_id'])) {
@@ -516,9 +535,93 @@ class OltSettingsController extends Controller
             $data['olt_id'] = !empty($data['olt_id']) ? $data['olt_id'] : $parent->olt_id;
             $data['pon_port_id'] = !empty($data['pon_port_id']) ? $data['pon_port_id'] : $parent->pon_port_id;
             if ((int) $data['olt_id'] !== (int) $parent->olt_id || (int) $data['pon_port_id'] !== (int) $parent->pon_port_id) {
-                return back()->withInput()->with('error', "FAT '{$data['name']}' must belong to the same OLT and PON port as Primary '{$parent->name}'.");
+                return back()->withInput()->with('error', "FAT '{$rawName}' must belong to the same OLT and PON port as Primary '{$parent->name}'.");
             }
             $usedPorts = OltOdb::where('parent_id', $parent->id)->whereNotNull('parent_port')->pluck('parent_port')->map(fn ($v) => (int) $v)->flip();
+
+            $existingChildNames = OltOdb::where('parent_id', $parent->id)->pluck('name');
+            $existingOltNames = OltOdb::where('olt_id', $data['olt_id'])->pluck('name')->map(fn ($v) => mb_strtolower((string) $v))->flip();
+            $nextSeqAfter = function (string $prefix) use ($existingChildNames, $existingOltNames): int {
+                $maxSeq = 0;
+                $regex = '/^' . preg_quote($prefix, '/') . '(\d+)$/i';
+                foreach ($existingChildNames as $childName) {
+                    if (preg_match($regex, (string) $childName, $m)) {
+                        $maxSeq = max($maxSeq, (int) $m[1]);
+                    }
+                }
+                $seq = $maxSeq + 1;
+                while ($existingOltNames->has(mb_strtolower($prefix . str_pad((string) $seq, 2, '0', STR_PAD_LEFT)))) {
+                    $seq++;
+                }
+                return $seq;
+            };
+
+            if ($fatCount > 1) {
+                $openLegs = [];
+                $startLeg = !empty($data['parent_port']) ? (int) $data['parent_port'] : 1;
+                if ($startLeg < 1 || $startLeg > (int) $parent->total_ports) {
+                    return back()->withInput()->with('error', "Primary '{$parent->name}' has only {$parent->total_ports} ports; port {$startLeg} does not exist.");
+                }
+                if (!empty($data['parent_port']) && $usedPorts->has($startLeg)) {
+                    return back()->withInput()->with('error', "Port {$startLeg} of Primary '{$parent->name}' already feeds another FAT box.");
+                }
+                for ($leg = $startLeg; $leg <= (int) $parent->total_ports; $leg++) {
+                    if (!$usedPorts->has($leg)) {
+                        $openLegs[] = $leg;
+                    }
+                }
+                for ($leg = 1; $leg < $startLeg; $leg++) {
+                    if (!$usedPorts->has($leg)) {
+                        $openLegs[] = $leg;
+                    }
+                }
+                if (count($openLegs) < $fatCount) {
+                    return back()->withInput()->with('error', "Primary '{$parent->name}' only has " . count($openLegs) . " free leg(s); cannot create {$fatCount} FAT box(es).");
+                }
+
+                $prefix = $rawName !== '' ? $rawName : $parent->name;
+                $seq = $nextSeqAfter($prefix);
+                $createdNames = [];
+
+                DB::transaction(function () use ($fatCount, $openLegs, $prefix, &$seq, $existingOltNames, $data, $parent, &$createdNames) {
+                    $pLabels = $parent->port_labels ?: [];
+                    for ($i = 0; $i < $fatCount; $i++) {
+                        while ($existingOltNames->has(mb_strtolower($prefix . str_pad((string) $seq, 2, '0', STR_PAD_LEFT)))) {
+                            $seq++;
+                        }
+                        $suffix = str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
+                        $fatCode = mb_substr($prefix . $suffix, 0, 100);
+                        $leg = $openLegs[$i];
+                        $row = $data;
+                        $row['name'] = $fatCode;
+                        $row['fat_name'] = !empty($data['fat_name'])
+                            ? mb_substr(trim((string) $data['fat_name']) . $suffix, 0, 100)
+                            : $fatCode;
+                        $row['parent_port'] = $leg;
+                        if (empty($row['feeder_cable'])) {
+                            $row['feeder_cable'] = "F2-Leg-{$leg}";
+                        }
+                        $odb = OltOdb::create($row);
+                        $existingOltNames->put(mb_strtolower($fatCode), true);
+                        if ($parent->portLabel((int) $leg) === null) {
+                            $pLabels[(string) $leg] = $odb->fat_name ?: $odb->name;
+                        }
+                        $createdNames[] = $fatCode;
+                        $seq++;
+                    }
+                    if ($pLabels) {
+                        ksort($pLabels, SORT_NUMERIC);
+                        $parent->update(['port_labels' => $pLabels]);
+                    }
+                });
+
+                $summary = count($createdNames) > 4
+                    ? implode(', ', array_slice($createdNames, 0, 3)) . ' … ' . end($createdNames)
+                    : implode(', ', $createdNames);
+                AuditLog::log('OLT', 'Batch Create FAT Boxes', "Created {$fatCount} FAT(s) under '{$parent->name}': " . implode(', ', $createdNames) . " ({$data['splitter_type']}).");
+                return back()->with('success', "Created {$fatCount} FAT box(es) under '{$parent->name}' ({$data['splitter_type']} • {$data['total_ports']} ports each): {$summary}.");
+            }
+
             if (!empty($data['parent_port'])) {
                 $pp = (int) $data['parent_port'];
                 if ($pp < 1 || $pp > $parent->total_ports) {
@@ -541,14 +644,19 @@ class OltSettingsController extends Controller
                 }
                 $data['parent_port'] = $assigned;
             }
-        } else {
-            $data['parent_port'] = null;
-        }
 
-        $data['total_ports'] = AirtelFibreArchitecture::ratioDenominator($data['splitter_type']);
-        $data['install_status'] = $data['install_status'] ?? 'not_installed';
-        if ($data['install_status'] === 'installed') {
-            $data['installed_on'] = now()->toDateString();
+            if ($rawName === '') {
+                $seq = $nextSeqAfter($parent->name);
+                $data['name'] = mb_substr($parent->name . str_pad((string) $seq, 2, '0', STR_PAD_LEFT), 0, 100);
+                if (empty($data['fat_name'])) {
+                    $data['fat_name'] = $data['name'];
+                }
+            } else {
+                $data['name'] = $rawName;
+            }
+        } else {
+            $data['name'] = $rawName;
+            $data['parent_port'] = null;
         }
 
         $odb = OltOdb::create($data);
