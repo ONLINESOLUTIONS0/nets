@@ -120,11 +120,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextFormField(
                                 controller: _userCtrl,
                                 textInputAction: TextInputAction.next,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                textCapitalization: TextCapitalization.none,
+                                autofillHints: const [AutofillHints.username],
                                 decoration: const InputDecoration(
-                                  labelText: 'Engineer / Staff Username',
+                                  labelText: 'Username / Phone / Emp Code',
                                   prefixIcon: Icon(Icons.person_outline),
                                 ),
-                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter username' : null,
+                                validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter username or phone' : null,
                               ),
                               const SizedBox(height: 14),
                               TextFormField(
@@ -184,7 +188,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     border: Border.all(color: AppTheme.crimson.withValues(alpha: 0.4)),
                                   ),
                                   child: Text(
-                                    _error!,
+                                    '$_error\nServer: ${_urlCtrl.text.trim()}',
                                     style: const TextStyle(color: AppTheme.crimson, fontSize: 13, fontWeight: FontWeight.w600),
                                   ),
                                 ),

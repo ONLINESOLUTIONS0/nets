@@ -185,13 +185,41 @@ class EngineerApiController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::where('username', $data['username'])->first();
+        $loginId = trim((string) $data['username']);
+        $lower = strtolower($loginId);
+
+        $user = User::whereRaw('LOWER(username) = ?', [$lower])
+            ->orWhere('phone', $loginId)
+            ->orWhereRaw('LOWER(employee_code) = ?', [$lower])
+            ->first();
+
         if (!$user || !Hash::check($data['password'], $user->password)) {
+            try {
+                \App\Models\LoginLog::create([
+                    'user_id' => null,
+                    'username' => $loginId,
+                    'login_time' => now(),
+                    'ip_address' => $request->ip(),
+                    'device' => 'FlutterApp: ' . substr((string) $request->userAgent(), 0, 220),
+                    'status' => 'failed',
+                ]);
+            } catch (\Throwable $e) {}
             return response()->json(['status' => 'error', 'message' => 'Invalid username or password.'], 401);
         }
         if (isset($user->is_active) && !$user->is_active) {
             return response()->json(['status' => 'error', 'message' => 'Engineer account is deactivated. Contact NOC admin.'], 403);
         }
+
+        try {
+            \App\Models\LoginLog::create([
+                'user_id' => $user->id,
+                'username' => $user->username,
+                'login_time' => now(),
+                'ip_address' => $request->ip(),
+                'device' => 'FlutterApp: ' . substr((string) $request->userAgent(), 0, 220),
+                'status' => 'success',
+            ]);
+        } catch (\Throwable $e) {}
 
         $plain = Str::random(60);
         $user->forceFill(['api_token' => hash('sha256', $plain)])->save();

@@ -1,5 +1,8 @@
 name: Build ABSNET Engineer Flutter App
 
+permissions:
+  contents: write
+
 on:
   push:
     branches:
@@ -65,3 +68,20 @@ jobs:
           name: absnet-field-engineer-web
           path: flutter_app/build/web
           if-no-files-found: error
+
+      - name: Prepare APK Filename for Release
+        working-directory: .
+        run: cp flutter_app/build/app/outputs/flutter-apk/app-release.apk absnet-field-engineer.apk
+
+      - name: Publish APK to GitHub Releases
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="field-app-latest"
+          gh release delete "$TAG" -y || true
+          git push origin ":refs/tags/$TAG" || true
+          gh release create "$TAG" absnet-field-engineer.apk \
+            --title "ABSNET Field Work Android APK (Latest)" \
+            --notes "Automated release build from commit ${GITHUB_SHA}." \
+            --latest
