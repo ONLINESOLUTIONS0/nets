@@ -463,6 +463,8 @@ class OltSettingsController extends Controller
         $data = $request->validate([
             'name'           => 'nullable|string|max:100',
             'fat_count'      => 'nullable|integer|min:1|max:64',
+            'auto_fat_count' => 'nullable|integer|min:0|max:64',
+            'auto_fat_type'  => $ratioRule,
             'zone_id'        => 'nullable|exists:olt_zones,id',
             'olt_id'         => 'nullable|exists:olts,id',
             'pon_port_id'    => 'nullable|exists:olt_ports,id',
@@ -490,7 +492,9 @@ class OltSettingsController extends Controller
         unset($data['manual_ports']);
 
         $fatCount = max(1, (int) ($data['fat_count'] ?? 1));
-        unset($data['fat_count']);
+        $autoFatCount = max(0, (int) ($data['auto_fat_count'] ?? 0));
+        $autoFatType = $data['auto_fat_type'] ?? null;
+        unset($data['fat_count'], $data['auto_fat_count'], $data['auto_fat_type']);
 
         $role = $data['splitter_role'] ?? 'fat';
         $data['splitter_role'] = $role;
@@ -665,6 +669,47 @@ class OltSettingsController extends Controller
             $pLabels[(string) $odb->parent_port] = $odb->fat_name ?: $odb->name;
             ksort($pLabels, SORT_NUMERIC);
             $parent->update(['port_labels' => $pLabels]);
+        }
+
+        if ($role === 'primary' && $autoFatCount > 0) {
+            $toCreate = min($autoFatCount, (int) $odb->total_ports);
+            $fatRatio = AirtelFibreArchitecture::resolveRatio($autoFatType ?: AirtelFibreArchitecture::recommendedFatType($odb->splitter_type));
+            $fatPorts = AirtelFibreArchitecture::ratioDenominator($fatRatio);
+            $existingOltNames = OltOdb::where('olt_id', $odb->olt_id)->pluck('name')->map(fn ($v) => mb_strtolower((string) $v))->flip();
+            $pLabels = $odb->port_labels ?: [];
+            $seq = 1;
+            $fatNames = [];
+            for ($leg = 1; $leg <= $toCreate; $leg++) {
+                while ($existingOltNames->has(mb_strtolower($odb->name . str_pad((string) $seq, 2, '0', STR_PAD_LEFT)))) {
+                    $seq++;
+                }
+                $fatCode = mb_substr($odb->name . str_pad((string) $seq, 2, '0', STR_PAD_LEFT), 0, 100);
+                OltOdb::create([
+                    'olt_id'         => $odb->olt_id,
+                    'pon_port_id'    => $odb->pon_port_id,
+                    'zone_id'        => $odb->zone_id,
+                    'name'           => $fatCode,
+                    'fat_name'       => $fatCode,
+                    'feeder_cable'   => "F2-Leg-{$leg}",
+                    'splitter_type'  => $fatRatio,
+                    'splitter_role'  => 'fat',
+                    'parent_id'      => $odb->id,
+                    'parent_port'    => $leg,
+                    'total_ports'    => $fatPorts,
+                    'install_status' => $odb->install_status,
+                    'installed_on'   => $odb->installed_on,
+                ]);
+                $existingOltNames->put(mb_strtolower($fatCode), true);
+                $pLabels[(string) $leg] = $fatCode;
+                $fatNames[] = $fatCode;
+                $seq++;
+            }
+            if ($pLabels) {
+                ksort($pLabels, SORT_NUMERIC);
+                $odb->update(['port_labels' => $pLabels]);
+            }
+            AuditLog::log('OLT', 'Create ODB Splitter', "Created Primary '{$odb->name}' ({$odb->splitter_type}) + {$toCreate} FAT(s) ({$fatRatio}): " . implode(', ', $fatNames));
+            return back()->with('success', "Primary splitter '{$odb->name}' ({$odb->splitter_type} • {$odb->total_ports} legs) created with {$toCreate} FAT box(es) ({$fatRatio}).");
         }
 
         AuditLog::log('OLT', 'Create ODB Splitter', "Created ODB '{$data['name']}' ({$data['splitter_type']}, role={$role}).");

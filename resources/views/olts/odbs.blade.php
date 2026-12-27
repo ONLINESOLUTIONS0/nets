@@ -328,20 +328,43 @@
                 <input type="text" name="name" id="apm-name" class="solt-input" placeholder="e.g. ABS0101 or ABSNET01" oninput="window.__apmNameEdited=true;apmUpdateChildHint();" required>
                 <div id="apm-fat-preview" style="font-size:11.5px;color:#38bdf8;margin-top:4px;"></div>
             </div>
-            <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;">
-                <div>
-                    <label class="solt-label">4. Primary Split Ratio</label>
-                    <select name="splitter_type" id="apm-ratio" class="solt-select" onchange="if(this.value)document.getElementById('apm-manual').value='';">
-                        @foreach($allRatios as $r)
-                            <option value="{{ $r }}" {{ $r === '1:16' ? 'selected' : '' }}>{{ $r }} ({{ \App\Services\AirtelFibreArchitecture::ratioDenominator($r) }} legs)</option>
-                        @endforeach
-                        <option value="">Custom ports →</option>
-                    </select>
+            <div>
+                <label class="solt-label">4. Primary Split Ratio</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
+                    @foreach(['1:4', '1:8', '1:16', '1:32'] as $qr)
+                        <button type="button" class="solt-btn {{ $qr === '1:16' ? 'bl' : 'gr' }} apm-qratio" data-ratio="{{ $qr }}" style="padding:4px 10px;font-size:11.5px;" onclick="apmPickQuickRatio('{{ $qr }}')">{{ $qr }}</button>
+                    @endforeach
                 </div>
-                <div>
-                    <label class="solt-label">Or Manual Ports</label>
-                    <input type="number" name="manual_ports" id="apm-manual" min="1" max="64" class="solt-input" placeholder="e.g. 12">
+                <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;">
+                    <div>
+                        <select name="splitter_type" id="apm-ratio" class="solt-select" onchange="if(this.value)document.getElementById('apm-manual').value='';apmUpdateChildHint();">
+                            @foreach($allRatios as $r)
+                                <option value="{{ $r }}" {{ $r === '1:16' ? 'selected' : '' }}>{{ $r }} ({{ \App\Services\AirtelFibreArchitecture::ratioDenominator($r) }} legs)</option>
+                            @endforeach
+                            <option value="">Custom ports →</option>
+                        </select>
+                    </div>
+                    <div>
+                        <input type="number" name="manual_ports" id="apm-manual" min="1" max="64" class="solt-input" placeholder="Or custom ports (e.g. 12)" oninput="apmUpdateChildHint()">
+                    </div>
                 </div>
+            </div>
+            <div style="padding:10px 11px;border-radius:9px;border:1px dashed var(--border-color);background:rgba(56,189,248,.04);">
+                <label class="solt-label" style="color:#38bdf8;">5. Also Auto-Add FAT Splitters Now? (Optional)</label>
+                <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:10px;">
+                    <div>
+                        <input type="number" name="auto_fat_count" id="apm-autofat-cnt" min="0" max="64" value="0" class="solt-input" placeholder="0 = add later" oninput="apmUpdateChildHint()">
+                    </div>
+                    <div>
+                        <select name="auto_fat_type" id="apm-autofat-type" class="solt-select" onchange="apmUpdateChildHint()">
+                            <option value="1:4">FAT Splitter: 1:4 (4 ports)</option>
+                            <option value="1:8" selected>FAT Splitter: 1:8 (8 ports)</option>
+                            <option value="1:16">FAT Splitter: 1:16 (16 ports)</option>
+                            <option value="1:32">FAT Splitter: 1:32 (32 ports)</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="apm-autofat-hint" style="font-size:11px;color:var(--text-secondary);margin-top:5px;">Leave 0 to add FATs individually on Leg 1..N later.</div>
             </div>
             <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;">
                 <div><label class="solt-label">JC / FDT Location (Optional)</label><input type="text" name="fat_location" class="solt-input" placeholder="e.g. Main Chowk Pole 2"></div>
@@ -424,15 +447,36 @@ function apmPad2(n) {
     return String(n).padStart(2, '0');
 }
 
+function apmPickQuickRatio(r) {
+    document.getElementById('apm-ratio').value = r;
+    document.getElementById('apm-manual').value = '';
+    document.querySelectorAll('.apm-qratio').forEach(function (b) {
+        b.classList.toggle('bl', b.dataset.ratio === r);
+        b.classList.toggle('gr', b.dataset.ratio !== r);
+    });
+    apmUpdateChildHint();
+}
+
 function apmUpdateChildHint() {
     var v = (document.getElementById('apm-name').value || '').trim();
     var el = document.getElementById('apm-fat-preview');
-    if (!el) return;
-    if (!v) {
-        el.textContent = 'Child FATs inside this Primary will append 01, 02, 03… automatically.';
-        return;
+    var afCnt = parseInt((document.getElementById('apm-autofat-cnt') && document.getElementById('apm-autofat-cnt').value) || '0', 10) || 0;
+    var afType = (document.getElementById('apm-autofat-type') && document.getElementById('apm-autofat-type').value) || '1:8';
+    var afEl = document.getElementById('apm-autofat-hint');
+    if (el) {
+        el.textContent = !v
+            ? 'Child FATs inside this Primary will append 01, 02, 03… automatically.'
+            : ('Child FATs will auto-number as: ' + v + '01, ' + v + '02, ' + v + '03…');
     }
-    el.textContent = 'Child FATs will auto-number as: ' + v + '01, ' + v + '02, ' + v + '03…';
+    if (afEl) {
+        if (afCnt > 0 && v) {
+            afEl.style.color = '#4ade80';
+            afEl.textContent = 'Will create ' + afCnt + ' FAT box(es) (' + v + '01..' + v + apmPad2(afCnt) + ') with ' + afType + ' splitter inside each.';
+        } else {
+            afEl.style.color = 'var(--text-secondary)';
+            afEl.textContent = 'Leave 0 to add FATs individually on Leg 1..N later.';
+        }
+    }
 }
 
 function apmPonChanged() {
