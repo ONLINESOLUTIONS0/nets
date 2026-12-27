@@ -386,13 +386,20 @@
             @foreach($devices as $device)
             <tr>
                 <td>
-                    <div class="device-name" style="display: flex; align-items: center; gap: 8px;">
+                    @php
+                        $medium = $device->connection_type ?: (preg_match('/wireless|ap|ptp/i', (string) ($device->device_type ?? '')) || !empty($device->ssid) ? 'Wireless' : 'Fiber');
+                        $isW = $medium === 'Wireless';
+                    @endphp
+                    <div class="device-name" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <span>{{ $device->name }}</span>
+                        <span style="background: {{ $isW ? 'rgba(99, 102, 241, 0.16)' : 'rgba(16, 185, 129, 0.14)' }}; color: {{ $isW ? '#818cf8' : '#34d399' }}; border: 1px solid {{ $isW ? 'rgba(99, 102, 241, 0.35)' : 'rgba(16, 185, 129, 0.35)' }}; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">
+                            {{ $medium }}
+                        </span>
                         <span style="background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.25); padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 500;">
                             {{ $device->device_type ?? 'Network Device' }}
                         </span>
                     </div>
-                    <div class="device-vendor"><i class="fas fa-microchip" style="margin-right: 4px; opacity: 0.6;"></i> {{ $device->vendor ?? 'Unknown Vendor' }}</div>
+                    <div class="device-vendor"><i class="fas fa-microchip" style="margin-right: 4px; opacity: 0.6;"></i> {{ $device->vendor ?? 'Unknown Vendor' }}{{ $device->ssid ? ' • SSID: ' . $device->ssid : '' }}</div>
                 </td>
                 <td>
                     <div class="device-ip">{{ $device->ip_address }}</div>

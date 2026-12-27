@@ -49,6 +49,20 @@ jobs:
       - name: Run Flutter unit and widget tests
         run: flutter test
 
+      - name: Prepare Release Keystore (Consistent OTA Signature)
+        env:
+          KEYSTORE_B64: ${{ secrets.ABSNET_APK_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/absnet-release.p12"
+            echo "ABSNET_KEYSTORE_PATH=$RUNNER_TEMP/absnet-release.p12" >> "$GITHUB_ENV"
+            echo "ABSNET_KEYSTORE_PASS=absnet2026" >> "$GITHUB_ENV"
+            echo "ABSNET_KEY_ALIAS=absnetrelease" >> "$GITHUB_ENV"
+            echo "Using persistent repository signing keystore."
+          else
+            echo "Warning: ABSNET_APK_KEYSTORE_B64 not set; falling back to debug keystore."
+          fi
+
       - name: Build Android Release APK
         run: |
           flutter build apk --release \

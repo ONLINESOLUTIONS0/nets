@@ -39,11 +39,28 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
   // Step 1: Customer Details, Area & Connection Technology (Strictly Optical Fiber or Wireless)
   int? _zoneId;
   late String _connectionType;
+  bool _showExtraKyc = false;
   final _nameCtrl = TextEditingController();
+  final _fatherCtrl = TextEditingController();
+  final _dobCtrl = TextEditingController();
+  String? _gender;
   final _phoneCtrl = TextEditingController();
+  final _altPhoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _buildingCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
+  final _landmarkCtrl = TextEditingController();
+  final _districtCtrl = TextEditingController();
+  final _stateCtrl = TextEditingController();
+  final _pinCtrl = TextEditingController();
+  String _idProofType = 'Aadhaar';
   final _nationalIdCtrl = TextEditingController();
+  String _poaType = '';
+  final _poaNumberCtrl = TextEditingController();
+  final _billingNameCtrl = TextEditingController();
+  final _gstCtrl = TextEditingController();
   final _installChargeCtrl = TextEditingController(text: '0');
+  final _depositCtrl = TextEditingController(text: '0');
 
   // Step 2A: FTTH / OLT -> Primary -> Empty FAT -> Free Port -> ONT Probe
   OltNode? _selectedOlt;
@@ -103,10 +120,23 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _fatherCtrl.dispose();
+    _dobCtrl.dispose();
     _phoneCtrl.dispose();
+    _altPhoneCtrl.dispose();
+    _emailCtrl.dispose();
+    _buildingCtrl.dispose();
     _addressCtrl.dispose();
+    _landmarkCtrl.dispose();
+    _districtCtrl.dispose();
+    _stateCtrl.dispose();
+    _pinCtrl.dispose();
     _nationalIdCtrl.dispose();
+    _poaNumberCtrl.dispose();
+    _billingNameCtrl.dispose();
+    _gstCtrl.dispose();
     _installChargeCtrl.dispose();
+    _depositCtrl.dispose();
     _serialCtrl.dispose();
     _vlanCtrl.dispose();
     _cpeMacCtrl.dispose();
@@ -309,10 +339,26 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
         if (widget.job != null) 'subscriber_id': widget.job!.subscriberId,
         if (widget.job == null) ...{
           'full_name': _nameCtrl.text.trim(),
+          if (_fatherCtrl.text.trim().isNotEmpty) 'fathers_name': _fatherCtrl.text.trim(),
+          if (_dobCtrl.text.trim().isNotEmpty) 'dob': _dobCtrl.text.trim(),
+          if (_gender != null && _gender!.isNotEmpty) 'gender': _gender,
           'phone': _phoneCtrl.text.trim(),
+          if (_altPhoneCtrl.text.trim().isNotEmpty) 'alternate_mobile': _altPhoneCtrl.text.trim(),
+          if (_emailCtrl.text.trim().isNotEmpty) 'email': _emailCtrl.text.trim(),
+          if (_buildingCtrl.text.trim().isNotEmpty) 'building': _buildingCtrl.text.trim(),
           'address': _addressCtrl.text.trim(),
+          if (_landmarkCtrl.text.trim().isNotEmpty) 'landmark': _landmarkCtrl.text.trim(),
+          if (_districtCtrl.text.trim().isNotEmpty) 'district': _districtCtrl.text.trim(),
+          if (_stateCtrl.text.trim().isNotEmpty) 'state': _stateCtrl.text.trim(),
+          if (_pinCtrl.text.trim().isNotEmpty) 'pin_code': _pinCtrl.text.trim(),
+          'identity_proof_type': _idProofType,
           'national_id': _nationalIdCtrl.text.trim(),
+          if (_poaType.isNotEmpty) 'address_proof_type': _poaType,
+          if (_poaNumberCtrl.text.trim().isNotEmpty) 'address_proof_number': _poaNumberCtrl.text.trim(),
+          if (_billingNameCtrl.text.trim().isNotEmpty) 'billing_name': _billingNameCtrl.text.trim(),
+          if (_gstCtrl.text.trim().isNotEmpty) 'gst_number': _gstCtrl.text.trim(),
           'installation_charges': double.tryParse(_installChargeCtrl.text.trim()) ?? 0,
+          'security_deposit': double.tryParse(_depositCtrl.text.trim()) ?? 0,
         },
         'zone_id': _zoneId,
         'connection_type': _connectionType,
@@ -590,7 +636,15 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionEyebrow(title: 'Customer Details'),
+                SectionEyebrow(
+                  title: 'Customer & KYC Details',
+                  trailing: TextButton.icon(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    onPressed: () => setState(() => _showExtraKyc = !_showExtraKyc),
+                    icon: Icon(_showExtraKyc ? Icons.expand_less : Icons.expand_more, size: 17),
+                    label: Text(_showExtraKyc ? 'Basic Fields' : 'All KYC Fields', style: const TextStyle(fontSize: 11.5)),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _nameCtrl,
@@ -620,12 +674,33 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                 Row(
                   children: [
                     Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _idProofType,
+                        decoration: const InputDecoration(labelText: 'ID Proof Type'),
+                        items: const [
+                          DropdownMenuItem(value: 'Aadhaar', child: Text('Aadhaar')),
+                          DropdownMenuItem(value: 'PAN', child: Text('PAN')),
+                          DropdownMenuItem(value: 'Passport', child: Text('Passport')),
+                          DropdownMenuItem(value: 'Voter ID', child: Text('Voter ID')),
+                          DropdownMenuItem(value: 'Driving Licence', child: Text('Driving Licence')),
+                        ],
+                        onChanged: (v) => setState(() => _idProofType = v ?? 'Aadhaar'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
                       child: TextField(
                         controller: _nationalIdCtrl,
                         decoration: const InputDecoration(labelText: 'Aadhaar / ID No'),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
                     Expanded(
                       child: TextField(
                         controller: _installChargeCtrl,
@@ -633,8 +708,97 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                         decoration: const InputDecoration(labelText: 'OTC / Install ₹'),
                       ),
                     ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _depositCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Security Deposit ₹'),
+                      ),
+                    ),
                   ],
                 ),
+                if (_showExtraKyc) ...[
+                  const Divider(height: 22),
+                  TextField(
+                    controller: _fatherCtrl,
+                    decoration: const InputDecoration(labelText: "Father's / Husband's Name"),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _dobCtrl, decoration: const InputDecoration(labelText: 'Date of Birth (YYYY-MM-DD)'))),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: _gender,
+                          decoration: const InputDecoration(labelText: 'Gender'),
+                          items: const [
+                            DropdownMenuItem(value: null, child: Text('Select')),
+                            DropdownMenuItem(value: 'Male', child: Text('Male')),
+                            DropdownMenuItem(value: 'Female', child: Text('Female')),
+                            DropdownMenuItem(value: 'Other', child: Text('Other')),
+                          ],
+                          onChanged: (v) => setState(() => _gender = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _altPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Alternate Mobile'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email Address'))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _buildingCtrl, decoration: const InputDecoration(labelText: 'Building / House No.'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _landmarkCtrl, decoration: const InputDecoration(labelText: 'Landmark'))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _districtCtrl, decoration: const InputDecoration(labelText: 'District'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _stateCtrl, decoration: const InputDecoration(labelText: 'State'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _pinCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'PIN Code'))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _poaType,
+                          decoration: const InputDecoration(labelText: 'Address Proof (POA)'),
+                          items: const [
+                            DropdownMenuItem(value: '', child: Text('Same as POI')),
+                            DropdownMenuItem(value: 'Aadhaar', child: Text('Aadhaar')),
+                            DropdownMenuItem(value: 'Electricity Bill', child: Text('Electricity Bill')),
+                            DropdownMenuItem(value: 'Rent Agreement', child: Text('Rent Agreement')),
+                          ],
+                          onChanged: (v) => setState(() => _poaType = v ?? ''),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _poaNumberCtrl, decoration: const InputDecoration(labelText: 'POA Document No'))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _billingNameCtrl, decoration: const InputDecoration(labelText: 'Billing Name'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: _gstCtrl, decoration: const InputDecoration(labelText: 'GST Number'))),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -713,33 +877,115 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SectionEyebrow(
-                title: 'Tower / Base Station AP',
-                badge: '${aps.length} Available',
+                title: 'Area Base Station / Wireless AP',
+                badge: '${aps.length} APs Listed',
                 badgeColor: AppTheme.indigo,
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<WirelessAp>(
-                initialValue: _selectedAp,
-                decoration: const InputDecoration(
-                  labelText: 'Area Base Station / Wireless AP *',
-                  prefixIcon: Icon(Icons.cell_tower_rounded),
-                ),
-                items: aps
-                    .map((ap) => DropdownMenuItem(
-                          value: ap,
-                          child: Text('${ap.name} (${ap.ssid ?? ap.ipAddress})'),
-                        ))
-                    .toList(),
-                onChanged: (v) => setState(() => _selectedAp = v),
-              ),
               if (aps.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Text(
-                    'No Wireless AP devices registered for this area yet under Network Devices.',
-                    style: TextStyle(color: AppTheme.amber, fontSize: 12.5, fontWeight: FontWeight.w600),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.amber.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.amber.withValues(alpha: 0.4)),
                   ),
-                ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: AppTheme.amber, size: 18),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'No Wireless AP devices registered for this area yet under Web Device List.',
+                          style: TextStyle(color: AppTheme.amber, fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ...aps.map((ap) {
+                  final selected = _selectedAp?.id == ap.id;
+                  final online = ap.status.toLowerCase() == 'online';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => setState(() => _selectedAp = ap),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppTheme.indigo.withValues(alpha: 0.16)
+                              : AppTheme.surfaceOf(context),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected ? AppTheme.indigo : AppTheme.borderOf(context),
+                            width: selected ? 1.8 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: (selected ? AppTheme.indigo : AppTheme.cyan).withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(
+                                Icons.cell_tower_rounded,
+                                color: selected ? AppTheme.indigo : AppTheme.cyan,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          ap.name,
+                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: online ? AppTheme.emerald : AppTheme.amber,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${ap.ssid != null && ap.ssid!.isNotEmpty ? 'SSID: ${ap.ssid} • ' : ''}'
+                                    '${ap.frequency != null && ap.frequency!.isNotEmpty ? '${ap.frequency} • ' : ''}'
+                                    '${ap.ipAddress}'
+                                    '${ap.location != null && ap.location!.isNotEmpty ? ' • ${ap.location}' : ''}',
+                                    style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                              color: selected ? AppTheme.indigo : AppTheme.mutedOf(context),
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               const SizedBox(height: 12),
               Row(
                 children: [

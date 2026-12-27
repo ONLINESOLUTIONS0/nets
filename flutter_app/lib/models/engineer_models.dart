@@ -92,11 +92,36 @@ class InstallJob {
   final String? ticketStatus;
   final String? cafNumber;
   final String fullName;
+  final String? fathersName;
+  final String? dob;
+  final String? gender;
+  final String? nationality;
+  final String? occupation;
+  final String? companyName;
   final String phone;
+  final String? alternateMobile;
   final String? email;
+  final String? nationalId;
+  final String? identityProofType;
+  final String? identityProofNumber;
+  final String? addressProofType;
+  final String? addressProofNumber;
   final String? address;
   final String? building;
+  final String? landmark;
   final String? area;
+  final String? district;
+  final String? state;
+  final String? pinCode;
+  final bool permanentAddressSame;
+  final String? permHouseNo;
+  final String? permStreet;
+  final String? permCity;
+  final String? permDistrict;
+  final String? permState;
+  final String? permPinCode;
+  final String? billingName;
+  final String? gstNumber;
   final int? zoneId;
   final String? zoneName;
   final String? gpsCoordinates;
@@ -114,12 +139,17 @@ class InstallJob {
   final String paymentStatus;
   final String? assignedEngineerName;
   final String? happyCode;
+  final String? notes;
   final String? kycSubmittedAt;
   final String? installedAt;
   final String? ontSerial;
   final int? odbId;
   final String? odbCode;
   final int? odbPort;
+  final String? customerPhotoUrl;
+  final String? identityProofFrontUrl;
+  final String? identityProofBackUrl;
+  final String? addressProofDocumentUrl;
 
   InstallJob({
     required this.subscriberId,
@@ -127,11 +157,36 @@ class InstallJob {
     this.ticketStatus,
     this.cafNumber,
     required this.fullName,
+    this.fathersName,
+    this.dob,
+    this.gender,
+    this.nationality,
+    this.occupation,
+    this.companyName,
     required this.phone,
+    this.alternateMobile,
     this.email,
+    this.nationalId,
+    this.identityProofType,
+    this.identityProofNumber,
+    this.addressProofType,
+    this.addressProofNumber,
     this.address,
     this.building,
+    this.landmark,
     this.area,
+    this.district,
+    this.state,
+    this.pinCode,
+    this.permanentAddressSame = true,
+    this.permHouseNo,
+    this.permStreet,
+    this.permCity,
+    this.permDistrict,
+    this.permState,
+    this.permPinCode,
+    this.billingName,
+    this.gstNumber,
     this.zoneId,
     this.zoneName,
     this.gpsCoordinates,
@@ -149,12 +204,17 @@ class InstallJob {
     required this.paymentStatus,
     this.assignedEngineerName,
     this.happyCode,
+    this.notes,
     this.kycSubmittedAt,
     this.installedAt,
     this.ontSerial,
     this.odbId,
     this.odbCode,
     this.odbPort,
+    this.customerPhotoUrl,
+    this.identityProofFrontUrl,
+    this.identityProofBackUrl,
+    this.addressProofDocumentUrl,
   });
 
   factory InstallJob.fromJson(Map<String, dynamic> j) => InstallJob(
@@ -163,11 +223,36 @@ class InstallJob {
         ticketStatus: j['ticket_status']?.toString(),
         cafNumber: j['caf_number']?.toString(),
         fullName: (j['full_name'] ?? '').toString(),
+        fathersName: j['fathers_name']?.toString(),
+        dob: j['dob']?.toString(),
+        gender: j['gender']?.toString(),
+        nationality: j['nationality']?.toString(),
+        occupation: j['occupation']?.toString(),
+        companyName: j['company_name']?.toString(),
         phone: (j['phone'] ?? '').toString(),
+        alternateMobile: j['alternate_mobile']?.toString(),
         email: j['email']?.toString(),
+        nationalId: j['national_id']?.toString(),
+        identityProofType: j['identity_proof_type']?.toString(),
+        identityProofNumber: j['identity_proof_number']?.toString(),
+        addressProofType: j['address_proof_type']?.toString(),
+        addressProofNumber: j['address_proof_number']?.toString(),
         address: j['address']?.toString(),
         building: j['building']?.toString(),
+        landmark: j['landmark']?.toString(),
         area: j['area']?.toString(),
+        district: j['district']?.toString(),
+        state: j['state']?.toString(),
+        pinCode: j['pin_code']?.toString(),
+        permanentAddressSame: j['permanent_address_same'] != false,
+        permHouseNo: j['perm_house_no']?.toString(),
+        permStreet: j['perm_street']?.toString(),
+        permCity: j['perm_city']?.toString(),
+        permDistrict: j['perm_district']?.toString(),
+        permState: j['perm_state']?.toString(),
+        permPinCode: j['perm_pin_code']?.toString(),
+        billingName: j['billing_name']?.toString(),
+        gstNumber: j['gst_number']?.toString(),
         zoneId: _asIntOrNull(j['zone_id']),
         zoneName: j['zone_name']?.toString(),
         gpsCoordinates: j['gps_coordinates']?.toString(),
@@ -185,12 +270,17 @@ class InstallJob {
         paymentStatus: (j['payment_status'] ?? 'unpaid').toString(),
         assignedEngineerName: j['assigned_engineer_name']?.toString(),
         happyCode: j['happy_code']?.toString(),
+        notes: j['notes']?.toString(),
         kycSubmittedAt: j['kyc_submitted_at']?.toString(),
         installedAt: j['installed_at']?.toString(),
         ontSerial: j['ont_serial']?.toString(),
         odbId: _asIntOrNull(j['odb_id']),
         odbCode: j['odb_code']?.toString(),
         odbPort: _asIntOrNull(j['odb_port']),
+        customerPhotoUrl: j['customer_photo_url']?.toString(),
+        identityProofFrontUrl: j['identity_proof_front_url']?.toString(),
+        identityProofBackUrl: j['identity_proof_back_url']?.toString(),
+        addressProofDocumentUrl: j['address_proof_document_url']?.toString(),
       );
 }
 
@@ -619,10 +709,43 @@ class InstallContext {
 
 class CustomerSummary {
   final int id;
+  final String? cafNumber;
   final String fullName;
+  final String? fathersName;
+  final String? dob;
+  final String? gender;
+  final String? nationality;
+  final String? occupation;
+  final String? companyName;
   final String phone;
+  final String? alternateMobile;
+  final String? email;
+  final String? nationalId;
+  final String? identityProofType;
+  final String? identityProofNumber;
+  final String? addressProofType;
+  final String? addressProofNumber;
+  final String? building;
   final String? address;
+  final String? landmark;
   final String? area;
+  final String? district;
+  final String? state;
+  final String? pinCode;
+  final bool permanentAddressSame;
+  final String? permHouseNo;
+  final String? permStreet;
+  final String? permCity;
+  final String? permDistrict;
+  final String? permState;
+  final String? permPinCode;
+  final String? gpsCoordinates;
+  final String? billingName;
+  final String? gstNumber;
+  final double installationCharges;
+  final double securityDeposit;
+  final String? happyCode;
+  final String? kycSubmittedAt;
   final int? zoneId;
   final String? zoneName;
   final String status;
@@ -643,10 +766,43 @@ class CustomerSummary {
 
   CustomerSummary({
     required this.id,
+    this.cafNumber,
     required this.fullName,
+    this.fathersName,
+    this.dob,
+    this.gender,
+    this.nationality,
+    this.occupation,
+    this.companyName,
     required this.phone,
+    this.alternateMobile,
+    this.email,
+    this.nationalId,
+    this.identityProofType,
+    this.identityProofNumber,
+    this.addressProofType,
+    this.addressProofNumber,
+    this.building,
     this.address,
+    this.landmark,
     this.area,
+    this.district,
+    this.state,
+    this.pinCode,
+    this.permanentAddressSame = true,
+    this.permHouseNo,
+    this.permStreet,
+    this.permCity,
+    this.permDistrict,
+    this.permState,
+    this.permPinCode,
+    this.gpsCoordinates,
+    this.billingName,
+    this.gstNumber,
+    this.installationCharges = 0,
+    this.securityDeposit = 0,
+    this.happyCode,
+    this.kycSubmittedAt,
     this.zoneId,
     this.zoneName,
     required this.status,
@@ -666,30 +822,67 @@ class CustomerSummary {
     this.wirelessSignal,
   });
 
-  factory CustomerSummary.fromJson(Map<String, dynamic> j) => CustomerSummary(
-        id: _asInt(j['id']),
-        fullName: (j['full_name'] ?? '').toString(),
-        phone: (j['phone'] ?? '').toString(),
-        address: j['address']?.toString(),
-        area: j['area']?.toString(),
-        zoneId: _asIntOrNull(j['zone_id']),
-        zoneName: j['zone_name']?.toString(),
-        status: (j['status'] ?? 'Unknown').toString(),
-        connectionType: j['connection_type']?.toString(),
-        planName: j['plan_name']?.toString(),
-        monthlyPrice: _asDouble(j['monthly_price']),
-        expiryDate: j['expiry_date']?.toString(),
-        pppoeUsername: j['pppoe_username']?.toString(),
-        staticIp: j['static_ip']?.toString(),
-        balance: _asDouble(j['balance']),
-        ontSerial: j['ont_serial']?.toString(),
-        ontRxPower: j['ont_rx_power']?.toString(),
-        ontOperStatus: j['ont_oper_status']?.toString(),
-        odbCode: j['odb_code']?.toString(),
-        odbPort: _asIntOrNull(j['odb_port']),
-        wirelessApName: j['wireless_ap_name']?.toString(),
-        wirelessSignal: j['wireless_signal']?.toString(),
-      );
+  factory CustomerSummary.fromJson(Map<String, dynamic> j) {
+    final onuMap = j['onu'] is Map ? Map<String, dynamic>.from(j['onu'] as Map) : null;
+    final apMap = j['wireless_ap'] is Map ? Map<String, dynamic>.from(j['wireless_ap'] as Map) : null;
+    return CustomerSummary(
+      id: _asInt(j['id'] ?? j['subscriber_id']),
+      cafNumber: j['caf_number']?.toString(),
+      fullName: (j['full_name'] ?? '').toString(),
+      fathersName: j['fathers_name']?.toString(),
+      dob: j['dob']?.toString(),
+      gender: j['gender']?.toString(),
+      nationality: j['nationality']?.toString(),
+      occupation: j['occupation']?.toString(),
+      companyName: j['company_name']?.toString(),
+      phone: (j['phone'] ?? '').toString(),
+      alternateMobile: j['alternate_mobile']?.toString(),
+      email: j['email']?.toString(),
+      nationalId: j['national_id']?.toString(),
+      identityProofType: j['identity_proof_type']?.toString(),
+      identityProofNumber: j['identity_proof_number']?.toString(),
+      addressProofType: j['address_proof_type']?.toString(),
+      addressProofNumber: j['address_proof_number']?.toString(),
+      building: j['building']?.toString(),
+      address: j['address']?.toString(),
+      landmark: j['landmark']?.toString(),
+      area: j['area']?.toString(),
+      district: j['district']?.toString(),
+      state: j['state']?.toString(),
+      pinCode: j['pin_code']?.toString(),
+      permanentAddressSame: j['permanent_address_same'] != false,
+      permHouseNo: j['perm_house_no']?.toString(),
+      permStreet: j['perm_street']?.toString(),
+      permCity: j['perm_city']?.toString(),
+      permDistrict: j['perm_district']?.toString(),
+      permState: j['perm_state']?.toString(),
+      permPinCode: j['perm_pin_code']?.toString(),
+      gpsCoordinates: j['gps_coordinates']?.toString(),
+      billingName: j['billing_name']?.toString(),
+      gstNumber: j['gst_number']?.toString(),
+      installationCharges: _asDouble(j['installation_charges']),
+      securityDeposit: _asDouble(j['security_deposit']),
+      happyCode: j['happy_code']?.toString(),
+      kycSubmittedAt: j['kyc_submitted_at']?.toString(),
+      zoneId: _asIntOrNull(j['zone_id']),
+      zoneName: j['zone_name']?.toString(),
+      status: (j['status'] ?? 'Unknown').toString(),
+      connectionType: j['connection_type']?.toString(),
+      planName: j['plan_name']?.toString(),
+      monthlyPrice: _asDouble(j['monthly_price'] ?? j['plan_price']),
+      expiryDate: j['expiry_date']?.toString(),
+      pppoeUsername: j['pppoe_username']?.toString(),
+      staticIp: j['static_ip']?.toString(),
+      balance: _asDouble(j['balance']),
+      ontSerial: (j['ont_serial'] ?? onuMap?['serial_number'])?.toString(),
+      ontRxPower: (j['ont_rx_power'] ?? onuMap?['rx_power'])?.toString(),
+      ontOperStatus: (j['ont_oper_status'] ?? onuMap?['oper_status'])?.toString(),
+      odbCode: (j['odb_code'] ?? onuMap?['odb_code'])?.toString(),
+      odbPort: _asIntOrNull(j['odb_port'] ?? onuMap?['odb_port']),
+      wirelessApName: (j['wireless_ap_name'] ?? apMap?['name'])?.toString(),
+      wirelessSignal: j['wireless_signal']?.toString(),
+    );
+  }
 }
 
 class TicketCommentItem {

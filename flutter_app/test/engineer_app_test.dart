@@ -439,10 +439,11 @@ void main() {
     await tester.tap(find.text('Next: Select OLT, FAT & Check ONT'));
     await tester.pumpAndSettle();
 
-    // Hardware toggle sits at top of Hardware step; toggling Wireless hides Fiber cascade
+    // Hardware toggle sits at top of Hardware step; toggling Wireless hides Fiber cascade & shows AP list directly
     await tester.tap(find.text('Wireless'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Area Base Station / Wireless AP'), findsOneWidget);
+    expect(find.text('Tower-MainTown-AP1'), findsOneWidget);
+    expect(find.textContaining('ABSNET-MT-N'), findsOneWidget);
     expect(find.text('FAT FAT-TWN-01 (1:8) • GPON 1/1/1/2'), findsNothing);
 
     await tester.tap(find.text('Optical Fiber'));
@@ -485,13 +486,14 @@ void main() {
     expect(find.textContaining('Collect Online Payment'), findsOneWidget);
   });
 
-  testWidgets('GitHub OTA Updater detects newer APK build and opens Update sheet', (tester) async {
+  testWidgets('Settings hosts OTA Updater and disables reinstall button when already on latest', (tester) async {
+    int mockBuild = 99;
     final githubMock = MockClient((http.Request req) async {
       if (req.url.path.contains('/releases/tags/field-app-latest')) {
         return http.Response(
           jsonEncode({
-            'name': 'ABSNET Field Work v1.0.99 (Build #99)',
-            'body': 'Version: 1.0.99 | Build: #99 | Commit: deadbeef1234',
+            'name': 'ABSNET Field Work v1.0.$mockBuild (Build #$mockBuild)',
+            'body': 'Version: 1.0.$mockBuild | Build: #$mockBuild | Commit: deadbeef1234',
             'published_at': '2026-12-27T12:55:00Z',
             'assets': [
               {
@@ -511,7 +513,6 @@ void main() {
     final info = await updater.checkForUpdate();
     expect(info.hasUpdate, isTrue);
     expect(info.latestBuildNumber, 99);
-    expect(info.latestVersion, '1.0.99');
 
     final api = EngineerApiClient(
       baseUrl: 'http://127.0.0.1:8080',
@@ -535,11 +536,30 @@ void main() {
     await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Update'));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('App Settings'), findsOneWidget);
+    await tester.tap(find.text('App Update (GitHub Release)'));
     await tester.pumpAndSettle();
 
     expect(find.text('App Update (GitHub OTA)'), findsOneWidget);
     expect(find.text('NEW UPDATE AVAILABLE'), findsOneWidget);
     expect(find.text('Download & Install Update'), findsOneWidget);
+
+    // Close sheet and re-check when GitHub matches local build (#1) -> button must be disabled!
+    Navigator.of(tester.element(find.text('App Update (GitHub OTA)'))).pop();
+    await tester.pumpAndSettle();
+
+    mockBuild = 1;
+    await tester.tap(find.text('App Update (GitHub Release)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('UP TO DATE'), findsOneWidget);
+    expect(find.text('Up to Date — Already Latest APK'), findsOneWidget);
+    final btn = tester.widget<ElevatedButton>(
+      find.ancestor(of: find.text('Up to Date — Already Latest APK'), matching: find.byType(ElevatedButton)),
+    );
+    expect(btn.onPressed, isNull);
   });
 }

@@ -159,6 +159,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                               '${c.phone} • ${c.planName ?? 'No Plan'} • ${c.zoneName ?? ''}',
                                               style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
                                             ),
+                                            if (c.cafNumber != null || c.identityProofNumber != null)
+                                              Padding(
+                                                padding: const EdgeInsets.only(top: 2),
+                                                child: Text(
+                                                  '${c.cafNumber ?? 'KYC'} • ${c.identityProofType ?? 'ID'}: ${c.identityProofNumber ?? '-'}',
+                                                  style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                                                ),
+                                              ),
                                             if (c.ontSerial != null || c.wirelessApName != null) ...[
                                               const SizedBox(height: 4),
                                               Text(
@@ -210,14 +218,33 @@ class _CustomerDetailSheet extends StatefulWidget {
 }
 
 class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
+  late CustomerSummary _c;
   Map<String, dynamic>? _diag;
   bool _loadingDiag = false;
   bool _paying = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _c = widget.customer;
+    _fetchFullDetails();
+  }
+
+  Future<void> _fetchFullDetails() async {
+    try {
+      final res = await widget.appState.api.customerDetail(_c.id);
+      if (mounted && res['customer'] is Map) {
+        setState(() {
+          _c = CustomerSummary.fromJson(Map<String, dynamic>.from(res['customer'] as Map));
+        });
+      }
+    } catch (_) {}
+  }
+
   Future<void> _runDiagnostics() async {
     setState(() => _loadingDiag = true);
     try {
-      final d = await widget.appState.api.subscriberDiagnostics(widget.customer.id);
+      final d = await widget.appState.api.subscriberDiagnostics(_c.id);
       if (mounted) setState(() => _diag = d);
     } catch (e) {
       if (mounted) {
@@ -232,7 +259,7 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
     setState(() => _paying = true);
     try {
       final order = await widget.appState.api.createPaymentOrder(
-        subscriberId: widget.customer.id,
+        subscriberId: _c.id,
         includeInstallation: false,
         purpose: 'renewal',
       );
@@ -251,77 +278,191 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
     }
   }
 
+  Widget _kv(String label, String? val, {bool mono = false}) {
+    if (val == null || val.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 122,
+            child: Text(label, style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context), fontWeight: FontWeight.w600)),
+          ),
+          Expanded(
+            child: Text(
+              val,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                fontFamily: mono ? 'monospace' : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = widget.customer;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(c.fullName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
-              StatusPill(label: c.status, color: AppTheme.statusColor(c.status)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text('${c.phone} • ${c.address ?? c.zoneName ?? ''}', style: TextStyle(fontSize: 13, color: AppTheme.mutedOf(context))),
-          const Divider(height: 22),
-          Text('Plan: ${c.planName ?? 'N/A'} (₹${c.monthlyPrice.toStringAsFixed(0)}/mo)', style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text('Expiry: ${c.expiryDate ?? 'Not Activated'} • Balance: ₹${c.balance.toStringAsFixed(2)}'),
-          if (c.pppoeUsername != null) Text('PPPoE: ${c.pppoeUsername}', style: const TextStyle(fontFamily: 'monospace', color: AppTheme.cyan)),
-          if (c.staticIp != null) Text('Static IP: ${c.staticIp}', style: const TextStyle(fontFamily: 'monospace')),
-          if (_diag != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.cyan.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.3)),
-              ),
+    final c = _c;
+    final fullAddressParts = [c.building, c.address, c.landmark, c.zoneName ?? c.area, c.district, c.state, c.pinCode]
+        .where((e) => e != null && e.trim().isNotEmpty)
+        .join(', ');
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.78,
+      minChildSize: 0.5,
+      maxChildSize: 0.94,
+      builder: (context, scrollController) => SingleChildScrollView(
+        controller: scrollController,
+        padding: EdgeInsets.fromLTRB(20, 4, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(c.fullName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+                StatusPill(label: c.status, color: AppTheme.statusColor(c.status)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${c.connectionType ?? 'Optical Fiber'} • ${c.phone}${c.cafNumber != null ? ' • ${c.cafNumber}' : ''}',
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 14),
+
+            // 1. Personal & KYC ID Proofs (full parity with Web KYC Form)
+            TactileCard(
+              padding: const EdgeInsets.all(13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Live Line & Wi-Fi Diagnostics', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.cyan)),
-                  const SizedBox(height: 4),
-                  if (_diag!['onu'] is Map) ...[
-                    Text('ONT Rx Power: ${(_diag!['onu'] as Map)['rx_power'] ?? 'N/A'} • Tx: ${(_diag!['onu'] as Map)['tx_power'] ?? 'N/A'}'),
-                    Text('FAT: ${(_diag!['onu'] as Map)['odb_code'] ?? ''} Port ${(_diag!['onu'] as Map)['odb_port'] ?? ''} • Status: ${(_diag!['onu'] as Map)['oper_status'] ?? ''}'),
-                  ],
-                  if (_diag!['acs'] is Map)
-                    Text('TR-069 Wi-Fi 2.4G SSID: ${(_diag!['acs'] as Map)['ssid_2g'] ?? 'N/A'}'),
+                  const SectionEyebrow(title: 'Personal & KYC ID Details'),
+                  const SizedBox(height: 10),
+                  _kv('CAF Number', c.cafNumber, mono: true),
+                  _kv("Father's/Husband's", c.fathersName),
+                  _kv('Date of Birth', c.dob),
+                  _kv('Gender', c.gender),
+                  _kv('Mobile', c.phone),
+                  _kv('Alternate Mobile', c.alternateMobile),
+                  _kv('Email', c.email),
+                  _kv('Occupation', c.occupation),
+                  _kv('Company', c.companyName),
+                  _kv('Nationality', c.nationality),
+                  _kv('ID Proof (POI)', c.identityProofType ?? (c.identityProofNumber != null ? 'Aadhaar / ID' : null)),
+                  _kv('ID Number', c.identityProofNumber ?? c.nationalId, mono: true),
+                  _kv('Address Proof (POA)', c.addressProofType),
+                  _kv('POA Number', c.addressProofNumber, mono: true),
+                  _kv('Happy Code', c.happyCode, mono: true),
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _loadingDiag ? null : _runDiagnostics,
-                  icon: _loadingDiag
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.network_check_rounded),
-                  label: const Text('Live Signal'),
-                ),
+            const SizedBox(height: 10),
+
+            // 2. Installation & Permanent Address
+            TactileCard(
+              padding: const EdgeInsets.all(13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionEyebrow(title: 'Address & Location'),
+                  const SizedBox(height: 10),
+                  _kv('Install Address', fullAddressParts.isNotEmpty ? fullAddressParts : c.zoneName),
+                  _kv('Building / House', c.building),
+                  _kv('Landmark', c.landmark),
+                  _kv('District / State', [c.district, c.state].where((e) => e != null && e.isNotEmpty).join(', ')),
+                  _kv('PIN Code', c.pinCode),
+                  _kv('GPS Coordinates', c.gpsCoordinates, mono: true),
+                  if (!c.permanentAddressSame)
+                    _kv(
+                      'Permanent Address',
+                      [c.permHouseNo, c.permStreet, c.permCity, c.permDistrict, c.permState, c.permPinCode]
+                          .where((e) => e != null && e.isNotEmpty)
+                          .join(', '),
+                    ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emerald),
-                  onPressed: _paying ? null : _collectPayment,
-                  icon: const Icon(Icons.payment_rounded),
-                  label: Text(_paying ? 'Creating...' : 'Pay / Renew Online'),
+            ),
+            const SizedBox(height: 10),
+
+            // 3. Plan, Hardware & Billing
+            TactileCard(
+              padding: const EdgeInsets.all(13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionEyebrow(title: 'Plan, Billing & Hardware'),
+                  const SizedBox(height: 10),
+                  _kv('Plan', c.planName != null ? '${c.planName} (₹${c.monthlyPrice.toStringAsFixed(0)}/mo)' : null),
+                  _kv('Expiry / Balance', '${c.expiryDate ?? 'Not Activated'} • Bal ₹${c.balance.toStringAsFixed(2)}'),
+                  _kv('Billing Name', c.billingName),
+                  _kv('GST Number', c.gstNumber, mono: true),
+                  if (c.installationCharges > 0 || c.securityDeposit > 0)
+                    _kv('OTC / Deposit', 'Install ₹${c.installationCharges.toStringAsFixed(0)} • Deposit ₹${c.securityDeposit.toStringAsFixed(0)}'),
+                  _kv('PPPoE Username', c.pppoeUsername, mono: true),
+                  _kv('Static IP', c.staticIp, mono: true),
+                  _kv('ONT Serial', c.ontSerial, mono: true),
+                  if (c.odbCode != null) _kv('FAT / Port', '${c.odbCode} Port #${c.odbPort ?? '-'}'),
+                  _kv('ONT Optical Rx', c.ontRxPower),
+                  _kv('Wireless AP', c.wirelessApName),
+                  _kv('Wireless Signal', c.wirelessSignal),
+                ],
+              ),
+            ),
+
+            if (_diag != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.cyan.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Live Line & Wi-Fi Diagnostics', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.cyan)),
+                    const SizedBox(height: 4),
+                    if (_diag!['onu'] is Map) ...[
+                      Text('ONT Rx Power: ${(_diag!['onu'] as Map)['rx_power'] ?? 'N/A'} • Tx: ${(_diag!['onu'] as Map)['tx_power'] ?? 'N/A'}'),
+                      Text('FAT: ${(_diag!['onu'] as Map)['odb_code'] ?? ''} Port ${(_diag!['onu'] as Map)['odb_port'] ?? ''} • Status: ${(_diag!['onu'] as Map)['oper_status'] ?? ''}'),
+                    ],
+                    if (_diag!['acs'] is Map)
+                      Text('TR-069 Wi-Fi 2.4G SSID: ${(_diag!['acs'] as Map)['ssid_2g'] ?? 'N/A'}'),
+                  ],
                 ),
               ),
             ],
-          ),
-        ],
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _loadingDiag ? null : _runDiagnostics,
+                    icon: _loadingDiag
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.network_check_rounded),
+                    label: const Text('Live Signal'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emerald),
+                    onPressed: _paying ? null : _collectPayment,
+                    icon: const Icon(Icons.payment_rounded),
+                    label: Text(_paying ? 'Creating...' : 'Pay / Renew Online'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

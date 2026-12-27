@@ -409,20 +409,50 @@ class EngineerApiController extends Controller
         $paidAmount = (float) Payment::where('subscriber_id', $sub->id)->sum('amount');
         $onu = $sub->oltOnus->first();
 
+        $kyc = $sub->kyc;
         return [
             'subscriber_id' => (int) $sub->id,
             'ticket_id' => $latestTicket?->id ? (int) $latestTicket->id : null,
             'ticket_status' => $latestTicket?->status,
-            'caf_number' => $sub->kyc?->caf_number,
+            'caf_number' => $kyc?->caf_number,
             'full_name' => $sub->full_name ?: $sub->username,
+            'fathers_name' => $sub->fathers_name,
+            'dob' => $kyc?->dob,
+            'gender' => $kyc?->gender,
+            'nationality' => $kyc?->nationality,
+            'occupation' => $kyc?->occupation,
+            'company_name' => $kyc?->company_name,
             'phone' => $sub->phone,
+            'alternate_mobile' => $kyc?->alternate_mobile,
             'email' => $sub->email,
-            'address' => $sub->address,
+            'national_id' => $sub->national_id,
+            'identity_proof_type' => $kyc?->identity_proof_type,
+            'identity_proof_number' => $kyc?->identity_proof_number ?: $sub->national_id,
+            'address_proof_type' => $kyc?->address_proof_type,
+            'address_proof_number' => $kyc?->address_proof_number,
+            'customer_photo_url' => $kyc?->customer_photo ? asset('storage/' . $kyc->customer_photo) : null,
+            'identity_proof_front_url' => $kyc?->identity_proof_front ? asset('storage/' . $kyc->identity_proof_front) : null,
+            'identity_proof_back_url' => $kyc?->identity_proof_back ? asset('storage/' . $kyc->identity_proof_back) : null,
+            'address_proof_document_url' => $kyc?->address_proof_document ? asset('storage/' . $kyc->address_proof_document) : null,
             'building' => $sub->building,
+            'address' => $sub->address,
+            'landmark' => $kyc?->landmark,
             'area' => $sub->area,
+            'district' => $sub->district,
+            'state' => $sub->state,
+            'pin_code' => $kyc?->pin_code,
+            'permanent_address_same' => $kyc ? (bool) $kyc->permanent_address_same : true,
+            'perm_house_no' => $kyc?->perm_house_no,
+            'perm_street' => $kyc?->perm_street,
+            'perm_city' => $kyc?->perm_city,
+            'perm_district' => $kyc?->perm_district,
+            'perm_state' => $kyc?->perm_state,
+            'perm_pin_code' => $kyc?->perm_pin_code,
+            'billing_name' => $kyc?->billing_name,
+            'gst_number' => $kyc?->gst_number,
             'zone_id' => $sub->zone_id ? (int) $sub->zone_id : null,
             'zone_name' => $sub->zone?->name ?: $sub->area,
-            'gps_coordinates' => $sub->kyc?->gps_coordinates,
+            'gps_coordinates' => $kyc?->gps_coordinates,
             'connection_type' => $sub->connection_type ?: 'Optical Fiber',
             'status' => $sub->status,
             'plan_id' => $sub->plan_id ? (int) $sub->plan_id : null,
@@ -438,6 +468,7 @@ class EngineerApiController extends Controller
             'assigned_engineer_id' => $sub->assigned_engineer_id ? (int) $sub->assigned_engineer_id : null,
             'assigned_engineer_name' => $sub->assignedEngineer?->full_name ?: $sub->assignedEngineer?->username,
             'happy_code' => $sub->happy_code,
+            'notes' => $sub->notes,
             'kyc_submitted_at' => $sub->kyc_submitted_at?->toIso8601String() ?? $sub->created_at?->toIso8601String(),
             'installed_at' => $sub->installed_at?->toIso8601String(),
             'ont_serial' => $onu?->serial_number,
@@ -583,12 +614,15 @@ class EngineerApiController extends Controller
             ];
         })->values();
 
-        // Wireless Access Points / Base Stations filtered by Zone
+        // Customer-facing Wireless Access Points filtered by Zone (excludes backhaul-only Wireless PTP links)
         $apsQuery = Device::where(function ($q) {
-            $q->where('device_type', 'like', '%Wireless%')
+            $q->where('connection_type', 'Wireless')
+                ->orWhere('device_type', 'like', '%Wireless%')
                 ->orWhere('device_type', 'like', '%AP%')
-                ->orWhere('device_type', 'like', '%PTP%')
                 ->orWhereNotNull('ssid');
+        })->where(function ($q) {
+            $q->whereNull('device_type')
+                ->orWhere('device_type', '!=', 'Wireless PTP');
         });
         if (!empty($scopeZoneIds)) {
             $apsQuery->where(function ($q) use ($scopeZoneIds) {
@@ -601,6 +635,7 @@ class EngineerApiController extends Controller
             'ip_address' => $d->ip_address,
             'mac_address' => $d->mac_address,
             'vendor' => $d->vendor,
+            'device_type' => $d->device_type,
             'location' => $d->location,
             'ssid' => $d->ssid,
             'frequency' => $d->frequency,
@@ -1045,12 +1080,37 @@ class EngineerApiController extends Controller
             'wireless_cpe_mac' => 'nullable|string|max:64',
             'wireless_cpe_ip' => 'nullable|ip',
             'wireless_signal' => 'nullable|string|max:40',
-            // Walk-in subscriber creation fields
+            // Walk-in / Full KYC subscriber creation fields
             'full_name' => 'nullable|string|max:255',
+            'fathers_name' => 'nullable|string|max:255',
+            'dob' => 'nullable|string|max:40',
+            'gender' => 'nullable|string|max:24',
+            'nationality' => 'nullable|string|max:80',
+            'occupation' => 'nullable|string|max:120',
+            'company_name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:40',
+            'alternate_mobile' => 'nullable|string|max:40',
             'email' => 'nullable|email|max:255',
+            'building' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:500',
+            'landmark' => 'nullable|string|max:255',
+            'district' => 'nullable|string|max:120',
+            'state' => 'nullable|string|max:120',
+            'pin_code' => 'nullable|string|max:20',
+            'gps_coordinates' => 'nullable|string|max:100',
+            'permanent_address_same' => 'nullable|boolean',
+            'perm_house_no' => 'nullable|string|max:120',
+            'perm_street' => 'nullable|string|max:255',
+            'perm_city' => 'nullable|string|max:120',
+            'perm_district' => 'nullable|string|max:120',
+            'perm_state' => 'nullable|string|max:120',
+            'perm_pin_code' => 'nullable|string|max:20',
+            'identity_proof_type' => 'nullable|string|max:60',
             'national_id' => 'nullable|string|max:100',
+            'address_proof_type' => 'nullable|string|max:60',
+            'address_proof_number' => 'nullable|string|max:100',
+            'billing_name' => 'nullable|string|max:255',
+            'gst_number' => 'nullable|string|max:40',
             'installation_notes' => 'nullable|string|max:1000',
             'happy_code' => 'nullable|string|max:12',
             'installation_charges' => 'nullable|numeric|min:0',
@@ -1214,6 +1274,9 @@ class EngineerApiController extends Controller
             if (!empty($data['full_name'])) {
                 $sub->full_name = $data['full_name'];
             }
+            if (!empty($data['fathers_name'])) {
+                $sub->fathers_name = $data['fathers_name'];
+            }
             if (!empty($data['phone'])) {
                 $sub->phone = $data['phone'];
                 if (empty($sub->username)) {
@@ -1223,8 +1286,17 @@ class EngineerApiController extends Controller
             if (!empty($data['email'])) {
                 $sub->email = $data['email'];
             }
+            if (!empty($data['building'])) {
+                $sub->building = $data['building'];
+            }
             if (!empty($data['address'])) {
                 $sub->address = $data['address'];
+            }
+            if (!empty($data['district'])) {
+                $sub->district = $data['district'];
+            }
+            if (!empty($data['state'])) {
+                $sub->state = $data['state'];
             }
             if (!empty($data['national_id'])) {
                 $sub->national_id = $data['national_id'];
@@ -1286,14 +1358,42 @@ class EngineerApiController extends Controller
             }
             $sub->save();
 
-            // Ensure KYC row exists for walk-in activation
+            // Ensure KYC row exists / sync walk-in KYC fields
+            $kycAttrs = array_filter([
+                'dob' => $data['dob'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'nationality' => $data['nationality'] ?? null,
+                'occupation' => $data['occupation'] ?? null,
+                'company_name' => $data['company_name'] ?? null,
+                'alternate_mobile' => $data['alternate_mobile'] ?? null,
+                'landmark' => $data['landmark'] ?? null,
+                'village_city' => $zone->name,
+                'pin_code' => $data['pin_code'] ?? null,
+                'gps_coordinates' => $data['gps_coordinates'] ?? null,
+                'permanent_address_same' => array_key_exists('permanent_address_same', $data) ? (bool) $data['permanent_address_same'] : null,
+                'perm_house_no' => $data['perm_house_no'] ?? null,
+                'perm_street' => $data['perm_street'] ?? null,
+                'perm_city' => $data['perm_city'] ?? null,
+                'perm_district' => $data['perm_district'] ?? null,
+                'perm_state' => $data['perm_state'] ?? null,
+                'perm_pin_code' => $data['perm_pin_code'] ?? null,
+                'identity_proof_type' => $data['identity_proof_type'] ?? null,
+                'identity_proof_number' => $data['national_id'] ?? null,
+                'address_proof_type' => $data['address_proof_type'] ?? null,
+                'address_proof_number' => $data['address_proof_number'] ?? null,
+                'billing_name' => $data['billing_name'] ?? null,
+                'gst_number' => $data['gst_number'] ?? null,
+            ], fn ($v) => $v !== null && $v !== '');
+
             if (!$sub->kyc) {
-                SubscriberKyc::create([
+                SubscriberKyc::create(array_merge([
                     'subscriber_id' => $sub->id,
                     'caf_number' => 'CAF-' . strtoupper(Str::random(6)) . '-' . random_int(1000, 9999),
                     'installation_charges' => (float) ($data['installation_charges'] ?? 0),
                     'security_deposit' => (float) ($data['security_deposit'] ?? 0),
-                ]);
+                ], $kycAttrs));
+            } elseif (!empty($kycAttrs)) {
+                $sub->kyc->update($kycAttrs);
             }
 
             // Link OLT ONU + FAT Port
@@ -1772,7 +1872,7 @@ class EngineerApiController extends Controller
         $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
         $zoneIds = $this->resolveZoneScope($user, $requestedZone);
 
-        $query = Subscriber::with(['plan', 'zone', 'oltOnus.odb', 'wirelessAp'])
+        $query = Subscriber::with(['plan', 'zone', 'kyc', 'oltOnus.odb', 'wirelessAp'])
             ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
                 $q->where(function ($subQ) use ($zoneIds, $user) {
                     $subQ->where('assigned_engineer_id', $user->id);
@@ -1800,12 +1900,39 @@ class EngineerApiController extends Controller
 
         $items = $query->orderByDesc('id')->limit(100)->get()->map(function (Subscriber $sub) {
             $onu = $sub->oltOnus->first();
+            $kyc = $sub->kyc;
             return [
                 'id' => (int) $sub->id,
+                'caf_number' => $kyc?->caf_number,
                 'full_name' => $sub->full_name ?: $sub->username,
+                'fathers_name' => $sub->fathers_name,
+                'dob' => $kyc?->dob,
+                'gender' => $kyc?->gender,
+                'nationality' => $kyc?->nationality,
+                'occupation' => $kyc?->occupation,
+                'company_name' => $kyc?->company_name,
                 'phone' => $sub->phone,
+                'alternate_mobile' => $kyc?->alternate_mobile,
+                'email' => $sub->email,
+                'national_id' => $sub->national_id,
+                'identity_proof_type' => $kyc?->identity_proof_type,
+                'identity_proof_number' => $kyc?->identity_proof_number ?: $sub->national_id,
+                'address_proof_type' => $kyc?->address_proof_type,
+                'address_proof_number' => $kyc?->address_proof_number,
+                'building' => $sub->building,
                 'address' => $sub->address,
+                'landmark' => $kyc?->landmark,
                 'area' => $sub->area,
+                'district' => $sub->district,
+                'state' => $sub->state,
+                'pin_code' => $kyc?->pin_code,
+                'gps_coordinates' => $kyc?->gps_coordinates,
+                'billing_name' => $kyc?->billing_name,
+                'gst_number' => $kyc?->gst_number,
+                'installation_charges' => (float) ($kyc?->installation_charges ?? 0),
+                'security_deposit' => (float) ($kyc?->security_deposit ?? 0),
+                'happy_code' => $sub->happy_code,
+                'kyc_submitted_at' => $sub->kyc_submitted_at?->toIso8601String(),
                 'zone_id' => $sub->zone_id ? (int) $sub->zone_id : null,
                 'zone_name' => $sub->zone?->name ?: $sub->area,
                 'status' => $sub->status,
@@ -1886,20 +2013,47 @@ class EngineerApiController extends Controller
         }
         $data = $request->validate([
             'full_name' => 'required|string|max:255',
+            'fathers_name' => 'nullable|string|max:255',
+            'dob' => 'nullable|string|max:40',
+            'gender' => 'nullable|string|max:24',
+            'nationality' => 'nullable|string|max:80',
+            'occupation' => 'nullable|string|max:120',
+            'company_name' => 'nullable|string|max:255',
             'phone' => 'required|string|max:40',
+            'alternate_mobile' => 'nullable|string|max:40',
             'national_id' => 'required|string|max:100',
+            'identity_proof_type' => 'nullable|string|max:60',
+            'address_proof_type' => 'nullable|string|max:60',
+            'address_proof_number' => 'nullable|string|max:100',
             'zone_id' => 'required|exists:olt_zones,id',
             'connection_type' => 'nullable|in:Optical Fiber,Wireless,PPPoE,Static',
             'plan_id' => 'nullable|exists:plans,id',
             'address' => 'nullable|string|max:500',
             'building' => 'nullable|string|max:255',
+            'landmark' => 'nullable|string|max:255',
+            'district' => 'nullable|string|max:120',
+            'state' => 'nullable|string|max:120',
+            'pin_code' => 'nullable|string|max:20',
+            'permanent_address_same' => 'nullable|boolean',
+            'perm_house_no' => 'nullable|string|max:120',
+            'perm_street' => 'nullable|string|max:255',
+            'perm_city' => 'nullable|string|max:120',
+            'perm_district' => 'nullable|string|max:120',
+            'perm_state' => 'nullable|string|max:120',
+            'perm_pin_code' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'gps_coordinates' => 'nullable|string|max:100',
+            'billing_name' => 'nullable|string|max:255',
+            'gst_number' => 'nullable|string|max:40',
             'installation_charges' => 'nullable|numeric|min:0',
             'security_deposit' => 'nullable|numeric|min:0',
-            'identity_proof_type' => 'nullable|string|max:60',
+            'notes' => 'nullable|string|max:1000',
+            'agreed_terms' => 'nullable|boolean',
+            'consent_verification' => 'nullable|boolean',
+            'consent_notifications' => 'nullable|boolean',
             'identity_proof_front' => 'nullable|file|max:5120',
             'identity_proof_back' => 'nullable|file|max:5120',
+            'address_proof_document' => 'nullable|file|max:5120',
             'customer_photo' => 'nullable|file|max:5120',
         ]);
 
@@ -1907,6 +2061,7 @@ class EngineerApiController extends Controller
         $sub = DB::transaction(function () use ($request, $data, $zone, $user) {
             $sub = Subscriber::create([
                 'full_name' => $data['full_name'],
+                'fathers_name' => $data['fathers_name'] ?? null,
                 'phone' => $data['phone'],
                 'username' => preg_replace('/[^0-9+]/', '', $data['phone']) ?: $data['phone'],
                 'password' => bcrypt(Str::random(10)),
@@ -1914,11 +2069,14 @@ class EngineerApiController extends Controller
                 'email' => $data['email'] ?? null,
                 'building' => $data['building'] ?? null,
                 'address' => $data['address'] ?? null,
+                'district' => $data['district'] ?? null,
+                'state' => $data['state'] ?? null,
                 'zone_id' => $zone->id,
                 'area' => $zone->name,
                 'assigned_engineer_id' => $user->id,
                 'connection_type' => $data['connection_type'] ?? 'Optical Fiber',
                 'plan_id' => $data['plan_id'] ?? null,
+                'notes' => $data['notes'] ?? null,
                 'status' => 'Not Activated',
                 'kyc_submitted_at' => now(),
                 'happy_code' => (string) random_int(100000, 999999),
@@ -1927,13 +2085,36 @@ class EngineerApiController extends Controller
             $kycAttrs = [
                 'subscriber_id' => $sub->id,
                 'caf_number' => 'CAF-' . strtoupper(Str::random(6)) . '-' . random_int(1000, 9999),
+                'dob' => $data['dob'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'nationality' => $data['nationality'] ?? 'Indian',
+                'occupation' => $data['occupation'] ?? null,
+                'company_name' => $data['company_name'] ?? null,
+                'alternate_mobile' => $data['alternate_mobile'] ?? null,
+                'landmark' => $data['landmark'] ?? null,
+                'village_city' => $zone->name,
+                'pin_code' => $data['pin_code'] ?? null,
+                'gps_coordinates' => $data['gps_coordinates'] ?? null,
+                'permanent_address_same' => array_key_exists('permanent_address_same', $data) ? (bool) $data['permanent_address_same'] : true,
+                'perm_house_no' => $data['perm_house_no'] ?? null,
+                'perm_street' => $data['perm_street'] ?? null,
+                'perm_city' => $data['perm_city'] ?? null,
+                'perm_district' => $data['perm_district'] ?? null,
+                'perm_state' => $data['perm_state'] ?? null,
+                'perm_pin_code' => $data['perm_pin_code'] ?? null,
                 'identity_proof_type' => $data['identity_proof_type'] ?? 'Aadhaar',
                 'identity_proof_number' => $data['national_id'],
-                'gps_coordinates' => $data['gps_coordinates'] ?? null,
+                'address_proof_type' => $data['address_proof_type'] ?? null,
+                'address_proof_number' => $data['address_proof_number'] ?? null,
+                'billing_name' => $data['billing_name'] ?? null,
+                'gst_number' => $data['gst_number'] ?? null,
                 'installation_charges' => (float) ($data['installation_charges'] ?? 0),
                 'security_deposit' => (float) ($data['security_deposit'] ?? 0),
+                'agreed_terms' => array_key_exists('agreed_terms', $data) ? (bool) $data['agreed_terms'] : true,
+                'consent_verification' => array_key_exists('consent_verification', $data) ? (bool) $data['consent_verification'] : true,
+                'consent_notifications' => array_key_exists('consent_notifications', $data) ? (bool) $data['consent_notifications'] : true,
             ];
-            foreach (['identity_proof_front', 'identity_proof_back', 'customer_photo'] as $fk) {
+            foreach (['identity_proof_front', 'identity_proof_back', 'address_proof_document', 'customer_photo'] as $fk) {
                 if ($request->hasFile($fk)) {
                     $kycAttrs[$fk] = $request->file($fk)->store('kyc_documents', 'public');
                 }

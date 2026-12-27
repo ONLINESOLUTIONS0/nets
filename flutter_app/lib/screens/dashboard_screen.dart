@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../core/app_config.dart';
 import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
 import '../state/app_state.dart';
@@ -12,6 +11,7 @@ import 'installations_screen.dart';
 import 'kyc_form_screen.dart';
 import 'odn_checker_screen.dart';
 import 'payments_screen.dart';
+import 'settings_screen.dart';
 import 'tickets_screen.dart';
 
 class EngineerShellScreen extends StatefulWidget {
@@ -182,36 +182,18 @@ class _HomeCommandTab extends StatelessWidget {
                           ),
                         ),
                         _HeroIconButton(
-                          tooltip: appState.isDark ? 'Sunlight Light Mode' : 'Dark NOC Mode',
-                          icon: appState.isDark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
-                          onTap: appState.toggleTheme,
-                        ),
-                        const SizedBox(width: 6),
-                        _HeroIconButton(
                           tooltip: 'Refresh',
                           icon: Icons.refresh_rounded,
                           onTap: appState.refreshHome,
                         ),
                         const SizedBox(width: 6),
                         _HeroIconButton(
-                          tooltip: 'Logout',
-                          icon: Icons.logout_rounded,
-                          onTap: () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Sign Out'),
-                                content: const Text('Disconnect from ABSNET Field Work?'),
-                                actions: [
-                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                                  ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Logout')),
-                                ],
-                              ),
-                            );
-                            if (ok == true) {
-                              await appState.logout();
-                            }
-                          },
+                          tooltip: 'Settings',
+                          icon: Icons.settings_rounded,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => SettingsScreen(appState: appState)),
+                          ),
                         ),
                       ],
                     ),
@@ -254,44 +236,6 @@ class _HomeCommandTab extends StatelessWidget {
                           child: Text(
                             '${dash?.unprovisionedOnus ?? 0} Waiting ONT',
                             style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const Spacer(),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () => AppUpdateSheet.open(context, appState),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: (appState.availableUpdate?.hasUpdate == true)
-                                  ? AppTheme.emerald.withValues(alpha: 0.28)
-                                  : Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: (appState.availableUpdate?.hasUpdate == true)
-                                    ? AppTheme.emerald
-                                    : Colors.white.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.system_update_rounded,
-                                  size: 13,
-                                  color: (appState.availableUpdate?.hasUpdate == true)
-                                      ? AppTheme.emerald
-                                      : Colors.white,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  (appState.availableUpdate?.hasUpdate == true)
-                                      ? 'Update New'
-                                      : 'Update',
-                                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
-                                ),
-                              ],
-                            ),
                           ),
                         ),
                       ],
@@ -461,40 +405,6 @@ class _HomeCommandTab extends StatelessWidget {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentsScreen(appState: appState))),
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              TactileCard(
-                onTap: () => AppUpdateSheet.open(context, appState),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cyan.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(Icons.system_update_rounded, color: AppTheme.cyan, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'App Version v${AppConfig.appVersion} (Build #${AppConfig.appBuildNumber})',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                          ),
-                          Text(
-                            'Tap to check GitHub for direct APK updates',
-                            style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const StatusPill(label: 'Check Update', color: AppTheme.cyan),
-                  ],
-                ),
               ),
 
               if ((dash?.urgentInstalls ?? []).isNotEmpty) ...[

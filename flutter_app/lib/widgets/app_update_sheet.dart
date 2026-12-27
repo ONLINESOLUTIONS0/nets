@@ -243,19 +243,25 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
           const SizedBox(height: 16),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: (info?.hasUpdate ?? false) ? AppTheme.emerald : AppTheme.cyan,
+              backgroundColor: (info?.hasUpdate ?? false) ? AppTheme.emerald : AppTheme.surfaceOf(context),
             ),
-            onPressed: (_checking || _downloading || info == null) ? null : _downloadAndInstall,
-            icon: Icon(_downloading ? Icons.downloading_rounded : Icons.install_mobile_rounded),
+            onPressed: (_checking || _downloading || info == null || !info.hasUpdate) ? null : _downloadAndInstall,
+            icon: Icon(
+              _downloading
+                  ? Icons.downloading_rounded
+                  : (info?.hasUpdate ?? false)
+                      ? Icons.install_mobile_rounded
+                      : Icons.check_circle_outline_rounded,
+            ),
             label: Text(
               _downloading
                   ? 'Downloading Update...'
                   : (info?.hasUpdate ?? false)
                       ? 'Download & Install Update'
-                      : 'Reinstall Latest APK',
+                      : 'Up to Date — Already Latest APK',
             ),
           ),
-          if (info != null) ...[
+          if (info != null && info.hasUpdate) ...[
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () => widget.appState.updateService.openInBrowser(info.apkUrl),

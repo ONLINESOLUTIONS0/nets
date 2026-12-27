@@ -11,6 +11,7 @@ class Device extends Model
 
     protected $fillable = [
         'zone_id',
+        'connection_type',
         'name',
         'location',
         'ssid',

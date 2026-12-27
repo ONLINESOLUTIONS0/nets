@@ -29,11 +29,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("ABSNET_KEYSTORE_PATH")
+            if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+                storeFile = file(ksPath)
+                storeType = "PKCS12"
+                storePassword = System.getenv("ABSNET_KEYSTORE_PASS") ?: "absnet2026"
+                keyAlias = System.getenv("ABSNET_KEY_ALIAS") ?: "absnetrelease"
+                keyPassword = System.getenv("ABSNET_KEYSTORE_PASS") ?: "absnet2026"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            val releaseSign = signingConfigs.findByName("release")
+            signingConfig = if (releaseSign?.storeFile != null) releaseSign else signingConfigs.getByName("debug")
         }
     }
 }

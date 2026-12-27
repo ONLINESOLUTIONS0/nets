@@ -40,6 +40,7 @@ class DeviceController extends Controller
     {
         $validated = $request->validate([
             'zone_id' => 'nullable|exists:olt_zones,id',
+            'connection_type' => 'nullable|in:Fiber,Wireless',
             'name' => 'required|string|max:255',
             'ip_address' => 'required|ip|unique:devices,ip_address',
             'mac_address' => 'nullable|string|max:255',
@@ -47,18 +48,20 @@ class DeviceController extends Controller
             'ssid' => 'nullable|string|max:100',
             'frequency' => 'nullable|string|max:40',
             'vendor' => 'nullable|string|max:255',
-            'device_type' => 'nullable|string|max:255',
-            'monitoring_protocol' => 'nullable|string|max:255',
-            'monitoring_port' => 'nullable|integer',
-            'snmp_community' => 'nullable|string|max:255',
+            'device_type' => 'required|string|max:255',
             'enable_alerts' => 'nullable|boolean',
-            'ping_interval' => 'nullable|integer',
-            'port_speed' => 'nullable|string|max:255',
-            'port_count' => 'nullable|integer',
-            'upstream_speed' => 'nullable|string|max:255',
-            'downstream_speed' => 'nullable|string|max:255',
         ]);
 
+        $validated['connection_type'] = $validated['connection_type']
+            ?? (preg_match('/wireless|ap|ptp/i', (string) ($validated['device_type'] ?? '')) ? 'Wireless' : 'Fiber');
+        if ($validated['connection_type'] === 'Fiber') {
+            $validated['ssid'] = null;
+            $validated['frequency'] = null;
+        }
+        $validated['monitoring_protocol'] = $request->input('monitoring_protocol', 'ICMP');
+        $validated['monitoring_port'] = $request->filled('monitoring_port') ? (int) $request->input('monitoring_port') : 80;
+        $validated['ping_interval'] = $request->filled('ping_interval') ? (int) $request->input('ping_interval') : 60;
+        $validated['snmp_community'] = $request->input('snmp_community', 'public');
         $validated['enable_alerts'] = $request->has('enable_alerts');
 
         Device::create($validated);
@@ -75,6 +78,7 @@ class DeviceController extends Controller
     {
         $validated = $request->validate([
             'zone_id' => 'nullable|exists:olt_zones,id',
+            'connection_type' => 'nullable|in:Fiber,Wireless',
             'name' => 'required|string|max:255',
             'ip_address' => 'required|ip|unique:devices,ip_address,' . $device->id,
             'mac_address' => 'nullable|string|max:255',
@@ -82,18 +86,16 @@ class DeviceController extends Controller
             'ssid' => 'nullable|string|max:100',
             'frequency' => 'nullable|string|max:40',
             'vendor' => 'nullable|string|max:255',
-            'device_type' => 'nullable|string|max:255',
-            'monitoring_protocol' => 'nullable|string|max:255',
-            'monitoring_port' => 'nullable|integer',
-            'snmp_community' => 'nullable|string|max:255',
+            'device_type' => 'required|string|max:255',
             'enable_alerts' => 'nullable|boolean',
-            'ping_interval' => 'nullable|integer',
-            'port_speed' => 'nullable|string|max:255',
-            'port_count' => 'nullable|integer',
-            'upstream_speed' => 'nullable|string|max:255',
-            'downstream_speed' => 'nullable|string|max:255',
         ]);
 
+        $validated['connection_type'] = $validated['connection_type']
+            ?? (preg_match('/wireless|ap|ptp/i', (string) ($validated['device_type'] ?? '')) ? 'Wireless' : 'Fiber');
+        if ($validated['connection_type'] === 'Fiber') {
+            $validated['ssid'] = null;
+            $validated['frequency'] = null;
+        }
         $validated['enable_alerts'] = $request->has('enable_alerts');
 
         $device->update($validated);
