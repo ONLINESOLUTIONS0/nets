@@ -525,7 +525,7 @@
 </div>
 
 <script>
-const ARC_LEN = 207;
+var ARC_LEN = 207;
 function setArcProgress(pathId, pct) {
     const el = document.getElementById(pathId);
     if (!el) return;

@@ -26,6 +26,22 @@
         grid-template-columns: 1fr !important;
         gap: 16px !important;
     }
+    .glass-card [style*="grid-template-columns: 1fr 1fr"],
+    .glass-card [style*="grid-template-columns:1fr 1fr"],
+    #paymentModal [style*="grid-template-columns"],
+    #renewModal [style*="grid-template-columns"],
+    #changePlanModal [style*="grid-template-columns"] {
+        grid-template-columns: 1fr !important;
+    }
+    #dataUsageModal > div,
+    #renewModal > div,
+    #paymentModal > div,
+    #changePlanModal > div {
+        width: calc(100vw - 24px) !important;
+        max-width: calc(100vw - 24px) !important;
+        padding: 16px !important;
+        box-sizing: border-box;
+    }
 }
 @media (max-width: 480px) {
     .glass-card > div:first-child .btn {
@@ -41,11 +57,11 @@
         <h2 style="margin:0;">Subscriber Profile</h2>
         <div style="display:flex; gap:8px;">
             @if($sub->status !== 'Deactivated' && $sub->status !== 'Terminated' && $sub->status !== 'Suspended')
-            <button onclick="deactivateSubscriber({{ $sub->id }}, '{{ $sub->full_name }}')" class="btn" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+            <button data-name="{{ $sub->full_name }}" onclick="deactivateSubscriber({{ $sub->id }}, this.dataset.name)" class="btn" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
                 <i class="fas fa-user-times"></i> Deactivate
             </button>
             @else
-            <button onclick="resumeSubscriber({{ $sub->id }}, '{{ $sub->full_name }}')" class="btn" style="background:#3b82f6; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+            <button data-name="{{ $sub->full_name }}" onclick="resumeSubscriber({{ $sub->id }}, this.dataset.name)" class="btn" style="background:#3b82f6; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
                 <i class="fas fa-user-check"></i> Resume
             </button>
             @endif
@@ -61,7 +77,7 @@
             @endphp
             
             @if($canRenew)
-            <button onclick="renewSubscriber({{ $sub->id }}, '{{ $sub->full_name }}')" class="btn" style="background:#22c55e; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+            <button data-name="{{ $sub->full_name }}" onclick="renewSubscriber({{ $sub->id }}, this.dataset.name)" class="btn" style="background:#22c55e; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
                 <i class="fas fa-redo"></i> Renew
             </button>
             @else
@@ -75,7 +91,7 @@
             </button>
 
         @if(auth()->user()->is_admin || strtolower(auth()->user()->role) === 'admin')
-            <button onclick="syncToMikrotik({{ $sub->id }}, '{{ $sub->full_name }}', this)" class="btn" style="background:#14b8a6; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+            <button data-name="{{ $sub->full_name }}" onclick="syncToMikrotik({{ $sub->id }}, this.dataset.name, this)" class="btn" style="background:#14b8a6; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
                 <i class="fas fa-sync"></i> Sync to MikroTik
             </button>
         @endif
@@ -307,9 +323,9 @@
     </div>
 
     <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
               <h3 style="margin:0; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-chart-line" style="margin-right:4px;"></i>Speed Graphs</h3>
-              <div style="display:flex; gap:8px;">
+              <div style="display:flex; flex-wrap:wrap; gap:8px; max-width:100%;">
                   <button id="tabSpeedLive" onclick="switchSpeedGraph('live')" style="background:var(--accent-purple); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Live</button>
                   <button id="tabSpeedDaily" onclick="switchSpeedGraph('daily')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Daily</button>
                   <button id="tabSpeedWeekly" onclick="switchSpeedGraph('weekly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Weekly</button>
@@ -514,11 +530,11 @@
 </div>
 
 <!-- Data Usage Modal -->
-<div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:800px; max-width:95%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+<div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px 12px; box-sizing:border-box;">
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:min(800px, calc(100vw - 24px)); max-width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3); box-sizing:border-box;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
         <h3 style="margin:0; color:var(--text-primary); font-size:1.4rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:8px;"></i>Data Usage Analytics</h3>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; max-width:100%;">
             <button onclick="fetchDataUsage('day')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Daily</button>
             <button onclick="fetchDataUsage('week')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Weekly</button>
             <button onclick="fetchDataUsage('month')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Monthly</button>
@@ -568,7 +584,7 @@ function toast(msg, isError = false) {
         setTimeout(() => t.remove(), 300);
     }, 4000);
 }
-let renewSubscriberId = null;
+var renewSubscriberId = null;
 
 function renewSubscriber(id, name) {
     renewSubscriberId = id;
@@ -644,7 +660,7 @@ function closeDataUsageModal() {
     document.getElementById('dataUsageModal').style.display = 'none';
 }
 
-let dailyChartInstance = null;
+var dailyChartInstance = null;
 
 async function fetchDataUsage(filter = 'day') {
     try {

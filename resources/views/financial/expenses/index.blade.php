@@ -90,7 +90,7 @@
 
 <!-- Log Expense Modal -->
 <div id="logExpenseModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center;">
-    <div class="glass-card" style="width: 500px; padding: 30px; border-radius: 12px; position: relative;">
+    <div class="glass-card" style="width: min(500px, calc(100vw - 24px)); max-width: 100%; padding: 24px; border-radius: 12px; position: relative; box-sizing: border-box;">
         <button onclick="document.getElementById('logExpenseModal').style.display='none'" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.2rem;"><i class="fas fa-times"></i></button>
         <h3 style="margin-bottom: 20px; font-size: 1.3rem; color: var(--text-primary);">Log New Expense</h3>
         <form method="POST" action="{{ url('/financial/expenses') }}">

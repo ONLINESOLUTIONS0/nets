@@ -170,7 +170,7 @@
 
 @section('scripts')
 <script>
-let entryCount = 2;
+var entryCount = 2;
 
 function openAddModal() {
     document.getElementById('addModal').style.display = 'flex';

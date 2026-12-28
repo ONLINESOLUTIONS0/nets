@@ -397,14 +397,14 @@ function closeTermsModal() {
     document.getElementById('termsConditionsModal').style.display = 'none';
 }
 
-let sigPad;
-let cropper;
+var sigPad;
+var cropper;
 
 // Signature Pad Logic
 function resizeCanvas() {
     const canvas = document.getElementById('signaturePad');
     // Only resize if the canvas has actual physical width (i.e., not hidden)
-    if (canvas.offsetWidth === 0) return; 
+    if (!canvas || !document.body.contains(canvas) || canvas.offsetWidth === 0) return; 
     
     const ratio = Math.max(window.devicePixelRatio || 1, 1);
     
@@ -427,7 +427,18 @@ document.addEventListener("DOMContentLoaded", function() {
         backgroundColor: 'rgb(255, 255, 255)',
         penColor: 'black'
     });
-    window.addEventListener("resize", resizeCanvas);
+    if (window.__kycResizeHandler) window.removeEventListener("resize", window.__kycResizeHandler);
+    window.__kycResizeHandler = resizeCanvas;
+    window.addEventListener("resize", window.__kycResizeHandler);
+    if (!window.__kycResizeCleanupBound) {
+        window.__kycResizeCleanupBound = true;
+        document.addEventListener("spa:before-navigate", function() {
+            if (window.__kycResizeHandler) {
+                window.removeEventListener("resize", window.__kycResizeHandler);
+                window.__kycResizeHandler = null;
+            }
+        });
+    }
 });
 
 function prepareKycSubmit() {
@@ -559,7 +570,7 @@ async function submitKyc(e) {
 }
 
 // Indian States and Districts Data
-const indiaData = {
+var indiaData = {
     "Andhra Pradesh": ["Alluri Sitharama Raju", "Anakapalli", "Ananthapuramu", "Annamayya", "Bapatla", "Chittoor", "Dr. B.R. Ambedkar Konaseema", "East Godavari", "Eluru", "Guntur", "Kakinada", "Krishna", "Kurnool", "Nandyal", "NTR", "Palnadu", "Parvathipuram Manyam", "Prakasam", "Sri Potti Sriramulu Nellore", "Sri Sathya Sai", "Srikakulam", "Tirupati", "Visakhapatnam", "Vizianagaram", "West Godavari", "Y.S.R."],
     "Arunachal Pradesh": ["Anjaw", "Changlang", "East Kameng", "East Siang", "Kamle", "Kra Daadi", "Kurung Kumey", "Lepa Rada", "Lohit", "Longding", "Lower Dibang Valley", "Lower Siang", "Lower Subansiri", "Namsai", "Pakke Kessang", "Papum Pare", "Shi Yomi", "Siang", "Tawang", "Tirap", "Upper Dibang Valley", "Upper Siang", "Upper Subansiri", "West Kameng", "West Siang"],
     "Assam": ["Bajali", "Baksa", "Barpeta", "Biswanath", "Bongaigaon", "Cachar", "Charaideo", "Chirang", "Darrang", "Dhemaji", "Dhubri", "Dibrugarh", "Dima Hasao", "Goalpara", "Golaghat", "Hailakandi", "Hojai", "Jorhat", "Kamrup", "Kamrup Metropolitan", "Karbi Anglong", "Karimganj", "Kokrajhar", "Lakhimpur", "Majuli", "Morigaon", "Nagaon", "Nalbari", "Sivasagar", "South Salmara-Mankachar", "Sonitpur", "Tamulpur", "Tinsukia", "Udalguri", "West Karbi Anglong"],

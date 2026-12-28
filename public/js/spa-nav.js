@@ -75,24 +75,60 @@
         let url;
         try { url = new URL(link.href, window.location.origin); } catch { return false; }
         if (url.origin !== window.location.origin) return false;
-        if (/\/(logout|download|print|pdf|export)/i.test(url.pathname)) return false;
+        if (/\/(logout|download|print|pdf|export|sample)|\/import\/template|\/customer\/(invoice|receipt)|\/billing\/receipt/i.test(url.pathname)) return false;
+        if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return false;
 
         return true;
     }
 
-    async function fetchHtml(url) {
-        const res = await fetch(url, {
-            method: 'GET',
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'SPA-Nav' }
-        });
-        const ct = res.headers.get('content-type') || '';
-        if (!res.ok || !ct.includes('text/html') || (res.redirected && /\/login/i.test(res.url))) {
-            return { redirect: res.url || url, html: null };
+    const inFlightFetches = new Map();
+    const headScriptPromises = new Map();
+
+    async function loadHeadScriptOnce(rawSrc) {
+        let absSrc;
+        try { absSrc = new URL(rawSrc, window.location.origin).href; } catch { return; }
+        if (/spa-nav\.js|chart\.js/i.test(absSrc)) return;
+        if (headScriptPromises.has(absSrc)) {
+            return headScriptPromises.get(absSrc);
         }
-        const html = await res.text();
-        pageCache.set(url, { html, ts: Date.now() });
-        return { redirect: null, html };
+        const alreadyInDom = Array.from(document.scripts).some(s => s.src === absSrc);
+        if (alreadyInDom) return;
+        const p = new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = absSrc;
+            s.async = false;
+            s.onload = () => resolve();
+            s.onerror = () => resolve();
+            document.head.appendChild(s);
+        });
+        headScriptPromises.set(absSrc, p);
+        return p;
+    }
+
+    async function fetchHtml(url) {
+        if (inFlightFetches.has(url)) {
+            return inFlightFetches.get(url);
+        }
+        const p = (async () => {
+            const res = await fetch(url, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'SPA-Nav' }
+            });
+            const ct = res.headers.get('content-type') || '';
+            if (!res.ok || !ct.includes('text/html') || (res.redirected && /\/login/i.test(res.url))) {
+                return { redirect: res.url || url, html: null };
+            }
+            const html = await res.text();
+            pageCache.set(url, { html, ts: Date.now() });
+            return { redirect: null, html };
+        })();
+        inFlightFetches.set(url, p);
+        try {
+            return await p;
+        } finally {
+            inFlightFetches.delete(url);
+        }
     }
 
     function prefetchUrl(url) {
@@ -164,12 +200,28 @@
     }
 
     function syncNavActiveState(targetUrl) {
-        const path = new URL(targetUrl, window.location.origin).pathname;
+        const tUrl = new URL(targetUrl, window.location.origin);
+        const path = tUrl.pathname;
         document.querySelectorAll('.nav-sidebar a.nav-link, .mobile-bottom-nav .mobile-nav-item, .nav-links a, .desktop-nav-links a').forEach(a => {
             try {
-                const aPath = new URL(a.href, window.location.origin).pathname;
-                const isActive = aPath === '/' ? path === '/' : (path === aPath || path.startsWith(aPath + '/'));
+                const aUrl = new URL(a.href, window.location.origin);
+                const aPath = aUrl.pathname;
+                let isActive = aPath === '/' ? path === '/' : (path === aPath || path.startsWith(aPath + '/'));
+                if (isActive && aUrl.search) {
+                    const aTab = aUrl.searchParams.get('tab');
+                    if (aTab !== null) {
+                        const defaultTab = path.startsWith('/hrms') ? 'tracking' : (path.startsWith('/olts/settings') ? 'zones' : '');
+                        const tTab = tUrl.searchParams.get('tab') || defaultTab;
+                        isActive = tTab === aTab;
+                    } else {
+                        isActive = aUrl.search === tUrl.search;
+                    }
+                }
                 a.classList.toggle('active', isActive);
+                if (isActive) {
+                    const subMenu = a.closest('.nav-group > div[id$="Menu"]');
+                    if (subMenu) subMenu.style.display = 'block';
+                }
             } catch {}
         });
     }
@@ -297,6 +349,12 @@
             window.toggleSidebar(false);
         }
 
+        const headSrcEls = Array.from(doc.head.querySelectorAll('script[src]'));
+        for (const sc of headSrcEls) {
+            const rawSrc = sc.getAttribute('src');
+            if (rawSrc) await loadHeadScriptOnce(rawSrc);
+        }
+
         await runContainerScripts(currentMain);
         if (curExtras) {
             await runContainerScripts(curExtras);
@@ -357,20 +415,37 @@
     });
 
     // Prefetch on touchstart / pointerenter
-    const handlePrefetch = (e) => {
+    let touchPrefetchTimer = null;
+    const cancelTouchPrefetch = () => {
+        if (touchPrefetchTimer) {
+            clearTimeout(touchPrefetchTimer);
+            touchPrefetchTimer = null;
+        }
+    };
+    document.addEventListener('touchmove', cancelTouchPrefetch, { passive: true });
+    document.addEventListener('touchcancel', cancelTouchPrefetch, { passive: true });
+    document.addEventListener('touchstart', (e) => {
+        cancelTouchPrefetch();
+        const link = e.target.closest ? e.target.closest('a[href]') : null;
+        if (shouldIntercept(link, null)) {
+            touchPrefetchTimer = setTimeout(() => prefetchUrl(link.href), 90);
+        }
+    }, { passive: true });
+    document.addEventListener('pointerenter', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
         const link = e.target.closest ? e.target.closest('a[href]') : null;
         if (shouldIntercept(link, null)) prefetchUrl(link.href);
-    };
-    document.addEventListener('touchstart', handlePrefetch, { passive: true });
-    document.addEventListener('pointerenter', handlePrefetch, { capture: true, passive: true });
+    }, { capture: true, passive: true });
 
     // Pull-to-Refresh gesture on mobile screens
+    let ptrStartX = 0;
     let ptrStartY = 0;
     let ptrPulling = false;
     let ptrTriggered = false;
 
     document.addEventListener('touchstart', (e) => {
-        if (window.scrollY <= 2 && e.touches.length === 1) {
+        if (window.scrollY <= 2 && e.touches.length === 1 && !e.target.closest('input, textarea, select, [data-spa-modal="1"], .modal, .sub-table-wrap, [style*="overflow-x"]')) {
+            ptrStartX = e.touches[0].clientX;
             ptrStartY = e.touches[0].clientY;
             ptrPulling = true;
             ptrTriggered = false;
@@ -379,7 +454,15 @@
 
     document.addEventListener('touchmove', (e) => {
         if (!ptrPulling) return;
+        const dx = e.touches[0].clientX - ptrStartX;
         const dy = e.touches[0].clientY - ptrStartY;
+        if (Math.abs(dx) > Math.abs(dy) * 0.6) {
+            ptrPulling = false;
+            ptrTriggered = false;
+            ptr.style.opacity = '0';
+            ptr.style.transform = 'translate(-50%, -70px)';
+            return;
+        }
         if (dy > 16 && window.scrollY <= 2) {
             const clamped = Math.min(dy * 0.55, 76);
             ptr.style.opacity = String(Math.min(1, clamped / 55));

@@ -267,7 +267,7 @@
 
 @section('scripts')
 <script>
-let allPlans = [];
+var allPlans = [];
 
 document.addEventListener('DOMContentLoaded', loadPlans);
 

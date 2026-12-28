@@ -676,8 +676,8 @@
 
 @section('scripts')
 <script>
-let allSubs=[], sortCol='created_at', sortDir='desc', deleteTarget=null, debTimer=null;
-const API_BASE = '{{ url('/api') }}';
+var allSubs=[], sortCol='created_at', sortDir='desc', deleteTarget=null, debTimer=null;
+var API_BASE = '{{ url('/api') }}';
 
 document.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
@@ -925,7 +925,7 @@ function renderTable() {
         ${s.status === 'Not Activated' ? `<button class="btn" style="background:rgba(34,197,94,.15); color:var(--accent-green); border:1px solid var(--accent-green); font-weight:600; padding:3px 7px; border-radius:4px;" title="Activate Now" onclick="activateSubscriber(${s.id})"><i class="fas fa-play"></i></button>` : ''}
         ${acsBtn}
         <button class="btn" title="Sync to MikroTik" onclick="syncSingleSubscriber(${s.id})"><i class="fas fa-sync" style="color:var(--accent-blue);"></i></button>
-        <button class="btn" title="View" onclick="window.location.href='/subscribers/${s.id}/view'"><i class="fas fa-eye"></i></button>
+        <a class="btn" title="View" href="/subscribers/${s.id}/view" style="display:inline-flex;align-items:center;justify-content:center;color:inherit;text-decoration:none;"><i class="fas fa-eye"></i></a>
         <button class="btn" title="Recharge" onclick="openRechargeModal(${s.id}, '${esc(s.username)}')"><i class="fas fa-bolt" style="color:var(--accent-blue);"></i></button>
         <button class="btn" title="Payment" onclick="openPayModal(${s.id}, '${esc(s.username)}')"><i class="fas fa-money-bill"></i></button>
         <button class="btn" title="Edit" onclick="openEditModal(${s.id})"><i class="fas fa-edit"></i></button>
@@ -1693,9 +1693,9 @@ async function executeMikrotikSync(e) {
 
 
 
-let trafficPollTimer = null;
-let isFetchingTraffic = false;
-let trafficPollGen = 0;
+var trafficPollTimer = null;
+var isFetchingTraffic = false;
+var trafficPollGen = 0;
 
 function stopTrafficPolling() {
   if (trafficPollTimer) {

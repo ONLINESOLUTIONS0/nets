@@ -1025,7 +1025,7 @@
 </div>
 
 <script>
-const CIRCUMFERENCE = 2 * Math.PI * 30; // r=30
+var CIRCUMFERENCE = 2 * Math.PI * 30; // r=30
 
 function setGauge(elementId, percent) {
     const el = document.getElementById(elementId);

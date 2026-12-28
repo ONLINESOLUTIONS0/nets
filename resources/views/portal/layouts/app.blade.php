@@ -390,7 +390,7 @@
             .navbar-brand {
                 font-size: 0.95rem !important;
                 font-weight: 800;
-                max-width: 48vw;
+                max-width: 42vw;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -416,7 +416,7 @@
             .user-menu { gap: 8px !important; flex-shrink: 0; }
             .user-menu .action-btn { width: 34px !important; height: 34px !important; }
             .user-avatar { width: 32px; height: 32px; font-size: 0.85rem; }
-            .btn-logout { padding: 6px 10px; font-size: 0.8rem; border-radius: 10px; }
+            .btn-logout { padding: 6px 10px; font-size: 0.8rem; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.25); display: inline-flex; align-items: center; justify-content: center; }
             .whatsapp-float-btn { display: none !important; }
             .container {
                 padding: 14px 12px;
@@ -897,7 +897,7 @@
         // Register Service Worker for PWA
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js')
+                navigator.serviceWorker.register('/sw.js?v={{ filemtime(public_path('sw.js')) }}')
                     .then(reg => console.log('PWA ServiceWorker registered:', reg.scope))
                     .catch(err => console.log('ServiceWorker registration failed: ', err));
             });
@@ -1206,6 +1206,8 @@
     </a>
 
     <div id="spa-page-extras">
+        @yield('modals')
+        @yield('scripts')
         @stack('scripts')
     </div>
 </body>

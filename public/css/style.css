@@ -105,9 +105,11 @@ code, pre, .mono {
     border-right: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
-    padding-bottom: 16px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     position: fixed;
     height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     z-index: 100;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
@@ -1283,20 +1285,25 @@ button:active, .btn:active, .action-btn:active {
         display: inline-flex;
     }
     .main-content-wrapper {
-        width: 100%;
-        margin-left: 0;
+        width: 100% !important;
+        margin-left: 0 !important;
+        transition: none !important;
     }
     .top-navbar {
-        padding: 0 14px;
+        padding: 0 12px;
         height: 60px;
         gap: 8px;
+        max-width: 100%;
+        box-sizing: border-box;
     }
     .top-navbar .page-title {
-        font-size: 1.05rem;
+        font-size: 1rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 44vw;
+        flex: 1;
+        min-width: 0;
+        max-width: none;
     }
     .main-content {
         padding: 14px;
@@ -1337,15 +1344,34 @@ button:active, .btn:active, .action-btn:active {
 }
 
 @media (max-width: 600px) {
+    .top-navbar {
+        padding: 0 10px;
+        gap: 6px;
+    }
+    .top-navbar .page-title {
+        font-size: 0.94rem;
+    }
+    .top-navbar-actions {
+        gap: 5px !important;
+    }
     .top-navbar .user-profile {
-        padding: 4px;
+        padding: 2px;
     }
     .top-navbar .user-profile span {
         display: none;
     }
-    .top-navbar .action-btn {
-        width: 34px !important;
-        height: 34px !important;
+    .top-navbar .user-profile .avatar-circle {
+        width: 28px;
+        height: 28px;
+        font-size: 0.78rem;
+    }
+    #mobileMenuBtn,
+    .top-navbar .action-btn,
+    .top-navbar .cmdk-trigger {
+        width: 32px !important;
+        height: 32px !important;
+        padding: 0 !important;
+        justify-content: center !important;
     }
     .header h1, .header h2 {
         font-size: 1.3rem !important;

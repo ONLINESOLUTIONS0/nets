@@ -1,68 +1,65 @@
-const CACHE_NAME = 'absnet-mobile-v9';
-const urlsToCache = [
-  '/',
-  '/portal/dashboard',
-  '/portal/usage',
-  '/portal/plans',
-  '/portal/billing',
-  '/portal/wifi',
-  '/portal/support',
-  '/portal/login',
-  '/js/spa-nav.js',
-  '/manifest.json'
+const CACHE_NAME = 'absnet-mobile-v10';
+const STATIC_PORTAL_ASSETS = [
+  '/manifest.json',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png'
 ];
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', event => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(urlsToCache).catch(() => {});
-    })
+    caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_PORTAL_ASSETS)).catch(() => {})
   );
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            return caches.delete(cache);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys().then(cacheNames => Promise.all(
+      cacheNames.map(cacheName => {
+        if (cacheName !== CACHE_NAME) {
+          return caches.delete(cacheName);
+        }
+      })
+    ))
   );
+  self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin) return;
 
-  const url = event.request.url;
-  if (url.includes('/live-speed') || url.includes('/speed-test') || url.includes('/usage/graph')) {
+  // Never intercept or cache admin console routes or versioned scripts/APIs
+  if (!reqUrl.pathname.startsWith('/portal') && !STATIC_PORTAL_ASSETS.includes(reqUrl.pathname)) {
     return;
   }
 
+  // Static PWA assets: cache-first, network fallback
+  if (STATIC_PORTAL_ASSETS.includes(reqUrl.pathname)) {
+    event.respondWith(
+      caches.match(event.request).then(cached => cached || fetch(event.request).then(res => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
+        }
+        return res;
+      }))
+    );
+    return;
+  }
+
+  // Portal pages: network-first (only fall back cleanly on document navigations)
   event.respondWith(
     fetch(event.request)
-      .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+      .then(res => {
+        if (res && res.status === 200 && res.type === 'basic' && event.request.mode === 'navigate') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
         }
-        return response;
+        return res;
       })
-      .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          if (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html')) {
-            return caches.match('/portal/dashboard');
-          }
-        });
-      })
+      .catch(() => caches.match(event.request).then(cached => cached || (event.request.mode === 'navigate' ? caches.match('/portal/dashboard') : Response.error())))
   );
 });

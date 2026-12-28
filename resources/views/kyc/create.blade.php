@@ -376,13 +376,13 @@ function closeTermsModal() {
     document.getElementById('termsConditionsModal').style.display = 'none';
 }
 
-let sigPad;
-let cropper;
+var sigPad;
+var cropper;
 
 // Signature Pad Logic
 function resizeCanvas() {
     const canvas = document.getElementById('signaturePad');
-    if (!canvas || canvas.offsetWidth === 0) return; 
+    if (!canvas || !document.body.contains(canvas) || canvas.offsetWidth === 0) return; 
     
     const ratio = Math.max(window.devicePixelRatio || 1, 1);
     const data = sigPad ? sigPad.toData() : null;
@@ -404,7 +404,18 @@ document.addEventListener("DOMContentLoaded", function() {
             penColor: 'black'
         });
         resizeCanvas();
-        window.addEventListener("resize", resizeCanvas);
+        if (window.__kycResizeHandler) window.removeEventListener("resize", window.__kycResizeHandler);
+        window.__kycResizeHandler = resizeCanvas;
+        window.addEventListener("resize", window.__kycResizeHandler);
+        if (!window.__kycResizeCleanupBound) {
+            window.__kycResizeCleanupBound = true;
+            document.addEventListener("spa:before-navigate", function() {
+                if (window.__kycResizeHandler) {
+                    window.removeEventListener("resize", window.__kycResizeHandler);
+                    window.__kycResizeHandler = null;
+                }
+            });
+        }
     }
     initStates();
 });
@@ -534,7 +545,7 @@ async function submitKyc(e) {
     btn.disabled = false;
 }
 
-const statesAndDistricts = {
+var statesAndDistricts = {
     "Jammu and Kashmir": ["Anantnag", "Bandipora", "Baramulla", "Budgam", "Doda", "Ganderbal", "Jammu", "Kathua", "Kishtwar", "Kulgam", "Kupwara", "Poonch", "Pulwama", "Rajouri", "Ramban", "Reasi", "Samba", "Shopian", "Srinagar", "Udhampur"],
     "Maharashtra": ["Mumbai City", "Mumbai Suburban", "Thane", "Pune", "Nagpur", "Nashik"],
     "Delhi": ["Central Delhi", "East Delhi", "New Delhi", "North Delhi", "South Delhi", "West Delhi"],

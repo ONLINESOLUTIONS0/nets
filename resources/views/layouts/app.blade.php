@@ -188,14 +188,14 @@
                                 <i class="fas fa-clipboard-check"></i> Audit <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
                             <div id="auditMenu" style="display: {{ request()->is('audit*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
-                                <a href="{{ url('/audit/activity') }}" class="nav-link"><i class="fas fa-list-ol"></i> Activity Logs</a>
-                                <a href="{{ url('/audit/logins') }}" class="nav-link"><i class="fas fa-sign-in-alt"></i> Login History</a>
-                                <a href="{{ url('/audit/billing') }}" class="nav-link"><i class="fas fa-file-invoice"></i> Billing Audit</a>
-                                <a href="{{ url('/audit/customer') }}" class="nav-link"><i class="fas fa-user-edit"></i> Customer Audit</a>
-                                <a href="{{ url('/audit/network') }}" class="nav-link"><i class="fas fa-network-wired"></i> Network Audit</a>
-                                <a href="{{ url('/audit/financial') }}" class="nav-link"><i class="fas fa-money-check-alt"></i> Financial Audit</a>
-                                <a href="{{ url('/audit/roles') }}" class="nav-link"><i class="fas fa-user-shield"></i> Role Audit</a>
-                                <a href="{{ url('/audit/system') }}" class="nav-link"><i class="fas fa-cogs"></i> System Audit</a>
+                                <a href="{{ url('/audit/activity') }}" class="nav-link {{ request()->is('audit/activity*') ? 'active' : '' }}"><i class="fas fa-list-ol"></i> Activity Logs</a>
+                                <a href="{{ url('/audit/logins') }}" class="nav-link {{ request()->is('audit/logins*') ? 'active' : '' }}"><i class="fas fa-sign-in-alt"></i> Login History</a>
+                                <a href="{{ url('/audit/billing') }}" class="nav-link {{ request()->is('audit/billing*') ? 'active' : '' }}"><i class="fas fa-file-invoice"></i> Billing Audit</a>
+                                <a href="{{ url('/audit/customer') }}" class="nav-link {{ request()->is('audit/customer*') ? 'active' : '' }}"><i class="fas fa-user-edit"></i> Customer Audit</a>
+                                <a href="{{ url('/audit/network') }}" class="nav-link {{ request()->is('audit/network*') ? 'active' : '' }}"><i class="fas fa-network-wired"></i> Network Audit</a>
+                                <a href="{{ url('/audit/financial') }}" class="nav-link {{ request()->is('audit/financial*') ? 'active' : '' }}"><i class="fas fa-money-check-alt"></i> Financial Audit</a>
+                                <a href="{{ url('/audit/roles') }}" class="nav-link {{ request()->is('audit/roles*') ? 'active' : '' }}"><i class="fas fa-user-shield"></i> Role Audit</a>
+                                <a href="{{ url('/audit/system') }}" class="nav-link {{ request()->is('audit/system*') ? 'active' : '' }}"><i class="fas fa-cogs"></i> System Audit</a>
                             </div>
                         </div>
                         @endif
@@ -279,7 +279,6 @@
                                     <a href="{{ url('/settings/configurations') }}" class="nav-link {{ request()->is('settings/configurations') ? 'active' : '' }}"><i class="fas fa-sliders-h"></i> Configurations</a>
                                     <a href="{{ url('/settings/terms') }}" class="nav-link {{ request()->is('settings/terms') ? 'active' : '' }}"><i class="fas fa-file-contract"></i> Terms & Conditions</a>
                                 @endif
-                                <div class="nav-section-label">Operations &amp; System</div>
                         @if(Auth::user()->hasPermission('manage_users'))
                                     <a href="{{ route('users.index') }}" class="nav-link {{ request()->is('users*') ? 'active' : '' }}"><i class="fas fa-users-cog"></i> Manage Users</a>
                                     <a href="{{ route('roles.index') }}" class="nav-link {{ request()->is('roles*') ? 'active' : '' }}"><i class="fas fa-user-shield"></i> Manage Roles</a>
@@ -292,8 +291,8 @@
                 <a href="{{ route('apps.hub') }}" target="_blank" class="nav-link"><i class="fab fa-android" style="color: var(--accent-green);"></i> Mobile Apps (APK)</a>
             </div>
             
-            <div style="margin-top: 10px;">
-                <form action="{{ route('logout') }}" method="POST">
+            <div style="flex-shrink: 0; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-color);">
+                <form action="{{ route('logout') }}" method="POST" style="margin: 0;">
                     @csrf
                     <button type="submit" class="nav-link" style="color: var(--accent-red);">
                         <i class="fas fa-sign-out-alt"></i> Logout
@@ -306,13 +305,13 @@
         <div class="main-content-wrapper">
             <!-- Top Navbar -->
             <div class="top-navbar">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <button id="mobileMenuBtn" class="action-btn" style="width: 38px; height: 38px; border-radius: 6px; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color); margin-right: 8px;" onclick="toggleSidebar()">
+                <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow: hidden;">
+                    <button id="mobileMenuBtn" class="action-btn" style="width: 38px; height: 38px; flex-shrink: 0; border-radius: 6px; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color);" onclick="toggleSidebar()">
                         <i class="fas fa-bars"></i>
                     </button>
                     <h1 class="page-title">@yield('title', 'Dashboard')</h1>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="top-navbar-actions" style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
                     <button type="button" class="cmdk-trigger" onclick="openCmdk()" title="Quick Jump (Ctrl+K)">
                         <span style="display:flex;align-items:center;gap:8px;"><i class="fas fa-search"></i><span class="cmdk-label">Quick jump to page...</span></span>
                         <span class="cmdk-kbd">⌘K</span>
@@ -353,6 +352,12 @@
                             {{ $initial }}
                         </div>
                     </div>
+                    <form action="{{ route('logout') }}" method="POST" style="margin: 0; display: flex; align-items: center;">
+                        @csrf
+                        <button type="submit" class="action-btn btn-top-logout" title="Logout" aria-label="Logout" style="width: 36px; height: 36px; border-radius: 9px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.28); color: var(--accent-red); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </form>
                 </div>
             </div>
 
