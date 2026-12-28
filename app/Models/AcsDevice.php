@@ -10,7 +10,6 @@ class AcsDevice extends Model
         'serial_number',
         'mac_address',
         'ip_address',
-        'connection_request_url',
         'manufacturer',
         'model_name',
         'software_version',

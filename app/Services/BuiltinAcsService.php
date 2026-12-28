@@ -188,18 +188,14 @@ class BuiltinAcsService
         $deviceIp = filter_var($crHost, FILTER_VALIDATE_IP) && $crHost !== '0.0.0.0' ? $crHost : $ip;
 
         $device = AcsDevice::firstOrNew(['serial_number' => $serial]);
-        $fillData = [
+        $device->fill([
             'manufacturer' => $manufacturer !== '' ? $manufacturer : $device->manufacturer,
             'model_name' => $productClass !== '' ? $productClass : $device->model_name,
             'software_version' => $params["{$root}.DeviceInfo.SoftwareVersion"] ?? $device->software_version,
             'ip_address' => $deviceIp,
             'status' => 'online',
             'last_inform' => now(),
-        ];
-        if ($crUrl !== '' && filter_var($crUrl, FILTER_VALIDATE_URL)) {
-            $fillData['connection_request_url'] = $crUrl;
-        }
-        $device->fill($fillData);
+        ]);
         $device->save();
 
         $this->storeParameters($device->id, $params + [
@@ -1200,10 +1196,6 @@ class BuiltinAcsService
         $upd = [];
         if (!empty($flat["{$root}.DeviceInfo.SoftwareVersion"]) && $flat["{$root}.DeviceInfo.SoftwareVersion"] !== $device->software_version) {
             $upd['software_version'] = $flat["{$root}.DeviceInfo.SoftwareVersion"];
-        }
-        $crUrl = trim((string) ($flat["{$root}.ManagementServer.ConnectionRequestURL"] ?? ''));
-        if ($crUrl !== '' && filter_var($crUrl, FILTER_VALIDATE_URL) && $crUrl !== $device->connection_request_url) {
-            $upd['connection_request_url'] = $crUrl;
         }
         $idInfo = $this->extractNetworkIdentity($flat);
         $currentMac = self::normalizeMac($device->mac_address);
