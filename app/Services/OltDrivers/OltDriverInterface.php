@@ -53,7 +53,7 @@ interface OltDriverInterface
     public function buildChangeVlanCommands(string $ponPort, ?int $ontId, int $vlan, string $connectionMode = 'Route', ?int $oldVlan = null): array;
 
     /** @return array<string, string> */
-    public function buildConfigureTr069Commands(string $ponPort, ?int $ontId, int $vlan = 4002, bool $enable = true): array;
+    public function buildConfigureTr069Commands(string $ponPort, ?int $ontId, int $vlan = 100, bool $enable = true): array;
 
     /** @return array<string, string> */
     public function buildChangeProfileCommands(string $ponPort, ?int $ontId, string $downProfile, string $upProfile): array;

@@ -90,19 +90,26 @@ class OltFaultAndPromptTest extends TestCase
         $this->assertSame(1, preg_match($combinedTelnetPattern, "typ:isadmin># "));
     }
 
-    public function test_nokia_tr069_omci_commands_for_vlan_4002_and_guard_risk(): void
+    public function test_nokia_tr069_omci_commands_for_vlan_100_and_guard_risk(): void
     {
         $driver = new NokiaIsamDriver();
 
         $authWithTr069 = $driver->buildAuthorizeCommands('GPON 1/1/1/1', 12, 'ALCLB2D1DB1D', [
             'vlan'          => 4002,
             'tr069_enabled' => true,
-            'tr069_vlan'    => 4002,
+            'tr069_vlan'    => 100,
         ]);
-        $this->assertArrayHasKey('tr069_serv', $authWithTr069);
         $this->assertSame(
-            'configure tr069serv ont 1/1/1/1/12/14/1 vlan 4002 pbit 0 admin-state up',
-            $authWithTr069['tr069_serv']
+            'configure bridge port 1/1/1/1/12/14/1 vlan-id 100 tag single-tagged',
+            $authWithTr069['tr069_br_vlan'] ?? null
+        );
+        $this->assertSame(
+            'configure interface port vlan-port:1/1/1/1/12/14/1:100 admin-up',
+            $authWithTr069['tr069_vp'] ?? null
+        );
+        $this->assertSame(
+            'configure tr069serv ont 1/1/1/1/12/14/1 vlan 100 pbit 0 admin-state up',
+            $authWithTr069['tr069_serv'] ?? null
         );
         $this->assertSame('admin save', end($authWithTr069));
 
@@ -111,19 +118,21 @@ class OltFaultAndPromptTest extends TestCase
         ]);
         $this->assertArrayNotHasKey('tr069_serv', $authWithoutTr069);
 
-        $enableCmds = $driver->buildConfigureTr069Commands('GPON 1/1/1/2', 5, 4002, true);
+        $enableCmds = $driver->buildConfigureTr069Commands('GPON 1/1/1/2', 5, 100, true);
         $this->assertSame([
-            'tr069_serv' => 'configure tr069serv ont 1/1/1/2/5/14/1 vlan 4002 pbit 0 admin-state up',
-            'save'       => 'admin save',
+            'tr069_br_vlan' => 'configure bridge port 1/1/1/2/5/14/1 vlan-id 100 tag single-tagged',
+            'tr069_vp'      => 'configure interface port vlan-port:1/1/1/2/5/14/1:100 admin-up',
+            'tr069_serv'    => 'configure tr069serv ont 1/1/1/2/5/14/1 vlan 100 pbit 0 admin-state up',
+            'save'          => 'admin save',
         ], $enableCmds);
         $this->assertSame('write', OltCommandGuard::batchRisk($enableCmds));
 
-        $disableCmds = $driver->buildConfigureTr069Commands('GPON 1/1/1/2', 5, 4002, false);
+        $disableCmds = $driver->buildConfigureTr069Commands('GPON 1/1/1/2', 5, 100, false);
         $this->assertSame([
             'tr069_serv' => 'configure tr069serv ont 1/1/1/2/5/14/1 admin-state down',
             'save'       => 'admin save',
         ], $disableCmds);
         $this->assertSame('write', OltCommandGuard::batchRisk($disableCmds));
-        $this->assertSame([], $driver->buildConfigureTr069Commands('GPON 1/1/1/2', null, 4002, true));
+        $this->assertSame([], $driver->buildConfigureTr069Commands('GPON 1/1/1/2', null, 100, true));
     }
 }

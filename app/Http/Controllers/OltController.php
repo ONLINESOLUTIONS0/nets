@@ -847,7 +847,7 @@ class OltController extends Controller
             'onu_model'       => $onuType->name ?? $onu->onu_model ?? 'Generic',
             'description'     => $desc,
             'tr069_enabled'   => $tr069Enabled,
-            'tr069_vlan'      => 4002,
+            'tr069_vlan'      => 100,
         ]);
 
         $cli = $this->runWrite($olt, $cmds);
@@ -1129,7 +1129,7 @@ class OltController extends Controller
         $down = $data['download_profile'] ?: $oldDown ?: '50M';
         $up = $data['upload_profile'] ?: $down;
         $newVlan = !empty($data['vlan']) ? (int) $data['vlan'] : $oldVlan;
-        $tr069Vlan = ($newVlan !== null && $newVlan >= 1 && $newVlan <= 4094) ? $newVlan : 4002;
+        $tr069Vlan = 100;
         if ($err = $this->odbPortError($data['odb_id'] ?? null, $data['odb_port'] ?? null, $onu->id)) {
             return back()->with('error', $err);
         }

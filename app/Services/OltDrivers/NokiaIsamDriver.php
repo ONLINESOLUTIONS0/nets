@@ -280,9 +280,13 @@ class NokiaIsamDriver extends AbstractOltDriver
             'qos_up'      => "configure qos interface {$idx}/14/1 upstream-queue 0 bandwidth-profile name:{$qos}",
         ];
         if (!empty($options['tr069_enabled'])) {
-            $tr069Vlan = (int) ($options['tr069_vlan'] ?? 4002);
+            $tr069Vlan = (int) ($options['tr069_vlan'] ?? 100);
             if ($tr069Vlan < 1 || $tr069Vlan > 4094) {
                 throw new \InvalidArgumentException("TR-069 VLAN {$tr069Vlan} is out of range.");
+            }
+            if ($tr069Vlan !== $vlan) {
+                $cmds['tr069_br_vlan'] = "configure bridge port {$idx}/14/1 vlan-id {$tr069Vlan} tag single-tagged";
+                $cmds['tr069_vp'] = "configure interface port vlan-port:{$idx}/14/1:{$tr069Vlan} admin-up";
             }
             $cmds['tr069_serv'] = "configure tr069serv ont {$idx}/14/1 vlan {$tr069Vlan} pbit 0 admin-state up";
         }
@@ -350,7 +354,7 @@ class NokiaIsamDriver extends AbstractOltDriver
         return $cmds;
     }
 
-    public function buildConfigureTr069Commands(string $ponPort, ?int $ontId, int $vlan = 4002, bool $enable = true): array
+    public function buildConfigureTr069Commands(string $ponPort, ?int $ontId, int $vlan = 100, bool $enable = true): array
     {
         if ($ontId === null) {
             return [];
@@ -359,11 +363,18 @@ class NokiaIsamDriver extends AbstractOltDriver
             throw new \InvalidArgumentException("TR-069 VLAN {$vlan} is out of range.");
         }
         $idx = $this->buildOntIndex($ponPort, $ontId);
+        if (!$enable) {
+            return [
+                'tr069_serv' => "configure tr069serv ont {$idx}/14/1 admin-state down",
+                'save'       => 'admin save',
+            ];
+        }
+
         return [
-            'tr069_serv' => $enable
-                ? "configure tr069serv ont {$idx}/14/1 vlan {$vlan} pbit 0 admin-state up"
-                : "configure tr069serv ont {$idx}/14/1 admin-state down",
-            'save' => 'admin save',
+            'tr069_br_vlan' => "configure bridge port {$idx}/14/1 vlan-id {$vlan} tag single-tagged",
+            'tr069_vp'      => "configure interface port vlan-port:{$idx}/14/1:{$vlan} admin-up",
+            'tr069_serv'    => "configure tr069serv ont {$idx}/14/1 vlan {$vlan} pbit 0 admin-state up",
+            'save'          => 'admin save',
         ];
     }
 

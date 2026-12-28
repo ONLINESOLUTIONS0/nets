@@ -123,7 +123,7 @@ abstract class AbstractOltDriver implements OltDriverInterface
         return [];
     }
 
-    public function buildConfigureTr069Commands(string $ponPort, ?int $ontId, int $vlan = 4002, bool $enable = true): array
+    public function buildConfigureTr069Commands(string $ponPort, ?int $ontId, int $vlan = 100, bool $enable = true): array
     {
         return [];
     }
