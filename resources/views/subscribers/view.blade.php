@@ -9,31 +9,33 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 14px;
-    margin-bottom: 20px;
+    gap: 10px;
+    margin-bottom: 14px;
 }
 .sub-profile-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 5px;
+    max-width: 100%;
 }
 .sub-profile-actions .btn {
-    height: 36px;
-    min-height: 36px;
-    padding: 0 13px !important;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    font-size: 0.84rem;
+    gap: 5px;
+    font-size: 0.78rem;
     font-weight: 600;
-    border-radius: 8px;
+    border-radius: 7px;
     white-space: nowrap;
     box-sizing: border-box;
     text-decoration: none;
     cursor: pointer;
+    flex-shrink: 0;
     transition: transform .12s ease, filter .15s ease, box-shadow .15s ease;
 }
 .sub-profile-actions .btn:hover:not(:disabled) {
@@ -44,22 +46,27 @@
     .sub-profile-header {
         flex-direction: column;
         align-items: flex-start;
-        gap: 12px;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+    .sub-profile-header h2 {
+        font-size: 1.05rem !important;
     }
     .sub-profile-actions {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        align-items: stretch;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-start;
         width: 100%;
-        gap: 8px;
+        gap: 5px;
+        overflow-x: visible;
     }
     .sub-profile-actions .btn {
-        width: 100%;
-        height: 100%;
-        min-height: 38px;
-        padding: 8px 10px !important;
-        font-size: 0.82rem;
-        white-space: normal;
+        flex: 0 1 auto;
+        height: 28px;
+        min-height: 28px;
+        padding: 0 9px !important;
+        font-size: 0.73rem;
+        white-space: nowrap;
         text-align: center;
     }
     /* Main layout grid */

@@ -3,41 +3,47 @@
 
 @section('head')
 <style>
-/* Stats */
-.sub-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; margin-bottom:28px; }
-.sub-stat-card { cursor:pointer; background:var(--card-bg); border:1px solid var(--border-color); border-radius:var(--radius-lg); padding:20px 22px; display:flex; align-items:center; gap:18px; box-shadow:var(--shadow-sm); transition:border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast); }
-.sub-stat-card:hover { border-color:var(--accent-blue); box-shadow:var(--shadow-md); background:var(--card-bg-hover); }
-.sub-stat-icon { width:50px; height:50px; border-radius:var(--radius-md); background:var(--surface-subtle, rgba(255,255,255,0.04)); display:flex; align-items:center; justify-content:center; font-size:1.35rem; flex-shrink:0; border:1px solid var(--border-color); }
-.sub-stat-info .label { font-size:.75rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
-.sub-stat-info .value { font-size:1.9rem; font-weight:800; line-height:1.1; margin-top:4px; font-variant-numeric:tabular-nums; }
+/* Stats (Ultra-Compact High-Density KPIs) */
+.sub-stats { display:grid; grid-template-columns:repeat(9, minmax(0, 1fr)); gap:6px; margin-bottom:10px; }
+@media (max-width: 1180px) { .sub-stats { grid-template-columns:repeat(5, minmax(0, 1fr)); } }
+.sub-stat-card { cursor:pointer; background:var(--card-bg); border:1px solid var(--border-color); border-radius:9px; padding:5px 6px; display:flex; align-items:center; gap:5px; min-width:0; box-shadow:var(--shadow-sm); transition:border-color var(--transition-fast), background-color var(--transition-fast); }
+.sub-stat-card:hover { border-color:var(--accent-blue); background:var(--card-bg-hover); }
+.sub-stat-icon { width:22px; height:22px; border-radius:6px; background:var(--surface-subtle, rgba(255,255,255,0.04)); display:flex; align-items:center; justify-content:center; font-size:.7rem; flex-shrink:0; border:1px solid var(--border-color); }
+.sub-stat-info { min-width:0; flex:1; }
+.sub-stat-info .label { font-size:.6rem; color:var(--text-secondary); letter-spacing:0; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15; }
+.sub-stat-info .value { font-size:1.05rem; font-weight:800; line-height:1.05; margin-top:1px; font-variant-numeric:tabular-nums; }
 
 /* Toolbar */
-.sub-toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:24px; }
-.sub-toolbar .search-wrap { flex:1; min-width:220px; position:relative; }
-.sub-toolbar .search-wrap i { position:absolute; left:16px; top:50%; transform:translateY(-50%); color:var(--text-secondary); }
-.sub-toolbar input[type="search"] { width:100%; background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); padding:11px 14px 11px 42px; font-size:.94rem; transition:border-color var(--transition-fast), box-shadow var(--transition-fast); }
-.sub-toolbar select { background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); padding:11px 14px; font-size:.94rem; cursor:pointer; transition:border-color var(--transition-fast), box-shadow var(--transition-fast); }
+.sub-toolbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+.sub-toolbar .search-wrap { flex:1; min-width:190px; position:relative; }
+.sub-toolbar .search-wrap i { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--text-secondary); font-size:.78rem; }
+.sub-toolbar input[type="search"] { width:100%; height:32px; background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:4px 10px 4px 30px; font-size:.8rem; transition:border-color var(--transition-fast), box-shadow var(--transition-fast); }
+.sub-toolbar select { height:32px; background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:4px 8px; font-size:.78rem; cursor:pointer; transition:border-color var(--transition-fast), box-shadow var(--transition-fast); }
 .sub-toolbar input[type="search"]:focus, .sub-toolbar select:focus { outline:none; border-color:var(--accent-blue); box-shadow:0 0 0 2px rgba(59,130,246,0.22); }
 .sub-toolbar select option { background:var(--card-bg); color:var(--text-primary); }
 
-.btn-export { background:var(--surface-subtle, rgba(255,255,255,0.06)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); height:40px; padding:0 16px; cursor:pointer; font-family:inherit; font-size:.88rem; font-weight:600; line-height:1.2; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-sizing:border-box; white-space:nowrap; transition:background-color var(--transition-fast), border-color var(--transition-fast); }
-.btn-export:hover { background:var(--card-bg-hover); border-color:var(--border-strong, var(--accent-blue)); }
-.btn-add-sub { background:var(--accent-blue); color:#fff; border:1px solid var(--accent-blue); border-radius:var(--radius-sm); padding:11px 20px; cursor:pointer; font-size:.94rem; font-weight:600; display:flex; align-items:center; gap:8px; transition:background-color var(--transition-fast); }
+.btn-export { background:var(--surface-subtle, rgba(255,255,255,0.06)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:7px; height:28px; padding:0 10px; cursor:pointer; font-family:inherit; font-size:.74rem; font-weight:600; line-height:1.1; display:inline-flex; align-items:center; justify-content:center; gap:5px; box-sizing:border-box; white-space:nowrap; transition:background-color var(--transition-fast), border-color var(--transition-fast), transform .12s ease; }
+.btn-export:hover { background:var(--card-bg-hover); border-color:var(--border-strong, var(--accent-blue)); transform:translateY(-1px); }
+.sub-chip-sync { background:rgba(14,165,233,.10) !important; border-color:rgba(14,165,233,.28) !important; color:#0284c7 !important; }
+.sub-chip-sample { background:rgba(99,102,241,.10) !important; border-color:rgba(99,102,241,.28) !important; color:#4f46e5 !important; }
+.sub-chip-import { background:rgba(16,185,129,.10) !important; border-color:rgba(16,185,129,.28) !important; color:#059669 !important; }
+.sub-chip-export { background:rgba(245,158,11,.10) !important; border-color:rgba(245,158,11,.28) !important; color:#d97706 !important; }
+.btn-add-sub { background:var(--accent-blue); color:#fff; border:1px solid var(--accent-blue); border-radius:8px; height:32px; padding:0 12px; cursor:pointer; font-size:.8rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; transition:background-color var(--transition-fast); }
 .btn-add-sub:hover { background:#2563eb; }
 
-/* Table */
+/* Table (High Density) */
 .sub-table-wrap { background:var(--card-bg); border:1px solid var(--border-color); border-radius:var(--radius-lg); overflow-x:auto; overflow-y:hidden; box-shadow:var(--shadow-sm); }
 .sub-table { width:100%; border-collapse:collapse; }
-.sub-table th { background:var(--table-head-bg, rgba(255,255,255,.03)); color:var(--text-secondary); font-size:.66rem; text-transform:uppercase; letter-spacing:.03em; padding:8px 5px; text-align:left; cursor:pointer; white-space:nowrap; user-select:none; border-bottom:1px solid var(--border-color); font-weight:700; }
+.sub-table th { background:var(--table-head-bg, rgba(255,255,255,.03)); color:var(--text-secondary); font-size:.62rem; text-transform:uppercase; letter-spacing:.02em; padding:6px 3px; text-align:left; cursor:pointer; white-space:nowrap; user-select:none; border-bottom:1px solid var(--border-color); font-weight:700; }
 .sub-table th:hover { color:var(--text-primary); }
-.sub-table th .sort-icon { margin-left:3px; opacity:.4; }
+.sub-table th .sort-icon { margin-left:2px; opacity:.4; }
 .sub-table th.sorted .sort-icon { opacity:1; color:var(--accent-blue); }
-.sub-table td { padding:8px 5px; border-bottom:1px solid var(--border-color); font-size:.76rem; vertical-align:middle; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.sub-table td { padding:4px 3px; border-bottom:1px solid var(--border-color); font-size:.72rem; vertical-align:middle; color:var(--text-primary); font-variant-numeric:tabular-nums; }
 .sub-table tr { transition:background-color var(--transition-fast); }
 .sub-table tr:hover { background:var(--card-bg-hover, rgba(255,255,255,.04)); }
-.sub-table .btn, .sub-table .tbl-btn { padding:4px 5px !important; font-size:.72rem !important; gap:2px; border-radius:6px; border:1px solid var(--border-color); background:var(--surface-subtle); }
-.sub-actions-wrap { display:grid; grid-template-columns:repeat(3, 28px); justify-content:end; align-items:center; gap:4px; width:max-content; margin-left:auto; }
-.sub-table .sub-act-btn { box-sizing:border-box; width:28px; height:28px; padding:0 !important; font-size:.76rem !important; border-radius:7px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-primary); display:inline-flex; align-items:center; justify-content:center; text-decoration:none; cursor:pointer; transition:transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease; }
+.sub-table .btn, .sub-table .tbl-btn { padding:3px 5px !important; font-size:.7rem !important; gap:2px; border-radius:6px; border:1px solid var(--border-color); background:var(--surface-subtle); }
+.sub-actions-wrap { display:inline-flex; flex-wrap:nowrap; justify-content:flex-end; align-items:center; gap:3px; width:auto; white-space:nowrap; margin-left:auto; }
+.sub-table .sub-act-btn { box-sizing:border-box; width:24px; height:24px; padding:0 !important; font-size:.7rem !important; border-radius:6px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-primary); display:inline-flex; align-items:center; justify-content:center; text-decoration:none; cursor:pointer; flex-shrink:0; transition:transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease; }
 .sub-table .sub-act-btn:hover { transform:translateY(-1px); border-color:var(--accent-blue); background:var(--card-bg-hover); }
 .sub-table .sub-act-activate { background:rgba(34,197,94,.14); color:#16a34a; border-color:rgba(34,197,94,.35); }
 .sub-table .sub-act-activate:hover { background:rgba(34,197,94,.24); border-color:#16a34a; }
@@ -49,23 +55,23 @@
 .sub-table .sub-act-edit { color:var(--text-primary); background:var(--surface-subtle); }
 .sub-table .sub-act-del { color:#dc2626; background:rgba(239,68,68,.10); border-color:rgba(239,68,68,.26); }
 .sub-table .sub-act-del:hover { background:rgba(239,68,68,.2); border-color:#dc2626; }
-.sub-table .badge, .sub-table .status-badge { padding:2px 6px; font-size:.66rem; gap:3px; white-space:nowrap; }
+.sub-table .badge, .sub-table .status-badge { padding:2px 5px; font-size:.63rem; gap:3px; white-space:nowrap; }
 
 /* Badges */
-.badge { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:.72rem; font-weight:600; }
+.badge { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:20px; font-size:.66rem; font-weight:600; }
 .badge-active { background:rgba(34,197,94,.15); color:#22c55e; }
 .badge-suspended { background:rgba(245,158,11,.15); color:#f59e0b; }
 .badge-terminated { background:rgba(244,63,94,.15); color:#f43f5e; }
 
 /* Avatar */
-.sub-avatar { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.7rem; background:#dc2626; color:#ffffff; flex-shrink:0; margin-right:8px; text-decoration:none; transition:background-color .2s ease, box-shadow .2s ease, transform .12s ease; }
+.sub-avatar { width:24px; height:24px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.64rem; background:#dc2626; color:#ffffff; flex-shrink:0; margin-right:5px; text-decoration:none; transition:background-color .2s ease, box-shadow .2s ease, transform .12s ease; }
 .sub-avatar:hover { transform:scale(1.06); }
 .sub-avatar.online { background:#16a34a; box-shadow:0 0 0 2px rgba(34,197,94,.24); }
 .sub-avatar.offline { background:#dc2626; box-shadow:0 0 0 2px rgba(239,68,68,.22); }
-.sub-name-cell { display:flex; align-items:center; max-width:160px; min-width:115px; }
+.sub-name-cell { display:flex; align-items:center; max-width:130px; min-width:96px; }
 .sub-name-cell > div:last-child { min-width:0; overflow:hidden; flex:1; }
 .sub-name-cell > div:last-child > div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sub-name-link { font-weight:600; color:var(--text-primary); text-decoration:none; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--transition-fast); }
+.sub-name-link { font-weight:600; font-size:.73rem; color:var(--text-primary); text-decoration:none; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--transition-fast); }
 .sub-name-link:hover { color:var(--accent-blue); text-decoration:underline; }
 
 /* Action buttons */
@@ -73,27 +79,36 @@
 
 /* Responsive Mobile View */
 @media (max-width: 768px) {
-    .sub-stats { grid-template-columns: 1fr 1fr; gap: 12px; }
-    .sub-stat-card { flex-direction: column; text-align: center; padding: 16px 12px; }
-    .sub-stat-icon { width: 40px; height: 40px; font-size: 1.2rem; }
-    .sub-header-actions { width: 100%; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
-    .sub-header-actions .btn-export { width: 100%; height: 38px; justify-content: center; padding: 0 10px; font-size: 0.82rem; }
+    .sub-page-head { margin-bottom: 8px !important; gap: 6px !important; }
+    .sub-page-head h1 { font-size: 1.05rem !important; }
+    .sub-head-sub { display: none; }
+    .sub-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+    .sub-stat-card { flex-direction: row; align-items: center; text-align: left; padding: 5px 6px; gap: 5px; border-radius: 8px; }
+    .sub-stat-icon { width: 22px; height: 22px; font-size: 0.68rem; border-radius: 6px; }
+    .sub-stat-info .label { font-size: 0.54rem; }
+    .sub-stat-info .value { font-size: 0.94rem; }
+    .sub-lbl-full { display: none; }
+    .sub-header-actions { width: 100%; display: flex !important; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .sub-header-actions .btn-export { flex: 1 1 0; min-width: 0; width: auto; height: 28px; justify-content: center; padding: 0 6px; font-size: 0.72rem; gap: 4px; }
     
-    .sub-toolbar { flex-direction: column; align-items: stretch; }
-    .sub-toolbar .search-wrap, .sub-toolbar select, .btn-export, .btn-add-sub { width: 100%; justify-content: center; }
+    .sub-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+    .sub-toolbar .search-wrap { grid-column: 1 / -1; min-width: 0; }
+    .sub-toolbar input[type="search"], .sub-toolbar select { height: 30px; font-size: 0.76rem; padding: 4px 8px; }
+    .sub-toolbar input[type="search"] { padding-left: 28px; }
+    .sub-toolbar .btn-add-sub { grid-column: 1 / -1; width: 100%; height: 32px; justify-content: center; }
     
-    /* Make table responsive by shrinking fonts/padding */
-    .sub-table th, .sub-table td { padding: 10px 6px; font-size: 0.82rem; }
-    .sub-name-cell { max-width: 145px; min-width: 0; }
-    .sub-actions-wrap { grid-template-columns: repeat(3, 32px); gap: 5px; }
-    .sub-table .sub-act-btn { width: 32px; height: 32px; font-size: .82rem !important; }
+    /* Compact table rows for max customer density */
+    .sub-table th, .sub-table td { padding: 5px 4px; font-size: 0.74rem; }
+    .sub-name-cell { max-width: 126px; min-width: 0; }
+    .sub-actions-wrap { flex-wrap: nowrap; gap: 3px; }
+    .sub-table .sub-act-btn { width: 26px; height: 26px; font-size: .74rem !important; }
     
     /* Hide some less critical columns on very small screens */
     .hide-on-mobile { display: none; }
 }
 
 @media (max-width: 480px) {
-    .sub-stats { grid-template-columns: 1fr; }
+    .sub-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .tbl-btn.edit { color:var(--accent-blue); }
 .tbl-btn.edit:hover { background:rgba(56,189,248,.12); }
@@ -185,7 +200,7 @@
 [data-theme="light"] .pay-row:hover { background: #f8fafc; }
 
 @media (max-width:1100px) { .form-grid { grid-template-columns:1fr 1fr; } }
-@media (max-width:900px) { .sub-stats { grid-template-columns:repeat(2,1fr); } .form-grid { grid-template-columns:1fr; } .form-grid .full,.form-grid .span2 { grid-column:1; } }
+@media (max-width:900px) { .form-grid { grid-template-columns:1fr; } .form-grid .full,.form-grid .span2 { grid-column:1; } }
 
 /* Single page Network Edit Modal styling */
 .modal-tabs { display: none !important; }
@@ -387,17 +402,17 @@
   @endif
 </div>
 
-<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; flex-wrap:wrap; gap:16px;">
+<div class="sub-page-head" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
   <div>
-    <h1 style="font-size:1.65rem; font-weight:800; letter-spacing:-0.025em; color:var(--text-primary); margin:0;">Subscribers Management</h1>
-    <p style="color:var(--text-muted); margin:4px 0 0; font-size:.88rem;">Manage active broadband subscribers, PPPoE/static bindings, billing & live sessions</p>
+    <h1 style="font-size:1.24rem; font-weight:800; letter-spacing:-0.02em; color:var(--text-primary); margin:0;">Subscribers Management</h1>
+    <p class="sub-head-sub" style="color:var(--text-muted); margin:2px 0 0; font-size:.78rem;">Active broadband subscribers, bindings, billing &amp; live sessions</p>
   </div>
-  <div class="sub-header-actions" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-    <button class="btn-export" onclick="syncMikrotik()" id="syncMkBtn"><i class="fas fa-sync"></i> Sync MikroTik</button>
-    <a class="btn-export" href="{{ url('/api/subscribers/import/template') }}" style="text-decoration:none;"><i class="fas fa-download"></i> Sample CSV</a>
+  <div class="sub-header-actions" style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+    <button class="btn-export sub-chip-sync" onclick="syncMikrotik()" id="syncMkBtn" title="Sync MikroTik"><i class="fas fa-rotate"></i> Sync<span class="sub-lbl-full"> MikroTik</span></button>
+    <a class="btn-export sub-chip-sample" href="{{ url('/api/subscribers/import/template') }}" style="text-decoration:none;" title="Download Sample CSV"><i class="fas fa-file-arrow-down"></i> Sample<span class="sub-lbl-full"> CSV</span></a>
     <input type="file" id="csvFileInput" accept=".csv" style="display:none;" onchange="importCSV(event)">
-    <button class="btn-export" onclick="document.getElementById('csvFileInput').click()"><i class="fas fa-file-import"></i> Import CSV</button>
-    <button class="btn-export" onclick="exportCSV()"><i class="fas fa-file-csv"></i> Export CSV</button>
+    <button class="btn-export sub-chip-import" onclick="document.getElementById('csvFileInput').click()" title="Import CSV"><i class="fas fa-file-import"></i> Import<span class="sub-lbl-full"> CSV</span></button>
+    <button class="btn-export sub-chip-export" onclick="exportCSV()" title="Export CSV"><i class="fas fa-file-export"></i> Export<span class="sub-lbl-full"> CSV</span></button>
     <button class="btn-export" id="bulkSyncBtn" style="display:none; border-color:var(--accent-blue); color:var(--accent-blue);" onclick="bulkSyncSelected()"><i class="fas fa-sync"></i> Sync Selected (<span id="bulkSyncCount">0</span>)</button>
     <button class="btn-export" id="bulkDeleteBtn" style="display:none; border-color:var(--accent-red); color:var(--accent-red);" onclick="bulkDeleteSelected()"><i class="fas fa-trash-alt"></i> Delete Selected (<span id="bulkDeleteCount">0</span>)</button>
     <button class="btn-export" id="bulkRenewBtn" style="display:none; border-color:var(--accent-teal); color:var(--accent-teal);" onclick="bulkRenewSelected()"><i class="fas fa-check-double"></i> Renew Selected (<span id="bulkRenewCount">0</span>)</button>
@@ -406,39 +421,39 @@
 
 <!-- Stats -->
 <div class="sub-stats">
-  <div class="sub-stat-card" onclick="filterByStatus('Not Activated')">
+  <div class="sub-stat-card" onclick="filterByStatus('Not Activated')" title="Pending Activation">
     <div class="sub-stat-icon" style="background:rgba(239,68,68,.15);"><i class="fas fa-clock" style="color:var(--accent-red);"></i></div>
-    <div class="sub-stat-info"><div class="label">Pending Activation</div><div class="value" id="statNotActivated" style="color:var(--accent-red);">-</div></div>
+    <div class="sub-stat-info"><div class="label">Pending</div><div class="value" id="statNotActivated" style="color:var(--accent-red);">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('Active')">
+  <div class="sub-stat-card" onclick="filterByStatus('Active')" title="Active Subscribers">
     <div class="sub-stat-icon" style="background:rgba(5,150,105,.12);"><i class="fas fa-user-check" style="color:var(--accent-green);"></i></div>
     <div class="sub-stat-info"><div class="label">Active</div><div class="value" id="statActive" style="color:var(--accent-green);">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('ExpiringToday')">
+  <div class="sub-stat-card" onclick="filterByStatus('ExpiringToday')" title="Expiring Today">
     <div class="sub-stat-icon" style="background:rgba(217,119,6,.12);"><i class="fas fa-calendar-day" style="color:var(--accent-amber);"></i></div>
-    <div class="sub-stat-info"><div class="label">Expiring Today</div><div class="value" id="statExpiringToday" style="color:var(--accent-amber);">-</div></div>
+    <div class="sub-stat-info"><div class="label">Due Today</div><div class="value" id="statExpiringToday" style="color:var(--accent-amber);">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('ExpiredToday')">
+  <div class="sub-stat-card" onclick="filterByStatus('ExpiredToday')" title="Expired Today">
     <div class="sub-stat-icon" style="background:rgba(220,38,38,.12);"><i class="fas fa-calendar-times" style="color:var(--accent-red);"></i></div>
-    <div class="sub-stat-info"><div class="label">Expired Today</div><div class="value" id="statExpiredToday" style="color:var(--accent-red);">-</div></div>
+    <div class="sub-stat-info"><div class="label">Exp Today</div><div class="value" id="statExpiredToday" style="color:var(--accent-red);">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('Expiring')">
+  <div class="sub-stat-card" onclick="filterByStatus('Expiring')" title="Expiring within 7 days">
     <div class="sub-stat-icon" style="background:rgba(109,40,217,.12);"><i class="fas fa-hourglass-half" style="color:var(--accent-purple);"></i></div>
-    <div class="sub-stat-info"><div class="label">Expiring ≤ 7d</div><div class="value" id="statExpiringSoon" style="color:var(--accent-purple);">-</div></div>
+    <div class="sub-stat-info"><div class="label">Due ≤ 7d</div><div class="value" id="statExpiringSoon" style="color:var(--accent-purple);">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('ExpireThisMonth')">
+  <div class="sub-stat-card" onclick="filterByStatus('ExpireThisMonth')" title="Expired This Month">
     <div class="sub-stat-icon" style="background:rgba(244,63,94,.15);"><i class="fas fa-calendar-times" style="color:var(--accent-rose);"></i></div>
-    <div class="sub-stat-info"><div class="label">Expired This Month</div><div class="value" id="statExpireThisMonth" style="color:var(--accent-rose);">-</div></div>
+    <div class="sub-stat-info"><div class="label">Exp Month</div><div class="value" id="statExpireThisMonth" style="color:var(--accent-rose);">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('Suspended')">
+  <div class="sub-stat-card" onclick="filterByStatus('Suspended')" title="Suspended (>3 Months)">
     <div class="sub-stat-icon" style="background:rgba(245,158,11,.15);"><i class="fas fa-user-clock" style="color:var(--accent-amber);"></i></div>
-    <div class="sub-stat-info"><div class="label">Suspended (>3 Mo)</div><div class="value" id="statSuspended" style="color:var(--accent-amber);">-</div></div>
+    <div class="sub-stat-info"><div class="label">Suspended</div><div class="value" id="statSuspended" style="color:var(--accent-amber);">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('Expired')">
+  <div class="sub-stat-card" onclick="filterByStatus('Expired')" title="Expired (≤3 Months)">
     <div class="sub-stat-icon" style="background:rgba(220,38,38,.15);"><i class="fas fa-exclamation-triangle" style="color:#dc2626;"></i></div>
-    <div class="sub-stat-info"><div class="label">Expired (≤3 Mo)</div><div class="value" id="statExpired" style="color:#dc2626;">-</div></div>
+    <div class="sub-stat-info"><div class="label">Exp ≤ 3Mo</div><div class="value" id="statExpired" style="color:#dc2626;">-</div></div>
   </div>
-  <div class="sub-stat-card" onclick="filterByStatus('')">
+  <div class="sub-stat-card" onclick="filterByStatus('')" title="All Subscribers">
     <div class="sub-stat-icon" style="background:rgba(56,189,248,.15);"><i class="fas fa-users" style="color:var(--accent-blue);"></i></div>
     <div class="sub-stat-info"><div class="label">Total</div><div class="value" id="statTotal">-</div></div>
   </div>
@@ -942,7 +957,7 @@ function renderTable() {
         <div style="margin-top:4px; font-size:0.68rem; white-space:nowrap;">${expiryHTML}</div>
       </td>
       <td id="netstatus-${s.id}">${netStatusBadge}</td>
-      <td class="hide-on-mobile"><span style="background:rgba(139,92,246,.12); color:var(--accent-purple); padding:2px 6px; border-radius:12px; font-size:.68rem; font-weight:600; display:inline-block; max-width:95px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${planText}">${planText}</span>${planSpeeds}</td>
+      <td class="hide-on-mobile"><span style="background:rgba(139,92,246,.12); color:var(--accent-purple); padding:2px 6px; border-radius:10px; font-size:.64rem; font-weight:600; display:inline-block; max-width:74px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${planText}">${planText}</span>${planSpeeds}</td>
       <td style="text-align:right;">
         <div class="sub-actions-wrap">
         ${s.status === 'Not Activated' ? `<button class="sub-act-btn sub-act-activate" title="Activate Now" onclick="activateSubscriber(${s.id})"><i class="fas fa-play"></i></button>` : ''}
