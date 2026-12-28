@@ -143,6 +143,8 @@ class PollMikrotikSessions extends Command
                     'ip' => $sessionIp,
                     'mac' => $sessionMac,
                     'online' => true,
+                    'is_pppoe_or_hs' => true,
+                    'nw_down_ts' => null,
                     'start_at' => $uptimeSec > 0 ? $now->copy()->subSeconds($uptimeSec) : $now->copy(),
                     'tr' => $tr,
                 ];
@@ -194,6 +196,8 @@ class PollMikrotikSessions extends Command
                 'ip' => $targetIp ?: null,
                 'mac' => ($arp['mac'] ?? '') ?: ($sub->mac_address ?: null),
                 'online' => $isOnline,
+                'is_pppoe_or_hs' => false,
+                'nw_down_ts' => ($nwStatus === 'down' && $nwSinceTs !== null) ? (int) $nwSinceTs : null,
                 'start_at' => $startOverride,
                 'bounced' => $nwBounced,
                 'tr' => $tr,
@@ -287,6 +291,7 @@ class PollMikrotikSessions extends Command
             }
 
             if ($isOnline) {
+                \Illuminate\Support\Facades\Cache::forget("mk_poll_miss:{$sub->id}");
                 if (!$openSession) {
                     $newStart = $authoritativeStart instanceof Carbon && $authoritativeStart->lte($pollAt)
                         ? $authoritativeStart->copy()
@@ -345,10 +350,26 @@ class PollMikrotikSessions extends Command
                 }
             } elseif ($openSession) {
                 $openStart = Carbon::parse($openSession->start_time);
+                $authoritativeOffline = !empty($dec['is_pppoe_or_hs'])
+                    || ($sub->status !== 'Active')
+                    || (!empty($dec['nw_down_ts']) && (int) $dec['nw_down_ts'] > $openStart->timestamp);
+
+                $missKey = "mk_poll_miss:{$sub->id}";
+                if (!$authoritativeOffline) {
+                    $missCount = (int) \Illuminate\Support\Facades\Cache::get($missKey, 0) + 1;
+                    \Illuminate\Support\Facades\Cache::put($missKey, $missCount, now()->addMinutes(5));
+                    if ($missCount < 2) {
+                        // Debounce single missed ARP/ping poll so active sessions don't split for 1 minute
+                        goto record_usage_only;
+                    }
+                }
+                \Illuminate\Support\Facades\Cache::forget($missKey);
+
                 $openSession->end_time = $pollAt->gte($openStart) ? $pollAt : $openStart;
                 $openSession->save();
             }
 
+            record_usage_only:
             if ($tr && isset($tr['total_download_bytes']) && isset($tr['total_upload_bytes'])) {
                 SubscriberDataUsage::recordRouterCounter(
                     $sub->id,
@@ -402,14 +423,16 @@ class PollMikrotikSessions extends Command
                 $tailDur = abs($tailStart->diffInSeconds($tailEnd, false));
                 $curStart = Carbon::parse($cur->start_time);
                 $startGap = $tailStart->diffInSeconds($curStart, false);
+                $endToStartGap = $tailEnd->diffInSeconds($curStart, false);
 
                 $sameIp = empty($prev->ip_address) || empty($cur->ip_address) || $prev->ip_address === $cur->ip_address;
                 $looksLikeCronFragment = $tailDur <= 45
                     && abs($tailCreated->diffInSeconds($tailEnd, false)) <= 15
                     && $startGap >= 0
                     && $startGap <= 150;
+                $singlePollGap = ($endToStartGap >= -5 && $endToStartGap <= 75);
 
-                if ($sameIp && $looksLikeCronFragment) {
+                if ($sameIp && ($looksLikeCronFragment || $singlePollGap)) {
                     $prev->end_time = $cur->end_time;
                     if (!empty($cur->mac_address) && empty($prev->mac_address)) {
                         $prev->mac_address = $cur->mac_address;

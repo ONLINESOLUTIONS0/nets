@@ -2193,6 +2193,67 @@ class MikrotikService
                                 }
                             }
 
+                            $netwatchUp = null;
+                            $netwatchSinceTs = null;
+                            $cpeUploadActive = $clientUpload > 0;
+                            if ($connType !== 'hotspot') {
+                                $trUlKey = "mk_tr_ul:{$subscriber->id}";
+                                $prevTrUl = Cache::get($trUlKey);
+                                Cache::put($trUlKey, $totalUploadBytes, now()->addMinutes(15));
+                                if ($prevTrUl !== null && $totalUploadBytes > ((int) $prevTrUl + 64)) {
+                                    $cpeUploadActive = true;
+                                }
+
+                                $ipTarget = trim((string) (!empty($subscriber->static_ip) ? $subscriber->static_ip : ($subscriber->public_ip ?? '')));
+                                if ($ipTarget !== '') {
+                                    try {
+                                        $nwRows = $this->client->query(
+                                            (new Query('/tool/netwatch/print'))
+                                                ->where('host', $ipTarget)
+                                                ->equal('.proplist', 'host,status,since,disabled')
+                                        )->read();
+                                        foreach ($nwRows as $nw) {
+                                            if (($nw['disabled'] ?? 'false') === 'true') {
+                                                continue;
+                                            }
+                                            $nwSt = strtolower(trim((string) ($nw['status'] ?? '')));
+                                            if ($nwSt === 'up') {
+                                                $netwatchUp = true;
+                                                $rawTs = self::parseRouterOsSince((string) ($nw['since'] ?? ''));
+                                                if ($rawTs !== null) {
+                                                    try {
+                                                        $clk = $this->client->query((new Query('/system/clock/print')))->read();
+                                                        if (!empty($clk[0]['date']) && !empty($clk[0]['time'])) {
+                                                            $rTs = self::parseRouterOsSince(trim($clk[0]['date'] . ' ' . $clk[0]['time']));
+                                                            if ($rTs !== null) {
+                                                                $netwatchSinceTs = $rawTs + (time() - $rTs);
+                                                            }
+                                                        }
+                                                    } catch (\Throwable $e) {
+                                                        $netwatchSinceTs = $rawTs;
+                                                    }
+                                                }
+                                            } elseif ($nwSt === 'down') {
+                                                $netwatchUp = false;
+                                            }
+                                        }
+                                    } catch (\Throwable $e) {
+                                        // Ignore if netwatch unavailable
+                                    }
+                                }
+
+                                $hookState = Cache::get("mk_hook_state:{$subscriber->id}");
+                                $hookOffline = is_array($hookState) && array_key_exists('online', $hookState) && $hookState['online'] === false;
+                                if (!$cpeUploadActive && ($netwatchUp === false || $hookOffline)) {
+                                    return [
+                                        'success' => false,
+                                        'message' => 'Not online',
+                                        'rx' => 0,
+                                        'tx' => 0,
+                                    ];
+                                }
+                            }
+
                             return [
                                 'success' => true, 
                                 'rx' => $clientDownload, 
@@ -2200,7 +2261,10 @@ class MikrotikService
                                 'total_download_bytes' => $totalDownloadBytes,
                                 'total_upload_bytes' => $totalUploadBytes,
                                 'uptime' => $sessionUptime,
-                                'caller_id' => $sessionCallerId
+                                'caller_id' => $sessionCallerId,
+                                'cpe_upload_active' => $cpeUploadActive,
+                                'netwatch_up' => $netwatchUp,
+                                'netwatch_since_ts' => $netwatchSinceTs,
                             ];
                         }
                     }

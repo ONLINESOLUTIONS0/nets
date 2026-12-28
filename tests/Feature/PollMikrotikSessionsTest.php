@@ -6,7 +6,9 @@ use App\Console\Commands\PollMikrotikSessions;
 use App\Models\Subscriber;
 use App\Models\SubscriberSession;
 use App\Models\User;
+use App\Services\MikrotikService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -186,5 +188,127 @@ class PollMikrotikSessionsTest extends TestCase
             ->assertSee('2026-12-28 08:42:02 PM')
             ->assertSee('2026-12-28 09:15:02 PM')
             ->assertSee('33m 0s');
+    }
+
+    public function test_single_missed_static_poll_is_debounced_and_single_poll_gaps_merge(): void
+    {
+        Cache::flush();
+        $sub = $this->createSubscriber(['static_ip' => '192.168.99.10']);
+
+        $t0 = Carbon::parse('2026-12-28 15:00:00', 'UTC');
+        PollMikrotikSessions::applySessionDecisions([
+            $sub->id => [
+                'sub' => $sub,
+                'ip' => '192.168.99.10',
+                'online' => true,
+                'is_pppoe_or_hs' => false,
+                'nw_down_ts' => null,
+                'start_at' => $t0->copy(),
+                'bounced' => false,
+            ],
+        ], $t0);
+        $this->assertSame(1, SubscriberSession::count());
+
+        // Single transient miss with no Netwatch down transition keeps session open
+        PollMikrotikSessions::applySessionDecisions([
+            $sub->id => [
+                'sub' => $sub,
+                'ip' => '192.168.99.10',
+                'online' => false,
+                'is_pppoe_or_hs' => false,
+                'nw_down_ts' => null,
+                'start_at' => null,
+                'bounced' => false,
+            ],
+        ], $t0->copy()->addMinute());
+        $this->assertNull(SubscriberSession::firstOrFail()->end_time);
+
+        // Recovery on next poll -> miss counter reset, still 1 open session
+        PollMikrotikSessions::applySessionDecisions([
+            $sub->id => [
+                'sub' => $sub,
+                'ip' => '192.168.99.10',
+                'online' => true,
+                'is_pppoe_or_hs' => false,
+                'nw_down_ts' => null,
+                'start_at' => $t0->copy(),
+                'bounced' => false,
+            ],
+        ], $t0->copy()->addMinutes(2));
+        $this->assertSame(1, SubscriberSession::count());
+        $this->assertNull(SubscriberSession::firstOrFail()->end_time);
+
+        // Genuine Netwatch down transition after openStart closes session immediately
+        PollMikrotikSessions::applySessionDecisions([
+            $sub->id => [
+                'sub' => $sub,
+                'ip' => '192.168.99.10',
+                'online' => false,
+                'is_pppoe_or_hs' => false,
+                'nw_down_ts' => $t0->copy()->addMinutes(3)->timestamp,
+                'start_at' => null,
+                'bounced' => false,
+            ],
+        ], $t0->copy()->addMinutes(3));
+        $this->assertNotNull(SubscriberSession::firstOrFail()->end_time);
+
+        // Also test single-poll 54s-65s gaps merge while genuine 8m gap stays split
+        $sub2 = $this->createSubscriber(['username' => 'sub_gap_test', 'phone' => '9906112244', 'static_ip' => '192.168.99.11']);
+        $pairs = [
+            ['2026-12-28 08:10:22', '2026-12-28 08:28:55'],
+            ['2026-12-28 08:29:07', '2026-12-28 09:24:04'], // 12s gap -> merges
+            ['2026-12-28 09:32:07', '2026-12-28 09:33:08'], // 8m3s shutdown gap -> keeps separate
+            ['2026-12-28 09:34:01', '2026-12-28 15:00:57'], // 53s gap -> merges
+            ['2026-12-28 15:01:01', '2026-12-28 15:02:07'], // 4s gap -> merges
+            ['2026-12-28 15:03:01', null],                  // 54s gap -> merges
+        ];
+        foreach ($pairs as [$s, $e]) {
+            SubscriberSession::create([
+                'subscriber_id' => $sub2->id,
+                'start_time' => $s,
+                'end_time' => $e,
+                'ip_address' => '192.168.99.11',
+            ]);
+        }
+        PollMikrotikSessions::mergeBogusSplitSessions(Carbon::parse('2026-12-28 00:00:00'));
+        $res2 = SubscriberSession::where('subscriber_id', $sub2->id)->orderBy('start_time')->get();
+        $this->assertCount(2, $res2);
+        $this->assertSame('2026-12-28 08:10:22', Carbon::parse($res2[0]->start_time)->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-28 09:24:04', Carbon::parse($res2[0]->end_time)->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-28 09:32:07', Carbon::parse($res2[1]->start_time)->format('Y-m-d H:i:s'));
+        $this->assertNull($res2[1]->end_time);
+    }
+
+    public function test_traffic_api_ignores_downstream_probe_rx_for_offline_static_ip(): void
+    {
+        $admin = User::create([
+            'username' => 'admin_tr',
+            'full_name' => 'Admin TR',
+            'password' => Hash::make('secret123'),
+            'role' => 'Admin',
+            'is_admin' => true,
+            'is_active' => true,
+        ]);
+        $sub = $this->createSubscriber(['mikrotik_id' => 1, 'static_ip' => '192.168.66.50']);
+
+        $mock = $this->createMock(MikrotikService::class);
+        $mock->method('getSubscriberTraffic')->willReturn([
+            'success' => true,
+            'rx' => 1024, // Downstream ping/ARP packet toward offline host
+            'tx' => 0,
+            'total_download_bytes' => 1000,
+            'total_upload_bytes' => 500,
+            'uptime' => null,
+            'cpe_upload_active' => false,
+            'netwatch_up' => false,
+        ]);
+        $this->app->instance(MikrotikService::class, $mock);
+
+        $this->actingAs($admin)
+            ->getJson("/api/subscribers/{$sub->id}/traffic")
+            ->assertOk()
+            ->assertJsonPath('session_start', null);
+
+        $this->assertSame(0, SubscriberSession::where('subscriber_id', $sub->id)->count());
     }
 }

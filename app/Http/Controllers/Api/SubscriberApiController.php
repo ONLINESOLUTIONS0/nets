@@ -859,7 +859,7 @@ class SubscriberApiController extends Controller
                 return response()->json(['success' => false, 'message' => 'No Mikrotik router assigned', 'rx' => 0, 'tx' => 0]);
             }
 
-            $service = new \App\Services\MikrotikService();
+            $service = app(\App\Services\MikrotikService::class);
             $result = $service->getSubscriberTraffic($sub);
 
             if (empty($result['success'])) {
@@ -871,19 +871,41 @@ class SubscriberApiController extends Controller
                 ]);
             }
 
-            // Sync active session & today's usage snapshot into DB cleanly (throttled to avoid hammering DB every 3s)
+            // Only open a new session when real uptime, genuine CPE upload, or Netwatch UP is present (never downstream probes)
             $openSession = \App\Models\SubscriberSession::where('subscriber_id', $sub->id)
                 ->whereNull('end_time')
                 ->latest('start_time')
                 ->first();
 
-            if (!$openSession && (($result['rx'] ?? 0) > 0 || ($result['tx'] ?? 0) > 0 || !empty($result['uptime']))) {
-                $uptimeSecs = !empty($result['uptime'])
+            $hasGenuineUpload = (($result['tx'] ?? 0) > 0) || !empty($result['cpe_upload_active']);
+            $hasActiveTunnel = !empty($result['uptime']);
+            $netwatchExplicitlyUp = ($result['netwatch_up'] ?? null) === true;
+
+            if (!$openSession && ($hasActiveTunnel || $hasGenuineUpload || $netwatchExplicitlyUp)) {
+                $uptimeSecs = $hasActiveTunnel
                     ? \App\Services\MikrotikService::parseRouterOsUptimeSec((string) $result['uptime'])
                     : 0;
+                $startAt = $uptimeSecs > 0
+                    ? now()->subSeconds($uptimeSecs)
+                    : (!empty($result['netwatch_since_ts']) && (int) $result['netwatch_since_ts'] <= time()
+                        ? \Carbon\Carbon::createFromTimestamp((int) $result['netwatch_since_ts'])
+                        : now());
+
+                $lastEnded = \App\Models\SubscriberSession::where('subscriber_id', $sub->id)
+                    ->whereNotNull('end_time')
+                    ->max('end_time');
+                if ($lastEnded) {
+                    $lastEndC = \Carbon\Carbon::parse($lastEnded);
+                    if ($startAt->lte($lastEndC)) {
+                        $startAt = now()->gt($lastEndC) ? $lastEndC->copy()->addSecond() : now();
+                    }
+                }
+
                 $openSession = \App\Models\SubscriberSession::create([
                     'subscriber_id' => $sub->id,
-                    'start_time' => $uptimeSecs > 0 ? now()->subSeconds($uptimeSecs) : now(),
+                    'start_time' => $startAt,
+                    'ip_address' => $sub->static_ip ?: ($sub->public_ip ?: null),
+                    'mac_address' => $sub->mac_address ?: null,
                 ]);
             }
 
@@ -945,7 +967,7 @@ class SubscriberApiController extends Controller
         $result = (!app()->runningUnitTests() && !$request->boolean('fresh')) ? Cache::get($liveCacheKey) : null;
 
         if (!is_array($result) || empty($result['success'])) {
-            $service = new \App\Services\MikrotikService();
+            $service = app(\App\Services\MikrotikService::class);
             $result = $service->getTrafficBulk($router->ip_address, $router->username, $router->password, $port);
         }
 

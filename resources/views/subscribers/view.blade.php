@@ -1421,6 +1421,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 statusEl.style.background = 'rgba(239, 68, 68, 0.1)';
                 lblDl.textContent = `0 Mbps`;
                 lblUl.textContent = `0 Mbps`;
+                const sd = document.getElementById('sessionDetails');
+                if (sd) sd.style.display = 'none';
             }
         } catch(e) {
             console.error('Traffic poll error', e);
