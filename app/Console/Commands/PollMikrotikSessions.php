@@ -88,6 +88,11 @@ class PollMikrotikSessions extends Command
             return;
         }
 
+        $openSessionsBySub = SubscriberSession::whereNull('end_time')
+            ->orderByDesc('start_time')
+            ->get()
+            ->keyBy('subscriber_id');
+
         $subsPendingPing = [];
         $decisions = [];
 
@@ -163,16 +168,33 @@ class PollMikrotikSessions extends Command
                 \Illuminate\Support\Facades\Cache::put($nwCacheKey, $nwSinceRaw, now()->addDays(7));
             }
 
+            $openSubSession = $openSessionsBySub->get($sub->id);
+            $openStartTs = ($openSubSession && !empty($openSubSession->start_time))
+                ? strtotime((string) $openSubSession->start_time)
+                : null;
+            $hookState = \Illuminate\Support\Facades\Cache::get("mk_hook_state:{$sub->id}");
+            $hookOffline = is_array($hookState)
+                && array_key_exists('online', $hookState)
+                && $hookState['online'] === false
+                && !($nwStatus === 'up' && $nwSinceTs !== null && $nwSinceTs > ((float) ($hookState['ts'] ?? 0) + 1));
+            $nwRecentOrClosedDown = ($nwStatus === 'down')
+                && (!$openSubSession || $nwSinceTs === null || $openStartTs === null || $nwSinceTs > $openStartTs);
+            $arpReachableDynamic = ($arp && !empty($arp['dynamic']) && in_array($arp['status'], ['reachable', 'delay', ''], true));
+
             $isOnline = null;
             $startOverride = null;
 
             if ($cpeUploadActive) {
                 $isOnline = true;
+            } elseif ($hookOffline || $nwRecentOrClosedDown) {
+                // Explicit offline webhook or post-session/closed-session Netwatch 'down' MUST NOT be
+                // overridden by un-expired RouterOS dynamic ARP entries while CPE upload is zero.
+                $isOnline = false;
             } elseif ($targetIp !== '' && isset($onlineData[$targetIp])) {
                 $isOnline = true;
-            } elseif ($arp && !empty($arp['dynamic']) && in_array($arp['status'], ['reachable', 'delay'], true)) {
+            } elseif ($arpReachableDynamic) {
                 $isOnline = true;
-            } elseif ($arp && !empty($arp['dynamic']) && in_array($arp['status'], ['failed', 'incomplete'], true)) {
+            } elseif ($arp && !empty($arp['dynamic']) && in_array($arp['status'], ['failed', 'incomplete', 'stale', 'probe'], true)) {
                 $isOnline = false;
             } elseif ($nwStatus === 'up') {
                 $isOnline = true;
@@ -303,8 +325,13 @@ class PollMikrotikSessions extends Command
                     if ($lastEnded) {
                         $lastEndC = Carbon::parse($lastEnded);
                         if ($newStart->lte($lastEndC)) {
-                            $newStart = $pollAt->gte($lastEndC) ? $lastEndC->copy()->addSecond() : $lastEndC->copy();
-                            if ($newStart->gt($pollAt)) {
+                            // Only clamp to lastEnd + 1s for minor <=5s clock skew; older authoritative history must not bridge offline gaps
+                            if ($lastEndC->diffInSeconds($newStart, false) >= -5) {
+                                $newStart = $pollAt->gte($lastEndC) ? $lastEndC->copy()->addSecond() : $lastEndC->copy();
+                                if ($newStart->gt($pollAt)) {
+                                    $newStart = $pollAt->copy();
+                                }
+                            } else {
                                 $newStart = $pollAt->copy();
                             }
                         }
@@ -324,7 +351,7 @@ class PollMikrotikSessions extends Command
                         ? $authoritativeStart->copy()
                         : null;
                     $shouldSplitOnBounce = !empty($dec['bounced'])
-                        && ($validNewStart !== null || $pollAt->gt($openStart->copy()->addSeconds(25)));
+                        && ($validNewStart !== null || ($authoritativeStart === null && $pollAt->gt($openStart->copy()->addSeconds(25))));
 
                     if ($validNewStart !== null || $shouldSplitOnBounce) {
                         $splitAt = $validNewStart ?? $pollAt->copy();
@@ -365,7 +392,14 @@ class PollMikrotikSessions extends Command
                 }
                 \Illuminate\Support\Facades\Cache::forget($missKey);
 
-                $openSession->end_time = $pollAt->gte($openStart) ? $pollAt : $openStart;
+                $closeAt = $pollAt;
+                if (!empty($dec['nw_down_ts'])) {
+                    $nwDownC = Carbon::createFromTimestamp((int) $dec['nw_down_ts']);
+                    if ($nwDownC->gte($openStart) && $nwDownC->lte($pollAt)) {
+                        $closeAt = $nwDownC;
+                    }
+                }
+                $openSession->end_time = $closeAt->gte($openStart) ? $closeAt : $openStart;
                 $openSession->save();
             }
 

@@ -1691,6 +1691,7 @@ class MikrotikService
             }
 
             $arpMeta = [];
+            $arpOnline = [];
             try {
                 $arpQuery = (new Query('/ip/arp/print'))
                     ->equal('.proplist', 'address,mac-address,complete,status,dynamic,invalid,disabled');
@@ -1715,9 +1716,10 @@ class MikrotikService
                         'mac' => strtoupper(trim((string) ($arp['mac-address'] ?? ''))),
                     ];
 
-                    // Only dynamic reachable/delay ARPs prove live L2 reachability; static/permanent ARPs NEVER expire on power-off
-                    if (!$isDisabled && !$isInvalid && $isComplete && $isDynamic && $arpStatus !== 'failed' && $arpStatus !== 'incomplete') {
+                    // Only dynamic reachable/delay (or v6 untyped) ARPs prove recent L2 activity; exclude stale/probe/failed/incomplete
+                    if (!$isDisabled && !$isInvalid && $isComplete && $isDynamic && !in_array($arpStatus, ['failed', 'incomplete', 'stale', 'probe'], true)) {
                         $online[$addr] = true;
+                        $arpOnline[$addr] = true;
                     }
                 }
             } catch (\Exception $e) {
@@ -1763,6 +1765,9 @@ class MikrotikService
                     ];
                     if ($nwStatus === 'up') {
                         $online[$host] = true;
+                    } elseif ($nwStatus === 'down' && isset($arpOnline[$host])) {
+                        // RouterOS dynamic ARP lingers 30-120s after unplug; Netwatch ICMP 'down' invalidates stale ARP presence
+                        unset($online[$host]);
                     }
                 }
             } catch (\Throwable $e) {
@@ -1871,9 +1876,9 @@ class MikrotikService
         $onlineMap = $bulk['online'] ?? [];
 
         if (
-            ($pppoeUser !== '' && !empty($onlineMap[$pppoeUser]))
-            || ($staticIp !== '' && !empty($onlineMap[$staticIp]))
-            || ($publicIp !== '' && !empty($onlineMap[$publicIp]))
+            !empty($bulk['ppp_sessions'][$pppoeUser])
+            || !empty($bulk['hotspot_sessions'][$pppoeUser])
+            || ($pppoeUser !== '' && !empty($onlineMap[$pppoeUser]))
         ) {
             return true;
         }
@@ -1901,11 +1906,36 @@ class MikrotikService
         $nwStatus = $nw['status'] ?? null;
         $nwSinceTs = isset($nw['since_ts']) ? (int) $nw['since_ts'] : null;
 
-        if ($openSession !== null) {
-            $sessStartTs = !empty($openSession->start_time) ? strtotime((string) $openSession->start_time) : null;
-            if ($nwStatus === 'down' && $nwSinceTs !== null && $sessStartTs !== null && $nwSinceTs > $sessStartTs) {
+        // When zero CPE upload is observed, explicit offline webhook or post-session/closed-session Netwatch 'down'
+        // must override aging RouterOS dynamic ARP entries left in $onlineMap.
+        $hookOffline = is_array($hookState)
+            && array_key_exists('online', $hookState)
+            && $hookState['online'] === false
+            && !($nwStatus === 'up' && $nwSinceTs !== null && $nwSinceTs > ((float) ($hookState['ts'] ?? 0) + 1));
+        if ($hookOffline) {
+            return false;
+        }
+
+        $sessStartTs = ($openSession !== null && !empty($openSession->start_time))
+            ? strtotime((string) $openSession->start_time)
+            : null;
+        if ($nwStatus === 'down') {
+            if ($openSession === null) {
                 return false;
             }
+            if ($nwSinceTs !== null && $sessStartTs !== null && $nwSinceTs > $sessStartTs) {
+                return false;
+            }
+        }
+
+        if (
+            ($staticIp !== '' && !empty($onlineMap[$staticIp]))
+            || ($publicIp !== '' && !empty($onlineMap[$publicIp]))
+        ) {
+            return true;
+        }
+
+        if ($openSession !== null) {
             return true;
         }
 
@@ -2243,7 +2273,10 @@ class MikrotikService
                                 }
 
                                 $hookState = Cache::get("mk_hook_state:{$subscriber->id}");
-                                $hookOffline = is_array($hookState) && array_key_exists('online', $hookState) && $hookState['online'] === false;
+                                $hookOffline = is_array($hookState)
+                                    && array_key_exists('online', $hookState)
+                                    && $hookState['online'] === false
+                                    && !($netwatchUp === true && $netwatchSinceTs !== null && $netwatchSinceTs > ((float) ($hookState['ts'] ?? 0) + 1));
                                 if (!$cpeUploadActive && ($netwatchUp === false || $hookOffline)) {
                                     return [
                                         'success' => false,

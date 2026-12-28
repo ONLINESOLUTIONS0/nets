@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\PollMikrotikSessions;
+use App\Http\Controllers\Api\MikrotikWebhookController;
+use App\Models\MikrotikRouter;
 use App\Models\Subscriber;
 use App\Models\SubscriberSession;
 use App\Models\User;
 use App\Services\MikrotikService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -310,5 +314,201 @@ class PollMikrotikSessionsTest extends TestCase
             ->assertJsonPath('session_start', null);
 
         $this->assertSame(0, SubscriberSession::where('subscriber_id', $sub->id)->count());
+    }
+
+    public function test_disconnect_with_lingering_dynamic_arp_never_reopens_or_creates_end_plus_one_split(): void
+    {
+        Cache::flush();
+        $t0 = Carbon::parse('2026-12-28 22:20:00', 'UTC');
+        Carbon::setTestNow($t0);
+
+        try {
+            $router = MikrotikRouter::create([
+                'name' => 'Pulwama-Test',
+                'ip_address' => '10.10.10.1',
+                'port' => 8728,
+                'username' => 'admin',
+                'password' => 'pass',
+                'is_active' => true,
+            ]);
+            $sub = $this->createSubscriber([
+                'mikrotik_id' => $router->id,
+                'static_ip' => '192.168.66.10',
+            ]);
+            $secret = MikrotikWebhookController::getOrCreateSecret();
+
+            $initial = SubscriberSession::create([
+                'subscriber_id' => $sub->id,
+                'start_time' => $t0->copy(),
+                'ip_address' => '192.168.66.10',
+                'mac_address' => $sub->mac_address,
+            ]);
+
+            // Disconnect at 22:24:57 via Netwatch webhook while RouterOS still holds reachable dynamic ARP
+            $tDown = Carbon::parse('2026-12-28 22:24:57', 'UTC');
+            Carbon::setTestNow($tDown);
+
+            $mock = $this->createMock(MikrotikService::class);
+            $mock->method('getSubscriberLiveSpeed')->willReturn(['current_upload_bps' => 0]);
+
+            $downBulk = [
+                'success' => true,
+                'fetched_at' => (float) $tDown->copy()->addSeconds(10)->timestamp,
+                'online' => ['192.168.66.10' => true], // Simulated aging dynamic ARP
+                'traffic' => [
+                    '192.168.66.10' => [
+                        'rx' => 0,
+                        'tx' => 200,
+                        'total_download_bytes' => 10000,
+                        'total_upload_bytes' => 5000,
+                    ],
+                ],
+                'ppp_sessions' => [],
+                'hotspot_sessions' => [],
+                'arp_meta' => [
+                    '192.168.66.10' => [
+                        'dynamic' => true,
+                        'complete' => true,
+                        'status' => 'reachable',
+                        'disabled' => false,
+                        'invalid' => false,
+                        'mac' => '48:8F:5A:56:15:69',
+                    ],
+                ],
+                'netwatch' => [
+                    '192.168.66.10' => [
+                        'status' => 'down',
+                        'since' => '2026-12-28 22:24:57',
+                        'since_ts' => $tDown->timestamp,
+                        'comment' => "ABSNET_SUB:{$sub->id}",
+                    ],
+                ],
+            ];
+
+            $tReconnect = Carbon::parse('2026-12-28 22:26:54', 'UTC');
+            $upBulk = [
+                'success' => true,
+                'fetched_at' => (float) $tReconnect->copy()->addSeconds(13)->timestamp,
+                'online' => ['192.168.66.10' => true],
+                'traffic' => [
+                    '192.168.66.10' => [
+                        'rx' => 2048,
+                        'tx' => 4096,
+                        'total_download_bytes' => 20000,
+                        'total_upload_bytes' => 9000,
+                    ],
+                ],
+                'ppp_sessions' => [],
+                'hotspot_sessions' => [],
+                'arp_meta' => [
+                    '192.168.66.10' => [
+                        'dynamic' => true,
+                        'complete' => true,
+                        'status' => 'reachable',
+                        'disabled' => false,
+                        'invalid' => false,
+                        'mac' => '48:8F:5A:56:15:69',
+                    ],
+                ],
+                'netwatch' => [
+                    '192.168.66.10' => [
+                        'status' => 'up',
+                        'since' => '2026-12-28 22:26:54',
+                        'since_ts' => $tReconnect->timestamp,
+                        'comment' => "ABSNET_SUB:{$sub->id}",
+                    ],
+                ],
+            ];
+
+            $mock->method('getTrafficBulk')->willReturnOnConsecutiveCalls($downBulk, $upBulk);
+            $this->app->instance(MikrotikService::class, $mock);
+
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$sub->id}&state=down&ip=192.168.66.10")
+                ->assertOk()
+                ->assertJsonPath('event', 'session_closed');
+
+            $initial->refresh();
+            $this->assertSame('2026-12-28 22:24:57', Carbon::parse($initial->end_time)->format('Y-m-d H:i:s'));
+
+            // Cron poll 10s later while still down & dynamic ARP hasn't expired -> MUST stay offline!
+            $tPollDown = $tDown->copy()->addSeconds(10);
+            Carbon::setTestNow($tPollDown);
+            Artisan::call('mikrotik:poll-sessions');
+
+            $this->assertFalse(MikrotikService::isSubscriberOnlineFromBulk($sub, $downBulk, null));
+            $this->assertSame(1, SubscriberSession::where('subscriber_id', $sub->id)->count());
+
+            // Subscriber reconnects at 22:26:54 via Netwatch up webhook, then cron polls at 22:27:07
+            Carbon::setTestNow($tReconnect);
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$sub->id}&state=up&ip=192.168.66.10")
+                ->assertOk()
+                ->assertJsonPath('event', 'session_started');
+
+            Carbon::setTestNow($tReconnect->copy()->addSeconds(13));
+            Artisan::call('mikrotik:poll-sessions');
+
+            $rows = SubscriberSession::where('subscriber_id', $sub->id)->orderBy('id')->get();
+            $this->assertCount(2, $rows);
+            $this->assertSame('2026-12-28 22:24:57', Carbon::parse($rows[0]->end_time)->format('Y-m-d H:i:s'));
+            $this->assertSame('2026-12-28 22:26:54', Carbon::parse($rows[1]->start_time)->format('Y-m-d H:i:s'));
+            $this->assertNull($rows[1]->end_time);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_duplicate_up_webhook_does_not_split_and_stale_missed_down_closes_at_last_seen(): void
+    {
+        Cache::flush();
+        $t0 = Carbon::parse('2026-12-28 21:00:00', 'UTC');
+        Carbon::setTestNow($t0);
+
+        try {
+            $sub = $this->createSubscriber([
+                'username' => 'sub_hook_dup',
+                'phone' => '9906112299',
+                'static_ip' => '192.168.66.19',
+            ]);
+            $secret = MikrotikWebhookController::getOrCreateSecret();
+
+            $sess = SubscriberSession::create([
+                'subscriber_id' => $sub->id,
+                'start_time' => $t0->copy(),
+                'ip_address' => '192.168.66.19',
+            ]);
+
+            // 1) Duplicate up webhook while session is recently active (updated 30s ago, no offline hook) -> NO split!
+            $tHeartbeat = $t0->copy()->addMinutes(14)->addSeconds(30);
+            DB::table('subscriber_sessions')->where('id', $sess->id)->update(['updated_at' => $tHeartbeat]);
+            Carbon::setTestNow($t0->copy()->addMinutes(15));
+
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$sub->id}&state=up&ip=192.168.66.19")
+                ->assertOk()
+                ->assertJsonPath('event', 'session_started');
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$sub->id}&state=up&ip=192.168.66.19")
+                ->assertOk()
+                ->assertJsonPath('event', 'session_started');
+
+            $this->assertSame(1, SubscriberSession::where('subscriber_id', $sub->id)->count());
+            $this->assertNull(SubscriberSession::firstOrFail()->end_time);
+
+            // 2) Missed down webhook (>90s since last heartbeat) -> closes old session at last_seen_at, NOT now-1s!
+            $lastSeen = Carbon::parse('2026-12-28 21:20:00', 'UTC');
+            DB::table('subscriber_sessions')->where('id', $sess->id)->update(['updated_at' => $lastSeen]);
+            $reconnectAt = Carbon::parse('2026-12-28 21:25:00', 'UTC');
+            Carbon::setTestNow($reconnectAt);
+
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$sub->id}&state=up&ip=192.168.66.19")
+                ->assertOk()
+                ->assertJsonPath('event', 'session_started');
+
+            $rows = SubscriberSession::where('subscriber_id', $sub->id)->orderBy('id')->get();
+            $this->assertCount(2, $rows);
+            $this->assertSame('2026-12-28 21:20:00', Carbon::parse($rows[0]->end_time)->format('Y-m-d H:i:s'));
+            $this->assertSame('2026-12-28 21:25:00', Carbon::parse($rows[1]->start_time)->format('Y-m-d H:i:s'));
+            $this->assertNull($rows[1]->end_time);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

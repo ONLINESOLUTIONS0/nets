@@ -52,51 +52,82 @@ class MikrotikWebhookController extends Controller
         $now = now();
         $resolvedIp = $ip !== '' ? $ip : ($sub->static_ip ?: $sub->public_ip ?: null);
 
-        if ($state === 'down') {
+        $handle = function () use ($sub, $state, $now, $resolvedIp) {
+            if ($state === 'down') {
+                $openRows = SubscriberSession::where('subscriber_id', $sub->id)
+                    ->whereNull('end_time')
+                    ->orderByDesc('start_time')
+                    ->get();
+
+                if ($openRows->isNotEmpty()) {
+                    // Guard against routers with WAN ICMP disabled while actively transferring traffic
+                    if ($sub->status === 'Active') {
+                        try {
+                            $speed = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
+                            if (($speed['current_upload_bps'] ?? 0) > 0) {
+                                return response()->json([
+                                    'status' => 'ignored',
+                                    'reason' => 'active_traffic_present',
+                                ]);
+                            }
+                        } catch (\Throwable $e) {
+                            // Proceed to close on Netwatch down when check fails cleanly
+                        }
+                    }
+                    foreach ($openRows as $open) {
+                        $openStart = $open->start_time ? \Carbon\Carbon::parse($open->start_time) : $now;
+                        $open->end_time = $now->gte($openStart) ? $now : $openStart;
+                        $open->save();
+                    }
+                }
+
+                Cache::forget("mk_sub_ping:{$sub->id}");
+                Cache::forget("mk_ul_active:{$sub->id}");
+                Cache::put("mk_hook_state:{$sub->id}", ['online' => false, 'ts' => microtime(true)], now()->addMinutes(5));
+                return response()->json(['status' => 'ok', 'event' => 'session_closed', 'subscriber_id' => $sub->id]);
+            }
+
+            // state === 'up'
+            if ($sub->status !== 'Active') {
+                return response()->json(['status' => 'ignored', 'reason' => 'subscriber_not_active']);
+            }
+
+            $hookState = Cache::get("mk_hook_state:{$sub->id}");
             $open = SubscriberSession::where('subscriber_id', $sub->id)
                 ->whereNull('end_time')
                 ->orderByDesc('start_time')
                 ->first();
 
             if ($open) {
-                // Guard against routers with WAN ICMP disabled while actively transferring traffic
-                if ($sub->status === 'Active') {
-                    try {
-                        $speed = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
-                        if (($speed['current_upload_bps'] ?? 0) > 0) {
-                            return response()->json([
-                                'status' => 'ignored',
-                                'reason' => 'active_traffic_present',
-                            ]);
-                        }
-                    } catch (\Throwable $e) {
-                        // Proceed to close on Netwatch down when check fails cleanly
+                $openStart = $open->start_time ? \Carbon\Carbon::parse($open->start_time) : null;
+                $lastSeenAt = $open->updated_at ? \Carbon\Carbon::parse($open->updated_at) : $openStart;
+                $hadOfflineHook = is_array($hookState) && array_key_exists('online', $hookState) && $hookState['online'] === false;
+                // Only split an existing open session if a missed-down gap happened (>90s stale or prior offline hook),
+                // never on duplicate dual-router webhooks or Netwatch sync on-up triggers.
+                $staleMissedDown = $openStart
+                    && $openStart->lt($now->copy()->subSeconds(20))
+                    && ($hadOfflineHook || ($lastSeenAt && $lastSeenAt->lt($now->copy()->subSeconds(90))));
+
+                if ($staleMissedDown) {
+                    $closeAt = ($lastSeenAt && $lastSeenAt->lt($now->copy()->subSeconds(10)) && $lastSeenAt->gte($openStart))
+                        ? $lastSeenAt
+                        : $now->copy()->subSecond();
+                    if ($closeAt->lt($openStart)) {
+                        $closeAt = $openStart->copy();
                     }
+                    $open->end_time = $closeAt;
+                    $open->save();
+
+                    SubscriberSession::create([
+                        'subscriber_id' => $sub->id,
+                        'start_time' => $now,
+                        'ip_address' => $resolvedIp,
+                        'mac_address' => $sub->mac_address ?: null,
+                    ]);
+                } else {
+                    $open->touch();
                 }
-                $open->end_time = $now;
-                $open->save();
-            }
-
-            Cache::forget("mk_sub_ping:{$sub->id}");
-            Cache::forget("mk_ul_active:{$sub->id}");
-            Cache::put("mk_hook_state:{$sub->id}", ['online' => false, 'ts' => microtime(true)], now()->addMinutes(5));
-            return response()->json(['status' => 'ok', 'event' => 'session_closed', 'subscriber_id' => $sub->id]);
-        }
-
-        // state === 'up'
-        if ($sub->status !== 'Active') {
-            return response()->json(['status' => 'ignored', 'reason' => 'subscriber_not_active']);
-        }
-
-        $open = SubscriberSession::where('subscriber_id', $sub->id)
-            ->whereNull('end_time')
-            ->first();
-
-        if ($open) {
-            // If an existing open session already existed from earlier, close it right before the new UP event
-            if ($open->start_time && \Carbon\Carbon::parse($open->start_time)->lt($now->copy()->subSeconds(10))) {
-                $open->end_time = $now->copy()->subSecond();
-                $open->save();
+            } else {
                 SubscriberSession::create([
                     'subscriber_id' => $sub->id,
                     'start_time' => $now,
@@ -104,17 +135,16 @@ class MikrotikWebhookController extends Controller
                     'mac_address' => $sub->mac_address ?: null,
                 ]);
             }
-        } else {
-            SubscriberSession::create([
-                'subscriber_id' => $sub->id,
-                'start_time' => $now,
-                'ip_address' => $resolvedIp,
-                'mac_address' => $sub->mac_address ?: null,
-            ]);
-        }
 
-        Cache::forget("mk_sub_ping:{$sub->id}");
-        Cache::put("mk_hook_state:{$sub->id}", ['online' => true, 'ts' => microtime(true)], now()->addMinutes(5));
-        return response()->json(['status' => 'ok', 'event' => 'session_started', 'subscriber_id' => $sub->id]);
+            Cache::forget("mk_sub_ping:{$sub->id}");
+            Cache::put("mk_hook_state:{$sub->id}", ['online' => true, 'ts' => microtime(true)], now()->addMinutes(5));
+            return response()->json(['status' => 'ok', 'event' => 'session_started', 'subscriber_id' => $sub->id]);
+        };
+
+        try {
+            return Cache::lock("mk_hook_lock:{$sub->id}", 3)->block(2, $handle);
+        } catch (\Throwable $e) {
+            return $handle();
+        }
     }
 }
