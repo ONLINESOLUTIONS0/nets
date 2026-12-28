@@ -534,8 +534,10 @@
             const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !sidebar.classList.contains('open');
             sidebar.classList.toggle('open', shouldOpen);
             if (backdrop) backdrop.classList.toggle('open', shouldOpen);
-            if (window.innerWidth <= 900) {
-                document.body.style.overflow = shouldOpen ? 'hidden' : '';
+            if (!shouldOpen) {
+                document.body.style.overflow = '';
+            } else if (window.innerWidth <= 900) {
+                document.body.style.overflow = 'hidden';
             }
         }
 

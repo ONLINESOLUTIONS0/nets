@@ -47,7 +47,7 @@
             min-height: 100dvh;
             margin: 0;
             padding: 20px;
-            overflow-x: hidden;
+            overflow-x: clip;
             position: relative;
         }
 

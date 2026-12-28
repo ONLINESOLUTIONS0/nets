@@ -524,8 +524,12 @@
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        body {
+        html {
             overscroll-behavior-y: contain;
+            overflow-x: clip;
+        }
+        body {
+            overflow-x: clip;
         }
 
         @keyframes portalCardScaleIn {
