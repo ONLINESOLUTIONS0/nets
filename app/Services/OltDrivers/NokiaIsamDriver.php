@@ -134,15 +134,24 @@ class NokiaIsamDriver extends AbstractOltDriver
     public function parseOntOptics(string $raw): array
     {
         $optics = [];
+        $tok = '([-\d\.]+|unknown|invalid)';
+        $fmt = static fn (string $val, string $unit): string => preg_match('/^-?\d+(?:\.\d+)?$/', $val) ? ($val . $unit) : 'N/A';
         foreach (explode("\n", $this->cleanAnsi($raw)) as $line) {
-            if (preg_match('/^\s*(\d+\/\d+\/\d+\/\d+\/\d+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)\s+([-\d\.]+)/i', $line, $m)) {
+            if (preg_match("/^\\s*(\\d+\\/\\d+\\/\\d+\\/\\d+\\/\\d+)\\s+{$tok}\\s+{$tok}\\s+{$tok}\\s+{$tok}\\s+{$tok}\\s+{$tok}/i", $line, $m)) {
+                $rx = $fmt($m[2], ' dBm');
+                $tx = $fmt($m[3], ' dBm');
+                $temp = $fmt($m[4], ' °C');
+                $oltRx = $fmt($m[7], ' dBm');
+                if ($rx === 'N/A' && $tx === 'N/A' && $oltRx === 'N/A') {
+                    continue;
+                }
                 $optics[$m[1]] = [
                     'ont_idx'         => $m[1],
-                    'rx_power'        => $m[2] . ' dBm',
-                    'tx_power'        => $m[3] . ' dBm',
-                    'ont_temperature' => $m[4] . ' °C',
-                    'temp'            => $m[4] . ' °C',
-                    'olt_rx_power'    => $m[7] . ' dBm',
+                    'rx_power'        => $rx,
+                    'tx_power'        => $tx,
+                    'ont_temperature' => $temp,
+                    'temp'            => $temp,
+                    'olt_rx_power'    => $oltRx,
                 ];
             }
         }

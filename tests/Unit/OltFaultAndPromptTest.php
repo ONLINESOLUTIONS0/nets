@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\Olt;
 use App\Models\OltDiscoveredOnu;
 use App\Services\AirtelFibreArchitecture;
+use App\Services\BuiltinAcsService;
 use App\Services\OltCommandGuard;
 use App\Services\OltDrivers\NokiaIsamDriver;
 use App\Services\OltService;
@@ -144,5 +145,41 @@ class OltFaultAndPromptTest extends TestCase
             ['reboot' => 'admin equipment ont interface 1/1/1/3/1 reboot with-active-image'],
             $driver->buildRebootOntCommands('GPON 1/1/1/3', 1, 'ALCLB4283DFA')
         );
+    }
+
+    public function test_nokia_optics_parser_preserves_olt_rx_when_ont_side_rx_is_unknown(): void
+    {
+        $driver = new NokiaIsamDriver();
+        $raw = implode("\n", [
+            '1/1/1/1/1     unknown         unknown         unknown         unknown     unknown         invalid',
+            '1/1/1/1/18    unknown         unknown         unknown         unknown     unknown         -23.7',
+            '1/1/1/1/4     -19.100         2.500           39.301          3.24        7104.0          -23.0',
+        ]);
+        $parsed = $driver->parseOntOptics($raw);
+
+        $this->assertArrayNotHasKey('1/1/1/1/1', $parsed);
+        $this->assertSame('N/A', $parsed['1/1/1/1/18']['rx_power'] ?? null);
+        $this->assertSame('-23.7 dBm', $parsed['1/1/1/1/18']['olt_rx_power'] ?? null);
+        $this->assertSame('-19.100 dBm', $parsed['1/1/1/1/4']['rx_power'] ?? null);
+        $this->assertSame('-23.0 dBm', $parsed['1/1/1/1/4']['olt_rx_power'] ?? null);
+    }
+
+    public function test_builtin_acs_extracts_customer_wan_mac_over_tr069_vlan100_mac(): void
+    {
+        $this->assertNull(BuiltinAcsService::normalizeMac('249493'));
+        $this->assertNull(BuiltinAcsService::normalizeMac('00:00:00:00:00:00'));
+        $this->assertSame('AC:37:28:71:FA:44', BuiltinAcsService::normalizeMac('ac-37-28-71-fa-44'));
+
+        $acs = new BuiltinAcsService();
+        $id = $acs->extractNetworkIdentity([
+            'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANIPConnection.1.ExternalIPAddress' => '10.100.100.247',
+            'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANIPConnection.1.MACAddress'        => 'ac:37:28:71:fa:47',
+            'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress' => '192.168.66.217',
+            'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.MACAddress'        => 'ac:37:28:71:fa:44',
+        ]);
+
+        $this->assertSame('AC:37:28:71:FA:44', $id['best_mac']);
+        $this->assertSame('192.168.66.217', $id['ips'][0] ?? null);
+        $this->assertContains('AC:37:28:71:FA:47', $id['macs']);
     }
 }

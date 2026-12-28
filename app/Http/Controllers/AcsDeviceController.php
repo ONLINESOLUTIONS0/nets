@@ -813,9 +813,14 @@ class AcsDeviceController extends Controller
                 // Continue with DB fields if GenieACS is temporarily unreachable
             }
 
+            $builtinAcs = app(\App\Services\BuiltinAcsService::class);
             $unassigned = AcsDevice::whereNull('subscriber_id')->get();
             $linked = 0;
             foreach ($unassigned as $cpe) {
+                if ($builtinAcs->syncAndAutoLinkDevice($cpe)) {
+                    $linked++;
+                    continue;
+                }
                 $t = $telemetryBySerial[$cpe->serial_number] ?? null;
                 $subId = $this->matchSubscriberId(
                     $t['pppoe_user'] ?? null,

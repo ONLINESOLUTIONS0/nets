@@ -440,6 +440,20 @@ class OltService
         $defaultZoneId = DB::table('olt_zones')->value('id');
         $onuTypes = DB::table('olt_onu_types')->get();
 
+        $onlineSerials = [];
+        foreach ($interfaces as $ontIdx => $iface) {
+            $opt = $optics[$ontIdx] ?? null;
+            $alarm = $alarms[$ontIdx] ?? null;
+            $inactiveAlarm = (bool) ($alarm && !empty($alarm['inactive']));
+            $dyingGasp = (bool) ($alarm && !empty($alarm['dying_gasp']));
+            $hasRx = $opt !== null && !empty($opt['rx_power']) && $opt['rx_power'] !== 'N/A';
+            $hasOltRx = $opt !== null && !empty($opt['olt_rx_power']) && $opt['olt_rx_power'] !== 'N/A';
+            $adminDisabled = ($adminStates[$ontIdx] ?? 'enabled') === 'disabled';
+            if (!$adminDisabled && !$inactiveAlarm && !$dyingGasp && !($alarm && !empty($alarm['loss_sig'])) && ($hasRx || $hasOltRx)) {
+                $onlineSerials[$iface['serial_number']] = true;
+            }
+        }
+
         foreach ($interfaces as $ontIdx => $iface) {
             $serial = $iface['serial_number'];
             $seenSerials[] = $serial;
@@ -468,7 +482,9 @@ class OltService
             $inactiveAlarm = (bool) ($alarm && !empty($alarm['inactive']));
             $dyingGasp = (bool) ($alarm && !empty($alarm['dying_gasp']));
             $losAlarm = (bool) ($alarm && !empty($alarm['loss_sig']));
-            if (!$inactiveAlarm && !$dyingGasp && ($opt === null || empty($opt['rx_power']) || $opt['rx_power'] === 'N/A')) {
+            $hasRx = $opt !== null && !empty($opt['rx_power']) && $opt['rx_power'] !== 'N/A';
+            $hasOltRx = $opt !== null && !empty($opt['olt_rx_power']) && $opt['olt_rx_power'] !== 'N/A';
+            if (!$inactiveAlarm && !$dyingGasp && !$hasRx && !$hasOltRx) {
                 $losAlarm = true;
             }
 
@@ -498,11 +514,44 @@ class OltService
             $wasOnline = !$existing || ($existing->oper_status ?? 'online') === 'online';
             $matchedType = $onuTypes->first(fn ($t) => $t->default_profile_hint && str_starts_with($serial, $t->default_profile_hint));
 
+            $syntheticMac = $this->generateMacFromSerial($serial, $iface['vendor'] ?? $olt->vendor);
+            $existingMac = $existing->mac_address ?? null;
+            $isSynthetic = empty($existingMac) || strcasecmp((string) $existingMac, $syntheticMac) === 0;
+            $acsMatch = DB::table('acs_devices')->where('serial_number', $serial)->first(['id', 'subscriber_id', 'mac_address']);
+            $resolvedSubId = $existing->subscriber_id ?? null;
+
+            // Link unassigned non-stale ONUs via ACS device serial or real CPE MAC when no online duplicate supersedes this slot.
+            if (empty($resolvedSubId) && empty($existing->removal_pending) && ($operStatus === 'online' || empty($onlineSerials[$serial]))) {
+                if ($acsMatch && !empty($acsMatch->subscriber_id) && DB::table('subscribers')->where('id', $acsMatch->subscriber_id)->exists()) {
+                    $resolvedSubId = (int) $acsMatch->subscriber_id;
+                } elseif (!$isSynthetic) {
+                    $normExistingMac = strtoupper(str_replace('-', ':', (string) $existingMac));
+                    $subByMac = DB::table('subscribers')->whereRaw("UPPER(REPLACE(COALESCE(mac_address, ''), '-', ':')) = ?", [$normExistingMac])->value('id');
+                    if ($subByMac) {
+                        $resolvedSubId = (int) $subByMac;
+                    }
+                }
+            }
+
+            $realMac = null;
+            if ($isSynthetic) {
+                $candidateMacs = [
+                    $resolvedSubId ? DB::table('subscribers')->where('id', $resolvedSubId)->value('mac_address') : null,
+                    $acsMatch->mac_address ?? null,
+                ];
+                foreach ($candidateMacs as $cand) {
+                    if ($norm = BuiltinAcsService::normalizeMac($cand)) {
+                        $realMac = $norm;
+                        break;
+                    }
+                }
+            }
+
             $payload = [
                 'olt_id'            => $olt->id,
                 'pon_port'          => $iface['pon_port'],
                 'serial_number'     => $serial,
-                'mac_address'       => $existing->mac_address ?? $this->generateMacFromSerial($serial, $iface['vendor'] ?? $olt->vendor),
+                'mac_address'       => $realMac ?? $existingMac ?? $syntheticMac,
                 'vendor'            => $iface['vendor'] ?? 'Unknown',
                 'signal_strength'   => $opt['rx_power'] ?? 'N/A',
                 'rx_power'          => $opt['rx_power'] ?? 'N/A',
@@ -544,12 +593,9 @@ class OltService
 
             $this->recordSignalSample($olt->id, $onuId, $opt['rx_power'] ?? null, $opt['tx_power'] ?? null, $opt['olt_rx_power'] ?? null, $opt['ont_temperature'] ?? null, $operStatus, $now);
 
-            // Link the ONU to its subscriber through the TR-069 device that reports the same serial (only to existing subscribers).
-            if (empty($existing->subscriber_id) && empty($existing->removal_pending)) {
-                $acs = DB::table('acs_devices')->where('serial_number', $serial)->whereNotNull('subscriber_id')->first();
-                if ($acs && DB::table('subscribers')->where('id', $acs->subscriber_id)->exists()) {
-                    DB::table('olt_discovered_onus')->where('id', $onuId)->update(['subscriber_id' => $acs->subscriber_id]);
-                }
+            // Persist subscriber auto-link resolved above.
+            if (empty($existing->subscriber_id) && empty($existing->removal_pending) && $resolvedSubId) {
+                DB::table('olt_discovered_onus')->where('id', $onuId)->update(['subscriber_id' => $resolvedSubId]);
             }
         }
 

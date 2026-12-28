@@ -188,14 +188,18 @@ class BuiltinAcsService
         $deviceIp = filter_var($crHost, FILTER_VALIDATE_IP) && $crHost !== '0.0.0.0' ? $crHost : $ip;
 
         $device = AcsDevice::firstOrNew(['serial_number' => $serial]);
-        $device->fill([
+        $fillData = [
             'manufacturer' => $manufacturer !== '' ? $manufacturer : $device->manufacturer,
             'model_name' => $productClass !== '' ? $productClass : $device->model_name,
             'software_version' => $params["{$root}.DeviceInfo.SoftwareVersion"] ?? $device->software_version,
             'ip_address' => $deviceIp,
             'status' => 'online',
             'last_inform' => now(),
-        ]);
+        ];
+        if ($crUrl !== '' && filter_var($crUrl, FILTER_VALIDATE_URL)) {
+            $fillData['connection_request_url'] = $crUrl;
+        }
+        $device->fill($fillData);
         $device->save();
 
         $this->storeParameters($device->id, $params + [
@@ -212,6 +216,7 @@ class BuiltinAcsService
         $this->maybeQueueProvisioning($device, $events, $root, $flat);
         $this->maybeQueueRefresh($device, $events, $root, $flat);
         $this->maybeQueueDiagnosticsRefresh($device, $events, $root);
+        $this->syncDeviceColumns($device, $flat);
         $this->autoLinkSubscriber($device, $flat);
 
         $sid = Str::random(40);
@@ -519,8 +524,9 @@ class BuiltinAcsService
                 }
                 $this->markTask($task->id, 'completed', count($received) . ' parameters');
             }
-            $this->syncDeviceColumns($device);
-            $this->autoLinkSubscriber($device, $this->flatParameters($device->id));
+            $flat = $this->flatParameters($device->id);
+            $this->syncDeviceColumns($device, $flat);
+            $this->autoLinkSubscriber($device, $flat);
             return;
         }
 
@@ -1110,20 +1116,101 @@ class BuiltinAcsService
         $q->delete();
     }
 
-    private function syncDeviceColumns(AcsDevice $device): void
+    public static function normalizeMac(?string $mac): ?string
+    {
+        $clean = strtoupper(str_replace(['-', '.'], ':', trim((string) $mac)));
+        if (!preg_match('/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/', $clean) || $clean === '00:00:00:00:00:00') {
+            return null;
+        }
+        return $clean;
+    }
+
+    /** Extract candidate WAN MACs & customer IPs from TR-069 flat parameters, preferring non-management VLAN 4002/customer interfaces over VLAN 100. */
+    public function extractNetworkIdentity(array $flat): array
+    {
+        $customerWanMac = null;
+        $fallbackWanMac = null;
+        $allMacs = [];
+        $customerIps = [];
+        $pppoeUsers = [];
+        $conns = [];
+
+        foreach ($flat as $n => $v) {
+            $n = (string) $n;
+            $val = trim((string) $v);
+            if ($val === '') {
+                continue;
+            }
+            if (preg_match('/^(.+\.WAN(?:PPP|IP)Connection\.\d+)\.(MACAddress|ExternalIPAddress|Username)$/', $n, $m)) {
+                $conns[$m[1]][$m[2]] = $val;
+            } elseif (preg_match('/^Device\.PPP\.Interface\.\d+\.Username$/', $n)) {
+                $pppoeUsers[$val] = true;
+            } elseif (preg_match('/^Device\.IP\.Interface\.\d+\.IPv4Address\.\d+\.IPAddress$/', $n)
+                && filter_var($val, FILTER_VALIDATE_IP) && !in_array($val, ['0.0.0.0', '127.0.0.1'], true)) {
+                $customerIps[$val] = !str_starts_with($val, '10.100.');
+            } elseif (preg_match('/WANEthernetInterfaceConfig\.MACAddress$/', $n)) {
+                if ($mac = self::normalizeMac($val)) {
+                    $allMacs[$mac] = true;
+                }
+            }
+        }
+
+        foreach ($conns as $c) {
+            if (!empty($c['Username'])) {
+                $pppoeUsers[$c['Username']] = true;
+            }
+            $ip = $c['ExternalIPAddress'] ?? '';
+            $hasRealIp = filter_var($ip, FILTER_VALIDATE_IP) && !in_array($ip, ['0.0.0.0', '127.0.0.1'], true);
+            $isCustomerIp = $hasRealIp && !str_starts_with($ip, '10.100.');
+            if ($hasRealIp) {
+                $customerIps[$ip] = $isCustomerIp;
+            }
+            if ($mac = self::normalizeMac($c['MACAddress'] ?? null)) {
+                $allMacs[$mac] = true;
+                if ($isCustomerIp && !$customerWanMac) {
+                    $customerWanMac = $mac;
+                } elseif (!$fallbackWanMac) {
+                    $fallbackWanMac = $mac;
+                }
+            }
+        }
+
+        // Order customer IPs ahead of 10.100.x management IPs.
+        arsort($customerIps);
+
+        return [
+            'best_mac'     => $customerWanMac ?? $fallbackWanMac,
+            'macs'         => array_keys($allMacs),
+            'ips'          => array_keys($customerIps),
+            'pppoe_users'  => array_keys($pppoeUsers),
+        ];
+    }
+
+    public function syncAndAutoLinkDevice(AcsDevice $device): ?int
     {
         $flat = $this->flatParameters($device->id);
+        $this->syncDeviceColumns($device, $flat);
+        return $this->autoLinkSubscriber($device, $flat);
+    }
+
+    private function syncDeviceColumns(AcsDevice $device, ?array $flat = null): void
+    {
+        $flat = $flat ?? $this->flatParameters($device->id);
         $root = $flat['_acs.root'] ?? 'InternetGatewayDevice';
         $upd = [];
         if (!empty($flat["{$root}.DeviceInfo.SoftwareVersion"]) && $flat["{$root}.DeviceInfo.SoftwareVersion"] !== $device->software_version) {
             $upd['software_version'] = $flat["{$root}.DeviceInfo.SoftwareVersion"];
         }
-        if (empty($device->mac_address)) {
-            foreach ($flat as $n => $v) {
-                if (preg_match('/WAN(PPP|IP)Connection\.\d+\.MACAddress$/', (string) $n) && preg_match('/^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/', (string) $v) && $v !== '00:00:00:00:00:00') {
-                    $upd['mac_address'] = strtoupper(str_replace('-', ':', (string) $v));
-                    break;
-                }
+        $crUrl = trim((string) ($flat["{$root}.ManagementServer.ConnectionRequestURL"] ?? ''));
+        if ($crUrl !== '' && filter_var($crUrl, FILTER_VALIDATE_URL) && $crUrl !== $device->connection_request_url) {
+            $upd['connection_request_url'] = $crUrl;
+        }
+        $idInfo = $this->extractNetworkIdentity($flat);
+        $currentMac = self::normalizeMac($device->mac_address);
+        if (!$currentMac || ($idInfo['best_mac'] && $currentMac !== $idInfo['best_mac'])) {
+            $targetMac = $idInfo['best_mac'] ?? ($idInfo['macs'][0] ?? null);
+            if ($targetMac && $targetMac !== $device->mac_address) {
+                $upd['mac_address'] = $targetMac;
             }
         }
         if ($upd) {
@@ -1131,31 +1218,109 @@ class BuiltinAcsService
         }
     }
 
-    private function autoLinkSubscriber(AcsDevice $device, array $flat): void
+    private function autoLinkSubscriber(AcsDevice $device, array $flat): ?int
     {
-        if (!empty($device->subscriber_id)) {
-            return;
-        }
         try {
-            $pppoe = null;
-            foreach ($flat as $n => $v) {
-                if ((preg_match('/WANPPPConnection\.\d+\.Username$/', (string) $n) || preg_match('/^Device\.PPP\.Interface\.\d+\.Username$/', (string) $n)) && trim((string) $v) !== '') {
-                    $pppoe = trim((string) $v);
-                    break;
+            $idInfo = $this->extractNetworkIdentity($flat);
+            $subId = $device->subscriber_id ? (int) $device->subscriber_id : null;
+
+            if (!$subId) {
+                foreach ($idInfo['pppoe_users'] as $pppoe) {
+                    $subId = Subscriber::where('pppoe_username', $pppoe)->orWhere('username', $pppoe)->value('id');
+                    if ($subId) {
+                        break;
+                    }
                 }
             }
-            $subId = null;
-            if ($pppoe) {
-                $subId = Subscriber::where('pppoe_username', $pppoe)->orWhere('username', $pppoe)->value('id');
+
+            if (!$subId) {
+                $macCandidates = $idInfo['macs'];
+                if ($normDevMac = self::normalizeMac($device->mac_address)) {
+                    $macCandidates[] = $normDevMac;
+                }
+                $macCandidates = array_values(array_unique($macCandidates));
+                if ($macCandidates) {
+                    $subId = Subscriber::whereNotNull('mac_address')
+                        ->where('mac_address', '!=', '')
+                        ->get(['id', 'mac_address'])
+                        ->first(fn ($s) => in_array(self::normalizeMac($s->mac_address), $macCandidates, true))?->id;
+                }
             }
-            if (!$subId && $device->ip_address && filter_var($device->ip_address, FILTER_VALIDATE_IP)) {
-                $subId = Subscriber::where('static_ip', $device->ip_address)->orWhere('public_ip', $device->ip_address)->value('id');
+
+            if (!$subId) {
+                $ipCandidates = $idInfo['ips'];
+                if ($device->ip_address && filter_var($device->ip_address, FILTER_VALIDATE_IP)) {
+                    $ipCandidates[] = $device->ip_address;
+                }
+                foreach (array_values(array_unique($ipCandidates)) as $candIp) {
+                    $subId = Subscriber::where('static_ip', $candIp)->orWhere('public_ip', $candIp)->value('id');
+                    if ($subId) {
+                        break;
+                    }
+                }
             }
-            if ($subId) {
+
+            if (!$subId && !empty($device->serial_number)) {
+                $onuSub = DB::table('olt_discovered_onus')
+                    ->where('serial_number', $device->serial_number)
+                    ->whereNotNull('subscriber_id')
+                    ->where('removal_pending', false)
+                    ->orderByRaw("CASE WHEN oper_status = 'online' THEN 0 ELSE 1 END")
+                    ->orderByDesc('id')
+                    ->value('subscriber_id');
+                if ($onuSub && Subscriber::where('id', $onuSub)->exists()) {
+                    $subId = (int) $onuSub;
+                }
+            }
+
+            if (!$subId) {
+                return null;
+            }
+
+            $wasUnassigned = empty($device->subscriber_id);
+            if ($wasUnassigned) {
                 $device->update(['subscriber_id' => (int) $subId]);
             }
+
+            $sub = Subscriber::find($subId);
+            if ($sub) {
+                $subUpd = [];
+                if (empty($sub->acs_device_id)) {
+                    $subUpd['acs_device_id'] = $device->id;
+                }
+                if (empty($sub->mac_address) && $idInfo['best_mac']) {
+                    $subUpd['mac_address'] = $idInfo['best_mac'];
+                }
+                if ($subUpd) {
+                    $sub->update($subUpd);
+                }
+            }
+
+            if (!empty($device->serial_number)) {
+                $targetOnu = DB::table('olt_discovered_onus')
+                    ->where('serial_number', $device->serial_number)
+                    ->where('removal_pending', false)
+                    ->orderByRaw("CASE WHEN oper_status = 'online' THEN 0 ELSE 1 END")
+                    ->orderByDesc('id')
+                    ->first(['id', 'subscriber_id', 'mac_address']);
+                if ($targetOnu) {
+                    $onuUpd = [];
+                    if (empty($targetOnu->subscriber_id)) {
+                        $onuUpd['subscriber_id'] = (int) $subId;
+                    }
+                    if ($idInfo['best_mac'] && $targetOnu->mac_address !== $idInfo['best_mac']) {
+                        $onuUpd['mac_address'] = $idInfo['best_mac'];
+                    }
+                    if ($onuUpd) {
+                        DB::table('olt_discovered_onus')->where('id', $targetOnu->id)->update($onuUpd);
+                    }
+                }
+            }
+
+            return $wasUnassigned ? (int) $subId : null;
         } catch (\Throwable $e) {
             Log::warning('Built-in ACS auto-link failed: ' . $e->getMessage());
+            return null;
         }
     }
 
