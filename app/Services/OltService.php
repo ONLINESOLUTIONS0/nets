@@ -22,6 +22,8 @@ class OltService
 
     protected static ?bool $pythonBridgeAvailable = null;
 
+    protected string $lastTransportError = '';
+
     const PROMPT_REGEX = '/[A-Za-z0-9_.\-\/():]+[:\s]*[A-Za-z0-9_.\-()]*\s*[>#\$]+\s*$/m';
     const TCP_TIMEOUT = 1.5;
     const SSH_TIMEOUT = 8;
@@ -227,9 +229,9 @@ class OltService
         $errors = [];
 
         if ($sshOpen) {
-            // Prefer Python Paramiko bridge only when explicitly requested or when Paramiko is installed
+            // Prefer Python Paramiko bridge only when explicitly requested and Paramiko is actually available
             $pythonReady = $this->hasWorkingPythonBridge();
-            $preferPython = ($protocol === 'python_ssh') || ($driver->vendorKey() === 'nokia' && $pythonReady);
+            $preferPython = ($protocol === 'python_ssh' && $pythonReady) || ($driver->vendorKey() === 'nokia' && $pythonReady);
 
             if ($preferPython && $this->hasAnyShellAvailable()) {
                 $pyRes = $this->runCommandsViaPythonBridge($host, $user, $pass, $commands, $sshPort, $driver->paginationDisableCommands());
@@ -246,9 +248,12 @@ class OltService
                     // never retry a write on another transport — it could be applied twice
                     return $this->cliFailure(implode(' | ', $errors) ?: 'No response from the Python SSH bridge', 'error');
                 }
+            } elseif ($protocol === 'python_ssh' && !$pythonReady) {
+                $errors[] = 'Python Paramiko bridge not installed on server (using PHP SSH2/Telnet fallback)';
             }
 
-            if ($protocol !== 'python_ssh') {
+            if ($protocol !== 'python_ssh' || !$pythonReady) {
+                $this->lastTransportError = '';
                 $phpSsh = $this->runCommandsViaPurePhpSsh($host, $user, $pass, $commands, $sshPort, $driver->paginationDisableCommands());
                 if (is_array($phpSsh)) {
                     foreach ($commands as $k => $cmd) {
@@ -256,7 +261,7 @@ class OltService
                     }
                     return ['success' => true, 'simulated' => false, 'transport' => 'php-ssh2', 'outputs' => $phpSsh, 'error' => null];
                 }
-                $errors[] = 'PHP SSH2 failed';
+                $errors[] = $this->lastTransportError !== '' ? $this->lastTransportError : 'PHP SSH2 failed';
                 if ($isWrite) {
                     return $this->cliFailure(implode(' | ', $errors), 'error');
                 }
@@ -276,7 +281,8 @@ class OltService
             }
         }
 
-        if ($telnetOpen) {
+        if ($telnetOpen && $protocol !== 'ssh') {
+            $this->lastTransportError = '';
             $telnetRes = $this->runCommandsViaPurePhpTelnet($host, $user, $pass, $commands, $telnetPort, $driver->paginationDisableCommands());
             if (is_array($telnetRes)) {
                 foreach ($commands as $k => $cmd) {
@@ -284,7 +290,7 @@ class OltService
                 }
                 return ['success' => true, 'simulated' => false, 'transport' => 'telnet', 'outputs' => $telnetRes, 'error' => null];
             }
-            $errors[] = "Telnet auth/read failed on port {$telnetPort}";
+            $errors[] = $this->lastTransportError !== '' ? $this->lastTransportError : "Telnet auth/read failed on port {$telnetPort}";
         }
 
         $finalError = implode(' | ', $errors) ?: "Failed to authenticate or execute CLI on {$host}";
@@ -896,12 +902,41 @@ class OltService
     private function runCommandsViaPurePhpSsh(string $host, string $user, string $pass, array $commands, int $port = 22, array $paginationCmds = []): array|false
     {
         if (!class_exists(SSH2::class)) {
+            $this->lastTransportError = 'PHP SSH2 library missing';
             return false;
         }
 
         try {
-            $ssh = new SSH2($host, $port, self::SSH_TIMEOUT);
-            if (!@$ssh->login($user, $pass)) {
+            $createSsh = function () use ($host, $port): SSH2 {
+                $client = new SSH2($host, $port, self::SSH_TIMEOUT);
+                $client->setPreferredAlgorithms([
+                    'kex' => ['ecdh-sha2-nistp256', 'diffie-hellman-group14-sha256', 'diffie-hellman-group14-sha1', 'diffie-hellman-group1-sha1', 'diffie-hellman-group-exchange-sha256'],
+                    'hostkey' => ['ssh-rsa', 'rsa-sha2-256', 'rsa-sha2-512', 'ecdsa-sha2-nistp256', 'ssh-ed25519'],
+                ]);
+                return $client;
+            };
+
+            $ssh = $createSsh();
+            $loggedIn = @$ssh->login($user, $pass);
+
+            // Nokia ISAM IPSSH replies ["none"] to phpseclib3's initial "none" probe, skipping password auth.
+            // Retry on a fresh connection forcing direct 'password' auth when only 'none' was returned.
+            if (!$loggedIn) {
+                $methods = method_exists($ssh, 'getAuthMethodsToContinue') ? $ssh->getAuthMethodsToContinue() : null;
+                if ($methods === null || $methods === [] || $methods === ['none']) {
+                    @$ssh->disconnect();
+                    $ssh = $createSsh();
+                    $ref = new \ReflectionProperty(SSH2::class, 'auth_methods_to_continue');
+                    $ref->setValue($ssh, ['password']);
+                    $loggedIn = @$ssh->login($user, $pass);
+                    $methods = method_exists($ssh, 'getAuthMethodsToContinue') ? $ssh->getAuthMethodsToContinue() : $methods;
+                }
+            }
+
+            if (!$loggedIn) {
+                $this->lastTransportError = (!empty($methods) && $methods !== ['none'])
+                    ? "SSH authentication rejected username '{$user}' / password on {$host}:{$port} (verify OLT CLI password)"
+                    : "SSH handshake or login failed for '{$user}' on {$host}:{$port}";
                 return false;
             }
 
@@ -930,6 +965,7 @@ class OltService
             @$ssh->disconnect();
             return $results;
         } catch (\Throwable $t) {
+            $this->lastTransportError = "PHP SSH2 error on {$host}:{$port} — " . $t->getMessage();
             Log::warning("PHP SSH2 failed for {$host}:{$port} — " . $t->getMessage());
             return false;
         }
@@ -937,8 +973,9 @@ class OltService
 
     private function runCommandsViaPurePhpTelnet(string $host, string $user, string $pass, array $commands, int $port = 23, array $paginationCmds = []): array|false
     {
-        $sock = @fsockopen($host, $port, $errno, $errstr, 2);
+        $sock = @fsockopen($host, $port, $errno, $errstr, 3);
         if (!$sock) {
+            $this->lastTransportError = "Telnet TCP {$host}:{$port} unreachable ({$errstr})";
             return false;
         }
 
@@ -946,36 +983,67 @@ class OltService
             stream_set_timeout($sock, 5);
             $readUntil = function ($fp, string $pattern, int $timeoutSec = 5): string {
                 $buffer = '';
-                $start = time();
-                while (!feof($fp) && (time() - $start < $timeoutSec)) {
+                $iacBuf = '';
+                $start = microtime(true);
+                while (!feof($fp) && (microtime(true) - $start < $timeoutSec)) {
                     $c = fgetc($fp);
-                    if ($c === false) break;
+                    if ($c === false) {
+                        break;
+                    }
+                    // Handle 3-byte Telnet IAC option negotiation cleanly without corrupting login prompts
+                    if ($c === "\xff") {
+                        $cmd = fgetc($fp);
+                        $opt = fgetc($fp);
+                        if ($cmd === false || $opt === false) {
+                            break;
+                        }
+                        if ($cmd === "\xfd") {
+                            fwrite($fp, "\xff\xfc" . $opt); // DO -> WONT
+                        } elseif ($cmd === "\xfb") {
+                            fwrite($fp, "\xff\xfe" . $opt); // WILL -> DONT
+                        }
+                        continue;
+                    }
                     $buffer .= $c;
-                    if (preg_match($pattern, $buffer)) break;
+                    if ($pattern !== '' && preg_match($pattern, $buffer)) {
+                        break;
+                    }
                 }
                 return $buffer;
             };
 
-            $readUntil($sock, '/(login|username|user):/i', 4);
-            fputs($sock, $user . "\r\n");
+            $banner = $readUntil($sock, '/(login|username|user):|Connection closed/i', 4);
+            if (stripos($banner, 'Connection closed') !== false || !preg_match('/(login|username|user):/i', $banner)) {
+                $this->lastTransportError = "Telnet {$host}:{$port} closed or refused session (" . trim($banner) . ')';
+                fclose($sock);
+                return false;
+            }
+            fwrite($sock, $user . "\n");
 
-            $readUntil($sock, '/password:/i', 4);
-            fputs($sock, $pass . "\r\n");
+            $pwPrompt = $readUntil($sock, '/password:/i', 4);
+            if (!preg_match('/password:/i', $pwPrompt)) {
+                $this->lastTransportError = "Telnet {$host}:{$port} did not prompt for password";
+                fclose($sock);
+                return false;
+            }
+            fwrite($sock, $pass . "\n");
 
-            $loginOutput = $readUntil($sock, self::PROMPT_REGEX, 5);
-            if (empty($loginOutput)) {
+            $loginOutput = $readUntil($sock, '/(Login incorrect|Authentication failed|Permission denied|invalid password|' . substr(self::PROMPT_REGEX, 1, -2) . ')/im', 5);
+            if (preg_match('/(Login incorrect|Authentication failed|Permission denied|invalid password)/i', $loginOutput)
+                || !preg_match(self::PROMPT_REGEX, $loginOutput)) {
+                $this->lastTransportError = "Telnet authentication failed for '{$user}' on {$host}:{$port} (Login incorrect — verify OLT CLI password)";
                 fclose($sock);
                 return false;
             }
 
             foreach ($paginationCmds as $initCmd) {
-                fputs($sock, $initCmd . "\r\n");
+                fwrite($sock, $initCmd . "\n");
                 $readUntil($sock, self::PROMPT_REGEX, 3);
             }
 
             $results = [];
             foreach ($commands as $key => $cmd) {
-                fputs($sock, $cmd . "\r\n");
+                fwrite($sock, $cmd . "\n");
                 $out = $readUntil($sock, self::PROMPT_REGEX, 7);
                 $lines = explode("\n", (string) $out);
                 if (count($lines) > 2) {
@@ -985,10 +1053,11 @@ class OltService
                 $results[$key] = trim(implode("\n", $lines));
             }
 
-            fputs($sock, "exit\r\n");
+            fwrite($sock, "logout\n");
             fclose($sock);
             return $results;
         } catch (\Throwable $t) {
+            $this->lastTransportError = "Telnet error on {$host}:{$port} — " . $t->getMessage();
             if (is_resource($sock)) fclose($sock);
             return false;
         }

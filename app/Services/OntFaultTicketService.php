@@ -114,7 +114,7 @@ class OntFaultTicketService
             $assigneeId = $sub->assigned_engineer_id ?: $fallbackEngineerId;
             if (!$assigneeId && ($onu->zone_id ?: $sub->zone_id ?: $olt->zone_id)) {
                 $zoneTarget = $onu->zone_id ?: ($sub->zone_id ?: $olt->zone_id);
-                $assigneeId = DB::table('olt_zone_user')->where('zone_id', $zoneTarget)->value('user_id');
+                $assigneeId = DB::table('olt_zone_user')->where('olt_zone_id', $zoneTarget)->value('user_id');
             }
             if (!$assigneeId) {
                 $assigneeId = User::where('is_active', true)

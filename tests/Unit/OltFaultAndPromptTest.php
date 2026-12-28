@@ -83,5 +83,9 @@ class OltFaultAndPromptTest extends TestCase
         $this->assertSame(1, preg_match(OltService::PROMPT_REGEX, "ZXAN(config)# "));
         $this->assertSame(0, preg_match(OltService::PROMPT_REGEX, "================================================================"));
         $this->assertSame([], (new NokiaIsamDriver())->paginationDisableCommands());
+
+        $combinedTelnetPattern = '/(Login incorrect|Authentication failed|Permission denied|invalid password|' . substr(OltService::PROMPT_REGEX, 1, -2) . ')/im';
+        $this->assertSame(1, preg_match($combinedTelnetPattern, "\r\nLogin incorrect\r\nlogin: "));
+        $this->assertSame(1, preg_match($combinedTelnetPattern, "typ:isadmin># "));
     }
 }
