@@ -1065,7 +1065,7 @@ class OltSettingsController extends Controller
             }
         });
 
-        AuditLog::log('OLT', 'Update Ports & Splitters', "Saved Airtel ODN layout and FAT details for OLT '{$olt->name}'.");
+        AuditLog::log('OLT', 'Update Ports & Splitters', "Saved ABSNET ODN layout and FAT details for OLT '{$olt->name}'.");
         return back()->with('success', 'Port names, Primary-to-FAT links and FAT details saved.');
     }
 
@@ -1190,7 +1190,7 @@ class OltSettingsController extends Controller
             }
         });
 
-        AuditLog::log('OLT', 'Deploy Airtel Primary Tree', "Created {$priCreated} Primary ({$primaryType}) + {$fatCreated} FAT ({$fatType}) across {$ports->count()} PON port(s) on '{$olt->name}'.");
+        AuditLog::log('OLT', 'Deploy ABSNET Primary Tree', "Created {$priCreated} Primary ({$primaryType}) + {$fatCreated} FAT ({$fatType}) across {$ports->count()} PON port(s) on '{$olt->name}'.");
         $msg = "Created {$priCreated} Primary splitter(s) ({$primaryType})"
             . ($fatCreated > 0 ? " and {$fatCreated} FAT box(es) ({$fatType})" : '')
             . " across {$ports->count()} PON port(s)."

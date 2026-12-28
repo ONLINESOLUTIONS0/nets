@@ -62,7 +62,7 @@
     </table>
 </div>
 
-<!-- Tier 3: High-Attenuation FAT Boxes vs Airtel Optical Budget -->
+<!-- Tier 3: High-Attenuation FAT Boxes vs ABSNET Optical Budget -->
 <div class="solt-card" style="margin-bottom:18px;">
     <div style="padding:14px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
         <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-wave-square" style="color:var(--accent-amber);margin-right:8px;"></i>Tier 3 — High-Loss FAT Boxes (Excess Fiber Attenuation vs Optical Budget)</h3>
@@ -82,7 +82,7 @@
                     <td style="text-align:right;"><a href="{{ route('olts.configured', ['odb_id' => $df['odb']->id]) }}" class="solt-btn yl">Check Drops</a></td>
                 </tr>
             @empty
-                <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-secondary);">All active FAT boxes match expected Airtel optical power budgets.</td></tr>
+                <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-secondary);">All active FAT boxes match expected ABSNET optical power budgets.</td></tr>
             @endforelse
         </tbody>
     </table>

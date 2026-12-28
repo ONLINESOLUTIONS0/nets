@@ -52,7 +52,7 @@
 @if($probableCuts->isNotEmpty() || $fatOutages->isNotEmpty() || $degradedFats->isNotEmpty())
 <div class="solt-card-pad" style="margin-bottom:20px;border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.07);">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <div style="font-weight:700;color:var(--accent-red);font-size:14px;"><i class="fas fa-cut" style="margin-right:7px;"></i>Airtel ODN Outages &amp; Fiber Health Alerts ({{ $probableCuts->count() }} PON • {{ $fatOutages->count() }} FAT • {{ $degradedFats->count() }} High-Loss)</div>
+        <div style="font-weight:700;color:var(--accent-red);font-size:14px;"><i class="fas fa-cut" style="margin-right:7px;"></i>ABSNET ODN Outages &amp; Fiber Health Alerts ({{ $probableCuts->count() }} PON • {{ $fatOutages->count() }} FAT • {{ $degradedFats->count() }} High-Loss)</div>
         <a href="{{ route('olts.diagnostics') }}" class="solt-btn rd" style="padding:5px 10px;">Inspect Fault Isolation</a>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">

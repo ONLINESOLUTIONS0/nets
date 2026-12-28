@@ -8,7 +8,7 @@ use App\Models\OltPort;
 use Illuminate\Support\Collection;
 
 /**
- * Models Airtel-style two-stage GPON FTTH Optical Distribution Networks (ODN):
+ * Models ABSNET two-stage GPON FTTH Optical Distribution Networks (ODN):
  * OLT PON Port (F1 Feeder) -> Primary Splitter / FDT (1:4 or 1:8)
  *   -> Output Leg (parent_port) / F2 Distribution -> FAT / FDB Box (1:8 or 1:16)
  *   -> Customer Drop Port (1..N) -> Subscriber ONT.
@@ -167,7 +167,7 @@ class AirtelFibreArchitecture
 
         $grade = $combinedSplit <= 64 ? 'good' : ($combinedSplit <= 128 ? 'c_plus' : 'over');
         $gradeLabel = match ($grade) {
-            'good'   => "1:{$combinedSplit} (Airtel B+ Safe)",
+            'good'   => "1:{$combinedSplit} (ABSNET B+ Safe)",
             'c_plus' => "1:{$combinedSplit} (Class C+ Dense)",
             default  => "1:{$combinedSplit} (Over-budget)",
         };
@@ -206,41 +206,77 @@ class AirtelFibreArchitecture
     }
 
     /**
-     * Airtel-style tiered fault correlation: separates whole-PON feeder cuts (F1)
+     * Evaluate whether a PON port's authorized ONUs constitute a whole-PON / F1 feeder outage.
+     *
+     * Excludes disabled and stale inactive ONUs and avoids false F1 feeder alarms when other ONUs
+     * on the same PON port remain actively online (unless >= 80% with >= 4 ONUs are simultaneously down).
+     *
+     * @return array{down:Collection,total:int,count:int,online:int,gasp:int,los:int,is_power:bool,reason:string}|null
+     */
+    public static function summarizePonHealth(Collection $ponOnus, int $minDown = 2): ?array
+    {
+        $considered = $ponOnus->reject(
+            fn ($o) => in_array((string) ($o->oper_status ?? ''), ['disabled', 'inactive'], true)
+        );
+        $onlineCnt = $considered->where('oper_status', 'online')->count();
+        $down = $considered->whereIn('oper_status', ['los', 'power_fail']);
+        $downCnt = $down->count();
+        $activePop = $onlineCnt + $downCnt;
+
+        if ($downCnt < max(2, $minDown) || $activePop < 2) {
+            return null;
+        }
+        if ($onlineCnt > 0 && !($downCnt >= 4 && ($downCnt / $activePop) >= 0.8)) {
+            return null;
+        }
+
+        $gasp = $down->where('oper_status', 'power_fail')->count();
+        $los = $down->where('oper_status', 'los')->count();
+
+        return [
+            'down'     => $down,
+            'total'    => $activePop,
+            'count'    => $downCnt,
+            'online'   => $onlineCnt,
+            'gasp'     => $gasp,
+            'los'      => $los,
+            'is_power' => $gasp > $los,
+            'reason'   => $gasp > $los ? 'Area Power Outage (Dying Gasp)' : 'F1 Feeder / Whole-PON Cut (Mass LOS)',
+        ];
+    }
+
+    /**
+     * Tiered ODN fault correlation: separates whole-PON feeder cuts (F1)
      * from single-FAT / primary-leg fiber cuts (F2), localized power outages, and degraded FATs.
      *
      * @return array{ponOutages:Collection, fatOutages:Collection, degradedFats:Collection}
      */
     public static function analyzeFaults(Collection $authorizedOnus): array
     {
-        // 1) F1 / PON-level outages (>= 3 ONUs down or >= 50% when >= 2 ONUs exist on PON)
+        // 1) F1 / PON-level outages
         $ponOutages = $authorizedOnus
             ->groupBy(fn ($o) => $o->olt_id . '|' . $o->pon_port)
             ->map(function (Collection $allOnPon) {
-                $down = $allOnPon->whereIn('oper_status', ['los', 'power_fail']);
-                $total = $allOnPon->count();
-                $downCnt = $down->count();
-                if ($downCnt < 3 && !($total >= 2 && ($downCnt / $total) >= 0.5 && $downCnt >= 2)) {
+                $summary = self::summarizePonHealth($allOnPon, 2);
+                if (!$summary) {
                     return null;
                 }
-                $first = $down->first();
-                $gasp = $down->where('oper_status', 'power_fail')->count();
-                $los = $down->where('oper_status', 'los')->count();
-                $fatCount = $down->pluck('odb_id')->filter()->unique()->count();
+                $first = $summary['down']->first();
+                $fatCount = $summary['down']->pluck('odb_id')->filter()->unique()->count();
                 return [
                     'layer'       => 'F1 / PON Feeder',
                     'olt'         => $first->olt,
                     'olt_id'      => $first->olt_id,
                     'olt_name'    => optional($first->olt)->name ?? ('OLT #' . $first->olt_id),
                     'pon_port'    => $first->pon_port,
-                    'total'       => $total,
-                    'count'       => $downCnt,
-                    'gasp'        => $gasp,
-                    'los'         => $los,
+                    'total'       => $summary['total'],
+                    'count'       => $summary['count'],
+                    'gasp'        => $summary['gasp'],
+                    'los'         => $summary['los'],
                     'fat_count'   => $fatCount,
-                    'is_power'    => $gasp > $los,
-                    'reason'      => $gasp > $los ? 'Area Power Outage (Dying Gasp)' : 'F1 Feeder / Whole-PON Cut (Mass LOS)',
-                    'onus'        => $down,
+                    'is_power'    => $summary['is_power'],
+                    'reason'      => $summary['reason'],
+                    'onus'        => $summary['down'],
                 ];
             })
             ->filter()
@@ -289,7 +325,7 @@ class AirtelFibreArchitecture
             ->sortByDesc('count')
             ->values();
 
-        // 3) Degraded FAT boxes where optical power averages >= 4 dB worse than Airtel link budget or < -25.5 dBm
+        // 3) Degraded FAT boxes where optical power averages >= 4 dB worse than ABSNET link budget or < -25.5 dBm
         $degradedFats = $authorizedOnus
             ->filter(fn ($o) => !empty($o->odb_id) && ($o->oper_status ?? 'online') === 'online')
             ->groupBy('odb_id')

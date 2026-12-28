@@ -20,7 +20,9 @@ class OltService
 {
     protected static array $cmdLog = [];
 
-    const PROMPT_REGEX = '/[A-Za-z0-9_.\-\/():]+[:\s]*[A-Za-z0-9_.\-()]*\s*[>#\$]\s*$/m';
+    protected static ?bool $pythonBridgeAvailable = null;
+
+    const PROMPT_REGEX = '/[A-Za-z0-9_.\-\/():]+[:\s]*[A-Za-z0-9_.\-()]*\s*[>#\$]+\s*$/m';
     const TCP_TIMEOUT = 1.5;
     const SSH_TIMEOUT = 8;
 
@@ -225,8 +227,9 @@ class OltService
         $errors = [];
 
         if ($sshOpen) {
-            // Nokia ISAM legacy SSH algorithms work reliably via Python Paramiko bridge
-            $preferPython = $protocol === 'python_ssh' || $driver->vendorKey() === 'nokia';
+            // Prefer Python Paramiko bridge only when explicitly requested or when Paramiko is installed
+            $pythonReady = $this->hasWorkingPythonBridge();
+            $preferPython = ($protocol === 'python_ssh') || ($driver->vendorKey() === 'nokia' && $pythonReady);
 
             if ($preferPython && $this->hasAnyShellAvailable()) {
                 $pyRes = $this->runCommandsViaPythonBridge($host, $user, $pass, $commands, $sshPort, $driver->paginationDisableCommands());
@@ -259,7 +262,7 @@ class OltService
                 }
             }
 
-            if (!$preferPython && $this->hasAnyShellAvailable()) {
+            if (!$preferPython && $pythonReady) {
                 $pyRes = $this->runCommandsViaPythonBridge($host, $user, $pass, $commands, $sshPort, $driver->paginationDisableCommands());
                 if (is_array($pyRes) && !isset($pyRes['error'])) {
                     foreach ($commands as $k => $cmd) {
@@ -897,6 +900,7 @@ class OltService
             }
 
             $ssh->setTimeout(self::SSH_TIMEOUT);
+            @$ssh->read(self::PROMPT_REGEX, SSH2::READ_REGEX);
             foreach ($paginationCmds as $initCmd) {
                 $ssh->write($initCmd . "\n");
                 @$ssh->read(self::PROMPT_REGEX, SSH2::READ_REGEX);
@@ -1056,6 +1060,21 @@ class OltService
         return !in_array($func, $disabled, true);
     }
 
+    private function hasWorkingPythonBridge(): bool
+    {
+        if (self::$pythonBridgeAvailable !== null) {
+            return self::$pythonBridgeAvailable;
+        }
+        if (!$this->hasAnyShellAvailable() || !$this->isFuncAvailable('exec')) {
+            return self::$pythonBridgeAvailable = false;
+        }
+        $pythonBin = $this->getPythonExecutable();
+        $out = [];
+        $status = 1;
+        @exec(escapeshellarg($pythonBin) . ' -c "import paramiko" 2>&1', $out, $status);
+        return self::$pythonBridgeAvailable = ($status === 0);
+    }
+
     private function getPythonExecutable(): string
     {
         if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
@@ -1079,6 +1098,16 @@ class OltService
                 }
             }
         }
-        return 'python';
+        if ($this->isFuncAvailable('exec')) {
+            foreach (['python3', 'python'] as $bin) {
+                $out = [];
+                $status = 1;
+                @exec('command -v ' . escapeshellarg($bin) . ' 2>/dev/null', $out, $status);
+                if ($status === 0 && !empty($out[0])) {
+                    return trim($out[0]);
+                }
+            }
+        }
+        return 'python3';
     }
 }

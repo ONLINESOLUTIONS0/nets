@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Field Installer App — Airtel FTTH Drop Activation')
+@section('title', 'Field Installer App — ABSNET FTTH Drop Activation')
 
 @section('content')
 @include('olts.partials.nav')

@@ -113,10 +113,10 @@
     </div>
 </div>
 
-<!-- Airtel End-to-End Fiber Path Trace -->
+<!-- ABSNET End-to-End Fiber Path Trace -->
 <div class="solt-card-pad" style="margin-bottom:18px;border-color:rgba(56,189,248,.28);">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-        <h3 style="margin:0;font-size:14px;font-weight:800;"><i class="fas fa-route" style="color:var(--accent-blue);margin-right:7px;"></i>Airtel End-to-End FTTH Optical Path</h3>
+        <h3 style="margin:0;font-size:14px;font-weight:800;"><i class="fas fa-route" style="color:var(--accent-blue);margin-right:7px;"></i>ABSNET End-to-End FTTH Optical Path</h3>
         @if($onuBudget)
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;">
                 <span class="solt-pill {{ $onuBudget['grade'] === 'good' ? 'g' : ($onuBudget['grade'] === 'c_plus' ? 'y' : 'r') }}">{{ $onuBudget['grade_label'] }}</span>

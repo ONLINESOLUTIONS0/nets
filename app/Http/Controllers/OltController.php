@@ -77,7 +77,22 @@ class OltController extends Controller
                 $errno = 0;
                 $errstr = '';
                 $t0 = microtime(true);
-                $fp = @fsockopen($item->ip_address, (int) ($item->port ?: 22), $errno, $errstr, 0.4);
+                $proto = strtolower((string) ($item->protocol ?: 'auto'));
+                $portsToCheck = $proto === 'telnet'
+                    ? [(int) ($item->telnet_port ?: 23)]
+                    : ($proto === 'auto'
+                        ? [(int) ($item->port ?: 22), (int) ($item->telnet_port ?: 23)]
+                        : [(int) ($item->port ?: 22)]);
+                $fp = false;
+                foreach ($portsToCheck as $probePort) {
+                    if ($probePort <= 0) {
+                        continue;
+                    }
+                    $fp = @fsockopen($item->ip_address, $probePort, $errno, $errstr, 0.8);
+                    if ($fp) {
+                        break;
+                    }
+                }
                 if ($fp) {
                     fclose($fp);
                     $item->ping_latency = round((microtime(true) - $t0) * 1000, 1);

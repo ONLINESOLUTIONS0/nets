@@ -75,7 +75,7 @@
 
             <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
                 <div>
-                    <label class="solt-label">ODB / FAT Splitter (Airtel Drop Box)</label>
+                    <label class="solt-label">ODB / FAT Splitter (ABSNET Drop Box)</label>
                     <select name="odb_id" id="wiz-odb" class="solt-select" onchange="wizFillOdbPorts()">
                         <option value="">— None —</option>
                         @foreach($odbs as $odb)

@@ -187,7 +187,7 @@
     <div class="solt-card-pad" style="margin-bottom:14px;border-color:rgba(192,132,252,.35);background:linear-gradient(135deg,rgba(168,85,247,.07),rgba(56,189,248,.05));">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             <div>
-                <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-sitemap" style="color:var(--accent-purple);margin-right:7px;"></i>Airtel ODN Setup: PON Port &rarr; Dynamic Primary Splitter &rarr; FAT Boxes Inside</h3>
+                <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-sitemap" style="color:var(--accent-purple);margin-right:7px;"></i>ABSNET ODN Setup: PON Port &rarr; Dynamic Primary Splitter &rarr; FAT Boxes Inside</h3>
                 <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
                     <strong>1.</strong> Add Primary Splitter (<span style="color:var(--accent-purple);font-family:monospace;">1:16</span>, <span style="color:var(--accent-purple);font-family:monospace;">1:8</span>, <span style="color:var(--accent-purple);font-family:monospace;">1:32</span>) on each PON &rarr;
                     <strong>2.</strong> Inside that Primary's open ports (<span style="font-family:monospace;">Leg 1..N</span>), create named <strong>FAT Boxes</strong> choosing <span style="color:var(--accent-green);font-family:monospace;">1:8</span> / <span style="color:var(--accent-green);font-family:monospace;">1:16</span> / <span style="color:var(--accent-green);font-family:monospace;">1:32</span> &rarr;

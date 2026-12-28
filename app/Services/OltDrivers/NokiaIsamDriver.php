@@ -31,7 +31,8 @@ class NokiaIsamDriver extends AbstractOltDriver
 
     public function paginationDisableCommands(): array
     {
-        return ['environment mode computer'];
+        // Nokia ISAM SSH sessions stream full non-paginated output cleanly without 'environment mode computer' (unsupported on 7362)
+        return [];
     }
 
     public function getTelemetryCommands(): array

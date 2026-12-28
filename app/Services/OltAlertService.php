@@ -69,20 +69,18 @@ class OltAlertService
 
         foreach (OltPort::where('olt_id', $olt->id)->get() as $port) {
             $group = $onus->get($port->name, collect());
-            // an admin-disabled ONU is not an outage
-            $considered = $group->where('oper_status', '!=', 'disabled');
-            $down = $considered->whereIn('oper_status', ['los', 'power_fail']);
-            $total = max(1, $considered->count());
-            $isOutage = $down->count() >= $threshold && ($down->count() / $total) >= 0.5;
-
-            $gasp = $down->where('oper_status', 'power_fail')->count();
-            $los = $down->where('oper_status', 'los')->count();
-            $cause = $gasp > $los ? 'Area power outage (dying gasp)' : 'Probable fiber cut / splitter fault (mass LOS)';
+            $summary = AirtelFibreArchitecture::summarizePonHealth($group, $threshold);
+            $isOutage = $summary !== null;
+            $downCount = $summary['count'] ?? 0;
+            $activeTotal = $summary['total'] ?? max(1, $group->whereNotIn('oper_status', ['disabled', 'inactive'])->count());
+            $cause = ($summary['is_power'] ?? false)
+                ? 'Area power outage (dying gasp)'
+                : 'Probable fiber cut / splitter fault (mass LOS)';
 
             $this->transition(
                 "pon_outage:{$olt->id}:{$port->name}", $olt->id, 'pon_outage',
                 $isOutage,
-                "🚨 *PON OUTAGE*\n*OLT:* {$olt->name}\n*Port:* {$port->name}\n*ONUs down:* {$down->count()} of {$considered->count()}\n*Likely cause:* {$cause}\n*Time:* " . now()->format('Y-m-d H:i:s'),
+                "🚨 *PON OUTAGE*\n*OLT:* {$olt->name}\n*Port:* {$port->name}\n*ONUs down:* {$downCount} of {$activeTotal}\n*Likely cause:* {$cause}\n*Time:* " . now()->format('Y-m-d H:i:s'),
                 "✅ *PON recovered*\n*OLT:* {$olt->name}\n*Port:* {$port->name} — ONUs are back online."
             );
         }
