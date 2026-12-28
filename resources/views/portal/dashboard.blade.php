@@ -264,6 +264,31 @@
     </div>
 </div>
 
+@if(isset($activeComplaints) && $activeComplaints->isNotEmpty())
+<div class="card" style="margin-bottom:14px; padding:12px 14px; border-left:4px solid #ef4444; background:rgba(239,68,68,0.08);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div style="font-weight:800; font-size:0.9rem; color:#ef4444;"><i class="fas fa-tools" style="margin-right:6px;"></i>Active Service Complaint ({{ $activeComplaints->count() }})</div>
+        <a href="{{ route('portal.support') }}" style="font-size:0.76rem; font-weight:700; color:var(--accent-blue); text-decoration:none;">View Support →</a>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+        @foreach($activeComplaints as $cmp)
+        <div class="portal-surface" style="padding:8px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+                <div style="font-weight:800; font-size:0.84rem; color:var(--text-primary);">Complaint #{{ $cmp->id }} · {{ $cmp->subject }}</div>
+                <div style="font-size:0.74rem; color:var(--text-secondary);">
+                    Status: <strong>{{ $cmp->status }}</strong>
+                    @if($cmp->assignee)
+                        · Assigned: {{ $cmp->assignee->full_name ?: $cmp->assignee->username }}
+                    @endif
+                </div>
+            </div>
+            <span style="background:rgba(239,68,68,0.16); color:#ef4444; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:700;">#{{ $cmp->id }}</span>
+        </div>
+        @endforeach
+    </div>
+</div>
+@endif
+
 <!-- 4-Card KPI Grid (2x2 on mobile) -->
 <div class="m-kpi-grid">
     <div class="m-kpi-card">

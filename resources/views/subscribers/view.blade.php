@@ -263,6 +263,10 @@
             </a>
             @endif
 
+            <button type="button" onclick="document.getElementById('ontRecoveryModal').style.display='flex'" class="btn" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
+                <i class="fas fa-undo-alt"></i> Request ONT Recovery
+            </button>
+
             <a href="{{ route('subscribers.index', ['action' => 'edit', 'id' => $sub->id]) }}" class="btn" style="background:var(--accent-blue); color:#fff; border:none; border-radius:8px; padding:8px 16px; text-decoration:none;">
                 <i class="fas fa-edit"></i> Edit Subscriber
             </a>
@@ -720,6 +724,54 @@
             </tbody>
         </table>
     </div>
+  </div>
+</div>
+
+<!-- ONT Recovery Dispatch Modal -->
+<div id="ontRecoveryModal" class="subview-modal-backdrop">
+  <div class="subview-modal-card" style="width:min(500px, calc(100vw - 24px));">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:var(--text-primary); font-size:1.05rem;"><i class="fas fa-undo-alt" style="color:#f59e0b; margin-right:6px;"></i>Request ONT Hardware Recovery</h3>
+        <button type="button" onclick="document.getElementById('ontRecoveryModal').style.display='none'" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.15rem;"><i class="fas fa-times"></i></button>
+    </div>
+    <form action="{{ route('ont-recoveries.store') }}" method="POST">
+        @csrf
+        <input type="hidden" name="subscriber_id" value="{{ $sub->id }}">
+        <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:10px;">
+            Customer: <strong style="color:var(--text-primary);">{{ $sub->full_name }}</strong> ({{ $sub->phone ?: 'No phone' }})
+        </div>
+        <div style="margin-bottom:10px;">
+            <label style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:4px;">Assign Field Engineer</label>
+            <select name="assigned_to" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-primary);">
+                <option value="">Auto ({{ $sub->assignedEngineer?->full_name ?: 'Area Field Engineer' }})</option>
+                @foreach(\App\Models\User::where('is_active', true)->orderBy('full_name')->orderBy('username')->get(['id','username','full_name','role']) as $eng)
+                    <option value="{{ $eng->id }}" {{ (int)$sub->assigned_engineer_id === (int)$eng->id ? 'selected' : '' }}>{{ $eng->full_name ?: $eng->username }} ({{ $eng->role }})</option>
+                @endforeach
+            </select>
+        </div>
+        <div style="margin-bottom:10px; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--surface-subtle);">
+            <div style="font-size:0.76rem; font-weight:700; margin-bottom:6px;">Equipment &amp; Accessories to Collect:</div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:0.82rem;">
+                <label><input type="checkbox" name="recover_ont" value="1" checked> ONT Device</label>
+                <label><input type="checkbox" name="recover_adapter" value="1" checked> Power Adapter</label>
+                <label><input type="checkbox" name="recover_patch_cord" value="1" checked> Patch Cord / Drop Wire</label>
+                <label><input type="checkbox" name="recover_router" value="1"> Wi-Fi Router</label>
+            </div>
+            <input type="text" name="other_accessories" placeholder="Extra accessories (drop cable, bracket, splitter...)" style="width:100%; margin-top:8px; padding:7px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-primary); font-size:0.82rem;">
+        </div>
+        <div style="margin-bottom:10px;">
+            <label style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:4px;">Reason</label>
+            <input type="text" name="reason" value="Disconnected / Hardware Recovery" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-primary);">
+        </div>
+        <div style="margin-bottom:12px;">
+            <label style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:4px;">Notes for Engineer</label>
+            <textarea name="notes" rows="2" placeholder="Optional pickup notes..." style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-primary);"></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" onclick="document.getElementById('ontRecoveryModal').style.display='none'" class="btn secondary">Cancel</button>
+            <button type="submit" class="btn primary"><i class="fas fa-paper-plane"></i> Send Recovery Request</button>
+        </div>
+    </form>
   </div>
 </div>
 

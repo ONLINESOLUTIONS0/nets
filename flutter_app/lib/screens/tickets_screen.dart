@@ -136,6 +136,25 @@ class _TicketsScreenState extends State<TicketsScreen> {
                                               '${t.category.toUpperCase()} • ${t.priority} • ${t.zoneName ?? ''}',
                                               style: const TextStyle(fontSize: 11.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
                                             ),
+                                            if (t.ontStatusLabel != null || t.ontRxPower != null) ...[
+                                              const SizedBox(height: 3),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  if (t.ontStatusLabel != null)
+                                                    StatusPill(
+                                                      label: 'ONT ${t.ontStatusLabel}',
+                                                      color: t.ontIsUp == true ? AppTheme.emerald : AppTheme.crimson,
+                                                    ),
+                                                  if (t.ontRxPower != null && t.ontRxPower!.isNotEmpty)
+                                                    StatusPill(
+                                                      label: 'Rx ${t.ontRxPower}',
+                                                      color: AppTheme.indigo,
+                                                    ),
+                                                ],
+                                              ),
+                                            ],
                                           ],
                                         ),
                                       ),
@@ -154,13 +173,17 @@ class _TicketsScreenState extends State<TicketsScreen> {
   }
 
   Future<void> _openTicketActionSheet(TicketItem ticket) async {
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => _TicketDetailSheet(appState: widget.appState, ticket: ticket),
-    );
+    await showTicketDetailSheet(context, widget.appState, ticket);
     _load();
   }
+}
+
+Future<void> showTicketDetailSheet(BuildContext context, AppState appState, TicketItem ticket) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => _TicketDetailSheet(appState: appState, ticket: ticket),
+  );
 }
 
 class _TicketDetailSheet extends StatefulWidget {
@@ -243,6 +266,27 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                   style: const TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w700, fontSize: 12.5),
                 ),
               ),
+            if (t.ontStatusLabel != null || t.isAutoFault) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (t.ontStatusLabel != null)
+                    StatusPill(
+                      label: 'ONT ${t.ontStatusLabel}',
+                      color: t.ontIsUp == true ? AppTheme.emerald : AppTheme.crimson,
+                      icon: t.ontIsUp == true ? Icons.check_circle_outline : Icons.error_outline,
+                    ),
+                  if (t.isAutoFault)
+                    const StatusPill(
+                      label: 'Requires UP & Rx > -27 dBm to close',
+                      color: AppTheme.amber,
+                      icon: Icons.lock_outline_rounded,
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             Text(t.description, style: const TextStyle(fontSize: 13)),
             const Divider(height: 22),

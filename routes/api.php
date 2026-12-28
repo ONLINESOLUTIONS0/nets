@@ -139,6 +139,9 @@ Route::prefix('engineer')->group(function () {
     Route::post('/tickets', [\App\Http\Controllers\Api\EngineerApiController::class, 'createTicket']);
     Route::post('/tickets/{ticket}/update-status', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateTicketStatus']);
 
+    Route::get('/recoveries', [\App\Http\Controllers\Api\EngineerApiController::class, 'recoveries']);
+    Route::post('/recoveries/{recovery}/status', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateRecoveryStatus']);
+
     Route::get('/subscribers/{subscriber}/diagnostics', [\App\Http\Controllers\Api\EngineerApiController::class, 'subscriberDiagnostics']);
     Route::post('/subscribers/{subscriber}/wifi', [\App\Http\Controllers\Api\EngineerApiController::class, 'updateWifi']);
 

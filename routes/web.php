@@ -329,6 +329,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('tickets/{id}/reply', [TicketController::class, 'reply'])->name('tickets.reply');
     });
 
+    Route::middleware('permission:view_subscribers')->group(function () {
+        Route::get('ont-recoveries', [\App\Http\Controllers\OntRecoveryController::class, 'index'])->name('ont-recoveries.index');
+        Route::post('ont-recoveries', [\App\Http\Controllers\OntRecoveryController::class, 'store'])->name('ont-recoveries.store');
+        Route::post('ont-recoveries/{ontRecovery}/cancel', [\App\Http\Controllers\OntRecoveryController::class, 'cancel'])->name('ont-recoveries.cancel');
+    });
+
     // Advertisements
     Route::resource('advertisements', \App\Http\Controllers\AdvertisementController::class);
     Route::post('advertisements/{id}/toggle', [\App\Http\Controllers\AdvertisementController::class, 'toggleStatus'])->name('advertisements.toggle');

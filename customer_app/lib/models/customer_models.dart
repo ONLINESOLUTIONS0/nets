@@ -900,6 +900,45 @@ class CustomerPaymentOrder {
       );
 }
 
+class CustomerActiveComplaint {
+  final int id;
+  final String complaintNumber;
+  final String subject;
+  final String status;
+  final String priority;
+  final String category;
+  final bool isAutoFault;
+  final String? assignedEngineerName;
+  final String? assignedEngineerPhone;
+  final String? createdHuman;
+
+  const CustomerActiveComplaint({
+    required this.id,
+    required this.complaintNumber,
+    required this.subject,
+    required this.status,
+    required this.priority,
+    required this.category,
+    this.isAutoFault = false,
+    this.assignedEngineerName,
+    this.assignedEngineerPhone,
+    this.createdHuman,
+  });
+
+  factory CustomerActiveComplaint.fromJson(Map<String, dynamic> j) => CustomerActiveComplaint(
+        id: _asInt(j['id']),
+        complaintNumber: _asString(j['complaint_number'], '#${_asInt(j['id'])}'),
+        subject: _asString(j['subject']),
+        status: _asString(j['status'], 'Open'),
+        priority: _asString(j['priority'], 'High'),
+        category: _asString(j['category'], 'complaint'),
+        isAutoFault: _asBool(j['is_auto_fault']),
+        assignedEngineerName: _asNullableString(j['assigned_engineer_name']),
+        assignedEngineerPhone: _asNullableString(j['assigned_engineer_phone']),
+        createdHuman: _asNullableString(j['created_human']),
+      );
+}
+
 class DashboardPayload {
   final CustomerProfile customer;
   final bool isOnline;
@@ -909,6 +948,7 @@ class DashboardPayload {
   final List<SparklinePoint> sparkline7d;
   final BillingSummary billingSummary;
   final int openTicketsCount;
+  final List<CustomerActiveComplaint> activeComplaints;
   final List<PromoAd> advertisements;
 
   const DashboardPayload({
@@ -920,6 +960,7 @@ class DashboardPayload {
     required this.sparkline7d,
     required this.billingSummary,
     required this.openTicketsCount,
+    this.activeComplaints = const [],
     required this.advertisements,
   });
 
@@ -937,6 +978,10 @@ class DashboardPayload {
             .toList(),
         billingSummary: BillingSummary.fromJson((j['billing_summary'] as Map<String, dynamic>?) ?? const {}),
         openTicketsCount: _asInt(j['open_tickets_count']),
+        activeComplaints: ((j['active_complaints'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(CustomerActiveComplaint.fromJson)
+            .toList(),
         advertisements: ((j['advertisements'] as List?) ?? const [])
             .whereType<Map<String, dynamic>>()
             .map(PromoAd.fromJson)

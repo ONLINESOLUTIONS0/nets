@@ -186,7 +186,7 @@ class EngineerApiClient {
     int? zoneId,
     int? oltId,
     String type = 'all',
-    double minLoss = 25.0,
+    double minLoss = 27.0,
     String? q,
   }) async {
     final params = <String, String>{
@@ -663,5 +663,58 @@ class EngineerApiClient {
         )
         .timeout(const Duration(seconds: 20));
     return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>> recoveries({
+    int? zoneId,
+    String status = 'all',
+    String? q,
+  }) async {
+    final params = <String, String>{};
+    if (zoneId != null) params['zone_id'] = '$zoneId';
+    if (status.isNotEmpty && status != 'all') params['status'] = status;
+    if (q != null && q.trim().isNotEmpty) params['q'] = q.trim();
+
+    final resp = await _http
+        .get(_uri('/api/engineer/recoveries', params), headers: _headers())
+        .timeout(const Duration(seconds: 25));
+    final body = _decode(resp);
+    final rawCounts = Map<String, dynamic>.from(body['counts'] as Map? ?? {});
+    final counts = <String, int>{};
+    rawCounts.forEach((k, v) => counts[k] = v is int ? v : int.tryParse(v.toString()) ?? 0);
+    return {
+      'counts': counts,
+      'recoveries': (body['recoveries'] as List? ?? [])
+          .map((e) => OntRecoveryItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+    };
+  }
+
+  Future<OntRecoveryItem> updateRecoveryStatus({
+    required int recoveryId,
+    required String status,
+    bool? collectedOnt,
+    bool? collectedAdapter,
+    bool? collectedPatchCord,
+    bool? collectedRouter,
+    String? completionNotes,
+  }) async {
+    final resp = await _http
+        .post(
+          _uri('/api/engineer/recoveries/$recoveryId/status'),
+          headers: _headers(),
+          body: jsonEncode({
+            'status': status,
+            'collected_ont': ?collectedOnt,
+            'collected_adapter': ?collectedAdapter,
+            'collected_patch_cord': ?collectedPatchCord,
+            'collected_router': ?collectedRouter,
+            if (completionNotes != null && completionNotes.trim().isNotEmpty)
+              'completion_notes': completionNotes.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    final body = _decode(resp);
+    return OntRecoveryItem.fromJson(Map<String, dynamic>.from(body['recovery'] as Map));
   }
 }

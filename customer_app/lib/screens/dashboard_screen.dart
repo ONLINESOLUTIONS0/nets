@@ -545,6 +545,55 @@ class _HomeDashboardBody extends StatelessWidget {
               ),
             ),
           ],
+          if ((dash?.activeComplaints ?? const []).isNotEmpty) ...[
+            for (final cmp in dash!.activeComplaints) ...[
+              const SizedBox(height: 12),
+              TactileCard(
+                borderColor: AppTheme.crimson.withValues(alpha: 0.55),
+                backgroundColor: AppTheme.crimson.withValues(alpha: 0.08),
+                onTap: () => onNavigateTab(4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.report_problem_rounded, color: AppTheme.crimson, size: 26),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Complaint ${cmp.complaintNumber} • ${cmp.status}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
+                              color: AppTheme.crimson,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            cmp.subject,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (cmp.assignedEngineerName != null && cmp.assignedEngineerName!.isNotEmpty)
+                                'Engineer: ${cmp.assignedEngineerName}',
+                              if (cmp.createdHuman != null && cmp.createdHuman!.isNotEmpty) cmp.createdHuman!,
+                            ].join(' • '),
+                            style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const StatusPill(label: 'Active', color: AppTheme.crimson),
+                  ],
+                ),
+              ),
+            ],
+          ],
           const SizedBox(height: 14),
           // 2x2 PWA KPI Grid (Account, Plan Speed, Month Usage, Renewal)
           SmoothReveal(

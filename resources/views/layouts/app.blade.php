@@ -225,13 +225,14 @@
                             <button class="nav-link" onclick="document.getElementById('oltMenu').style.display = document.getElementById('oltMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-network-wired"></i> SmartOLT <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="oltMenu" style="display: {{ request()->is('olts*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
+                            <div id="oltMenu" style="display: {{ request()->is('olts*') || request()->is('ont-recoveries*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 <a href="{{ route('olts.index') }}" class="nav-link {{ request()->routeIs('olts.index') || request()->routeIs('olts.show') || request()->routeIs('olts.ports.*') || request()->routeIs('olts.onus.*') ? 'active' : '' }}"><i class="fas fa-server"></i> OLT Fleet</a>
                                 <a href="{{ route('olts.unconfigured') }}" class="nav-link {{ request()->routeIs('olts.unconfigured') ? 'active' : '' }}"><i class="fas fa-plug"></i> Unconfigured ONUs</a>
                                 <a href="{{ route('olts.configured') }}" class="nav-link {{ request()->routeIs('olts.configured') ? 'active' : '' }}"><i class="fas fa-list-ul"></i> Configured ONUs</a>
                                 <a href="{{ route('olts.diagnostics') }}" class="nav-link {{ request()->routeIs('olts.diagnostics') ? 'active' : '' }}"><i class="fas fa-stethoscope"></i> Diagnostics</a>
                                 <a href="{{ route('olts.graphs') }}" class="nav-link {{ request()->routeIs('olts.graphs') ? 'active' : '' }}"><i class="fas fa-chart-area"></i> Optical Graphs</a>
                                 <a href="{{ route('olts.odbs') }}" class="nav-link {{ request()->routeIs('olts.odbs') ? 'active' : '' }}"><i class="fas fa-box-open"></i> ODB / Splitters</a>
+                                <a href="{{ route('ont-recoveries.index') }}" class="nav-link {{ request()->routeIs('ont-recoveries.*') ? 'active' : '' }}"><i class="fas fa-undo-alt"></i> ONT Recoveries</a>
                                 <a href="{{ route('olts.settings', ['tab' => 'zones']) }}" class="nav-link {{ request()->routeIs('olts.settings') && request('tab', 'zones') === 'zones' ? 'active' : '' }}"><i class="fas fa-map-marked-alt"></i> Zones / Districts</a>
                                 <a href="{{ route('olts.settings', ['tab' => 'profiles']) }}" class="nav-link {{ request()->routeIs('olts.settings') && request('tab', 'zones') !== 'zones' ? 'active' : '' }}"><i class="fas fa-sliders-h"></i> OLT Settings</a>
                             </div>

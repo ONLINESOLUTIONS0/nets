@@ -116,6 +116,16 @@ class TicketController extends Controller
         ]);
 
         if (isset($validated['status'])) {
+            if (in_array($validated['status'], ['Resolved', 'Closed'], true)) {
+                $ticket->loadMissing('subscriber');
+                $faultSvc = app(\App\Services\OntFaultTicketService::class);
+                if ($ticket->subscriber && $faultSvc->isAutoFaultTicket($ticket)) {
+                    $health = $faultSvc->evaluateSubscriberOntHealth($ticket->subscriber, true);
+                    if (!$health['healthy']) {
+                        return back()->withErrors(['status' => $health['reason']])->withInput();
+                    }
+                }
+            }
             $ticket->status = $validated['status'];
             if (in_array($validated['status'], ['Resolved', 'Closed'], true) && !$ticket->closed_at) {
                 $ticket->closed_at = now();

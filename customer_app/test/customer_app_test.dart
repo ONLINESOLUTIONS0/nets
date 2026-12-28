@@ -1279,4 +1279,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(recordedActions, ['block:62:D6:3A:19:7A:7D', 'unblock:62:D6:3A:19:7A:7D']);
   });
+
+  testWidgets('Customer dashboard displays active auto-complaint number and auto-hides when cleared', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var faultActive = true;
+
+    final client = MockClient((http.Request req) async {
+      if (req.url.path == '/api/customer/dashboard') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'customer': {
+              'id': 11,
+              'username': 'aarif_home',
+              'full_name': 'Aarif Ahmad',
+              'phone': '9906112233',
+              'status': 'Active',
+              'connection_type': 'Optical Fiber',
+              'plan_name': 'Fiber Super 100M',
+            },
+            'is_online': !faultActive,
+            'speed': {'status': faultActive ? 'offline' : 'online', 'download_mbps': 100, 'upload_mbps': 100},
+            'usage_month': {'month': '2026-12', 'download_gb': 10, 'upload_gb': 2, 'total_gb': 12},
+            'sparkline_7d': const [],
+            'billing_summary': {'unpaid_count': 0, 'unpaid_total': 0, 'renewal_total_with_gst': 699, 'gst_percent': 18},
+            'open_tickets_count': faultActive ? 1 : 0,
+            'active_complaints': faultActive
+                ? [
+                    {
+                      'id': 45,
+                      'complaint_number': '#45',
+                      'subject': '[AUTO-LOS] Red LOS Light • Pulwama-OLT',
+                      'status': 'Open',
+                      'priority': 'High',
+                      'category': 'los',
+                      'is_auto_fault': true,
+                      'assigned_engineer_name': 'Firdous Engineer',
+                      'created_human': 'Just now',
+                    }
+                  ]
+                : const [],
+            'advertisements': const [],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_tok_cmp';
+    await state.refreshDashboard();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomerShellScreen(state: state, enableLivePolling: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Complaint #45 • Open'), findsOneWidget);
+    expect(find.text('[AUTO-LOS] Red LOS Light • Pulwama-OLT'), findsOneWidget);
+
+    faultActive = false;
+    await state.refreshDashboard();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Complaint #45 • Open'), findsNothing);
+  });
 }

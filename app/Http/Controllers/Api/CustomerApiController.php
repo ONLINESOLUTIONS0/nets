@@ -517,9 +517,21 @@ class CustomerApiController extends Controller
             ->orderByDesc('issue_date')
             ->get();
 
-        $openTicketsCount = Ticket::where('subscriber_id', $sub->id)
-            ->whereIn('status', ['Open', 'Pending', 'In Progress'])
-            ->count();
+        $faultService = app(\App\Services\OntFaultTicketService::class);
+        $visibleComplaints = $faultService->getCustomerDashboardComplaints($sub);
+        $openTicketsCount = $visibleComplaints->count();
+        $activeComplaints = $visibleComplaints->map(fn ($t) => [
+            'id' => (int) $t->id,
+            'complaint_number' => '#' . $t->id,
+            'subject' => (string) $t->subject,
+            'status' => (string) $t->status,
+            'priority' => (string) $t->priority,
+            'category' => (string) ($t->category ?: 'complaint'),
+            'is_auto_fault' => $faultService->isAutoFaultTicket($t),
+            'assigned_engineer_name' => $t->assignee?->full_name ?: $t->assignee?->username,
+            'assigned_engineer_phone' => $t->assignee?->phone,
+            'created_human' => $t->created_at?->diffForHumans(),
+        ])->values();
 
         $ads = Advertisement::where('is_active', true)
             ->whereIn('position', ['dashboard', 'all', 'popup'])
@@ -600,6 +612,7 @@ class CustomerApiController extends Controller
                 'active_gateways' => $pg['active'],
             ],
             'open_tickets_count' => $openTicketsCount,
+            'active_complaints' => $activeComplaints,
             'advertisements' => $ads,
         ]);
     }
@@ -1491,10 +1504,23 @@ class CustomerApiController extends Controller
         if (!$sub = $this->authenticate($request)) {
             return $this->unauthorized();
         }
+        $faultService = app(\App\Services\OntFaultTicketService::class);
+        $health = null;
+
         $tickets = Ticket::with(['comments.user'])
             ->where('subscriber_id', $sub->id)
             ->orderByDesc('updated_at')
             ->get()
+            ->filter(function ($t) use ($sub, $faultService, &$health) {
+                if (!$faultService->isAutoFaultTicket($t) || in_array($t->status, ['Resolved', 'Closed'], true)) {
+                    return true;
+                }
+                if ($health === null) {
+                    $health = $faultService->evaluateSubscriberOntHealth($sub, false);
+                }
+                // Remove active auto-fault complaints from Customer App as soon as subscriber is UP and healthy
+                return !$health['healthy'];
+            })
             ->map(fn ($t) => [
                 'id' => (int) $t->id,
                 'subject' => (string) $t->subject,

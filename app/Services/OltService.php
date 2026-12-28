@@ -583,6 +583,12 @@ class OltService
 
         $this->recalculatePortCounts($olt->id);
 
+        try {
+            app(OntFaultTicketService::class)->syncAutoComplaintsForOlt($olt);
+        } catch (\Throwable $e) {
+            Log::warning("Auto fault complaint sync failed for OLT #{$olt->id}: " . $e->getMessage());
+        }
+
         return [
             'success'   => true,
             'simulated' => $batch['simulated'],

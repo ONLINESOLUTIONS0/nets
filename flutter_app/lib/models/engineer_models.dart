@@ -1257,6 +1257,9 @@ class TicketItem {
   final String? closureNotes;
   final String? ontSerial;
   final String? ontRxPower;
+  final String? ontOperStatus;
+  final bool? ontIsUp;
+  final String? ontStatusLabel;
   final String? odbCode;
   final int? odbPort;
   final String? createdAt;
@@ -1283,11 +1286,19 @@ class TicketItem {
     this.closureNotes,
     this.ontSerial,
     this.ontRxPower,
+    this.ontOperStatus,
+    this.ontIsUp,
+    this.ontStatusLabel,
     this.odbCode,
     this.odbPort,
     this.createdAt,
     required this.comments,
   });
+
+  bool get isAutoFault =>
+      category.toLowerCase() == 'los' ||
+      subject.startsWith('[AUTO-LOS]') ||
+      subject.startsWith('[AUTO-RX]');
 
   factory TicketItem.fromJson(Map<String, dynamic> j) => TicketItem(
         id: _asInt(j['id']),
@@ -1310,6 +1321,9 @@ class TicketItem {
         closureNotes: j['closure_notes']?.toString(),
         ontSerial: j['ont_serial']?.toString(),
         ontRxPower: j['ont_rx_power']?.toString(),
+        ontOperStatus: j['ont_oper_status']?.toString(),
+        ontIsUp: j['ont_is_up'] == null ? null : (j['ont_is_up'] == true || j['ont_is_up'] == 1),
+        ontStatusLabel: j['ont_status_label']?.toString(),
         odbCode: j['odb_code']?.toString(),
         odbPort: _asIntOrNull(j['odb_port']),
         createdAt: j['created_at']?.toString(),
@@ -1414,6 +1428,7 @@ class OntAlertItem {
   final String statusLabel;
   final String? offlineReason;
   final String? statusDuration;
+  final int? ticketId;
   final String title;
   final String message;
 
@@ -1446,13 +1461,16 @@ class OntAlertItem {
     required this.statusLabel,
     this.offlineReason,
     this.statusDuration,
+    this.ticketId,
     required this.title,
     required this.message,
   });
 
   bool get isCritical => severity.toLowerCase() == 'critical';
   bool get isLos => alertType == 'los' || statusCode == 'DOWN_LOS';
-  bool get isCriticalPower => rxDbm != null && rxDbm! <= -26.0;
+  bool get isFatDown => alertType == 'fat_down' || statusCode == 'FAT_DOWN';
+  bool get isPonOutage => alertType == 'pon_outage' || statusCode == 'PON_LOS';
+  bool get isCriticalPower => rxDbm != null && rxDbm! <= -27.0;
 
   factory OntAlertItem.fromJson(Map<String, dynamic> j) => OntAlertItem(
         id: _asInt(j['id']),
@@ -1483,8 +1501,126 @@ class OntAlertItem {
         statusLabel: (j['status_label'] ?? '').toString(),
         offlineReason: j['offline_reason']?.toString(),
         statusDuration: j['status_duration']?.toString(),
+        ticketId: _asIntOrNull(j['ticket_id']),
         title: (j['title'] ?? '').toString(),
         message: (j['message'] ?? '').toString(),
+      );
+}
+
+class OntRecoveryItem {
+  final int id;
+  final int? subscriberId;
+  final int? onuId;
+  final int? oltId;
+  final String? oltName;
+  final int? odbId;
+  final int? zoneId;
+  final String? zoneName;
+  final int? assignedTo;
+  final String? assignedName;
+  final String requestedByName;
+  final String customerName;
+  final String? customerPhone;
+  final String? customerAddress;
+  final String? ontSerial;
+  final String? ontModel;
+  final String? ponPort;
+  final String? fatCode;
+  final int? fatPort;
+  final bool recoverOnt;
+  final bool recoverAdapter;
+  final bool recoverPatchCord;
+  final bool recoverRouter;
+  final String? otherAccessories;
+  final List<String> requestedItems;
+  final String? reason;
+  final String? notes;
+  final String status;
+  final Map<String, dynamic>? recoveredItems;
+  final String? completionNotes;
+  final String? requestedAt;
+  final String? recoveredAt;
+
+  OntRecoveryItem({
+    required this.id,
+    this.subscriberId,
+    this.onuId,
+    this.oltId,
+    this.oltName,
+    this.odbId,
+    this.zoneId,
+    this.zoneName,
+    this.assignedTo,
+    this.assignedName,
+    required this.requestedByName,
+    required this.customerName,
+    this.customerPhone,
+    this.customerAddress,
+    this.ontSerial,
+    this.ontModel,
+    this.ponPort,
+    this.fatCode,
+    this.fatPort,
+    this.recoverOnt = true,
+    this.recoverAdapter = true,
+    this.recoverPatchCord = true,
+    this.recoverRouter = false,
+    this.otherAccessories,
+    this.requestedItems = const [],
+    this.reason,
+    this.notes,
+    required this.status,
+    this.recoveredItems,
+    this.completionNotes,
+    this.requestedAt,
+    this.recoveredAt,
+  });
+
+  bool get isPending => status == 'Pending';
+  bool get isInProgress => status == 'In Progress';
+  bool get isRecovered => status == 'Recovered';
+
+  String get fatDisplay {
+    if (fatCode == null || fatCode!.isEmpty) return '-';
+    if (fatPort != null) return '$fatCode-P$fatPort';
+    return fatCode!;
+  }
+
+  factory OntRecoveryItem.fromJson(Map<String, dynamic> j) => OntRecoveryItem(
+        id: _asInt(j['id']),
+        subscriberId: _asIntOrNull(j['subscriber_id']),
+        onuId: _asIntOrNull(j['onu_id']),
+        oltId: _asIntOrNull(j['olt_id']),
+        oltName: j['olt_name']?.toString(),
+        odbId: _asIntOrNull(j['odb_id']),
+        zoneId: _asIntOrNull(j['zone_id']),
+        zoneName: j['zone_name']?.toString(),
+        assignedTo: _asIntOrNull(j['assigned_to']),
+        assignedName: j['assigned_name']?.toString(),
+        requestedByName: (j['requested_by_name'] ?? 'Admin').toString(),
+        customerName: (j['customer_name'] ?? 'Customer').toString(),
+        customerPhone: j['customer_phone']?.toString(),
+        customerAddress: j['customer_address']?.toString(),
+        ontSerial: j['ont_serial']?.toString(),
+        ontModel: j['ont_model']?.toString(),
+        ponPort: j['pon_port']?.toString(),
+        fatCode: j['fat_code']?.toString(),
+        fatPort: _asIntOrNull(j['fat_port']),
+        recoverOnt: j['recover_ont'] == true || j['recover_ont'] == 1,
+        recoverAdapter: j['recover_adapter'] == true || j['recover_adapter'] == 1,
+        recoverPatchCord: j['recover_patch_cord'] == true || j['recover_patch_cord'] == 1,
+        recoverRouter: j['recover_router'] == true || j['recover_router'] == 1,
+        otherAccessories: j['other_accessories']?.toString(),
+        requestedItems: (j['requested_items'] as List? ?? []).map((e) => e.toString()).toList(),
+        reason: j['reason']?.toString(),
+        notes: j['notes']?.toString(),
+        status: (j['status'] ?? 'Pending').toString(),
+        recoveredItems: j['recovered_items'] is Map
+            ? Map<String, dynamic>.from(j['recovered_items'] as Map)
+            : null,
+        completionNotes: j['completion_notes']?.toString(),
+        requestedAt: j['requested_at']?.toString(),
+        recoveredAt: j['recovered_at']?.toString(),
       );
 }
 
@@ -1503,10 +1639,14 @@ class DashboardData {
   final int ontAlertsCount;
   final int highPowerAlertsCount;
   final int losDownAlertsCount;
+  final int fatDownAlertsCount;
+  final int ponLosAlertsCount;
+  final int pendingOntRecoveries;
   final List<LeadItem> urgentLeads;
   final List<InstallJob> urgentInstalls;
   final List<TicketItem> urgentTickets;
   final List<OntAlertItem> urgentAlerts;
+  final List<OntRecoveryItem> urgentRecoveries;
 
   DashboardData({
     required this.zones,
@@ -1523,10 +1663,14 @@ class DashboardData {
     this.ontAlertsCount = 0,
     this.highPowerAlertsCount = 0,
     this.losDownAlertsCount = 0,
+    this.fatDownAlertsCount = 0,
+    this.ponLosAlertsCount = 0,
+    this.pendingOntRecoveries = 0,
     required this.urgentLeads,
     required this.urgentInstalls,
     required this.urgentTickets,
     this.urgentAlerts = const [],
+    this.urgentRecoveries = const [],
   });
 
   factory DashboardData.fromJson(Map<String, dynamic> j) {
@@ -1548,6 +1692,9 @@ class DashboardData {
       ontAlertsCount: _asInt(k['ont_alerts_count']),
       highPowerAlertsCount: _asInt(k['high_power_alerts_count']),
       losDownAlertsCount: _asInt(k['los_down_alerts_count']),
+      fatDownAlertsCount: _asInt(k['fat_down_alerts_count']),
+      ponLosAlertsCount: _asInt(k['pon_los_alerts_count']),
+      pendingOntRecoveries: _asInt(k['pending_ont_recoveries']),
       urgentLeads: (j['urgent_leads'] as List? ?? [])
           .map((e) => LeadItem.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
@@ -1559,6 +1706,9 @@ class DashboardData {
           .toList(),
       urgentAlerts: (j['urgent_alerts'] as List? ?? [])
           .map((e) => OntAlertItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      urgentRecoveries: (j['urgent_recoveries'] as List? ?? [])
+          .map((e) => OntRecoveryItem.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
     );
   }

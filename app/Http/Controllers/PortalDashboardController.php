@@ -67,10 +67,9 @@ class PortalDashboardController extends Controller
                             ->get();
         $totalUnpaidAmount = $unpaidInvoices->sum('total_amount');
 
-        // Open Tickets Count
-        $openTicketsCount = \App\Models\Ticket::where('subscriber_id', $subscriber->id)
-                            ->whereIn('status', ['Open', 'Pending', 'In Progress'])
-                            ->count();
+        // Active Complaints visible on Customer Portal Dashboard (auto-faults disappear as soon as customer comes UP)
+        $activeComplaints = app(\App\Services\OntFaultTicketService::class)->getCustomerDashboardComplaints($subscriber);
+        $openTicketsCount = $activeComplaints->count();
 
         // Active Advertisements
         $advertisements = \App\Models\Advertisement::where('is_active', true)
@@ -115,7 +114,7 @@ class PortalDashboardController extends Controller
             'totalDownloadBytes', 'totalUploadBytes', 'totalUsageBytes', 
             'recentInvoices', 'unpaidInvoices', 'totalUnpaidAmount',
             'sparklineLabels', 'sparklineDownload', 'sparklineUpload',
-            'openTicketsCount', 'advertisements', 'chartData', 'speedData'
+            'openTicketsCount', 'activeComplaints', 'advertisements', 'chartData', 'speedData'
         ));
     }
 

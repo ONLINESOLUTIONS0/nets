@@ -17,6 +17,7 @@ import 'package:absnet_engineer/screens/hr_screen.dart';
 import 'package:absnet_engineer/screens/login_screen.dart';
 import 'package:absnet_engineer/screens/odn_checker_screen.dart';
 import 'package:absnet_engineer/screens/ont_alerts_screen.dart';
+import 'package:absnet_engineer/screens/ont_recoveries_screen.dart';
 import 'package:absnet_engineer/screens/profile_screen.dart';
 import 'package:absnet_engineer/screens/settings_screen.dart';
 import 'package:absnet_engineer/services/abs_tune_service.dart';
@@ -1399,16 +1400,17 @@ void main() {
         'subscriber_id': 401,
         'customer_name': 'Imran Shopian Fiber',
         'customer_phone': '9906123123',
-        'rx_power': '-26.80 dBm',
-        'rx_dbm': -26.8,
+        'rx_power': '-27.80 dBm',
+        'rx_dbm': -27.8,
         'alert_type': 'high_power',
         'is_down': false,
         'is_high_power': true,
         'severity': 'critical',
         'status_code': 'UP',
         'status_label': 'UP',
-        'title': 'High Optical Loss (-26.80 dBm) • Imran Shopian Fiber',
-        'message': 'Shopian-Edge-OLT • GPON 1/1/2/1 • ONT #11 • FAT ABS01010103 • Rx -26.80 dBm (> 25 dBm limit)',
+        'ticket_id': 91,
+        'title': 'Weak Optical Signal (-27.80 dBm) • Imran Shopian Fiber',
+        'message': 'Shopian-Edge-OLT • GPON 1/1/2/1 • ONT #11 • FAT ABS01010103 • Rx -27.80 dBm (<= -27 dBm limit)',
       },
       {
         'id': 802,
@@ -1515,9 +1517,9 @@ void main() {
     await tester.pumpWidget(AbsnetEngineerApp(appStateOverride: appState));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('ONT Alert: High Optical Loss (-26.80 dBm)'), findsOneWidget);
+    expect(find.textContaining('ONT Alert: Weak Optical Signal (-27.80 dBm)'), findsOneWidget);
     expect(find.text('Direct ONT Alerts (2)'), findsOneWidget);
-    expect(find.text('1 High Power (>25 dBm) • 1 Down / LOS'), findsOneWidget);
+    expect(find.text('1 Power <= -27 dBm • 1 LOS'), findsOneWidget);
 
     await tester.tap(find.byTooltip('ONT Power & LOS Alerts'));
     await tester.pumpAndSettle();
@@ -1525,9 +1527,10 @@ void main() {
     expect(find.byType(OntAlertsScreen), findsOneWidget);
     expect(find.text('Imran Shopian Fiber'), findsOneWidget);
     expect(find.text('Aamir LOS Customer'), findsOneWidget);
-    expect(find.text('Rx -26.80 dBm'), findsOneWidget);
+    expect(find.text('Rx -27.80 dBm'), findsOneWidget);
+    expect(find.text('Complaint #91'), findsOneWidget);
 
-    await tester.tap(find.text('High Loss >25 dBm (1)'));
+    await tester.tap(find.text('Power <= -27 dBm (1)'));
     await tester.pumpAndSettle();
 
     expect(find.text('Imran Shopian Fiber'), findsOneWidget);
@@ -2315,5 +2318,125 @@ void main() {
     await tester.tap(find.text('Use'));
     await tester.pumpAndSettle();
     expect(result, 'HWTC1234ABCD');
+  });
+
+  testWidgets('OntRecoveriesScreen displays hardware list and completes ONT + Adapter + Patch Cord pickup', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    Map<String, dynamic>? postedRecoveryBody;
+    var currentStatus = 'Pending';
+
+    final client = MockClient((http.Request req) async {
+      if (req.url.path == '/api/engineer/recoveries') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'counts': {
+              'pending': currentStatus == 'Pending' ? 1 : 0,
+              'in_progress': currentStatus == 'In Progress' ? 1 : 0,
+              'recovered': currentStatus == 'Recovered' ? 1 : 0,
+            },
+            'recoveries': [
+              {
+                'id': 31,
+                'subscriber_id': 77,
+                'olt_id': 1,
+                'olt_name': 'Pulwama-OLT',
+                'odb_id': 3,
+                'zone_id': 2,
+                'zone_name': 'Pulwama Town',
+                'requested_by_name': 'Admin',
+                'customer_name': 'Bilal Disconnected',
+                'customer_phone': '9906778899',
+                'customer_address': 'Main Chowk Pulwama',
+                'ont_serial': 'ALCLREC3131',
+                'ont_model': 'Nokia G-140W',
+                'pon_port': 'GPON 1/1/1/1',
+                'fat_code': 'ABS010101',
+                'fat_port': 4,
+                'recover_ont': true,
+                'recover_adapter': true,
+                'recover_patch_cord': true,
+                'recover_router': false,
+                'requested_items': ['ONT Device', 'Power Adapter', 'Patch Cord / Drop Cable'],
+                'reason': 'Permanent Disconnection',
+                'notes': 'Collect dual-band Nokia ONT & 12V adapter',
+                'status': currentStatus,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (req.url.path == '/api/engineer/recoveries/31/status') {
+        postedRecoveryBody = jsonDecode(req.body) as Map<String, dynamic>;
+        currentStatus = postedRecoveryBody!['status'].toString();
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'message': 'ONT Recovery #31 marked $currentStatus.',
+            'recovery': {
+              'id': 31,
+              'subscriber_id': 77,
+              'requested_by_name': 'Admin',
+              'customer_name': 'Bilal Disconnected',
+              'ont_serial': 'ALCLREC3131',
+              'fat_code': 'ABS010101',
+              'fat_port': 4,
+              'recover_ont': true,
+              'recover_adapter': true,
+              'recover_patch_cord': true,
+              'recover_router': false,
+              'requested_items': ['ONT Device', 'Power Adapter', 'Patch Cord / Drop Cable'],
+              'status': currentStatus,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = EngineerApiClient(
+      baseUrl: 'http://127.0.0.1:8080',
+      token: 'tok',
+      client: client,
+    );
+    final appState = AppState(apiClient: api)
+      ..initialized = true
+      ..user = EngineerUser(
+        id: 5,
+        username: 'tariq_eng',
+        fullName: 'Tariq Engineer',
+        role: 'Field Engineer',
+        isAdmin: false,
+        isActive: true,
+        walletBalance: 0,
+        zones: [ZoneModel(id: 2, name: 'Pulwama Town', code: 'PUL', district: 'Pulwama')],
+      );
+
+    await tester.pumpWidget(MaterialApp(home: OntRecoveriesScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bilal Disconnected'), findsOneWidget);
+    expect(find.text('ONT Device'), findsOneWidget);
+    expect(find.text('Power Adapter'), findsOneWidget);
+    expect(find.text('Patch Cord / Drop Cable'), findsOneWidget);
+    expect(find.text('SN: ALCLREC3131'), findsOneWidget);
+
+    await tester.tap(find.text('Mark Recovered'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm Recovered Hardware • #31'), findsOneWidget);
+    await tester.tap(find.text('Confirm Hardware Recovered'));
+    await tester.pumpAndSettle();
+
+    expect(postedRecoveryBody, isNotNull);
+    expect(postedRecoveryBody!['status'], 'Recovered');
+    expect(postedRecoveryBody!['collected_ont'], isTrue);
+    expect(postedRecoveryBody!['collected_adapter'], isTrue);
+    expect(postedRecoveryBody!['collected_patch_cord'], isTrue);
+    expect(find.text('Recovered (1)'), findsOneWidget);
   });
 }

@@ -14,6 +14,7 @@ import 'kyc_form_screen.dart';
 import 'leads_screen.dart';
 import 'odn_checker_screen.dart';
 import 'ont_alerts_screen.dart';
+import 'ont_recoveries_screen.dart';
 import 'payments_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
@@ -52,13 +53,53 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
   void _announceNewAlerts() {
     if (!mounted) return;
     final items = widget.appState.takePendingAlertBanners();
-    if (items.isEmpty) return;
-    final top = items.first;
-    final more = items.length > 1 ? ' (+${items.length - 1} more)' : '';
+    final recItems = widget.appState.takePendingRecoveryBanners();
+    if (items.isEmpty && recItems.isEmpty) return;
+
+    if (items.isNotEmpty) {
+      final top = items.first;
+      final more = items.length > 1 ? ' (+${items.length - 1} more)' : '';
+      if (widget.appState.absTuneEnabled) {
+        AbsTuneService.showAlertNotification(
+          title: top.title,
+          body: '${top.message}$more',
+          playTune: true,
+        );
+      }
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          backgroundColor: top.isCritical || top.isDown ? AppTheme.crimson : AppTheme.amber,
+          content: Text(
+            'ONT Alert: ${top.title}$more',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          ),
+          action: SnackBarAction(
+            label: 'VIEW',
+            textColor: Colors.white,
+            onPressed: () {
+              if (!mounted) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => OntAlertsScreen(appState: widget.appState)),
+              );
+            },
+          ),
+        ),
+      );
+      return;
+    }
+
+    final topRec = recItems.first;
+    final recMore = recItems.length > 1 ? ' (+${recItems.length - 1} more)' : '';
     if (widget.appState.absTuneEnabled) {
       AbsTuneService.showAlertNotification(
-        title: top.title,
-        body: '${top.message}$more',
+        title: 'ONT Recovery: ${topRec.customerName}',
+        body: '${topRec.requestedItems.join(', ')}$recMore',
         playTune: true,
       );
     }
@@ -67,9 +108,9 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
     messenger.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 5),
-        backgroundColor: top.isCritical || top.isDown ? AppTheme.crimson : AppTheme.amber,
+        backgroundColor: AppTheme.violet,
         content: Text(
-          'ONT Alert: ${top.title}$more',
+          'Recovery ONT: ${topRec.customerName}$recMore',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
@@ -81,7 +122,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
             if (!mounted) return;
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => OntAlertsScreen(appState: widget.appState)),
+              MaterialPageRoute(builder: (_) => OntRecoveriesScreen(appState: widget.appState)),
             );
           },
         ),
@@ -466,7 +507,7 @@ class _HomeCommandTab extends StatelessWidget {
                                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.crimson),
                                 ),
                                 Text(
-                                  '${dash?.highPowerAlertsCount ?? 0} High Power (>25 dBm) • ${dash?.losDownAlertsCount ?? 0} Down / LOS',
+                                  '${dash?.highPowerAlertsCount ?? 0} Power <= -27 dBm • ${dash?.losDownAlertsCount ?? 0} LOS${(dash?.fatDownAlertsCount ?? 0) > 0 ? ' • ${dash!.fatDownAlertsCount} FAT Down' : ''}',
                                   style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context), fontWeight: FontWeight.w600),
                                 ),
                               ],
@@ -668,6 +709,28 @@ class _HomeCommandTab extends StatelessWidget {
                     color: AppTheme.amber,
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PaymentsScreen(appState: appState))),
                   ),
+                  _ActionTile(
+                    icon: Icons.assignment_return_rounded,
+                    label: 'Recovery ONT',
+                    subtitle: 'ONT, adapter & cable',
+                    color: AppTheme.violet,
+                    badgeCount: dash?.pendingOntRecoveries ?? 0,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => OntRecoveriesScreen(appState: appState)),
+                    ).then((_) => appState.refreshHome()),
+                  ),
+                  _ActionTile(
+                    icon: Icons.notifications_active_rounded,
+                    label: 'ONT & FAT Alerts',
+                    subtitle: 'LOS, <= -27 dBm, FAT',
+                    color: AppTheme.crimson,
+                    badgeCount: dash?.ontAlertsCount ?? 0,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => OntAlertsScreen(appState: appState)),
+                    ).then((_) => appState.refreshHome()),
+                  ),
                 ],
               ),
 
@@ -809,7 +872,7 @@ class _HomeCommandTab extends StatelessWidget {
                 ...dash.urgentTickets.map((t) => TactileCard(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
-                      onTap: () => onNavigateTab(3),
+                      onTap: () => showTicketDetailSheet(context, appState, t).then((_) => appState.refreshHome()),
                       child: Row(
                         children: [
                           Container(
@@ -831,7 +894,15 @@ class _HomeCommandTab extends StatelessWidget {
                                 Text(t.subject, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${t.subscriberName ?? ''} • ${t.priority} • ${t.status}',
+                                  [
+                                    t.subscriberName ?? '',
+                                    t.priority,
+                                    t.status,
+                                    if (t.ontStatusLabel != null) 'ONT ${t.ontStatusLabel}',
+                                    if (t.ontRxPower != null && t.ontRxPower!.isNotEmpty) t.ontRxPower!,
+                                  ].where((s) => s.isNotEmpty).join(' • '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
                                 ),
                               ],

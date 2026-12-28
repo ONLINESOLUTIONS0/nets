@@ -16,6 +16,7 @@ use App\Models\MikrotikRouter;
 use App\Models\Olt;
 use App\Models\OltDiscoveredOnu;
 use App\Models\OltOdb;
+use App\Models\OntRecovery;
 use App\Models\OltTcontProfile;
 use App\Models\OltVlanProfile;
 use App\Models\OltZone;
@@ -860,8 +861,8 @@ class EngineerApiController extends Controller
             ->get()
             ->map(fn ($s) => $this->serializeInstallJob($s));
 
-        $urgentTickets = Ticket::with(['subscriber', 'zone'])
-            ->whereIn('status', ['Open', 'Pending'])
+        $urgentTickets = Ticket::with(['subscriber.oltOnus.odb', 'zone', 'assignee', 'comments.user'])
+            ->whereIn('status', ['Open', 'Pending', 'In Progress'])
             ->when(!$user->is_admin, function ($q) use ($zoneIds, $user) {
                 $q->where(function ($tq) use ($zoneIds, $user) {
                     $tq->where('assigned_to', $user->id);
@@ -870,14 +871,16 @@ class EngineerApiController extends Controller
                     }
                 });
             }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q)
+            ->orderByRaw("CASE WHEN category = 'los' THEN 0 ELSE 1 END")
             ->orderByRaw("CASE priority WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END")
             ->orderByDesc('id')
-            ->limit(5)
+            ->limit(25)
             ->get()
             ->map(fn ($t) => $this->serializeTicket($t));
 
         $zoneModels = OltZone::whereIn('id', $this->allowedZoneIds($user))->orderBy('district')->orderBy('name')->get();
         $ontAlertData = $this->collectEngineerOntAlerts($user, $requestedZone);
+        $recoveryData = $this->collectEngineerRecoveries($user, $requestedZone, $oltIds);
         $todayAtt = HrAttendance::where('user_id', $user->id)->whereDate('work_date', today())->first();
 
         return response()->json([
@@ -905,11 +908,15 @@ class EngineerApiController extends Controller
                 'ont_alerts_count' => $ontAlertData['counts']['total'],
                 'high_power_alerts_count' => $ontAlertData['counts']['high_power'],
                 'los_down_alerts_count' => $ontAlertData['counts']['los_down'],
+                'fat_down_alerts_count' => $ontAlertData['counts']['fat_down'] ?? 0,
+                'pon_los_alerts_count' => $ontAlertData['counts']['pon_los'] ?? 0,
+                'pending_ont_recoveries' => (int) (($recoveryData['counts']['pending'] ?? 0) + ($recoveryData['counts']['in_progress'] ?? 0)),
             ],
             'urgent_leads' => $urgentLeads,
             'urgent_installs' => $urgentInstalls,
             'urgent_tickets' => $urgentTickets,
-            'urgent_alerts' => array_slice($ontAlertData['alerts'], 0, 8),
+            'urgent_alerts' => array_slice($ontAlertData['alerts'], 0, 12),
+            'urgent_recoveries' => array_slice($recoveryData['recoveries'], 0, 8),
             'today_attendance' => $todayAtt ? [
                 'status' => $todayAtt->status,
                 'check_in_at' => $todayAtt->check_in_at?->toIso8601String(),
@@ -928,7 +935,7 @@ class EngineerApiController extends Controller
         $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
         $oltId = $request->filled('olt_id') ? $request->integer('olt_id') : null;
         $type = strtolower(trim((string) $request->query('type', 'all')));
-        $minLoss = max(15.0, min(40.0, (float) $request->query('min_loss', 25.0)));
+        $minLoss = max(15.0, min(40.0, (float) $request->query('min_loss', 27.0)));
         $search = trim((string) $request->query('q', ''));
 
         $result = $this->collectEngineerOntAlerts($user, $requestedZone, $oltId, $type, $minLoss, $search);
@@ -946,13 +953,13 @@ class EngineerApiController extends Controller
         ?int $requestedZone = null,
         ?int $oltIdFilter = null,
         string $typeFilter = 'all',
-        float $minLossDb = 25.0,
+        float $minLossDb = 27.0,
         string $search = ''
     ): array {
         $oltIds = $this->allowedOltIds($user, $requestedZone, $requestedZone === null);
         if (empty($oltIds)) {
             return [
-                'counts' => ['total' => 0, 'high_power' => 0, 'los_down' => 0, 'critical' => 0],
+                'counts' => ['total' => 0, 'high_power' => 0, 'los_down' => 0, 'fat_down' => 0, 'pon_los' => 0, 'critical' => 0],
                 'alerts' => [],
             ];
         }
@@ -962,7 +969,9 @@ class EngineerApiController extends Controller
             'olt:id,name,zone_id,status',
             'olt.zone:id,name,code,district,city',
             'subscriber:id,full_name,username,phone,status',
-            'odb:id,name,fat_name',
+            'odb:id,olt_id,pon_port_id,parent_id,parent_port,name,fat_name,fat_location,total_ports',
+            'odb.ponPort:id,name',
+            'odb.parent:id,name,splitter_type',
             'zone:id,name,code,district,city',
         ])
             ->whereIn('olt_id', $oltIds)
@@ -982,24 +991,187 @@ class EngineerApiController extends Controller
             })
             ->get();
 
+        $subIds = $onus->pluck('subscriber_id')->filter()->unique()->values()->all();
+        $openAutoTicketsBySub = !empty($subIds)
+            ? Ticket::whereIn('subscriber_id', $subIds)
+                ->whereIn('status', ['Open', 'Pending', 'In Progress'])
+                ->where(function ($q) {
+                    $q->where('category', 'los')->orWhere('subject', 'like', '[AUTO-%');
+                })
+                ->orderByDesc('id')
+                ->get(['id', 'subscriber_id', 'status'])
+                ->keyBy('subscriber_id')
+            : collect();
+
         $allFlagged = [];
         $totalFlaggedCount = 0;
         $highPowerCount = 0;
         $losDownCount = 0;
+        $fatDownCount = 0;
+        $ponLosCount = 0;
         $criticalCount = 0;
 
+        // 1) Multi-customer FAT Down alerts (> 1 non-inactive customer down simultaneously on the same FAT box)
+        $byFat = $onus->filter(fn ($o) => !empty($o->odb_id) && $o->odb)->groupBy('odb_id');
+        foreach ($byFat as $odbId => $fatOnus) {
+            $considered = $fatOnus->filter(function (OltDiscoveredOnu $o) {
+                $m = $this->resolveOnuStatusMeta($o);
+                return !in_array($m['status_code'], ['DOWN_DISABLED', 'DOWN_INACT'], true);
+            });
+            $down = $considered->filter(function (OltDiscoveredOnu $o) {
+                $m = $this->resolveOnuStatusMeta($o);
+                return in_array($m['status_code'], ['DOWN_LOS', 'DOWN_GASP'], true);
+            });
+            $downCnt = $down->count();
+            if ($downCnt <= 1) {
+                continue;
+            }
+
+            $sample = $down->first();
+            $odb = $sample->odb;
+            $olt = $sample->olt;
+            $oltName = $olt?->name ?: ('OLT #' . $sample->olt_id);
+            $fatName = $odb->fat_name ?: $odb->name;
+            $ponPort = $odb->ponPort?->name ?: ($sample->pon_port ?: 'PON');
+            $activeTotal = $considered->count();
+            $losCnt = $down->filter(fn ($o) => $this->resolveOnuStatusMeta($o)['status_code'] === 'DOWN_LOS')->count();
+            $gaspCnt = $down->filter(fn ($o) => $this->resolveOnuStatusMeta($o)['status_code'] === 'DOWN_GASP')->count();
+            $downNames = $down->map(fn ($o) => $o->subscriber?->full_name ?: ($o->name ?: $o->serial_number))->take(4)->implode(', ');
+
+            $totalFlaggedCount++;
+            $fatDownCount++;
+            $losDownCount++;
+            $criticalCount++;
+
+            if ($typeFilter === 'high_power' || $typeFilter === 'pon_los') {
+                continue;
+            }
+
+            if ($search !== '') {
+                $haystack = strtolower(implode(' ', array_filter([
+                    $fatName,
+                    $odb->name,
+                    $odb->fat_location,
+                    $oltName,
+                    $ponPort,
+                    $downNames,
+                    $odb->zone?->name ?: $olt?->zone?->name,
+                ])));
+                if (!str_contains($haystack, strtolower($search))) {
+                    continue;
+                }
+            }
+
+            $breakdown = trim(($losCnt > 0 ? "{$losCnt} LOS" : '') . ($losCnt > 0 && $gaspCnt > 0 ? ' • ' : '') . ($gaspCnt > 0 ? "{$gaspCnt} Gasp" : ''));
+            $allFlagged[] = [
+                '_sort_weight' => -2,
+                '_sort_rx' => -999.0,
+                'id' => 900000000 + (int) $odbId,
+                'olt_id' => (int) $sample->olt_id,
+                'olt_name' => $oltName,
+                'zone_id' => $odb->zone_id ? (int) $odb->zone_id : ($olt?->zone_id ? (int) $olt->zone_id : null),
+                'zone_name' => $odb->zone?->name ?: $olt?->zone?->name,
+                'district' => $olt?->zone?->district ?: $olt?->zone?->city,
+                'pon_port' => $ponPort,
+                'ont_id' => null,
+                'pon_label' => "{$ponPort} • {$downCnt}/{$activeTotal} ONTs Down",
+                'odb_id' => (int) $odbId,
+                'odb_code' => $odb->name,
+                'odb_port' => null,
+                'fat_port_code' => $odb->name,
+                'serial_number' => null,
+                'subscriber_id' => null,
+                'customer_name' => "FAT DOWN • {$fatName}",
+                'customer_phone' => null,
+                'rx_power' => null,
+                'rx_dbm' => null,
+                'tx_power' => null,
+                'alert_type' => 'fat_down',
+                'is_down' => true,
+                'is_high_power' => false,
+                'severity' => 'critical',
+                'status_code' => 'FAT_DOWN',
+                'status_label' => "FAT DOWN ({$downCnt}/{$activeTotal})",
+                'offline_reason' => "{$downCnt} customers down simultaneously ({$breakdown})",
+                'status_duration' => $sample->last_offline_at ? $sample->last_offline_at->diffForHumans() : null,
+                'ticket_id' => null,
+                'title' => "FAT DOWN ({$downCnt}/{$activeTotal}) • {$fatName}",
+                'message' => "{$oltName} • {$ponPort} • {$breakdown}" . ($downNames !== '' ? " • {$downNames}" : ''),
+            ];
+        }
+
+        // 2) PON-level LOS Outages (whole PON feeder cuts with LOS indication)
+        $faults = \App\Services\AirtelFibreArchitecture::analyzeFaults($onus);
+        foreach ($faults['ponOutages'] as $idx => $cut) {
+            if (($cut['los'] ?? 0) <= 0) {
+                continue;
+            }
+            $totalFlaggedCount++;
+            $ponLosCount++;
+            $losDownCount++;
+            $criticalCount++;
+
+            if ($typeFilter === 'high_power' || $typeFilter === 'fat_down') {
+                continue;
+            }
+            $oltObj = $cut['olt'];
+            $oltName = $cut['olt_name'] ?? ('OLT #' . $cut['olt_id']);
+            if ($search !== '') {
+                $haystack = strtolower($oltName . ' ' . $cut['pon_port'] . ' ' . ($cut['reason'] ?? ''));
+                if (!str_contains($haystack, strtolower($search))) {
+                    continue;
+                }
+            }
+            $allFlagged[] = [
+                '_sort_weight' => -1,
+                '_sort_rx' => -998.0,
+                'id' => 800000000 + ((int) $cut['olt_id'] * 1000) + $idx,
+                'olt_id' => (int) $cut['olt_id'],
+                'olt_name' => $oltName,
+                'zone_id' => $oltObj?->zone_id ? (int) $oltObj->zone_id : null,
+                'zone_name' => $oltObj?->zone?->name,
+                'district' => $oltObj?->zone?->district ?: $oltObj?->zone?->city,
+                'pon_port' => $cut['pon_port'],
+                'ont_id' => null,
+                'pon_label' => "{$cut['pon_port']} • {$cut['count']}/{$cut['total']} LOS",
+                'odb_id' => null,
+                'odb_code' => null,
+                'odb_port' => null,
+                'fat_port_code' => null,
+                'serial_number' => null,
+                'subscriber_id' => null,
+                'customer_name' => "PON LOS OUTAGE • {$cut['pon_port']}",
+                'customer_phone' => null,
+                'rx_power' => null,
+                'rx_dbm' => null,
+                'tx_power' => null,
+                'alert_type' => 'pon_outage',
+                'is_down' => true,
+                'is_high_power' => false,
+                'severity' => 'critical',
+                'status_code' => 'PON_LOS',
+                'status_label' => "PON LOS ({$cut['count']}/{$cut['total']})",
+                'offline_reason' => $cut['reason'] ?? 'F1 Feeder / Whole-PON Cut (Mass LOS)',
+                'status_duration' => null,
+                'ticket_id' => null,
+                'title' => "PON LOS ({$cut['count']}/{$cut['total']}) • {$cut['pon_port']}",
+                'message' => "{$oltName} • {$cut['pon_port']} • {$cut['los']} LOS ONUs ({$cut['reason']})",
+            ];
+        }
+
+        // 3) Individual Customer ONTs: strictly ONLY Red LOS light (DOWN_LOS) or Weak Rx (<= -27.0 dBm)
         foreach ($onus as $onu) {
             $meta = $this->resolveOnuStatusMeta($onu);
             if ($meta['status_code'] === 'DOWN_DISABLED') {
                 continue;
             }
 
+            $isLos = $meta['status_code'] === 'DOWN_LOS';
             $rxDbm = $onu->rxDbm();
-            $isHighPower = $rxDbm !== null && $rxDbm <= $thresholdDb;
-            $isCriticalPower = $rxDbm !== null && $rxDbm <= -26.0;
-            $isDown = !$meta['is_up'];
+            $isHighPower = $meta['is_up'] && $rxDbm !== null && $rxDbm <= $thresholdDb;
+            $isCriticalPower = $isHighPower && $rxDbm <= -27.0;
 
-            if (!$isHighPower && !$isDown) {
+            if (!$isLos && !$isHighPower) {
                 continue;
             }
 
@@ -1007,13 +1179,10 @@ class EngineerApiController extends Controller
             if ($isHighPower) {
                 $highPowerCount++;
             }
-            if ($isDown) {
+            if ($isLos) {
                 $losDownCount++;
             }
-
-            $severity = ($meta['status_code'] === 'DOWN_LOS' || $meta['status_code'] === 'DOWN_INACT' || $isCriticalPower)
-                ? 'critical'
-                : 'warning';
+            $severity = ($isLos || $isCriticalPower) ? 'critical' : 'warning';
             if ($severity === 'critical') {
                 $criticalCount++;
             }
@@ -1021,7 +1190,10 @@ class EngineerApiController extends Controller
             if ($typeFilter === 'high_power' && !$isHighPower) {
                 continue;
             }
-            if (in_array($typeFilter, ['los', 'down', 'los_down'], true) && !$isDown) {
+            if (in_array($typeFilter, ['los', 'down', 'los_down'], true) && !$isLos) {
+                continue;
+            }
+            if ($typeFilter === 'fat_down' || $typeFilter === 'pon_los') {
                 continue;
             }
 
@@ -1032,6 +1204,7 @@ class EngineerApiController extends Controller
             $fatPortCode = ($onu->odb?->name && $onu->odb_port)
                 ? ($onu->odb->name . str_pad((string) $onu->odb_port, 2, '0', STR_PAD_LEFT))
                 : ($onu->odb?->name ?: null);
+            $openTicket = $onu->subscriber_id ? $openAutoTicketsBySub->get($onu->subscriber_id) : null;
 
             if ($search !== '') {
                 $haystack = strtolower(implode(' ', array_filter([
@@ -1043,6 +1216,7 @@ class EngineerApiController extends Controller
                     $fatPortCode,
                     $onu->zone?->name,
                     $onu->olt?->zone?->name,
+                    $openTicket ? ('#' . $openTicket->id) : null,
                 ])));
                 if (!str_contains($haystack, strtolower($search))) {
                     continue;
@@ -1050,26 +1224,24 @@ class EngineerApiController extends Controller
             }
 
             $rxDisplay = $rxDbm !== null ? (number_format($rxDbm, 2) . ' dBm') : ($onu->rx_power ?: 'N/A');
-            $alertType = $isDown ? ($meta['status_code'] === 'DOWN_LOS' ? 'los' : 'down') : 'high_power';
-            $title = $isDown
+            $alertType = $isLos ? 'los' : 'high_power';
+            $title = $isLos
                 ? "{$meta['status_label']} • {$customerName}"
                 : "High Optical Loss ({$rxDisplay}) • {$customerName}";
             $detailParts = [$oltName, $ponLabel];
             if ($fatPortCode) {
                 $detailParts[] = "FAT {$fatPortCode}";
             }
-            if ($isDown) {
+            if ($openTicket) {
+                $detailParts[] = "Complaint #{$openTicket->id}";
+            }
+            if ($isLos) {
                 $detailParts[] = $meta['offline_reason'] ?: $meta['status_label'];
-                if ($isHighPower) {
-                    $detailParts[] = "Last Rx {$rxDisplay}";
-                }
             } else {
-                $detailParts[] = "Rx {$rxDisplay} (> " . (int) $minLossDb . " dBm limit)";
+                $detailParts[] = "Rx {$rxDisplay} (> " . (int) abs($thresholdDb) . " dBm limit)";
             }
 
-            $priorityWeight = $meta['status_code'] === 'DOWN_LOS'
-                ? 0
-                : ($isCriticalPower ? 1 : ($isDown ? 2 : 3));
+            $priorityWeight = $isLos ? 0 : 1;
 
             $allFlagged[] = [
                 '_sort_weight' => $priorityWeight,
@@ -1095,13 +1267,14 @@ class EngineerApiController extends Controller
                 'rx_dbm' => $rxDbm,
                 'tx_power' => $onu->tx_power,
                 'alert_type' => $alertType,
-                'is_down' => $isDown,
+                'is_down' => $isLos,
                 'is_high_power' => $isHighPower,
                 'severity' => $severity,
                 'status_code' => $meta['status_code'],
                 'status_label' => $meta['status_label'],
                 'offline_reason' => $meta['offline_reason'],
                 'status_duration' => $meta['status_duration'],
+                'ticket_id' => $openTicket ? (int) $openTicket->id : null,
                 'title' => $title,
                 'message' => implode(' • ', $detailParts),
             ];
@@ -1112,7 +1285,7 @@ class EngineerApiController extends Controller
             if ($w !== 0) {
                 return $w;
             }
-            $rx = $a['_sort_rx'] <=> $b['_sort_rx']; // Lower (more negative) dBm first
+            $rx = $a['_sort_rx'] <=> $b['_sort_rx'];
             if ($rx !== 0) {
                 return $rx;
             }
@@ -1129,6 +1302,8 @@ class EngineerApiController extends Controller
                 'total' => $totalFlaggedCount,
                 'high_power' => $highPowerCount,
                 'los_down' => $losDownCount,
+                'fat_down' => $fatDownCount,
+                'pon_los' => $ponLosCount,
                 'critical' => $criticalCount,
             ],
             'alerts' => array_values($cleanAlerts),
@@ -3564,6 +3739,7 @@ class EngineerApiController extends Controller
     {
         $t->loadMissing(['subscriber.oltOnus.odb', 'zone', 'assignee', 'comments.user']);
         $onu = $t->subscriber?->oltOnus?->first();
+        $meta = $onu ? $this->resolveOnuStatusMeta($onu) : null;
 
         return [
             'id' => (int) $t->id,
@@ -3587,6 +3763,9 @@ class EngineerApiController extends Controller
             'closure_notes' => $t->closure_notes,
             'ont_serial' => $onu?->serial_number,
             'ont_rx_power' => $onu?->rx_power,
+            'ont_oper_status' => $onu?->oper_status,
+            'ont_is_up' => $meta ? $meta['is_up'] : null,
+            'ont_status_label' => $meta ? $meta['status_label'] : null,
             'odb_code' => $onu?->odb?->name,
             'odb_port' => $onu?->odb_port,
             'started_at' => $t->started_at?->toIso8601String(),
@@ -3683,8 +3862,19 @@ class EngineerApiController extends Controller
             'proof_photo' => 'nullable|file|max:5120',
         ]);
 
-        if (in_array($data['status'], ['Resolved', 'Closed'], true) && !empty($ticket->happy_code)) {
-            if (!empty($data['happy_code']) && trim((string) $data['happy_code']) !== trim((string) $ticket->happy_code)) {
+        if (in_array($data['status'], ['Resolved', 'Closed'], true)) {
+            $ticket->loadMissing('subscriber');
+            $faultSvc = app(\App\Services\OntFaultTicketService::class);
+            if ($ticket->subscriber && $faultSvc->isAutoFaultTicket($ticket)) {
+                $health = $faultSvc->evaluateSubscriberOntHealth($ticket->subscriber, true);
+                if (!$health['healthy']) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => $health['reason'],
+                    ], 422);
+                }
+            }
+            if (!empty($ticket->happy_code) && !empty($data['happy_code']) && trim((string) $data['happy_code']) !== trim((string) $ticket->happy_code)) {
                 return response()->json(['status' => 'error', 'message' => 'Happy Code OTP mismatch. Ask subscriber for the 6-digit code.'], 422);
             }
         }
@@ -4141,6 +4331,179 @@ class EngineerApiController extends Controller
             'status' => 'ok',
             'message' => 'Leave application submitted for approval.',
             'leave_id' => (int) $leave->id,
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // ONT Recovery Dispatch Queue (Admin -> Field Engineer Pickup)
+    // -------------------------------------------------------------------------
+
+    private function serializeRecovery(OntRecovery $r): array
+    {
+        $r->loadMissing(['subscriber', 'zone', 'olt', 'odb', 'assignee', 'requester']);
+        return [
+            'id' => (int) $r->id,
+            'subscriber_id' => $r->subscriber_id ? (int) $r->subscriber_id : null,
+            'onu_id' => $r->onu_id ? (int) $r->onu_id : null,
+            'olt_id' => $r->olt_id ? (int) $r->olt_id : null,
+            'olt_name' => $r->olt?->name,
+            'odb_id' => $r->odb_id ? (int) $r->odb_id : null,
+            'zone_id' => $r->zone_id ? (int) $r->zone_id : null,
+            'zone_name' => $r->zone?->name ?: $r->subscriber?->area,
+            'assigned_to' => $r->assigned_to ? (int) $r->assigned_to : null,
+            'assigned_name' => $r->assignee?->full_name ?: $r->assignee?->username,
+            'requested_by_name' => $r->requester?->full_name ?: ($r->requester?->username ?: 'Admin'),
+            'customer_name' => (string) $r->customer_name,
+            'customer_phone' => $r->customer_phone,
+            'customer_address' => $r->customer_address,
+            'ont_serial' => $r->ont_serial,
+            'ont_model' => $r->ont_model,
+            'pon_port' => $r->pon_port,
+            'fat_code' => $r->fat_code ?: $r->odb?->name,
+            'fat_port' => $r->fat_port ? (int) $r->fat_port : null,
+            'recover_ont' => (bool) $r->recover_ont,
+            'recover_adapter' => (bool) $r->recover_adapter,
+            'recover_patch_cord' => (bool) $r->recover_patch_cord,
+            'recover_router' => (bool) $r->recover_router,
+            'other_accessories' => $r->other_accessories,
+            'requested_items' => $r->requestedItemsList(),
+            'reason' => $r->reason,
+            'notes' => $r->notes,
+            'status' => (string) $r->status,
+            'recovered_items' => $r->recovered_items_json ?: null,
+            'completion_notes' => $r->completion_notes,
+            'requested_at' => $r->requested_at?->toIso8601String() ?: $r->created_at?->toIso8601String(),
+            'recovered_at' => $r->recovered_at?->toIso8601String(),
+        ];
+    }
+
+    private function collectEngineerRecoveries(User $user, ?int $requestedZone = null, ?array $oltIds = null, ?string $statusFilter = null): array
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('ont_recoveries')) {
+            return [
+                'counts' => ['pending' => 0, 'in_progress' => 0, 'recovered' => 0],
+                'recoveries' => [],
+            ];
+        }
+
+        $zoneIds = $this->resolveZoneScope($user, $requestedZone);
+        $oltIds = $oltIds ?? $this->allowedOltIds($user, $requestedZone, $requestedZone === null);
+
+        $baseQuery = OntRecovery::with(['subscriber', 'zone', 'olt', 'odb', 'assignee', 'requester'])
+            ->where('status', '!=', 'Cancelled')
+            ->when(!$user->is_admin, function ($q) use ($user, $zoneIds, $oltIds) {
+                $q->where(function ($rq) use ($user, $zoneIds, $oltIds) {
+                    $rq->where('assigned_to', $user->id);
+                    if (!empty($zoneIds)) {
+                        $rq->orWhereIn('zone_id', $zoneIds);
+                    }
+                    if (!empty($oltIds)) {
+                        $rq->orWhereIn('olt_id', $oltIds);
+                    }
+                });
+            }, fn ($q) => $requestedZone ? $q->where('zone_id', $requestedZone) : $q);
+
+        $all = (clone $baseQuery)
+            ->orderByRaw("CASE status WHEN 'Pending' THEN 0 WHEN 'In Progress' THEN 1 WHEN 'Recovered' THEN 2 ELSE 3 END")
+            ->orderByDesc('id')
+            ->limit(120)
+            ->get();
+
+        $counts = [
+            'pending' => $all->where('status', 'Pending')->count(),
+            'in_progress' => $all->where('status', 'In Progress')->count(),
+            'recovered' => $all->where('status', 'Recovered')->count(),
+        ];
+
+        $filtered = ($statusFilter && $statusFilter !== 'all')
+            ? ($statusFilter === 'active'
+                ? $all->whereIn('status', ['Pending', 'In Progress'])
+                : $all->where('status', $statusFilter))
+            : $all;
+
+        return [
+            'counts' => $counts,
+            'recoveries' => $filtered->map(fn ($r) => $this->serializeRecovery($r))->values()->all(),
+        ];
+    }
+
+    public function recoveries(Request $request): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $requestedZone = $request->filled('zone_id') ? $request->integer('zone_id') : null;
+        $statusFilter = trim((string) $request->query('status', 'all'));
+        $search = strtolower(trim((string) $request->query('q', '')));
+
+        $data = $this->collectEngineerRecoveries($user, $requestedZone, null, $statusFilter);
+        $list = $data['recoveries'];
+        if ($search !== '') {
+            $list = array_values(array_filter($list, function ($row) use ($search) {
+                $hay = strtolower(implode(' ', array_filter([
+                    $row['customer_name'] ?? '',
+                    $row['customer_phone'] ?? '',
+                    $row['customer_address'] ?? '',
+                    $row['ont_serial'] ?? '',
+                    $row['fat_code'] ?? '',
+                    $row['pon_port'] ?? '',
+                    $row['reason'] ?? '',
+                ])));
+                return str_contains($hay, $search);
+            }));
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'counts' => $data['counts'],
+            'recoveries' => $list,
+        ]);
+    }
+
+    public function updateRecoveryStatus(Request $request, OntRecovery $recovery): JsonResponse
+    {
+        if (!$user = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $data = $request->validate([
+            'status' => 'required|in:In Progress,Recovered',
+            'collected_ont' => 'nullable|boolean',
+            'collected_adapter' => 'nullable|boolean',
+            'collected_patch_cord' => 'nullable|boolean',
+            'collected_router' => 'nullable|boolean',
+            'completion_notes' => 'nullable|string|max:1000',
+            'proof_photo' => 'nullable|file|max:5120',
+        ]);
+
+        if (!$recovery->assigned_to) {
+            $recovery->assigned_to = $user->id;
+        }
+        $recovery->status = $data['status'];
+        if (!empty($data['completion_notes'])) {
+            $recovery->completion_notes = trim((string) $data['completion_notes']);
+        }
+        if ($data['status'] === 'Recovered') {
+            $recovery->recovered_at = now();
+            $recovery->recovered_items_json = [
+                'ont' => $request->has('collected_ont') ? $request->boolean('collected_ont') : (bool) $recovery->recover_ont,
+                'adapter' => $request->has('collected_adapter') ? $request->boolean('collected_adapter') : (bool) $recovery->recover_adapter,
+                'patch_cord' => $request->has('collected_patch_cord') ? $request->boolean('collected_patch_cord') : (bool) $recovery->recover_patch_cord,
+                'router' => $request->has('collected_router') ? $request->boolean('collected_router') : (bool) $recovery->recover_router,
+            ];
+        }
+        if ($request->hasFile('proof_photo')) {
+            $recovery->proof_photo = $request->file('proof_photo')->store('recovery_proofs', 'public');
+        }
+        $recovery->save();
+
+        AuditLog::log('ODN', 'ONT Recovery Update', "Recovery #{$recovery->id} ({$recovery->customer_name}) marked {$recovery->status} by {$user->username}");
+
+        return response()->json([
+            'status' => 'ok',
+            'message' => "ONT Recovery #{$recovery->id} marked {$recovery->status}.",
+            'recovery' => $this->serializeRecovery($recovery->fresh()),
         ]);
     }
 }

@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../widgets/native_ui.dart';
 import '../widgets/zone_selector_bar.dart';
 import 'customers_screen.dart';
+import 'odn_checker_screen.dart';
 
 class OntAlertsScreen extends StatefulWidget {
   final AppState appState;
@@ -45,7 +46,7 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
       final res = await widget.appState.api.alerts(
         zoneId: widget.appState.selectedZoneId,
         type: _typeFilter,
-        minLoss: 25.0,
+        minLoss: 27.0,
         q: _search,
       );
       if (!mounted) return;
@@ -73,9 +74,12 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
   }
 
   String _badgeFor(OntAlertItem a) {
+    if (a.isFatDown || a.isPonOutage) {
+      return a.statusLabel.isNotEmpty ? a.statusLabel : (a.isFatDown ? 'FAT DOWN' : 'PON LOS');
+    }
     if (a.isDown) return a.statusLabel.isNotEmpty ? a.statusLabel : 'DOWN / LOS';
-    if (a.isCriticalPower) return 'CRITICAL >26 dBm';
-    return 'HIGH LOSS >25 dBm';
+    if (a.isCriticalPower) return 'LOW RX <= -27 dBm';
+    return 'HIGH LOSS >27 dBm';
   }
 
   @override
@@ -83,6 +87,7 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
     final total = _counts['total'] ?? _alerts.length;
     final highPowerCount = _counts['high_power'] ?? 0;
     final losDownCount = _counts['los_down'] ?? 0;
+    final fatDownCount = _counts['fat_down'] ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -138,7 +143,16 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
                   },
                 ),
                 _AlertFilterChip(
-                  label: 'High Loss >25 dBm ($highPowerCount)',
+                  label: 'FAT Down ($fatDownCount)',
+                  selected: _typeFilter == 'fat_down',
+                  color: AppTheme.crimson,
+                  onTap: () {
+                    setState(() => _typeFilter = 'fat_down');
+                    _load();
+                  },
+                ),
+                _AlertFilterChip(
+                  label: 'Power <= -27 dBm ($highPowerCount)',
                   selected: _typeFilter == 'high_power',
                   color: AppTheme.amber,
                   onTap: () {
@@ -198,7 +212,7 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'No ONT on your assigned OLTs has optical loss > 25 dBm or LOS / Down alarm right now.',
+                                        'No ONT on your assigned OLTs has optical power <= -27 dBm, Red LOS alarm, or multi-customer FAT Down right now.',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
                                       ),
@@ -222,15 +236,20 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
                                   margin: const EdgeInsets.only(bottom: 10),
                                   padding: const EdgeInsets.all(14),
                                   borderColor: accent.withValues(alpha: 0.45),
-                                  onTap: a.subscriberId != null
-                                      ? () => CustomerDetailSheet.open(
+                                  onTap: (a.isFatDown || a.isPonOutage)
+                                      ? () => Navigator.push(
                                             context,
-                                            appState: widget.appState,
-                                            subscriberId: a.subscriberId!,
-                                            initialName: a.customerName,
-                                            initialPhone: a.customerPhone,
+                                            MaterialPageRoute(builder: (_) => OdnCheckerScreen(appState: widget.appState)),
                                           )
-                                      : null,
+                                      : (a.subscriberId != null
+                                          ? () => CustomerDetailSheet.open(
+                                                context,
+                                                appState: widget.appState,
+                                                subscriberId: a.subscriberId!,
+                                                initialName: a.customerName,
+                                                initialPhone: a.customerPhone,
+                                              )
+                                          : null),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -243,7 +262,11 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
                                               borderRadius: BorderRadius.circular(11),
                                             ),
                                             child: Icon(
-                                              a.isDown ? Icons.link_off_rounded : Icons.signal_cellular_alt_rounded,
+                                              a.isFatDown
+                                                  ? Icons.hub_rounded
+                                                  : (a.isPonOutage
+                                                      ? Icons.cable_rounded
+                                                      : (a.isDown ? Icons.link_off_rounded : Icons.signal_cellular_alt_rounded)),
                                               color: accent,
                                               size: 19,
                                             ),
@@ -296,11 +319,18 @@ class _OntAlertsScreenState extends State<OntAlertsScreen> {
                                         spacing: 8,
                                         runSpacing: 6,
                                         children: [
-                                          StatusPill(
-                                            label: 'Rx $rxStr',
-                                            color: a.isHighPower ? accent : AppTheme.cyan,
-                                            icon: Icons.bolt_rounded,
-                                          ),
+                                          if (a.rxDbm != null || (a.rxPower != null && a.rxPower!.isNotEmpty))
+                                            StatusPill(
+                                              label: 'Rx $rxStr',
+                                              color: a.isHighPower ? accent : AppTheme.cyan,
+                                              icon: Icons.bolt_rounded,
+                                            ),
+                                          if (a.ticketId != null)
+                                            StatusPill(
+                                              label: 'Complaint #${a.ticketId}',
+                                              color: AppTheme.crimson,
+                                              icon: Icons.confirmation_number_outlined,
+                                            ),
                                           if (a.fatPortCode != null && a.fatPortCode!.isNotEmpty)
                                             StatusPill(
                                               label: 'FAT ${a.fatPortCode}',

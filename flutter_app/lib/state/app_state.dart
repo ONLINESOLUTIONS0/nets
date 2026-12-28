@@ -203,6 +203,16 @@ class AppState extends ChangeNotifier {
       if (unseen.isNotEmpty) {
         pendingAlertBanners = unseen;
       }
+
+      final unseenRecoveries = <OntRecoveryItem>[];
+      for (final r in dashboard!.urgentRecoveries) {
+        if ((r.status == 'Pending' || r.status == 'In Progress') && _announcedRecoveryIds.add(r.id)) {
+          unseenRecoveries.add(r);
+        }
+      }
+      if (unseenRecoveries.isNotEmpty) {
+        pendingRecoveryBanners = unseenRecoveries;
+      }
       notifyListeners();
     } catch (e) {
       errorMessage = e.toString();
@@ -243,10 +253,20 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  final Set<int> _announcedRecoveryIds = {};
+  List<OntRecoveryItem> pendingRecoveryBanners = const [];
+
   List<OntAlertItem> takePendingAlertBanners() {
     if (pendingAlertBanners.isEmpty) return const [];
     final items = List<OntAlertItem>.from(pendingAlertBanners);
     pendingAlertBanners = const [];
+    return items;
+  }
+
+  List<OntRecoveryItem> takePendingRecoveryBanners() {
+    if (pendingRecoveryBanners.isEmpty) return const [];
+    final items = List<OntRecoveryItem>.from(pendingRecoveryBanners);
+    pendingRecoveryBanners = const [];
     return items;
   }
 
@@ -311,7 +331,9 @@ class AppState extends ChangeNotifier {
     installContext = null;
     selectedZoneId = null;
     _announcedAlertKeys.clear();
+    _announcedRecoveryIds.clear();
     pendingAlertBanners = const [];
+    pendingRecoveryBanners = const [];
     notifyListeners();
   }
 }
