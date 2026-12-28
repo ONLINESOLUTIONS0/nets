@@ -878,9 +878,12 @@ class SubscriberApiController extends Controller
                 ->first();
 
             if (!$openSession && (($result['rx'] ?? 0) > 0 || ($result['tx'] ?? 0) > 0 || !empty($result['uptime']))) {
+                $uptimeSecs = !empty($result['uptime'])
+                    ? \App\Services\MikrotikService::parseRouterOsUptimeSec((string) $result['uptime'])
+                    : 0;
                 $openSession = \App\Models\SubscriberSession::create([
                     'subscriber_id' => $sub->id,
-                    'start_time' => now(),
+                    'start_time' => $uptimeSecs > 0 ? now()->subSeconds($uptimeSecs) : now(),
                 ]);
             }
 
@@ -899,7 +902,7 @@ class SubscriberApiController extends Controller
 
             $uptime = $result['uptime'] ?? null;
             if (empty($uptime) && $openSession) {
-                $secs = (int) max(0, round(\Carbon\Carbon::parse($openSession->start_time)->diffInSeconds(now())));
+                $secs = (int) max(0, round(\Carbon\Carbon::parse($openSession->start_time, 'UTC')->diffInSeconds(now('UTC'))));
                 $d = intdiv($secs, 86400);
                 $h = intdiv($secs % 86400, 3600);
                 $m = intdiv($secs % 3600, 60);
@@ -914,7 +917,7 @@ class SubscriberApiController extends Controller
                 'total_download_bytes' => $todayUsage ? (int) $todayUsage->download_bytes : $dlBytes,
                 'total_upload_bytes' => $todayUsage ? (int) $todayUsage->upload_bytes : $ulBytes,
                 'today_date' => now()->toDateString(),
-                'session_start' => $openSession ? \Carbon\Carbon::parse($openSession->start_time)->format('Y-m-d H:i:s') : null,
+                'session_start' => $openSession ? \Carbon\Carbon::parse($openSession->start_time, 'UTC')->timezone('Asia/Kolkata')->format('Y-m-d h:i:s A') : null,
                 'uptime' => $uptime,
                 'timestamp' => now()->toIso8601String()
             ]);

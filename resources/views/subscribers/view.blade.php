@@ -96,6 +96,23 @@
     overflow: auto;
     -webkit-overflow-scrolling: touch;
 }
+.sub-table-scroll table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.sub-table-scroll table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--card-bg) !important;
+    box-shadow: inset 0 -1px 0 var(--border-color);
+}
+.sub-table-scroll table tbody td {
+    border-bottom: 1px solid var(--border-color);
+}
+.sub-table-scroll table tbody tr:last-child td {
+    border-bottom: none;
+}
 .sub-table-scroll table th,
 .sub-table-scroll table td {
     padding: 5px 6px !important;
@@ -390,7 +407,7 @@
                     @if(isset($sub->recharges) && count($sub->recharges) > 0)
                         @foreach($sub->recharges as $recharge)
                         <tr style="border-bottom:1px solid var(--border-color);">
-                            <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($recharge->created_at)->format('Y-m-d H:i') }}</td>
+                            <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($recharge->created_at, 'UTC')->timezone('Asia/Kolkata')->format('Y-m-d h:i A') }}</td>
                             <td style="padding:8px 0;">{{ $recharge->plan_name }}</td>
                             <td style="padding:8px 0;">{{ $recharge->months }}</td>
                             <td style="padding:8px 0; color:#22c55e;">₹{{ number_format($recharge->amount, 2) }}</td>
@@ -523,20 +540,20 @@
       <div class="sub-sec-card">
         <h3 class="sub-sec-title"><i class="fas fa-history" style="margin-right:4px;"></i>Session History</h3>
         <div class="sub-table-scroll">
-          <table style="width:100%; border-collapse:collapse; text-align:left;">
+          <table style="width:100%; text-align:left;">
             <thead>
-              <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
-                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Start Time</th>
-                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">End Time</th>
-                <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Duration</th>
+              <tr style="color:var(--text-secondary);">
+                <th style="padding:8px 6px;">Start Time (IST)</th>
+                <th style="padding:8px 6px;">End Time (IST)</th>
+                <th style="padding:8px 6px;">Duration</th>
               </tr>
             </thead>
             <tbody id="sessionHistoryBody">
               @if(isset($sub->sessions) && $sub->sessions->count() > 0)
                   @foreach($sub->sessions as $sess)
                   @php
-                      $startC = \Carbon\Carbon::parse($sess->start_time);
-                      $endC = $sess->end_time ? \Carbon\Carbon::parse($sess->end_time) : now();
+                      $startC = \Carbon\Carbon::parse($sess->start_time, 'UTC')->timezone('Asia/Kolkata');
+                      $endC = $sess->end_time ? \Carbon\Carbon::parse($sess->end_time, 'UTC')->timezone('Asia/Kolkata') : now('Asia/Kolkata');
                       $secs = (int) max(0, round($startC->diffInSeconds($endC)));
                       $d = intdiv($secs, 86400);
                       $h = intdiv($secs % 86400, 3600);
@@ -545,10 +562,10 @@
                       $durText = ($d > 0 ? "{$d}d " : '') . ($h > 0 || $d > 0 ? "{$h}h " : '') . "{$m}m" . ($d === 0 && $h === 0 ? " {$s}s" : '');
                   @endphp
                   <tr style="border-bottom:1px solid var(--border-color);" @if(!$sess->end_time) data-active-session="1" @endif>
-                    <td style="padding:8px 6px; color:var(--text-primary);">{{ $startC->format('Y-m-d H:i:s') }}</td>
+                    <td style="padding:8px 6px; color:var(--text-primary);" class="sess-start-cell">{{ $startC->format('Y-m-d h:i:s A') }}</td>
                     <td style="padding:8px 6px;">
                         @if($sess->end_time)
-                            <span style="color:var(--text-secondary);">{{ \Carbon\Carbon::parse($sess->end_time)->format('Y-m-d H:i:s') }}</span>
+                            <span style="color:var(--text-secondary);">{{ $endC->format('Y-m-d h:i:s A') }}</span>
                         @else
                             <span style="background:rgba(34,197,94,0.14); color:#22c55e; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;">Active Now</span>
                         @endif
@@ -1342,11 +1359,15 @@ document.addEventListener('DOMContentLoaded', function() {
                             activeRow = document.createElement('tr');
                             activeRow.style.borderBottom = '1px solid var(--border-color)';
                             activeRow.setAttribute('data-active-session', '1');
-                            activeRow.innerHTML = `<td style="padding:8px 6px; color:var(--text-primary);">${data.session_start}</td><td style="padding:8px 6px;"><span style="background:rgba(34,197,94,0.14); color:#22c55e; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;">Active Now</span></td><td style="padding:8px 6px; font-weight:600; color:var(--text-primary);" id="activeSessionDurationCell">${data.uptime || 'Just now'}</td>`;
+                            activeRow.innerHTML = `<td style="padding:8px 6px; color:var(--text-primary);" class="sess-start-cell">${data.session_start}</td><td style="padding:8px 6px;"><span style="background:rgba(34,197,94,0.14); color:#22c55e; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;">Active Now</span></td><td style="padding:8px 6px; font-weight:600; color:var(--text-primary);" id="activeSessionDurationCell">${data.uptime || 'Just now'}</td>`;
                             sessBody.prepend(activeRow);
-                        } else if (data.uptime) {
-                            const durCell = document.getElementById('activeSessionDurationCell');
-                            if (durCell) durCell.textContent = data.uptime;
+                        } else {
+                            const startCell = activeRow.querySelector('.sess-start-cell');
+                            if (startCell && data.session_start) startCell.textContent = data.session_start;
+                            if (data.uptime) {
+                                const durCell = document.getElementById('activeSessionDurationCell');
+                                if (durCell) durCell.textContent = data.uptime;
+                            }
                         }
                     }
                 }
@@ -1372,7 +1393,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         document.getElementById('lblSessionStart').textContent = data.session_start;
                     } else if (totalSeconds > 0) {
                         const startTime = new Date(Date.now() - (totalSeconds * 1000));
-                        document.getElementById('lblSessionStart').textContent = startTime.toLocaleString();
+                        document.getElementById('lblSessionStart').textContent = startTime.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
                     } else {
                         document.getElementById('lblSessionStart').textContent = 'Just now';
                     }

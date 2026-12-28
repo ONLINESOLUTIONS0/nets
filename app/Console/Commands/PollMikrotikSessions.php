@@ -219,74 +219,9 @@ class PollMikrotikSessions extends Command
             }
         }
 
-        foreach ($decisions as $subId => $dec) {
-            /** @var Subscriber $sub */
-            $sub = $dec['sub'];
-            $isOnline = (bool) ($dec['online'] ?? false);
-            $authoritativeStart = $dec['start_at'] ?? null;
-            $tr = $dec['tr'] ?? null;
-
-            $openSessions = SubscriberSession::where('subscriber_id', $sub->id)
-                ->whereNull('end_time')
-                ->orderByDesc('start_time')
-                ->get();
-            $openSession = $openSessions->first();
-
-            if ($openSessions->count() > 1) {
-                foreach ($openSessions->slice(1) as $dup) {
-                    $dup->end_time = $now;
-                    $dup->save();
-                }
-            }
-
-            if ($isOnline) {
-                $newStart = $authoritativeStart instanceof Carbon ? $authoritativeStart : $now->copy();
-                if (!$openSession) {
-                    SubscriberSession::create([
-                        'subscriber_id' => $sub->id,
-                        'start_time' => $newStart,
-                        'ip_address' => $dec['ip'],
-                        'mac_address' => $dec['mac'],
-                    ]);
-                } elseif (($dec['bounced'] ?? false) || $authoritativeStart instanceof Carbon) {
-                    $openStart = Carbon::parse($openSession->start_time);
-                    $splitAt = $authoritativeStart instanceof Carbon && $authoritativeStart->gt($openStart) && $authoritativeStart->lte($now)
-                        ? $authoritativeStart
-                        : $now->copy();
-                    if (!empty($dec['bounced']) || $splitAt->gt($openStart->copy()->addSeconds(25))) {
-                        $closeAt = $openSession->updated_at && Carbon::parse($openSession->updated_at)->lt($splitAt)
-                            ? Carbon::parse($openSession->updated_at)
-                            : $splitAt->copy()->subSecond();
-                        if ($closeAt->lt($openStart)) {
-                            $closeAt = $openStart->copy()->addSecond();
-                        }
-                        $openSession->end_time = $closeAt;
-                        $openSession->save();
-
-                        SubscriberSession::create([
-                            'subscriber_id' => $sub->id,
-                            'start_time' => $splitAt,
-                            'ip_address' => $dec['ip'],
-                            'mac_address' => $dec['mac'],
-                        ]);
-                    }
-                }
-            } else {
-                if ($openSession) {
-                    $openSession->end_time = $now;
-                    $openSession->save();
-                }
-            }
-
-            if ($tr && isset($tr['total_download_bytes']) && isset($tr['total_upload_bytes'])) {
-                SubscriberDataUsage::recordRouterCounter(
-                    $sub->id,
-                    $today,
-                    (int) $tr['total_download_bytes'],
-                    (int) $tr['total_upload_bytes']
-                );
-            }
-        }
+        // Capture wall time AFTER router polling completes so start/end times stay synced with created_at/updated_at
+        $pollCompletedAt = Carbon::now();
+        self::applySessionDecisions($decisions, $pollCompletedAt, $today);
 
         if (!app()->runningUnitTests()) {
             $appUrl = rtrim((string) config('app.url', 'https://user.absnet.in'), '/');
@@ -320,5 +255,182 @@ class PollMikrotikSessions extends Command
         }
 
         $this->info('Polling completed.');
+    }
+
+    /**
+     * Persist session transitions cleanly: only split an already-open session on a real bounce
+     * or strictly newer authoritative reconnect time, never from stale Netwatch history.
+     */
+    public static function applySessionDecisions(array $decisions, Carbon $pollAt, ?string $today = null): void
+    {
+        $todayStr = $today ?: $pollAt->toDateString();
+
+        foreach ($decisions as $subId => $dec) {
+            /** @var Subscriber $sub */
+            $sub = $dec['sub'];
+            $isOnline = (bool) ($dec['online'] ?? false);
+            $authoritativeStart = $dec['start_at'] ?? null;
+            $tr = $dec['tr'] ?? null;
+
+            $openSessions = SubscriberSession::where('subscriber_id', $sub->id)
+                ->whereNull('end_time')
+                ->orderByDesc('start_time')
+                ->get();
+            $openSession = $openSessions->first();
+
+            if ($openSessions->count() > 1) {
+                foreach ($openSessions->slice(1) as $dup) {
+                    $dupStart = Carbon::parse($dup->start_time);
+                    $dup->end_time = $pollAt->gte($dupStart) ? $pollAt : $dupStart;
+                    $dup->save();
+                }
+            }
+
+            if ($isOnline) {
+                if (!$openSession) {
+                    $newStart = $authoritativeStart instanceof Carbon && $authoritativeStart->lte($pollAt)
+                        ? $authoritativeStart->copy()
+                        : $pollAt->copy();
+
+                    $lastEnded = SubscriberSession::where('subscriber_id', $sub->id)
+                        ->whereNotNull('end_time')
+                        ->max('end_time');
+                    if ($lastEnded) {
+                        $lastEndC = Carbon::parse($lastEnded);
+                        if ($newStart->lte($lastEndC)) {
+                            $newStart = $pollAt->gte($lastEndC) ? $lastEndC->copy()->addSecond() : $lastEndC->copy();
+                            if ($newStart->gt($pollAt)) {
+                                $newStart = $pollAt->copy();
+                            }
+                        }
+                    }
+
+                    SubscriberSession::create([
+                        'subscriber_id' => $sub->id,
+                        'start_time' => $newStart,
+                        'ip_address' => $dec['ip'] ?? null,
+                        'mac_address' => $dec['mac'] ?? null,
+                    ]);
+                } else {
+                    $openStart = Carbon::parse($openSession->start_time);
+                    $validNewStart = ($authoritativeStart instanceof Carbon
+                        && $authoritativeStart->gt($openStart->copy()->addSeconds(25))
+                        && $authoritativeStart->lte($pollAt))
+                        ? $authoritativeStart->copy()
+                        : null;
+                    $shouldSplitOnBounce = !empty($dec['bounced'])
+                        && ($validNewStart !== null || $pollAt->gt($openStart->copy()->addSeconds(25)));
+
+                    if ($validNewStart !== null || $shouldSplitOnBounce) {
+                        $splitAt = $validNewStart ?? $pollAt->copy();
+                        $closeAt = $openSession->updated_at && Carbon::parse($openSession->updated_at)->lt($splitAt)
+                            ? Carbon::parse($openSession->updated_at)
+                            : $splitAt->copy()->subSecond();
+                        if ($closeAt->lt($openStart)) {
+                            $closeAt = $openStart->copy()->addSecond();
+                        }
+                        $openSession->end_time = $closeAt;
+                        $openSession->save();
+
+                        SubscriberSession::create([
+                            'subscriber_id' => $sub->id,
+                            'start_time' => $splitAt,
+                            'ip_address' => $dec['ip'] ?? null,
+                            'mac_address' => $dec['mac'] ?? null,
+                        ]);
+                    } else {
+                        // Refresh continuous session heartbeat without opening a duplicate row
+                        $openSession->touch();
+                    }
+                }
+            } elseif ($openSession) {
+                $openStart = Carbon::parse($openSession->start_time);
+                $openSession->end_time = $pollAt->gte($openStart) ? $pollAt : $openStart;
+                $openSession->save();
+            }
+
+            if ($tr && isset($tr['total_download_bytes']) && isset($tr['total_upload_bytes'])) {
+                SubscriberDataUsage::recordRouterCounter(
+                    $sub->id,
+                    $todayStr,
+                    (int) $tr['total_download_bytes'],
+                    (int) $tr['total_upload_bytes']
+                );
+            }
+        }
+    }
+
+    /**
+     * Repair consecutive short cron-split session fragments into single continuous sessions.
+     */
+    public static function mergeBogusSplitSessions(?Carbon $since = null): int
+    {
+        $cutoff = $since ? $since->copy() : Carbon::parse('2026-12-28 00:00:00');
+        $affectedSubs = SubscriberSession::where('start_time', '>=', $cutoff)
+            ->distinct()
+            ->pluck('subscriber_id');
+
+        $deletedTotal = 0;
+
+        foreach ($affectedSubs as $subId) {
+            $rows = SubscriberSession::where('subscriber_id', $subId)
+                ->where('start_time', '>=', $cutoff)
+                ->orderBy('start_time')
+                ->orderBy('id')
+                ->get()
+                ->values();
+
+            if ($rows->count() < 2) {
+                continue;
+            }
+
+            $prev = $rows->first();
+            $tailStart = Carbon::parse($prev->start_time);
+            $tailEnd = $prev->end_time ? Carbon::parse($prev->end_time) : null;
+            $tailCreated = Carbon::parse($prev->created_at);
+
+            for ($i = 1; $i < $rows->count(); $i++) {
+                $cur = $rows[$i];
+                if ($tailEnd === null) {
+                    $prev = $cur;
+                    $tailStart = Carbon::parse($prev->start_time);
+                    $tailEnd = $prev->end_time ? Carbon::parse($prev->end_time) : null;
+                    $tailCreated = Carbon::parse($prev->created_at);
+                    continue;
+                }
+
+                $tailDur = abs($tailStart->diffInSeconds($tailEnd, false));
+                $curStart = Carbon::parse($cur->start_time);
+                $startGap = $tailStart->diffInSeconds($curStart, false);
+
+                $sameIp = empty($prev->ip_address) || empty($cur->ip_address) || $prev->ip_address === $cur->ip_address;
+                $looksLikeCronFragment = $tailDur <= 45
+                    && abs($tailCreated->diffInSeconds($tailEnd, false)) <= 15
+                    && $startGap >= 0
+                    && $startGap <= 150;
+
+                if ($sameIp && $looksLikeCronFragment) {
+                    $prev->end_time = $cur->end_time;
+                    if (!empty($cur->mac_address) && empty($prev->mac_address)) {
+                        $prev->mac_address = $cur->mac_address;
+                    }
+                    $prev->save();
+
+                    $tailStart = $curStart;
+                    $tailEnd = $cur->end_time ? Carbon::parse($cur->end_time) : null;
+                    $tailCreated = Carbon::parse($cur->created_at);
+
+                    $cur->delete();
+                    $deletedTotal++;
+                } else {
+                    $prev = $cur;
+                    $tailStart = Carbon::parse($prev->start_time);
+                    $tailEnd = $prev->end_time ? Carbon::parse($prev->end_time) : null;
+                    $tailCreated = Carbon::parse($prev->created_at);
+                }
+            }
+        }
+
+        return $deletedTotal;
     }
 }
