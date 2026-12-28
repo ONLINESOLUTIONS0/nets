@@ -1443,6 +1443,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 lblUl.textContent = `0 Mbps`;
                 const sd = document.getElementById('sessionDetails');
                 if (sd) sd.style.display = 'none';
+                const activeRow = document.querySelector('#sessionHistoryBody tr[data-active-session="1"]');
+                if (activeRow) {
+                    activeRow.removeAttribute('data-active-session');
+                    const badgeCell = activeRow.children[1];
+                    if (badgeCell) {
+                        badgeCell.innerHTML = '<span style="color:var(--text-secondary);">Offline</span>';
+                    }
+                    const durCell = document.getElementById('activeSessionDurationCell');
+                    if (durCell) durCell.removeAttribute('id');
+                    const dataCell = document.getElementById('activeSessionDataCell');
+                    if (dataCell) dataCell.removeAttribute('id');
+                }
             }
         } catch(e) {
             console.error('Traffic poll error', e);

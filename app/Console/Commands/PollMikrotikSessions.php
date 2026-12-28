@@ -127,9 +127,12 @@ class PollMikrotikSessions extends Command
             $curDlBytes = (int) ($tr['total_download_bytes'] ?? 0);
             $curUlBytes = (int) ($tr['total_upload_bytes'] ?? 0);
 
+            $nowTs = (float) $now->format('U.u');
             $ulByteCacheKey = "mk_poll_ul_bytes:{$sub->id}";
-            $prevUlBytes = \Illuminate\Support\Facades\Cache::get($ulByteCacheKey);
-            \Illuminate\Support\Facades\Cache::put($ulByteCacheKey, $curUlBytes, now()->addMinutes(15));
+            $prevUlSnap = \Illuminate\Support\Facades\Cache::get($ulByteCacheKey);
+            $prevUlBytes = is_array($prevUlSnap) ? (isset($prevUlSnap['bytes']) ? (int) $prevUlSnap['bytes'] : null) : (is_numeric($prevUlSnap) ? (int) $prevUlSnap : null);
+            $prevUlTs = is_array($prevUlSnap) ? (float) ($prevUlSnap['ts'] ?? 0) : 0.0;
+            \Illuminate\Support\Facades\Cache::put($ulByteCacheKey, ['bytes' => $curUlBytes, 'ts' => $nowTs], now()->addMinutes(15));
 
             $ppp = ($username !== '' && isset($pppSessions[$username])) ? $pppSessions[$username] : null;
             $hs = (!$ppp && $username !== '' && isset($hotspotSessions[$username])) ? $hotspotSessions[$username] : null;
@@ -158,13 +161,6 @@ class PollMikrotikSessions extends Command
             $nwStatus = $nw['status'] ?? null;
             $nwSinceRaw = (string) ($nw['since'] ?? '');
             $nwSinceTs = $nw['since_ts'] ?? null;
-            $cpeUploadActive = MikrotikService::hasGenuineStaticCpeUpload(
-                $arp,
-                $nwStatus,
-                $rx,
-                $prevUlBytes !== null ? (int) $prevUlBytes : null,
-                $curUlBytes
-            );
             $nwCacheKey = "mk_nw_since:{$sub->id}";
             $prevNwSinceRaw = \Illuminate\Support\Facades\Cache::get($nwCacheKey);
             $nwBounced = ($nwStatus === 'up' && $nwSinceRaw !== '' && $prevNwSinceRaw !== null && $prevNwSinceRaw !== $nwSinceRaw);
@@ -183,7 +179,25 @@ class PollMikrotikSessions extends Command
                 && !($nwStatus === 'up' && $nwSinceTs !== null && $nwSinceTs > ((float) ($hookState['ts'] ?? 0) + 1));
             $nwRecentOrClosedDown = ($nwStatus === 'down')
                 && (!$openSubSession || $nwSinceTs === null || $openStartTs === null || $nwSinceTs > $openStartTs);
+            $arpL2Dead = is_array($arp)
+                && !empty($arp['dynamic'])
+                && (empty($arp['complete']) || in_array(strtolower((string) ($arp['status'] ?? '')), ['failed', 'incomplete'], true));
             $arpReachableDynamic = ($arp && !empty($arp['dynamic']) && in_array($arp['status'], ['reachable', 'delay', ''], true));
+
+            $downBoundaryTs = max(
+                $hookOffline ? (float) ($hookState['ts'] ?? 0) : 0.0,
+                ($nwRecentOrClosedDown && $nwSinceTs !== null) ? (float) $nwSinceTs : 0.0
+            );
+            $cpeUploadActive = MikrotikService::hasGenuineStaticCpeUpload(
+                $arp,
+                $nwStatus,
+                $rx,
+                $prevUlBytes,
+                $curUlBytes,
+                $prevUlTs,
+                $downBoundaryTs,
+                $nowTs
+            );
 
             $isOnline = null;
             $startOverride = null;
@@ -223,6 +237,9 @@ class PollMikrotikSessions extends Command
                 'mac' => ($arp['mac'] ?? '') ?: ($sub->mac_address ?: null),
                 'online' => $isOnline,
                 'is_pppoe_or_hs' => false,
+                'hook_offline' => $hookOffline,
+                'arp_l2_dead' => $arpL2Dead,
+                'closed_by_nw' => $nwRecentOrClosedDown,
                 'nw_down_ts' => ($nwStatus === 'down' && $nwSinceTs !== null) ? (int) $nwSinceTs : null,
                 'start_at' => $startOverride,
                 'bounced' => $nwBounced,
@@ -422,6 +439,9 @@ class PollMikrotikSessions extends Command
                 $openStart = Carbon::parse($openSession->start_time);
                 $authoritativeOffline = !empty($dec['is_pppoe_or_hs'])
                     || ($sub->status !== 'Active')
+                    || !empty($dec['hook_offline'])
+                    || !empty($dec['arp_l2_dead'])
+                    || !empty($dec['closed_by_nw'])
                     || (!empty($dec['nw_down_ts']) && (int) $dec['nw_down_ts'] > $openStart->timestamp);
 
                 $missKey = "mk_poll_miss:{$sub->id}";

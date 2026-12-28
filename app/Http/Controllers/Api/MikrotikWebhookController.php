@@ -50,23 +50,25 @@ class MikrotikWebhookController extends Controller
         }
 
         $now = now();
+        $nowFloat = (float) $now->format('U.u');
         $resolvedIp = $ip !== '' ? $ip : ($sub->static_ip ?: $sub->public_ip ?: null);
         SubscriberSession::ensureUsageTrackingReady();
 
-        $handle = function () use ($sub, $state, $now, $resolvedIp) {
+        $handle = function () use ($sub, $state, $now, $nowFloat, $resolvedIp) {
             if ($state === 'down') {
                 $openRows = SubscriberSession::where('subscriber_id', $sub->id)
                     ->whereNull('end_time')
                     ->orderByDesc('start_time')
                     ->get();
 
+                $liveSpeed = null;
+                $snapUlBytes = null;
                 if ($openRows->isNotEmpty()) {
-                    $liveSpeed = null;
-                    // Guard against routers with WAN ICMP disabled while actively transferring traffic
+                    // Guard against routers with WAN ICMP disabled while actively transferring real traffic (>= 4 kbps + live ARP)
                     if ($sub->status === 'Active') {
                         try {
                             $liveSpeed = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
-                            if (($liveSpeed['current_upload_bps'] ?? 0) > 0) {
+                            if (($liveSpeed['current_upload_bps'] ?? 0) >= 4096 && empty($liveSpeed['arp_l2_dead'])) {
                                 return response()->json([
                                     'status' => 'ignored',
                                     'reason' => 'active_traffic_present',
@@ -84,15 +86,22 @@ class MikrotikWebhookController extends Controller
                         if ($idx === 0 && $liveSpeed && ($finalDl > 0 || $finalUl > 0) && ($finalPerSess || $open->last_counter_dl !== null)) {
                             SubscriberSession::recordSessionCounter($open, $finalDl, $finalUl, $finalPerSess, false);
                         }
+                        if ($idx === 0 && !$finalPerSess && $open->last_counter_ul !== null) {
+                            $snapUlBytes = (int) $open->last_counter_ul;
+                        }
                         $openStart = $open->start_time ? \Carbon\Carbon::parse($open->start_time) : $now;
                         $open->end_time = $now->gte($openStart) ? $now : $openStart;
                         $open->save();
                     }
                 }
 
+                if ($snapUlBytes !== null) {
+                    Cache::put("mk_poll_ul_bytes:{$sub->id}", ['bytes' => $snapUlBytes, 'ts' => $nowFloat], now()->addMinutes(15));
+                }
+                Cache::forget("mk_poll_miss:{$sub->id}");
                 Cache::forget("mk_sub_ping:{$sub->id}");
                 Cache::forget("mk_ul_active:{$sub->id}");
-                Cache::put("mk_hook_state:{$sub->id}", ['online' => false, 'ts' => microtime(true)], now()->addMinutes(5));
+                Cache::put("mk_hook_state:{$sub->id}", ['online' => false, 'ts' => $nowFloat], now()->addMinutes(15));
                 return response()->json(['status' => 'ok', 'event' => 'session_closed', 'subscriber_id' => $sub->id]);
             }
 
@@ -153,8 +162,9 @@ class MikrotikWebhookController extends Controller
                 ]);
             }
 
+            Cache::forget("mk_poll_miss:{$sub->id}");
             Cache::forget("mk_sub_ping:{$sub->id}");
-            Cache::put("mk_hook_state:{$sub->id}", ['online' => true, 'ts' => microtime(true)], now()->addMinutes(5));
+            Cache::put("mk_hook_state:{$sub->id}", ['online' => true, 'ts' => $nowFloat], now()->addMinutes(15));
             return response()->json(['status' => 'ok', 'event' => 'session_started', 'subscriber_id' => $sub->id]);
         };
 

@@ -758,4 +758,132 @@ class PollMikrotikSessionsTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_pre_disconnect_upload_delta_and_queue_decay_never_reopen_session_after_down_webhook(): void
+    {
+        Cache::flush();
+        $tPollBefore = Carbon::parse('2026-12-28 22:53:07', 'UTC');
+        Carbon::setTestNow($tPollBefore);
+
+        try {
+            $router = MikrotikRouter::create([
+                'name' => 'Pulwama-Cooldown',
+                'ip_address' => '10.10.10.3',
+                'port' => 8728,
+                'username' => 'admin',
+                'password' => 'pass',
+                'is_active' => true,
+            ]);
+            $sub = $this->createSubscriber([
+                'username' => 'sub_cooldown_test',
+                'phone' => '9906112255',
+                'mikrotik_id' => $router->id,
+                'static_ip' => '192.168.66.10',
+            ]);
+            $secret = MikrotikWebhookController::getOrCreateSecret();
+
+            $baseDl = 6818000000;
+            $baseUl = 1306800000;
+
+            // Poll at 22:53:07 while offline (records pre-session baseline mk_poll_ul_bytes ts=22:53:07)
+            $offlinePreBulk = [
+                'success' => true,
+                'fetched_at' => (float) $tPollBefore->timestamp,
+                'online' => [],
+                'traffic' => [
+                    '192.168.66.10' => [
+                        'rx' => 0,
+                        'tx' => 0,
+                        'total_download_bytes' => $baseDl,
+                        'total_upload_bytes' => $baseUl,
+                        'per_session_counter' => false,
+                    ],
+                ],
+                'ppp_sessions' => [],
+                'hotspot_sessions' => [],
+                'arp_meta' => [
+                    '192.168.66.10' => ['dynamic' => true, 'complete' => false, 'status' => 'failed', 'disabled' => false, 'invalid' => false, 'mac' => '34:F0:43:14:BB:36'],
+                ],
+                'netwatch' => [
+                    '192.168.66.10' => ['status' => 'down', 'since_ts' => $tPollBefore->timestamp - 120],
+                ],
+            ];
+
+            // Poll at 22:54:07 (9s after 22:53:58 disconnect): queue still shows +415KB ulDelta from 22:53:34..57 session,
+            // decaying rx=2500, and dynamic ARP hasn't expired yet (complete=true)!
+            $tPoll9sAfterDown = Carbon::parse('2026-12-28 22:54:07', 'UTC');
+            $tDownHook = Carbon::parse('2026-12-28 22:53:58', 'UTC');
+            $postDown9sBulk = [
+                'success' => true,
+                'fetched_at' => (float) $tPoll9sAfterDown->timestamp,
+                'online' => ['192.168.66.10' => true],
+                'traffic' => [
+                    '192.168.66.10' => [
+                        'rx' => 2500, // Rolling 10s queue rate still decaying right after unplug
+                        'tx' => 1200,
+                        'total_download_bytes' => $baseDl + 440827,
+                        'total_upload_bytes' => $baseUl + 415146, // Pre-disconnect session upload!
+                        'per_session_counter' => false,
+                    ],
+                ],
+                'ppp_sessions' => [],
+                'hotspot_sessions' => [],
+                'arp_meta' => [
+                    '192.168.66.10' => ['dynamic' => true, 'complete' => true, 'status' => 'delay', 'disabled' => false, 'invalid' => false, 'mac' => '34:F0:43:14:BB:36'],
+                ],
+                'netwatch' => [
+                    '192.168.66.10' => ['status' => 'down', 'since_ts' => $tDownHook->timestamp - 2],
+                ],
+            ];
+
+            // Poll at 22:55:07 (69s after down, past 30s cooldown): NO new upload since 22:54:07 (delta=0, rx=0)
+            $tPoll69sAfterDown = Carbon::parse('2026-12-28 22:55:07', 'UTC');
+            $postDown69sBulk = $postDown9sBulk;
+            $postDown69sBulk['fetched_at'] = (float) $tPoll69sAfterDown->timestamp;
+            $postDown69sBulk['online'] = [];
+            $postDown69sBulk['traffic']['192.168.66.10']['rx'] = 0;
+            $postDown69sBulk['arp_meta']['192.168.66.10'] = ['dynamic' => true, 'complete' => false, 'status' => 'incomplete', 'disabled' => false, 'invalid' => false, 'mac' => '34:F0:43:14:BB:36'];
+
+            $mock = $this->createMock(MikrotikService::class);
+            // Make down webhook check see 936 bps ARP-failed or 0 bps -> still closes!
+            $mock->method('getSubscriberLiveSpeed')->willReturn([
+                'current_upload_bps' => 936,
+                'session_download_bytes' => $baseDl + 440827,
+                'session_upload_bytes' => $baseUl + 415146,
+                'per_session_counter' => false,
+                'arp_l2_dead' => false,
+            ]);
+            $mock->method('getTrafficBulk')->willReturnOnConsecutiveCalls($offlinePreBulk, $postDown9sBulk, $postDown69sBulk);
+            $this->app->instance(MikrotikService::class, $mock);
+
+            Artisan::call('mikrotik:poll-sessions'); // 22:53:07 baseline
+            $this->assertSame(0, SubscriberSession::where('subscriber_id', $sub->id)->count());
+
+            // Connect at 22:53:34, disconnect at 22:53:58
+            Carbon::setTestNow(Carbon::parse('2026-12-28 22:53:34', 'UTC'));
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$sub->id}&state=up&ip=192.168.66.10")
+                ->assertOk();
+
+            Carbon::setTestNow($tDownHook);
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$sub->id}&state=down&ip=192.168.66.10")
+                ->assertOk()
+                ->assertJsonPath('event', 'session_closed');
+
+            // Poll at 22:54:07 (9s after unplug) & 22:55:07 (69s after unplug) -> MUST NOT open #16084!
+            Carbon::setTestNow($tPoll9sAfterDown);
+            Artisan::call('mikrotik:poll-sessions');
+            $this->assertFalse(MikrotikService::isSubscriberOnlineFromBulk($sub, $postDown9sBulk, null, true));
+
+            Carbon::setTestNow($tPoll69sAfterDown);
+            Artisan::call('mikrotik:poll-sessions');
+            $this->assertFalse(MikrotikService::isSubscriberOnlineFromBulk($sub, $postDown69sBulk, null, true));
+
+            $rows = SubscriberSession::where('subscriber_id', $sub->id)->get();
+            $this->assertCount(1, $rows);
+            $this->assertNotNull($rows[0]->end_time);
+            $this->assertSame(855973, (int) $rows[0]->total_bytes);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }
