@@ -436,8 +436,11 @@
                 <button type="submit" class="btn-login">
                     Login to Portal <i class="fas fa-arrow-right"></i>
                 </button>
-                <div style="text-align: center; margin-top: 16px;">
-                    <a href="{{ route('apps.hub') }}" style="color: #4f46e5; text-decoration: none; font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                <div style="text-align: center; margin-top: 16px; display:flex; flex-direction:column; gap:8px; align-items:center;">
+                    <a href="{{ route('leads.book') }}" style="color: #059669; text-decoration: none; font-size: 0.88rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-bolt"></i> Need a New Connection? Book Online / Track Status
+                    </a>
+                    <a href="{{ route('apps.hub') }}" style="color: #4f46e5; text-decoration: none; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
                         <i class="fab fa-android"></i> Download ABSNET Customer Android App
                     </a>
                 </div>

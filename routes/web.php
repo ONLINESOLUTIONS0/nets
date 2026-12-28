@@ -21,9 +21,10 @@ Route::get('/customer/receipt/{payment}', [\App\Http\Controllers\Api\CustomerApi
 // Public Official Mobile Apps Download Hub (Customer & Engineer APKs)
 Route::view('/apps', 'mobile-apps')->name('apps.hub');
 
-// Public Online Connection Booking (Website -> Auto-distributed Area Leads)
+// Public Online Connection Booking & Live Tracker (Website -> Auto-distributed Area Leads)
 Route::get('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicForm'])->name('leads.book');
 Route::post('/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicStore'])->name('leads.book.store')->middleware('throttle:30,1');
+Route::get('/track-booking', [\App\Http\Controllers\ConnectionLeadController::class, 'publicTrack'])->name('leads.track');
 
 use App\Http\Controllers\SubscriberController;
 use App\Http\Controllers\UserController;

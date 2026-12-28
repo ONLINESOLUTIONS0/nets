@@ -57,7 +57,7 @@ class ConnectionLead extends Model
         return $this->belongsTo(Subscriber::class, 'subscriber_id');
     }
 
-    /** Generate unique readable lead code (e.g. LD-20261227-1042). */
+    /** Generate unique readable Booking Number (e.g. ABS-20261228-1042 or LD-20261228-1042). */
     public static function nextBookingCode(): string
     {
         $prefix = 'LD-' . now()->format('Ymd') . '-';
@@ -68,6 +68,128 @@ class ConnectionLead extends Model
             }
         }
         return 'LD-' . strtoupper(Str::random(8));
+    }
+
+    /** Normalize Indian mobile numbers cleanly for lookup & deduplication. */
+    public static function normalizePhone(?string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $raw);
+        if (strlen($digits) === 12 && str_starts_with($digits, '91')) {
+            $digits = substr($digits, 2);
+        } elseif (strlen($digits) === 11 && str_starts_with($digits, '0')) {
+            $digits = substr($digits, 1);
+        }
+        return $digits;
+    }
+
+    /** Public status step metadata for customer booking tracker timeline. */
+    public function publicTrackingPayload(bool $maskName = false): array
+    {
+        $status = strtolower((string) ($this->status ?: 'new'));
+        $isCancelled = $status === 'cancelled';
+
+        $stepRank = match ($status) {
+            'new' => 1,
+            'contacted' => 2,
+            'feasible' => 3,
+            'converted' => 4,
+            'cancelled' => 0,
+            default => 1,
+        };
+
+        $label = match ($status) {
+            'new' => 'Booking Received',
+            'contacted' => 'Engineer Assigned & Contacted',
+            'feasible' => 'Site Survey / Feasibility Approved',
+            'converted' => 'Connection Installed & Active',
+            'cancelled' => 'Booking Cancelled',
+            default => ucfirst($status),
+        };
+
+        $description = match ($status) {
+            'new' => 'Your booking request is logged and routed to your local service area team.',
+            'contacted' => 'Your assigned field engineer has reviewed your request and will connect shortly.',
+            'feasible' => 'Fiber / Wireless feasibility is verified for your location. Installation is queued next.',
+            'converted' => 'Congratulations! Your broadband connection has been installed and activated.',
+            'cancelled' => 'This booking was closed or cancelled. Submit a fresh request anytime.',
+            default => 'Processing your connection request.',
+        };
+
+        $displayName = (string) $this->full_name;
+        if ($maskName && mb_strlen($displayName) > 2) {
+            $parts = preg_split('/\s+/', trim($displayName)) ?: [$displayName];
+            $displayName = implode(' ', array_map(function ($p) {
+                if (mb_strlen($p) <= 2) {
+                    return $p;
+                }
+                return mb_substr($p, 0, 2) . str_repeat('*', max(2, mb_strlen($p) - 2));
+            }, $parts));
+        }
+
+        $digits = self::normalizePhone($this->phone);
+        $maskedPhone = strlen($digits) >= 4
+            ? str_repeat('*', max(2, strlen($digits) - 4)) . substr($digits, -4)
+            : $this->phone;
+
+        $engName = $this->assignedEngineer?->full_name ?: $this->assignedEngineer?->username;
+        $engPhone = $this->assignedEngineer?->phone;
+
+        $steps = [
+            [
+                'key' => 'new',
+                'title' => 'Request Logged',
+                'subtitle' => $this->created_at ? $this->created_at->format('d M, h:i A') : 'Submitted',
+                'done' => !$isCancelled && $stepRank >= 1,
+                'active' => !$isCancelled && $stepRank === 1,
+            ],
+            [
+                'key' => 'contacted',
+                'title' => 'Engineer Contacted',
+                'subtitle' => $this->contacted_at ? $this->contacted_at->format('d M, h:i A') : ($engName ? "Assigned: {$engName}" : 'Pending call'),
+                'done' => !$isCancelled && $stepRank >= 2,
+                'active' => !$isCancelled && $stepRank === 2,
+            ],
+            [
+                'key' => 'feasible',
+                'title' => 'Feasibility Verified',
+                'subtitle' => $stepRank >= 3 ? 'Line & FAT/AP Ready' : 'Site check',
+                'done' => !$isCancelled && $stepRank >= 3,
+                'active' => !$isCancelled && $stepRank === 3,
+            ],
+            [
+                'key' => 'converted',
+                'title' => 'Installed & Active',
+                'subtitle' => $this->converted_at ? $this->converted_at->format('d M, h:i A') : 'Activation',
+                'done' => !$isCancelled && $stepRank >= 4,
+                'active' => !$isCancelled && $stepRank === 4,
+            ],
+        ];
+
+        return [
+            'booking_code' => (string) $this->booking_code,
+            'full_name' => $displayName,
+            'masked_phone' => $maskedPhone,
+            'connection_type' => $this->connection_type ?: 'Optical Fiber',
+            'plan_name' => $this->plan?->plan_name,
+            'plan_speed' => $this->plan ? ($this->plan->download_mbps . ' Mbps') : null,
+            'plan_price' => $this->plan ? (float) $this->plan->monthly_price : null,
+            'zone_name' => $this->zone?->name ?: $this->area_text,
+            'district' => $this->zone?->district ?: $this->zone?->city,
+            'area_text' => $this->area_text,
+            'pin_code' => $this->pin_code,
+            'status' => $status,
+            'status_label' => $label,
+            'status_description' => $description,
+            'is_cancelled' => $isCancelled,
+            'step_rank' => $stepRank,
+            'steps' => $steps,
+            'assigned_engineer_name' => $engName,
+            'assigned_engineer_phone' => $engPhone,
+            'created_human' => $this->created_at?->diffForHumans(),
+            'created_at_formatted' => $this->created_at?->format('d M Y, h:i A'),
+            'contacted_at_formatted' => $this->contacted_at?->format('d M Y, h:i A'),
+            'converted_at_formatted' => $this->converted_at?->format('d M Y, h:i A'),
+        ];
     }
 
     /**

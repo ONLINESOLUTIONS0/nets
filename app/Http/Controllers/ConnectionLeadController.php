@@ -7,36 +7,187 @@ use App\Models\ConnectionLead;
 use App\Models\OltZone;
 use App\Models\Plan;
 use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class ConnectionLeadController extends Controller
 {
-    /** Public customer-facing Web Booking page (embeddable / shareable on website). */
+    /** Public customer-facing Web Booking + Live Status Tracker page. */
     public function publicForm(Request $request)
     {
-        $zones = OltZone::orderBy('name')->get();
+        return $this->renderPublicBookingPage($request, 'book');
+    }
+
+    /** Public Booking Status Tracker page (/track-booking). */
+    public function publicTrack(Request $request)
+    {
+        return $this->renderPublicBookingPage($request, 'track');
+    }
+
+    private function renderPublicBookingPage(Request $request, string $defaultMode = 'book')
+    {
+        $zones = OltZone::orderBy('district')->orderBy('name')->get();
         $plans = Plan::where('is_active', true)
             ->orderByDesc('show_on_portal')
             ->orderBy('monthly_price')
             ->get();
 
+        $districts = $zones
+            ->map(fn ($z) => trim((string) ($z->district ?: $z->city ?: $z->name)))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $settingsMap = [];
+        try {
+            $settingsMap = DB::table('settings')
+                ->whereIn('key', ['company_name', 'company_logo', 'company_phone', 'support_phone', 'whatsapp_phone'])
+                ->pluck('value', 'key')
+                ->toArray();
+        } catch (\Throwable $e) {
+            $settingsMap = [];
+        }
+
+        $companyName = trim((string) ($settingsMap['company_name'] ?? '')) ?: 'ABSNET Broadband';
+        $storedLogo = trim((string) ($settingsMap['company_logo'] ?? ''));
+        $logoPath = ($storedLogo !== '' && !str_contains($storedLogo, 'ABS NET Logo Design'))
+            ? $storedLogo
+            : 'branding/absnet-icon.png';
+        $supportPhone = trim((string) ($settingsMap['support_phone'] ?? $settingsMap['company_phone'] ?? ''));
+        $whatsappPhone = trim((string) ($settingsMap['whatsapp_phone'] ?? $supportPhone));
+
+        $trackCode = trim((string) $request->query('track', $request->query('code', '')));
+        $trackPhone = trim((string) $request->query('phone', $request->query('track_phone', '')));
+        $activeMode = ($defaultMode === 'track' || $trackCode !== '' || $trackPhone !== '') ? 'track' : 'book';
+
+        $trackedPayload = null;
+        $trackError = null;
+        if ($trackCode !== '' || $trackPhone !== '') {
+            [$found, $maskName, $err] = $this->resolveTrackedLead($trackCode, $trackPhone);
+            if ($found) {
+                $trackedPayload = $found->publicTrackingPayload($maskName);
+            } else {
+                $trackError = $err ?: 'No matching booking found. Check your Booking Number (e.g. LD-20261228-1042) or mobile number.';
+            }
+        }
+
         return view('leads.book-public', [
             'zones' => $zones,
+            'districts' => $districts,
             'plans' => $plans,
             'booking' => session('booking_lead'),
+            'bookingReused' => (bool) session('booking_reused', false),
+            'companyName' => $companyName,
+            'logoPath' => $logoPath,
+            'supportPhone' => $supportPhone,
+            'whatsappPhone' => $whatsappPhone,
+            'activeMode' => $activeMode,
+            'trackCode' => $trackCode,
+            'trackPhone' => $trackPhone,
+            'trackedPayload' => $trackedPayload,
+            'trackError' => $trackError,
         ]);
     }
 
     /** Public form submission -> distributes lead to matching service area + engineer immediately. */
     public function publicStore(Request $request)
     {
-        $lead = $this->createLeadFromRequest($request, 'web_booking');
+        [$lead, $reused] = $this->createOrReuseLeadFromRequest($request, 'web_booking', true);
 
         return redirect()
             ->route('leads.book')
             ->with('booking_lead', $lead->load(['zone', 'plan', 'assignedEngineer']))
-            ->with('success', "Connection request #{$lead->booking_code} submitted! Our field team will reach out shortly.");
+            ->with('booking_reused', $reused)
+            ->with(
+                'success',
+                $reused
+                    ? "Your existing booking {$lead->booking_code} is active and tracked below."
+                    : "Booking confirmed! Your Booking Number is {$lead->booking_code}."
+            );
+    }
+
+    /** Public JSON booking status tracker for customer self-lookup. */
+    public function publicTrackApi(Request $request): JsonResponse
+    {
+        $code = trim((string) ($request->query('booking_code') ?? $request->query('code') ?? ''));
+        $phone = trim((string) ($request->query('phone') ?? ''));
+
+        if ($code === '' && $phone === '') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Enter your Booking Number (e.g. LD-20261228-1042) or registered mobile number.',
+            ], 422);
+        }
+
+        [$lead, $maskName, $error] = $this->resolveTrackedLead($code, $phone);
+        if (!$lead) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $error ?: 'No booking found for those details.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'lead' => $lead->publicTrackingPayload($maskName),
+        ]);
+    }
+
+    private function resolveTrackedLead(string $rawCode, string $rawPhone): array
+    {
+        $code = strtoupper(ltrim(trim($rawCode), '#'));
+        $normPhone = ConnectionLead::normalizePhone($rawPhone);
+
+        if ($code !== '') {
+            $lead = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+                ->whereRaw('UPPER(booking_code) = ?', [$code])
+                ->first();
+
+            if (!$lead) {
+                return [null, false, "No booking found with Booking Number {$code}."];
+            }
+
+            if ($normPhone !== '') {
+                $leadPhone = ConnectionLead::normalizePhone($lead->phone);
+                if ($leadPhone !== $normPhone && substr($leadPhone, -10) !== substr($normPhone, -10)) {
+                    return [null, false, "Booking {$code} found, but mobile number does not match."];
+                }
+            }
+
+            return [$lead, false, null];
+        }
+
+        if (strlen($normPhone) < 7) {
+            return [null, true, 'Please enter a valid 10-digit mobile number or your Booking Number.'];
+        }
+
+        $tail10 = strlen($normPhone) >= 10 ? substr($normPhone, -10) : $normPhone;
+        $candidates = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+            ->where(function ($q) use ($normPhone, $tail10, $rawPhone) {
+                $q->where('phone', $rawPhone)
+                    ->orWhere('phone', 'like', "%{$tail10}");
+                if ($normPhone !== $tail10) {
+                    $q->orWhere('phone', $normPhone);
+                }
+            })
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+
+        $matched = $candidates->first(function (ConnectionLead $l) use ($tail10) {
+            $p = ConnectionLead::normalizePhone($l->phone);
+            return substr($p, -10) === $tail10;
+        });
+
+        if (!$matched) {
+            return [null, true, 'No connection booking found for that mobile number.'];
+        }
+
+        return [$matched, true, null];
     }
 
     /** Public JSON options (Areas & Active Plans) for external websites. */
@@ -172,46 +323,103 @@ class ConnectionLeadController extends Controller
 
     private function createLeadFromRequest(Request $request, string $defaultSource): ConnectionLead
     {
+        [$lead] = $this->createOrReuseLeadFromRequest($request, $defaultSource, false);
+        return $lead;
+    }
+
+    private function createOrReuseLeadFromRequest(Request $request, string $defaultSource, bool $strictWeb): array
+    {
         $data = $request->validate([
-            'full_name' => 'required|string|max:120',
+            'full_name' => 'required|string|min:2|max:120',
             'phone' => 'required|string|max:30',
             'email' => 'nullable|email|max:120',
             'zone_id' => 'nullable|exists:olt_zones,id',
             'district' => 'nullable|string|max:120',
             'area' => 'nullable|string|max:120',
             'area_text' => 'nullable|string|max:120',
-            'address' => 'required|string|max:500',
+            'address' => 'required|string|min:4|max:500',
             'pin_code' => 'nullable|string|max:20',
             'connection_type' => 'nullable|in:Optical Fiber,Wireless',
             'plan_id' => 'nullable|exists:plans,id',
+            'preferred_timing' => 'nullable|string|max:120',
+            'gps_coordinates' => 'nullable|string|max:80',
             'notes' => 'nullable|string|max:1000',
             'source' => 'nullable|string|max:40',
         ]);
 
+        $normPhone = ConnectionLead::normalizePhone($data['phone']);
+        if ($strictWeb && (strlen($normPhone) < 10 || strlen($normPhone) > 15)) {
+            throw ValidationException::withMessages([
+                'phone' => ['Please enter a valid 10-digit mobile number.'],
+            ]);
+        }
+
         $areaText = trim((string) ($data['area_text'] ?? $data['area'] ?? ''));
         $districtText = trim((string) ($data['district'] ?? ''));
+        if ($strictWeb && empty($data['zone_id']) && $areaText === '' && OltZone::exists()) {
+            throw ValidationException::withMessages([
+                'zone_id' => ['Please select your District / Service Area so we can assign a local engineer.'],
+            ]);
+        }
+
+        if ($strictWeb && !empty($data['pin_code']) && !preg_match('/^[0-9]{4,10}$/', trim((string) $data['pin_code']))) {
+            throw ValidationException::withMessages([
+                'pin_code' => ['Pin code must contain digits only (e.g. 192301).'],
+            ]);
+        }
+
+        $storedPhone = strlen($normPhone) === 10 ? $normPhone : trim((string) $data['phone']);
+        $cleanAddress = trim((string) $data['address']);
+
+        if ($strictWeb && strlen($normPhone) >= 10) {
+            $tail10 = substr($normPhone, -10);
+            $recentDup = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+                ->whereIn('status', ['new', 'contacted', 'feasible'])
+                ->where('created_at', '>=', now()->subHours(2))
+                ->where(function ($q) use ($storedPhone, $tail10) {
+                    $q->where('phone', $storedPhone)->orWhere('phone', 'like', "%{$tail10}");
+                })
+                ->orderByDesc('id')
+                ->first();
+
+            if ($recentDup && mb_strtolower(trim($recentDup->address)) === mb_strtolower($cleanAddress)) {
+                return [$recentDup, true];
+            }
+        }
+
         [$zone, $engineer] = ConnectionLead::resolveZoneAndEngineer(
             !empty($data['zone_id']) ? (int) $data['zone_id'] : null,
             $areaText !== '' ? $areaText : null,
-            $data['address'],
+            $cleanAddress,
             $districtText !== '' ? $districtText : null
         );
+
+        $noteParts = [];
+        if (!empty($data['preferred_timing'])) {
+            $noteParts[] = 'Preferred Call Time: ' . trim((string) $data['preferred_timing']);
+        }
+        if (!empty($data['gps_coordinates'])) {
+            $noteParts[] = 'GPS: ' . trim((string) $data['gps_coordinates']);
+        }
+        if (!empty($data['notes'])) {
+            $noteParts[] = trim((string) $data['notes']);
+        }
 
         $lead = ConnectionLead::create([
             'booking_code' => ConnectionLead::nextBookingCode(),
             'full_name' => trim($data['full_name']),
-            'phone' => trim($data['phone']),
+            'phone' => $storedPhone,
             'email' => !empty($data['email']) ? trim($data['email']) : null,
             'zone_id' => $zone?->id,
             'area_text' => $areaText !== '' ? $areaText : $zone?->name,
-            'address' => trim($data['address']),
+            'address' => $cleanAddress,
             'pin_code' => !empty($data['pin_code']) ? trim($data['pin_code']) : null,
             'connection_type' => $data['connection_type'] ?? 'Optical Fiber',
             'plan_id' => $data['plan_id'] ?? null,
             'source' => $data['source'] ?? $defaultSource,
             'status' => 'new',
             'assigned_engineer_id' => $engineer?->id,
-            'notes' => $data['notes'] ?? null,
+            'notes' => !empty($noteParts) ? implode(' | ', $noteParts) : null,
         ]);
 
         AuditLog::log(
@@ -220,6 +428,19 @@ class ConnectionLeadController extends Controller
             "Lead {$lead->booking_code} ({$lead->full_name}, {$lead->phone}) routed to Area=" . ($zone?->name ?? 'Unmapped') . ', Engineer=' . ($engineer?->full_name ?? 'Area Queue')
         );
 
-        return $lead;
+        try {
+            $planLabel = $lead->plan?->plan_name ?: 'Survey Best Plan';
+            $engLabel = $engineer?->full_name ?: ($engineer?->username ?: 'Area Team');
+            $msg = "📶 *New Connection Booking {$lead->booking_code}*\n"
+                . "*Customer:* {$lead->full_name} ({$lead->phone})\n"
+                . "*Type / Plan:* {$lead->connection_type} • {$planLabel}\n"
+                . "*Area:* " . ($zone?->name ?: ($lead->area_text ?: 'Unspecified')) . "\n"
+                . "*Assigned Engineer:* {$engLabel}";
+            app(NotificationService::class)->sendEvent('new_lead', $msg);
+        } catch (\Throwable $e) {
+            Log::warning('Booking lead notification skipped: ' . $e->getMessage());
+        }
+
+        return [$lead, false];
     }
 }
