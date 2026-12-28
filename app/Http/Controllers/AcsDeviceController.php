@@ -315,6 +315,8 @@ class AcsDeviceController extends Controller
                         }
                     }
                 }
+                $extracted['hosts'] = app(\App\Http\Controllers\PortalWifiController::class)
+                    ->enrichHostsWithBlockedState($acs_device->id, $extracted['hosts']);
 
                 // Speed Test (TR-143)
                 $extracted['speedtest_status'] = data_get($deviceData, 'InternetGatewayDevice.DownloadDiagnostics.DiagnosticsState._value', 'None');
@@ -526,7 +528,12 @@ class AcsDeviceController extends Controller
                     $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}");
                 }
             } elseif ($command === 'BlockHost') {
-                return redirect()->back()->with('error', 'MAC Filtering is not supported via TR-069 on this specific CPE firmware model.');
+                $values = json_decode((string) $payload, true) ?: [];
+                $res = app(\App\Http\Controllers\PortalWifiController::class)->applyBlockHost($acs_device, $values);
+                if (!$res['ok']) {
+                    return redirect()->back()->with('error', $res['message']);
+                }
+                return redirect()->back()->with('success', $res['message']);
             } elseif ($command === 'UpdateLAN') {
                 $values = json_decode($payload, true);
                 if (!empty($values['ip'])) {

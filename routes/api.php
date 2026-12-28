@@ -181,6 +181,8 @@ Route::prefix('customer')->group(function () {
 
     Route::get('/wifi', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifi']);
     Route::post('/wifi/update', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifiUpdate']);
+    Route::post('/wifi/block-host', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifiBlockHost']);
+    Route::post('/wifi/reboot', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifiReboot']);
     Route::post('/wifi/test', [\App\Http\Controllers\Api\CustomerApiController::class, 'wifiTest']);
 
     Route::get('/tickets', [\App\Http\Controllers\Api\CustomerApiController::class, 'tickets']);

@@ -522,16 +522,17 @@ class CustomerApiController extends Controller
             ->count();
 
         $ads = Advertisement::where('is_active', true)
-            ->whereIn('position', ['dashboard', 'all'])
+            ->whereIn('position', ['dashboard', 'all', 'popup'])
             ->orderBy('sort_order', 'asc')
             ->orderByDesc('id')
-            ->get(['id', 'title', 'subtitle', 'image_path', 'target_url'])
+            ->get(['id', 'title', 'subtitle', 'image_path', 'target_url', 'position'])
             ->map(fn ($a) => [
                 'id' => (int) $a->id,
                 'title' => (string) $a->title,
                 'description' => (string) ($a->subtitle ?? ''),
                 'image_url' => !empty($a->image_path) ? asset(ltrim((string) $a->image_path, '/')) : null,
                 'link_url' => $a->target_url,
+                'position' => (string) ($a->position ?: 'dashboard'),
             ])->values();
 
         try {
@@ -561,10 +562,24 @@ class CustomerApiController extends Controller
         $renewalWithGst = round($basePrice + ($basePrice * $gstPct / 100), 2);
         $pg = $this->paymentSettings();
 
+        $wifiCtrl = app(PortalWifiController::class);
+        $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
+        $routerLive = $acsDevice ? $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub) : null;
+
         return response()->json([
             'status' => 'ok',
             'customer' => $this->serializeSubscriber($sub),
-            'is_online' => ($speedData['status'] ?? 'offline') === 'online',
+            'is_online' => ($routerLive ? $routerLive['is_online'] : (($speedData['status'] ?? 'offline') === 'online')),
+            'router' => $acsDevice ? [
+                'id' => (int) $acsDevice->id,
+                'serial_number' => $acsDevice->serial_number,
+                'model' => $acsDevice->product_class ?: $acsDevice->model_name,
+                'manufacturer' => $acsDevice->manufacturer,
+                'status' => $routerLive['status'] ?? $acsDevice->status,
+                'is_online' => $routerLive['is_online'] ?? (strtolower((string) $acsDevice->status) === 'online'),
+                'latency_ms' => $routerLive['latency_ms'] ?? null,
+                'ip_address' => $acsDevice->ip_address,
+            ] : null,
             'speed' => $speedData,
             'usage_month' => [
                 'month' => $currentMonth,
@@ -1335,6 +1350,7 @@ class CustomerApiController extends Controller
         }
         $wifiCtrl = app(PortalWifiController::class);
         $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
+        $liveStatus = $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub);
         $extracted = $wifiCtrl->loadWifiDetails($acsDevice);
 
         return response()->json([
@@ -1345,7 +1361,10 @@ class CustomerApiController extends Controller
                 'serial_number' => $acsDevice->serial_number,
                 'model' => $acsDevice->product_class ?: $acsDevice->model_name,
                 'manufacturer' => $acsDevice->manufacturer,
-                'status' => $acsDevice->status,
+                'status' => $liveStatus['status'],
+                'is_online' => $liveStatus['is_online'],
+                'latency_ms' => $liveStatus['latency_ms'],
+                'last_inform_human' => $acsDevice->last_inform ? $acsDevice->last_inform->diffForHumans() : null,
                 'ip_address' => $acsDevice->ip_address,
             ] : null,
             'wifi_2g' => $extracted['wifi_2g'],
@@ -1360,7 +1379,7 @@ class CustomerApiController extends Controller
             return $this->unauthorized();
         }
         $data = $request->validate([
-            'command' => 'required|in:ChangeWiFi2G,ChangeWiFi5G,RefreshWiFi2G,RefreshWiFi5G',
+            'command' => 'required|in:ChangeWiFi2G,ChangeWiFi5G,RefreshWiFi2G,RefreshWiFi5G,Reboot,BlockHost',
             'payload' => 'nullable|array',
         ]);
         $payloadArray = $data['payload'] ?? [];
@@ -1377,7 +1396,56 @@ class CustomerApiController extends Controller
             return response()->json(['status' => 'error', 'message' => $res['message']], 422);
         }
 
-        return response()->json(['status' => 'ok', 'message' => $res['message']]);
+        return response()->json([
+            'status' => 'ok',
+            'message' => $res['message'],
+            'device_status' => $res['device_status'] ?? null,
+        ]);
+    }
+
+    public function wifiReboot(Request $request): JsonResponse
+    {
+        if (!$sub = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $res = app(PortalWifiController::class)->executeWifiCommand($sub, 'Reboot', null);
+        if (!$res['ok']) {
+            return response()->json(['status' => 'error', 'message' => $res['message']], 422);
+        }
+        return response()->json([
+            'status' => 'ok',
+            'device_status' => $res['device_status'] ?? 'rebooting',
+            'message' => $res['message'],
+        ]);
+    }
+
+    public function wifiBlockHost(Request $request): JsonResponse
+    {
+        if (!$sub = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+        $data = $request->validate([
+            'mac' => 'required|string|max:32',
+            'action' => 'required|in:block,unblock',
+            'name' => 'nullable|string|max:120',
+            'ip' => 'nullable|string|max:64',
+        ]);
+        $wifiCtrl = app(PortalWifiController::class);
+        $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
+        if (!$acsDevice) {
+            return response()->json(['status' => 'error', 'message' => 'Router not found or not linked to your account.'], 422);
+        }
+        $res = $wifiCtrl->applyBlockHost($acsDevice, $data);
+        if (!$res['ok']) {
+            return response()->json(['status' => 'error', 'message' => $res['message']], 422);
+        }
+        $extracted = $wifiCtrl->loadWifiDetails($acsDevice);
+        return response()->json([
+            'status' => 'ok',
+            'message' => $res['message'],
+            'blocked_macs' => $res['blocked_macs'] ?? [],
+            'hosts' => $extracted['hosts'],
+        ]);
     }
 
     public function wifiTest(Request $request): JsonResponse
@@ -1403,13 +1471,18 @@ class CustomerApiController extends Controller
             app(GenieAcsService::class)->refreshObject($acsDevice->serial_number, 'InternetGatewayDevice.WANDevice');
         } catch (\Throwable $e) {}
 
-        $isOnline = strtolower((string) $acsDevice->status) === 'online';
+        \Illuminate\Support\Facades\Cache::forget("router_live_status:{$acsDevice->id}");
+        $liveStatus = $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub);
+        $isOnline = (bool) $liveStatus['is_online'];
+        $statusWord = strtoupper((string) $liveStatus['status']);
         return response()->json([
             'status' => 'ok',
+            'device_status' => $liveStatus['status'],
             'is_online' => $isOnline,
+            'latency_ms' => $liveStatus['latency_ms'],
             'message' => $isOnline
-                ? 'Router diagnostic executed. Status: Connected & Online'
-                : 'Diagnostic queued, but router appears Offline / Unreachable. Check power or fiber patch cord.',
+                ? ('Router diagnostic executed. Status: Connected & Online' . (!empty($liveStatus['latency_ms']) ? " ({$liveStatus['latency_ms']} ms)" : ''))
+                : "Router appears {$statusWord} / Unreachable right now. Check power or fiber patch cord.",
         ]);
     }
 

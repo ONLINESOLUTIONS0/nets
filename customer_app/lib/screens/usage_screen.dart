@@ -4,6 +4,7 @@ import '../models/customer_models.dart';
 import '../services/customer_api_client.dart';
 import '../state/customer_app_state.dart';
 import '../widgets/native_ui.dart';
+import '../widgets/speedometer_gauge.dart';
 import '../widgets/usage_bar_chart.dart';
 
 class UsageScreen extends StatefulWidget {
@@ -196,30 +197,56 @@ class _UsageScreenState extends State<UsageScreen> {
                   ),
                 ],
                 const SizedBox(height: 14),
+                SmoothReveal(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: CarSpeedometerGauge(
+                          key: const ValueKey('download_speedometer_gauge'),
+                          title: 'Download',
+                          valueMbps: _speedResult != null
+                              ? _speedResult!.downloadMbps
+                              : (live?.currentDownload ?? 0),
+                          valueBps: _speedResult != null
+                              ? 0
+                              : (live?.currentDownloadBps ?? 0),
+                          maxScaleMbps: live != null && live.maxDownload > 0
+                              ? live.maxDownload
+                              : (widget.state.customer?.downloadMbps ?? 100),
+                          gradientColors: const [
+                            AppTheme.cyan,
+                            Color(0xFF34D399),
+                          ],
+                          icon: Icons.arrow_downward_rounded,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CarSpeedometerGauge(
+                          key: const ValueKey('upload_speedometer_gauge'),
+                          title: 'Upload',
+                          valueMbps: _speedResult != null
+                              ? _speedResult!.uploadMbps
+                              : (live?.currentUpload ?? 0),
+                          valueBps: _speedResult != null
+                              ? 0
+                              : (live?.currentUploadBps ?? 0),
+                          maxScaleMbps: live != null && live.maxUpload > 0
+                              ? live.maxUpload
+                              : (widget.state.customer?.uploadMbps ?? 100),
+                          gradientColors: const [
+                            Color(0xFF34D399),
+                            AppTheme.indigo,
+                          ],
+                          icon: Icons.arrow_upward_rounded,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(
-                      child: _SpeedMetricBox(
-                        label: 'Download',
-                        value: _speedResult != null
-                            ? '${_speedResult!.downloadMbps.toStringAsFixed(1)} Mbps'
-                            : (live != null ? live.formattedDownload : '--'),
-                        color: AppTheme.cyan,
-                        icon: Icons.arrow_downward_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _SpeedMetricBox(
-                        label: 'Upload',
-                        value: _speedResult != null
-                            ? '${_speedResult!.uploadMbps.toStringAsFixed(1)} Mbps'
-                            : (live != null ? live.formattedUpload : '--'),
-                        color: AppTheme.indigo,
-                        icon: Icons.arrow_upward_rounded,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
                       child: _SpeedMetricBox(
                         label: 'Latency',
@@ -228,6 +255,16 @@ class _UsageScreenState extends State<UsageScreen> {
                             : (live != null && live.pingMs > 0 ? '${live.pingMs} ms' : '--'),
                         color: AppTheme.emerald,
                         icon: Icons.network_ping_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _SpeedMetricBox(
+                        label: 'Plan Cap',
+                        value:
+                            '${(live?.maxDownload ?? widget.state.customer?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
+                        color: AppTheme.amber,
+                        icon: Icons.speed_rounded,
                       ),
                     ),
                   ],

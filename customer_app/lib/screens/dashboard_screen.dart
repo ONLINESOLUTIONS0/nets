@@ -8,6 +8,8 @@ import '../services/abs_tune_service.dart';
 import '../state/customer_app_state.dart';
 import '../widgets/app_update_sheet.dart';
 import '../widgets/native_ui.dart';
+import '../widgets/promo_ad_popup.dart';
+import '../widgets/speedometer_gauge.dart';
 import '../widgets/usage_bar_chart.dart';
 import 'billing_screen.dart';
 import 'plans_screen.dart';
@@ -36,6 +38,8 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   late int _tabIndex;
   Timer? _liveTimer;
   bool _livePollInFlight = false;
+  bool _wifiPollInFlight = false;
+  int _pollTick = 0;
 
   @override
   void initState() {
@@ -46,8 +50,13 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     }
     if (widget.enableLivePolling) {
       _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-        if (mounted && (_tabIndex == 0 || _tabIndex == 1) && widget.state.isLoggedIn) {
+        if (!mounted || !widget.state.isLoggedIn) return;
+        _pollTick++;
+        if (_tabIndex == 0 || _tabIndex == 1) {
           _pollLiveSpeed();
+        }
+        if (_tabIndex == 3 || (_tabIndex == 0 && _pollTick % 2 == 0)) {
+          _pollLiveWifi();
         }
       });
     }
@@ -63,6 +72,27 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     }
   }
 
+  Future<void> _pollLiveWifi() async {
+    if (_wifiPollInFlight) return;
+    _wifiPollInFlight = true;
+    try {
+      await widget.state.refreshWifiSilently();
+    } finally {
+      _wifiPollInFlight = false;
+    }
+  }
+
+  List<PromoAd> get _popupAds {
+    final ads = widget.state.dashboard?.advertisements ?? const <PromoAd>[];
+    final filtered = ads
+        .where((a) => a.hasImage && !widget.state.dismissedAdIds.contains(a.id))
+        .toList();
+    filtered.sort(
+      (a, b) => (b.position == 'popup' ? 1 : 0).compareTo(a.position == 'popup' ? 1 : 0),
+    );
+    return filtered;
+  }
+
   @override
   void dispose() {
     _liveTimer?.cancel();
@@ -74,6 +104,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     setState(() => _tabIndex = idx);
     if ((idx == 0 || idx == 1) && widget.enableLivePolling && widget.state.isLoggedIn) {
       unawaited(_pollLiveSpeed());
+    }
+    if ((idx == 3 || idx == 0) && widget.enableLivePolling && widget.state.isLoggedIn) {
+      unawaited(_pollLiveWifi());
     }
   }
 
@@ -231,15 +264,33 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
             ),
           ],
         ),
-        body: IndexedStack(
-          index: _tabIndex,
-          children: [
-            _HomeDashboardBody(state: widget.state, onNavigateTab: _selectTab),
-            UsageScreen(state: widget.state),
-            BillingScreen(state: widget.state),
-            WifiScreen(state: widget.state),
-            SupportScreen(state: widget.state),
-          ],
+        body: ListenableBuilder(
+          listenable: widget.state,
+          builder: (context, _) {
+            final popupAds = _popupAds;
+            final showPopup = !widget.state.promoPopupDismissed && popupAds.isNotEmpty;
+            return Stack(
+              children: [
+                IndexedStack(
+                  index: _tabIndex,
+                  children: [
+                    _HomeDashboardBody(state: widget.state, onNavigateTab: _selectTab),
+                    UsageScreen(state: widget.state),
+                    BillingScreen(state: widget.state),
+                    WifiScreen(state: widget.state),
+                    SupportScreen(state: widget.state),
+                  ],
+                ),
+                if (showPopup)
+                  Positioned.fill(
+                    child: PromoAdPopupOverlay(
+                      ads: popupAds,
+                      onDismiss: widget.state.dismissPromoPopup,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tabIndex,
@@ -331,40 +382,49 @@ class _HomeDashboardBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    StatusPill(
-                      label: (dash?.isOnline ?? false) ? 'ONLINE' : 'STANDBY',
-                      color: (dash?.isOnline ?? false) ? AppTheme.emerald : AppTheme.amber,
-                      icon: Icons.circle,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        StatusPill(
+                          label: (dash?.isOnline ?? false) ? 'ONLINE' : 'STANDBY',
+                          color: (dash?.isOnline ?? false) ? AppTheme.emerald : AppTheme.amber,
+                          icon: Icons.circle,
+                        ),
+                        if (dash?.router != null) ...[
+                          const SizedBox(width: 6),
+                          LiveStatusBadge(
+                            key: const ValueKey('home_router_status_badge'),
+                            status: dash!.router!.status,
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    StatusPill(
-                      label: c?.connectionType ?? 'Optical Fiber',
-                      color: AppTheme.cyan,
-                    ),
-                    const Spacer(),
                     StatusPill(
                       label: _validityBadge(c),
                       color: validityColor,
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Text(
                   c?.planName ?? 'ABSNET Broadband Plan',
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 22,
+                    fontSize: 21,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.3,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Text(
-                  '↓ ${(c?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps Download  •  ↑ ${(c?.uploadMbps ?? 100).toStringAsFixed(0)} Mbps Upload'
-                  '${c?.expiryDate != null ? '  •  Valid till ${c!.expiryDate}' : ''}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                  '${c?.connectionType ?? 'Optical Fiber'} • ${(c?.pppoeUsername?.isNotEmpty == true ? c!.pppoeUsername! : (c?.username ?? ''))} • ↓ ${(c?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -432,80 +492,181 @@ class _HomeDashboardBody extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: TactileCard(
-                  onTap: () => onNavigateTab(1),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionEyebrow(title: 'Live Router Speed'),
-                      const SizedBox(height: 10),
-                      Text(
-                        speed?.formattedDownload ?? '0 Kbps',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.cyan,
+          // 2x2 PWA KPI Grid (Account, Plan Speed, Month Usage, Renewal)
+          SmoothReveal(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HomeKpiCard(
+                        title: 'Account',
+                        value: (c?.status ?? 'Active'),
+                        valueColor: (c?.status.toLowerCase() ?? 'active') == 'active'
+                            ? AppTheme.emerald
+                            : AppTheme.crimson,
+                        subtitle: (dash?.isOnline ?? false) ? 'Session Live' : 'Standby',
+                        onTap: () => onNavigateTab(4),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HomeKpiCard(
+                        title: 'Plan Speed',
+                        value: '${(c?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
+                        valueColor: AppTheme.cyan,
+                        subtitle: 'Up: ${(c?.uploadMbps ?? 100).toStringAsFixed(0)} Mbps',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '↑ ${speed?.formattedUpload ?? '0 Kbps'} • ${(speed?.pingMs ?? 0) > 0 ? '${speed!.pingMs} ms' : ((dash?.isOnline ?? false) ? 'Online' : 'Standby')}',
-                        style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HomeKpiCard(
+                        title: 'Month Usage',
+                        value: '${(usage?.totalGb ?? 0).toStringAsFixed(1)} GB',
+                        valueColor: AppTheme.textOf(context),
+                        subtitle: '↓ ${(usage?.downloadGb ?? 0).toStringAsFixed(1)} • ↑ ${(usage?.uploadGb ?? 0).toStringAsFixed(1)} GB',
+                        progressValue: usage?.dataLimitGb != null && usage!.dataLimitGb! > 0
+                            ? (usage.totalGb / usage.dataLimitGb!).clamp(0.05, 1.0)
+                            : null,
+                        onTap: () => onNavigateTab(1),
                       ),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: ((speed?.utilizationPercent ?? 0) / 100).clamp(0.05, 1.0),
-                          minHeight: 6,
-                          color: AppTheme.cyan,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HomeKpiCard(
+                        title: 'Renewal',
+                        value: c?.expiryDate ?? 'Auto',
+                        valueColor: (c?.isExpired ?? false)
+                            ? AppTheme.crimson
+                            : AppTheme.textOf(context),
+                        subtitle:
+                            '${_validityBadge(c)} • ₹${(c?.monthlyPrice ?? 0).toStringAsFixed(0)}',
+                        subtitleColor: (c?.isExpired ?? false)
+                            ? AppTheme.crimson
+                            : AppTheme.amber,
+                        onTap: () => onNavigateTab(2),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          // PWA Live Speedometer Card right on Home
+          SmoothReveal(
+            child: TactileCard(
+              gradient: AppTheme.heroGradient,
+              borderColor: AppTheme.cyan.withValues(alpha: 0.35),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Live Speedometer',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Auto-updates every 4s',
+                              style: TextStyle(color: Colors.white60, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      StatusPill(
+                        label: (dash?.isOnline ?? false) ? 'LIVE' : 'STANDBY',
+                        color: (dash?.isOnline ?? false) ? AppTheme.emerald : AppTheme.amber,
+                        icon: Icons.circle,
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppTheme.crimson.withValues(alpha: 0.16),
+                          foregroundColor: const Color(0xFFFCA5A5),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () => onNavigateTab(1),
+                        icon: const Icon(Icons.bolt_rounded, size: 15),
+                        label: const Text(
+                          'Test',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
                         ),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TactileCard(
-                  onTap: () => onNavigateTab(1),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 12),
+                  Row(
                     children: [
-                      const SectionEyebrow(title: 'This Month'),
-                      const SizedBox(height: 10),
-                      Text(
-                        '${(usage?.totalGb ?? 0).toStringAsFixed(1)} GB',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.indigo,
+                      Expanded(
+                        child: CarSpeedometerGauge(
+                          title: 'Download',
+                          valueMbps: speed?.currentDownload ?? 0,
+                          valueBps: speed?.currentDownloadBps ?? 0,
+                          maxScaleMbps: speed != null && speed.maxDownload > 0
+                              ? speed.maxDownload
+                              : (c?.downloadMbps ?? 100),
+                          gradientColors: const [AppTheme.cyan, Color(0xFF34D399)],
+                          icon: Icons.arrow_downward_rounded,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '↓ ${(usage?.downloadGb ?? 0).toStringAsFixed(1)}  •  ↑ ${(usage?.uploadGb ?? 0).toStringAsFixed(1)} GB',
-                        style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
-                      ),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: usage?.dataLimitGb != null && usage!.dataLimitGb! > 0
-                              ? (usage.totalGb / usage.dataLimitGb!).clamp(0.05, 1.0)
-                              : 0.42,
-                          minHeight: 6,
-                          color: AppTheme.indigo,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: CarSpeedometerGauge(
+                          title: 'Upload',
+                          valueMbps: speed?.currentUpload ?? 0,
+                          valueBps: speed?.currentUploadBps ?? 0,
+                          maxScaleMbps: speed != null && speed.maxUpload > 0
+                              ? speed.maxUpload
+                              : (c?.uploadMbps ?? 100),
+                          gradientColors: const [Color(0xFF34D399), AppTheme.indigo],
+                          icon: Icons.arrow_upward_rounded,
                         ),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        c?.routerName ?? 'ABSNET Core',
+                        style: const TextStyle(color: Colors.white60, fontSize: 11),
+                      ),
+                      Text(
+                        'Live: ↓ ${speed?.formattedDownload ?? '0 Kbps'}  •  ↑ ${speed?.formattedUpload ?? '0 Kbps'}'
+                        '${(speed?.pingMs ?? 0) > 0 ? '  •  ${speed!.pingMs} ms' : ''}',
+                        style: const TextStyle(
+                          color: AppTheme.cyan,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 14),
           TactileCard(
@@ -626,59 +787,165 @@ class _HomeDashboardBody extends StatelessWidget {
               ],
             ),
           ),
-          if (ads.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            const SectionEyebrow(title: 'ABSNET Offers & Announcements'),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 124,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: ads.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (ctx, i) {
-                  final ad = ads[i];
-                  return SizedBox(
-                    width: 270,
-                    child: TactileCard(
-                      gradient: AppTheme.heroGradient,
-                      onTap: () async {
-                        if (ad.linkUrl != null && ad.linkUrl!.isNotEmpty) {
-                          final uri = Uri.tryParse(ad.linkUrl!);
-                          if (uri != null) {
-                            await launchUrl(uri, mode: LaunchMode.externalApplication);
-                          }
-                        }
-                      },
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            ad.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14.5,
+          Builder(
+            builder: (context) {
+              final visibleAds = ads
+                  .where((a) => !state.dismissedAdIds.contains(a.id))
+                  .toList();
+              if (visibleAds.isEmpty) return const SizedBox.shrink();
+              return SmoothReveal(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 14),
+                    const SectionEyebrow(title: 'ABSNET Offers & Announcements'),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 158,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: visibleAds.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (ctx, i) {
+                          final ad = visibleAds[i];
+                          return SizedBox(
+                            width: 280,
+                            child: Dismissible(
+                              key: ValueKey('home_ad_dismiss_${ad.id}'),
+                              direction: DismissDirection.vertical,
+                              onDismissed: (_) => state.dismissAdBanner(ad.id),
+                              child: TactileCard(
+                                padding: EdgeInsets.zero,
+                                gradient: AppTheme.heroGradient,
+                                borderColor: AppTheme.cyan.withValues(alpha: 0.35),
+                                onTap: () async {
+                                  if (ad.linkUrl != null && ad.linkUrl!.isNotEmpty) {
+                                    final uri = Uri.tryParse(ad.linkUrl!);
+                                    if (uri != null) {
+                                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                    }
+                                  }
+                                },
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (ad.hasImage)
+                                        SizedBox(
+                                          height: 82,
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              Image.network(
+                                                ad.imageUrl!,
+                                                fit: BoxFit.cover,
+                                                loadingBuilder: (_, child, progress) =>
+                                                    progress == null
+                                                        ? child
+                                                        : Container(
+                                                            decoration: const BoxDecoration(
+                                                              gradient: AppTheme.heroGradient,
+                                                            ),
+                                                          ),
+                                                errorBuilder: (_, _, _) => Container(
+                                                  decoration: const BoxDecoration(
+                                                    gradient: AppTheme.heroGradient,
+                                                  ),
+                                                  child: const Center(
+                                                    child: Icon(
+                                                      Icons.campaign_rounded,
+                                                      color: AppTheme.cyan,
+                                                      size: 28,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 6,
+                                                right: 6,
+                                                child: Material(
+                                                  color: Colors.black.withValues(alpha: 0.58),
+                                                  shape: const CircleBorder(),
+                                                  child: InkWell(
+                                                    key: ValueKey('home_ad_close_${ad.id}'),
+                                                    customBorder: const CircleBorder(),
+                                                    onTap: () => state.dismissAdBanner(ad.id),
+                                                    child: const Padding(
+                                                      padding: EdgeInsets.all(5),
+                                                      child: Icon(
+                                                        Icons.close_rounded,
+                                                        size: 14,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      ad.title,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight: FontWeight.w800,
+                                                        fontSize: 13.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (!ad.hasImage)
+                                                    GestureDetector(
+                                                      key: ValueKey('home_ad_close_${ad.id}'),
+                                                      onTap: () => state.dismissAdBanner(ad.id),
+                                                      child: const Icon(
+                                                        Icons.close_rounded,
+                                                        size: 16,
+                                                        color: Colors.white54,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                ad.description,
+                                                maxLines: ad.hasImage ? 1 : 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 11.5,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            ad.description,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
-                          ),
-                        ],
+                          );
+                        },
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ],
+                  ],
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -724,6 +991,81 @@ class _QuickTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _HomeKpiCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final Color valueColor;
+  final String subtitle;
+  final Color? subtitleColor;
+  final double? progressValue;
+  final VoidCallback? onTap;
+
+  const _HomeKpiCard({
+    required this.title,
+    required this.value,
+    required this.valueColor,
+    required this.subtitle,
+    this.subtitleColor,
+    this.progressValue,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TactileCard(
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+              color: AppTheme.mutedOf(context),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 17.5,
+              fontWeight: FontWeight.w900,
+              color: valueColor,
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (progressValue != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: LinearProgressIndicator(
+                value: progressValue,
+                minHeight: 5,
+                color: AppTheme.cyan,
+                backgroundColor: AppTheme.borderOf(context),
+              ),
+            )
+          else
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: subtitleColor ?? AppTheme.mutedOf(context),
+              ),
+            ),
+        ],
       ),
     );
   }

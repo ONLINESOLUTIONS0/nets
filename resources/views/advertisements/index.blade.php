@@ -154,6 +154,7 @@
                     <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Display Position</label>
                     <select name="position" style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
                         <option value="dashboard">Portal Dashboard</option>
+                        <option value="popup">Popup Overlay &amp; App</option>
                         <option value="billing">Billing Page</option>
                         <option value="all">All Pages</option>
                     </select>

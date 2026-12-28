@@ -131,10 +131,12 @@ class PortalWifiController extends Controller
                                     'ip' => data_get($host, 'IPAddress._value', 'N/A'),
                                     'name' => data_get($host, 'HostName._value', 'Unknown'),
                                     'active' => data_get($host, 'Active._value', '0'),
+                                    'interface_type' => data_get($host, 'InterfaceType._value', ''),
                                 ];
                             }
                         }
                     }
+                    $extracted['hosts'] = $this->enrichHostsWithBlockedState($acsDevice->id, $extracted['hosts']);
                 }
             } catch (\Exception $e) {
                 // Ignore exceptions, $extracted stays empty
@@ -142,6 +144,273 @@ class PortalWifiController extends Controller
         }
 
         return $extracted;
+    }
+
+    public function enrichHostsWithBlockedState(int $deviceId, array $rawHosts): array
+    {
+        $blockedJson = (string) (DB::table('acs_parameters')
+            ->where('device_id', $deviceId)
+            ->where('parameter', '_acs.blocked_macs')
+            ->value('value') ?? '[]');
+        $blockedList = json_decode($blockedJson, true);
+        if (!is_array($blockedList)) {
+            $blockedList = [];
+        }
+        $blockedSet = [];
+        foreach ($blockedList as $m) {
+            $norm = $this->normalizeMac((string) $m);
+            if ($norm !== '') {
+                $blockedSet[$norm] = true;
+            }
+        }
+
+        $profilesJson = (string) (DB::table('acs_parameters')
+            ->where('device_id', $deviceId)
+            ->where('parameter', '_acs.blocked_host_profiles')
+            ->value('value') ?? '{}');
+        $profiles = json_decode($profilesJson, true);
+        if (!is_array($profiles)) {
+            $profiles = [];
+        }
+
+        $seen = [];
+        $out = [];
+        foreach ($rawHosts as $h) {
+            $rawMac = trim((string) ($h['mac'] ?? ''));
+            $norm = $this->normalizeMac($rawMac);
+            $key = $norm !== '' ? $norm : $rawMac;
+            if ($norm !== '') {
+                $seen[$norm] = true;
+            }
+            $h['mac'] = $key !== '' ? $key : 'N/A';
+            $name = trim((string) ($h['name'] ?? ''));
+            $h['name'] = $name !== '' ? $name : 'Connected Device';
+            $h['blocked'] = $norm !== '' && isset($blockedSet[$norm]);
+            if ($h['blocked']) {
+                $h['active'] = '0';
+            }
+            $out[] = $h;
+        }
+
+        // Preserve previously blocked Wi-Fi clients even after the router disconnects & drops them
+        foreach (array_keys($blockedSet) as $bMac) {
+            if (!isset($seen[$bMac])) {
+                $meta = is_array($profiles[$bMac] ?? null) ? $profiles[$bMac] : [];
+                $out[] = [
+                    'mac' => $bMac,
+                    'ip' => trim((string) ($meta['ip'] ?? '')) ?: '-',
+                    'name' => trim((string) ($meta['name'] ?? '')) ?: 'Blocked Device',
+                    'active' => '0',
+                    'interface_type' => '802.11',
+                    'blocked' => true,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    private function normalizeMac(string $mac): string
+    {
+        $hex = strtoupper(preg_replace('/[^0-9a-fA-F]/', '', $mac) ?? '');
+        if (strlen($hex) !== 12) {
+            return '';
+        }
+        return implode(':', str_split($hex, 2));
+    }
+
+    private function storeAcsParam(int $deviceId, string $parameter, string $value): void
+    {
+        $now = now();
+        $exists = DB::table('acs_parameters')
+            ->where('device_id', $deviceId)
+            ->where('parameter', $parameter)
+            ->exists();
+        if ($exists) {
+            DB::table('acs_parameters')
+                ->where('device_id', $deviceId)
+                ->where('parameter', $parameter)
+                ->update(['value' => $value, 'updated_at' => $now]);
+        } else {
+            DB::table('acs_parameters')->insert([
+                'device_id' => $deviceId,
+                'parameter' => $parameter,
+                'value' => $value,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+    }
+
+    public function applyBlockHost(AcsDevice $acsDevice, array $payload): array
+    {
+        $mac = $this->normalizeMac((string) ($payload['mac'] ?? ''));
+        $action = strtolower(trim((string) ($payload['action'] ?? 'block')));
+        if ($mac === '' || $mac === '00:00:00:00:00:00') {
+            return ['ok' => false, 'message' => 'Valid device MAC address is required.'];
+        }
+        if (!in_array($action, ['block', 'unblock'], true)) {
+            return ['ok' => false, 'message' => 'Action must be block or unblock.'];
+        }
+
+        $flat = DB::table('acs_parameters')
+            ->where('device_id', $acsDevice->id)
+            ->pluck('value', 'parameter')
+            ->all();
+
+        // Guard against blocking the router's own BSSID / LAN / WAN MAC
+        $routerMacs = [];
+        if (!empty($acsDevice->mac_address)) {
+            $rm = $this->normalizeMac((string) $acsDevice->mac_address);
+            if ($rm !== '') $routerMacs[$rm] = true;
+        }
+        foreach ($flat as $k => $v) {
+            if (preg_match('/\.(BSSID|MACAddress)$/', (string) $k)
+                && !str_contains((string) $k, 'Hosts.Host.')
+                && !str_contains((string) $k, 'AssociatedDevice')) {
+                $rm = $this->normalizeMac((string) $v);
+                if ($rm !== '') $routerMacs[$rm] = true;
+            }
+        }
+        if ($action === 'block' && isset($routerMacs[$mac])) {
+            return ['ok' => false, 'message' => 'Cannot block the router\'s own hardware interface MAC address.'];
+        }
+
+        $blockedMacsRaw = json_decode((string) ($flat['_acs.blocked_macs'] ?? '[]'), true);
+        $blockedSet = [];
+        if (is_array($blockedMacsRaw)) {
+            foreach ($blockedMacsRaw as $bm) {
+                $n = $this->normalizeMac((string) $bm);
+                if ($n !== '') $blockedSet[$n] = true;
+            }
+        }
+
+        $profiles = json_decode((string) ($flat['_acs.blocked_host_profiles'] ?? '{}'), true);
+        if (!is_array($profiles)) $profiles = [];
+
+        // Gather all currently known household/LAN/Wi-Fi MACs so allow-list never locks out unblocked devices
+        $knownSet = [];
+        $knownRaw = json_decode((string) ($flat['_acs.known_host_macs'] ?? '[]'), true);
+        if (is_array($knownRaw)) {
+            foreach ($knownRaw as $km) {
+                $n = $this->normalizeMac((string) $km);
+                if ($n !== '') $knownSet[$n] = true;
+            }
+        }
+        $hostNames = [];
+        $hostIps = [];
+        foreach ($flat as $k => $v) {
+            if (preg_match('/LANDevice\.\d+\.Hosts\.Host\.(\d+)\.(MACAddress|HostName|IPAddress)$/', (string) $k, $m)) {
+                $idx = $m[1];
+                if ($m[2] === 'MACAddress') {
+                    $n = $this->normalizeMac((string) $v);
+                    if ($n !== '') {
+                        $knownSet[$n] = true;
+                        $hostMacByIdx[$idx] = $n;
+                    }
+                } elseif ($m[2] === 'HostName') {
+                    $hostNames[$idx] = trim((string) $v);
+                } elseif ($m[2] === 'IPAddress') {
+                    $hostIps[$idx] = trim((string) $v);
+                }
+            } elseif (preg_match('/AssociatedDeviceMACAddress$/', (string) $k)
+                || preg_match('/Device\.Hosts\.Host\.\d+\.PhysAddress$/', (string) $k)) {
+                $n = $this->normalizeMac((string) $v);
+                if ($n !== '') $knownSet[$n] = true;
+            } elseif (str_ends_with((string) $k, 'AllowedMACAddresses') && trim((string) $v) !== '') {
+                foreach (explode(',', (string) $v) as $part) {
+                    $n = $this->normalizeMac($part);
+                    if ($n !== '') $knownSet[$n] = true;
+                }
+            }
+        }
+        $knownSet[$mac] = true;
+
+        $deviceName = trim((string) ($payload['name'] ?? ''));
+        $deviceIp = trim((string) ($payload['ip'] ?? ''));
+        if (!empty($hostMacByIdx)) {
+            foreach ($hostMacByIdx as $idx => $hMac) {
+                if ($hMac === $mac) {
+                    if ($deviceName === '') $deviceName = $hostNames[$idx] ?? '';
+                    if ($deviceIp === '') $deviceIp = $hostIps[$idx] ?? '';
+                }
+            }
+        }
+
+        if ($action === 'block') {
+            $blockedSet[$mac] = true;
+            $profiles[$mac] = [
+                'name' => $deviceName !== '' ? $deviceName : 'Blocked Device',
+                'ip' => $deviceIp !== '' ? $deviceIp : '-',
+                'blocked_at' => now()->toIso8601String(),
+            ];
+        } else {
+            unset($blockedSet[$mac], $profiles[$mac]);
+        }
+
+        $blockedMacs = array_values(array_keys($blockedSet));
+        $allowedMacs = array_values(array_diff(array_keys($knownSet), $blockedMacs));
+
+        $this->storeAcsParam($acsDevice->id, '_acs.blocked_macs', json_encode($blockedMacs));
+        $this->storeAcsParam($acsDevice->id, '_acs.blocked_host_profiles', json_encode($profiles));
+        $this->storeAcsParam($acsDevice->id, '_acs.known_host_macs', json_encode(array_values(array_keys($knownSet))));
+
+        // Apply TR-069 WLAN MAC Association Control + AllowedMACAddresses on CPE so blocked MAC cannot even connect to Wi-Fi
+        $params = [];
+        $hasBlocked = count($blockedMacs) > 0;
+        $allowCsv = $hasBlocked ? implode(',', $allowedMacs) : '';
+
+        if (array_key_exists('InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.AllowedMACAddresses', $flat) || empty($flat)) {
+            $params[] = ['InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.AllowedMACAddresses', $allowCsv, 'xsd:string'];
+        }
+
+        $wlanIndices = [];
+        for ($i = 1; $i <= 10; $i++) {
+            $ctrlKey = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.MACAddressControlEnabled";
+            $enKey = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.Enable";
+            if (array_key_exists($ctrlKey, $flat) && (($flat[$enKey] ?? '0') === '1' || !$hasBlocked)) {
+                $wlanIndices[] = $i;
+            }
+        }
+        if (empty($wlanIndices)) {
+            $wlanIndices = [1, 5];
+        }
+
+        foreach ($wlanIndices as $idx) {
+            $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
+            $params[] = [$prefix . 'MACAddressControlEnabled', $hasBlocked, 'xsd:boolean'];
+            if (array_key_exists($prefix . 'AllowedMACAddresses', $flat)) {
+                $params[] = [$prefix . 'AllowedMACAddresses', $allowCsv, 'xsd:string'];
+            }
+        }
+
+        $acsService = app(\App\Services\GenieAcsService::class);
+        $acsService->setParameterValues($acsDevice->serial_number, $params);
+        $acsService->refreshObject($acsDevice->serial_number, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration');
+        $acsService->refreshObject($acsDevice->serial_number, 'InternetGatewayDevice.LANDevice.1.Hosts');
+
+        // Auto-discover any vendor-specific X_* MAC filter tree once on builtin CWMP
+        if ($acsService->isBuiltin() && empty($flat['_acs.param_names_root'])) {
+            app(\App\Services\BuiltinAcsService::class)->queueTask($acsDevice, 'GetParameterNames', [
+                'parameterPath' => 'InternetGatewayDevice.',
+                'nextLevel' => true,
+                'storeKey' => '_acs.param_names_root',
+            ], [], false);
+        }
+
+        $label = $deviceName !== '' ? "{$deviceName} ({$mac})" : $mac;
+        $msg = $action === 'block'
+            ? "Device {$label} blocked! Wi-Fi access and internet cut off."
+            : "Device {$label} unblocked! Wi-Fi and internet access restored.";
+
+        return [
+            'ok' => true,
+            'message' => $msg,
+            'cmd' => 'BlockHost',
+            'action' => $action,
+            'mac' => $mac,
+            'blocked_macs' => $blockedMacs,
+        ];
     }
 
     public function index()
@@ -158,11 +427,163 @@ class PortalWifiController extends Controller
         return view('portal.wifi.index', compact('subscriber', 'acsDevice', 'extracted', 'activeCmd'));
     }
 
+    public function resolveLiveRouterStatus(?AcsDevice $acsDevice, $subscriber = null): array
+    {
+        if (!$acsDevice) {
+            return ['status' => 'offline', 'is_online' => false, 'latency_ms' => null];
+        }
+
+        $cacheKey = "router_live_status:{$acsDevice->id}";
+        if (!app()->runningUnitTests()) {
+            $cached = \Illuminate\Support\Facades\Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        }
+
+        $dbStatus = strtolower(trim((string) ($acsDevice->status ?? 'offline')));
+        if ($dbStatus === 'rebooting' && $acsDevice->updated_at && $acsDevice->updated_at->diffInSeconds(now()) <= 45) {
+            return ['status' => 'rebooting', 'is_online' => false, 'latency_ms' => null];
+        }
+
+        $resolvedStatus = $dbStatus === 'online' ? 'online' : 'offline';
+        $latencyMs = null;
+        $probedViaNetwork = false;
+
+        if (!app()->runningUnitTests()) {
+            $sub = $subscriber ?: ($acsDevice->subscriber_id ? \App\Models\Subscriber::find($acsDevice->subscriber_id) : null);
+            $flat = [];
+            try {
+                $flat = \Illuminate\Support\Facades\DB::table('acs_parameters')
+                    ->where('device_id', $acsDevice->id)
+                    ->where(function ($q) {
+                        $q->where('parameter', 'like', '%ConnectionRequestURL')
+                            ->orWhere('parameter', 'like', '%PeriodicInformInterval');
+                    })
+                    ->pluck('value', 'parameter')
+                    ->all();
+            } catch (\Throwable $e) {}
+
+            $crUrl = '';
+            $informInterval = 300;
+            foreach ($flat as $k => $v) {
+                if (str_ends_with((string) $k, 'ConnectionRequestURL') && trim((string) $v) !== '') {
+                    $crUrl = trim((string) $v);
+                } elseif (str_ends_with((string) $k, 'PeriodicInformInterval') && is_numeric($v)) {
+                    $informInterval = max(60, (int) $v);
+                }
+            }
+            $crParts = $crUrl !== '' ? @parse_url($crUrl) : false;
+            $crHost = is_array($crParts) ? trim((string) ($crParts['host'] ?? ''), '[]') : '';
+            $probeIp = filter_var($acsDevice->ip_address, FILTER_VALIDATE_IP)
+                ? (string) $acsDevice->ip_address
+                : (filter_var($crHost, FILTER_VALIDATE_IP) ? $crHost : '');
+
+            // 1. Live MikroTik ICMP / PPPoE check gives sub-second offline detection even behind CGNAT/LAN
+            if ($sub && $probeIp !== '') {
+                try {
+                    $mk = app(\App\Services\MikrotikService::class);
+                    if ($mk->setupConnectionForSubscriber($sub)) {
+                        $probedViaNetwork = true;
+                        $ref = new \ReflectionClass($mk);
+                        $prop = $ref->getProperty('client');
+                        $prop->setAccessible(true);
+                        $client = $prop->getValue($mk);
+                        if ($client) {
+                            $pingRes = $client->query(
+                                (new \RouterOS\Query('/ping'))
+                                    ->equal('address', $probeIp)
+                                    ->equal('count', '1')
+                                    ->equal('interval', '200ms')
+                            )->read();
+                            $loss = (int) ($pingRes[0]['packet-loss'] ?? 100);
+                            if ($loss === 0) {
+                                $resolvedStatus = 'online';
+                                $rttRaw = (string) ($pingRes[0]['avg-rtt'] ?? $pingRes[0]['time'] ?? '');
+                                if (preg_match('/(\d+)\s*ms/i', $rttRaw, $m)) {
+                                    $latencyMs = max(1, (int) $m[1]);
+                                } elseif (preg_match('/(\d+)\s*us/i', $rttRaw, $m)) {
+                                    $latencyMs = 1;
+                                }
+                            } else {
+                                $resolvedStatus = 'offline';
+                            }
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    $probedViaNetwork = false;
+                }
+            }
+
+            // 2. Fallback: Direct non-private Connection Request TCP probe
+            if (!$probedViaNetwork && $crUrl !== '' && filter_var($crHost, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                $port = (int) ($crParts['port'] ?? 7547);
+                $t0 = microtime(true);
+                $fp = @fsockopen($crHost, $port, $errno, $errstr, 0.9);
+                if ($fp) {
+                    fclose($fp);
+                    $probedViaNetwork = true;
+                    $resolvedStatus = 'online';
+                    $latencyMs = max(1, (int) round((microtime(true) - $t0) * 1000));
+                } else {
+                    $probedViaNetwork = true;
+                    $resolvedStatus = 'offline';
+                }
+            }
+
+            // 3. Fallback: Evaluate last_inform freshness against inform interval
+            if (!$probedViaNetwork) {
+                $staleAfter = max(120, (int) ceil($informInterval * 1.5));
+                if ($acsDevice->last_inform && $acsDevice->last_inform->diffInSeconds(now()) <= $staleAfter) {
+                    $resolvedStatus = 'online';
+                } else {
+                    $resolvedStatus = 'offline';
+                }
+            }
+
+            if ($acsDevice->status !== $resolvedStatus && $dbStatus !== 'rebooting') {
+                $acsDevice->update(['status' => $resolvedStatus]);
+            }
+        }
+
+        $res = [
+            'status' => $resolvedStatus,
+            'is_online' => $resolvedStatus === 'online',
+            'latency_ms' => $latencyMs,
+        ];
+        if (!app()->runningUnitTests()) {
+            \Illuminate\Support\Facades\Cache::put($cacheKey, $res, now()->addSeconds(3));
+        }
+        return $res;
+    }
+
     public function executeWifiCommand($subscriber, string $command, ?string $payload): array
     {
         $acsDevice = $this->getSubscriberAcsDevice($subscriber);
         if (!$acsDevice) {
             return ['ok' => false, 'message' => 'Router not found or not linked to your account.'];
+        }
+
+        if ($command === 'Reboot') {
+            try {
+                $acsService = app(\App\Services\GenieAcsService::class);
+                $acsService->reboot($acsDevice->serial_number);
+                $acsDevice->update(['status' => 'rebooting']);
+                \Illuminate\Support\Facades\Cache::forget("router_live_status:{$acsDevice->id}");
+                return [
+                    'ok' => true,
+                    'message' => 'Router reboot queued! Your Wi-Fi will restart in 60–90 seconds.',
+                    'cmd' => 'Reboot',
+                    'device_status' => 'rebooting',
+                ];
+            } catch (\Exception $e) {
+                return ['ok' => false, 'message' => 'Failed to reboot router: ' . $e->getMessage()];
+            }
+        }
+
+        if ($command === 'BlockHost') {
+            $values = json_decode((string) $payload, true) ?: [];
+            return $this->applyBlockHost($acsDevice, $values);
         }
 
         \DB::table('acs_tasks')->insert([

@@ -17,6 +17,8 @@ class WifiScreen extends StatefulWidget {
 
 class _WifiScreenState extends State<WifiScreen> {
   bool _loading = false;
+  bool _rebooting = false;
+  String? _blockingMac;
   String? _error;
   String? _diagnosticBanner;
   bool _show2gPass = false;
@@ -71,6 +73,327 @@ class _WifiScreenState extends State<WifiScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _diagnosticBanner = e.toString());
+    }
+  }
+
+  Future<void> _confirmAndRebootRouter() async {
+    if (_rebooting) return;
+    final dev = widget.state.wifi?.device;
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(
+              color: const Color(0xFFF97316).withValues(alpha: 0.35),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.mutedOf(ctx).withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFF97316), Color(0xFFEF4444)],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.power_settings_new_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Reboot Wi-Fi Router?',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              color: AppTheme.textOf(ctx),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            dev?.model ?? 'TR-069 ONT / CPE',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.mutedOf(ctx),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF97316).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFFF97316).withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Text(
+                    'Restarting your router drops Wi-Fi and broadband connectivity for about 60–90 seconds while it reconnects.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: AppTheme.textOf(ctx),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF97316), Color(0xFFEF4444)],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ElevatedButton.icon(
+                          key: const ValueKey('confirm_reboot_router_btn'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                          label: const Text('Reboot Now'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _rebooting = true);
+    try {
+      final msg = await widget.state.api.rebootRouter();
+      if (!mounted) return;
+      setState(() => _diagnosticBanner = msg);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: const Color(0xFFF97316),
+        ),
+      );
+      await widget.state.refreshWifi().catchError((_) {});
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _diagnosticBanner = e.toString());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.crimson),
+      );
+    } finally {
+      if (mounted) setState(() => _rebooting = false);
+    }
+  }
+
+  Future<void> _confirmAndToggleHostBlock(ConnectedHost host) async {
+    if (_blockingMac != null || host.mac.trim().isEmpty || host.mac == 'N/A') {
+      return;
+    }
+    final isBlocking = !host.blocked;
+    final action = isBlocking ? 'block' : 'unblock';
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final accent = isBlocking ? AppTheme.crimson : AppTheme.emerald;
+        return Container(
+          decoration: BoxDecoration(
+            color: isDark ? AppTheme.darkCard : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: accent.withValues(alpha: 0.35)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.mutedOf(ctx).withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        isBlocking ? Icons.block_rounded : Icons.lock_open_rounded,
+                        color: accent,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isBlocking ? 'Block Wi-Fi Device?' : 'Unblock Wi-Fi Device?',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              color: AppTheme.textOf(ctx),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${host.name} • ${host.mac}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                              color: AppTheme.mutedOf(ctx),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: accent.withValues(alpha: 0.28)),
+                  ),
+                  child: Text(
+                    isBlocking
+                        ? 'This phone/device will be disconnected immediately, blocked from reconnecting to your Wi-Fi, and lose all internet access until unblocked.'
+                        : 'This device will be allowed to connect to your Wi-Fi network and use internet again.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: AppTheme.textOf(ctx),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('confirm_host_block_btn'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        icon: Icon(
+                          isBlocking ? Icons.block_rounded : Icons.check_circle_outline_rounded,
+                          size: 18,
+                        ),
+                        label: Text(isBlocking ? 'Block Device' : 'Unblock'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _blockingMac = host.mac);
+    try {
+      final msg = await widget.state.api.toggleHostBlock(
+        mac: host.mac,
+        action: action,
+        name: host.name,
+        ip: host.ip,
+      );
+      if (!mounted) return;
+      setState(() => _diagnosticBanner = msg);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: isBlocking ? AppTheme.crimson : AppTheme.emerald,
+        ),
+      );
+      await widget.state.refreshWifi().catchError((_) {});
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _diagnosticBanner = e.toString());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.crimson),
+      );
+    } finally {
+      if (mounted) setState(() => _blockingMac = null);
     }
   }
 
@@ -317,44 +640,157 @@ class _WifiScreenState extends State<WifiScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cyan.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(14),
+                SmoothReveal(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: AppTheme.cyan.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.router_rounded, color: AppTheme.cyan),
                       ),
-                      child: const Icon(Icons.router_rounded, color: AppTheme.cyan),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            dev?.model ?? 'Customer Wi-Fi Router (TR-069)',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15.5,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              dev?.model ?? 'Customer Wi-Fi Router (TR-069)',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15.5,
+                              ),
                             ),
+                            const SizedBox(height: 2),
+                            Text(
+                              dev != null
+                                  ? 'SN: ${dev.serialNumber} • ${dev.ipAddress ?? 'Auto IP'}'
+                                  : 'No linked ACS router synced yet',
+                              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              LiveStatusBadge(
+                                key: const ValueKey('router_live_status_badge'),
+                                status: wifi?.hasRouter == true
+                                    ? (dev?.status ?? 'offline')
+                                    : 'unlinked',
+                              ),
+                              if (dev?.isOnline == true && dev?.latencyMs != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${dev!.latencyMs} ms',
+                                  style: const TextStyle(
+                                    color: AppTheme.emerald,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ] else if (dev?.lastInformHuman != null &&
+                                  dev!.lastInformHuman!.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  dev.lastInformHuman!,
+                                  style: const TextStyle(
+                                    color: Colors.white60,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            dev != null
-                                ? 'SN: ${dev.serialNumber} • ${dev.ipAddress ?? 'Auto IP'}'
-                                : 'No linked ACS router synced yet',
-                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                          const SizedBox(width: 6),
+                          Material(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: 'Refresh Router',
+                              constraints: const BoxConstraints.tightFor(
+                                width: 34,
+                                height: 34,
+                              ),
+                              padding: EdgeInsets.zero,
+                              iconSize: 18,
+                              color: Colors.white,
+                              onPressed: wifi?.hasRouter == true
+                                  ? _refreshRouterBands
+                                  : _load,
+                              icon: const Icon(Icons.refresh_rounded),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    StatusPill(
-                      label: dev?.isOnline == true ? 'Online' : (wifi?.hasRouter == true ? 'Offline' : 'Unlinked'),
-                      color: dev?.isOnline == true ? AppTheme.emerald : AppTheme.amber,
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  child: (dev?.isOffline == true || dev?.isRebooting == true)
+                      ? Container(
+                          key: ValueKey(
+                            dev?.isRebooting == true
+                                ? 'router_rebooting_alert'
+                                : 'router_offline_alert',
+                          ),
+                          margin: const EdgeInsets.only(top: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (dev?.isRebooting == true
+                                    ? AppTheme.amber
+                                    : AppTheme.crimson)
+                                .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: (dev?.isRebooting == true
+                                      ? AppTheme.amber
+                                      : AppTheme.crimson)
+                                  .withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                dev?.isRebooting == true
+                                    ? Icons.restart_alt_rounded
+                                    : Icons.wifi_off_rounded,
+                                size: 18,
+                                color: dev?.isRebooting == true
+                                    ? AppTheme.amber
+                                    : const Color(0xFFFCA5A5),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  dev?.isRebooting == true
+                                      ? 'Router is REBOOTING — Wi-Fi & internet will reconnect in ~60 seconds.'
+                                      : 'Router is OFFLINE / unreachable. Please check fiber patch cord & power adapter.',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
                 if (_diagnosticBanner != null) ...[
                   const SizedBox(height: 12),
@@ -374,22 +810,77 @@ class _WifiScreenState extends State<WifiScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white24),
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
                         ),
-                        onPressed: wifi?.hasRouter == true ? _refreshRouterBands : _load,
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: const Text('Refresh Router'),
+                        onPressed: wifi?.hasRouter == true ? _testConnectivity : null,
+                        icon: const Icon(Icons.network_check_rounded, size: 17),
+                        label: const Text(
+                          'Ping Diagnostic',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: wifi?.hasRouter == true ? _testConnectivity : null,
-                        icon: const Icon(Icons.network_check_rounded, size: 18),
-                        label: const Text('Ping Diagnostic'),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: wifi?.hasRouter == true && !_rebooting
+                              ? const LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: [Color(0xFFF97316), Color(0xFFEF4444)],
+                                )
+                              : null,
+                          color: wifi?.hasRouter == true && !_rebooting
+                              ? null
+                              : Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(13),
+                          boxShadow: wifi?.hasRouter == true && !_rebooting
+                              ? [
+                                  BoxShadow(
+                                    color: const Color(0xFFEF4444).withValues(alpha: 0.28),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: ElevatedButton.icon(
+                          key: const ValueKey('reboot_router_btn'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            disabledBackgroundColor: Colors.transparent,
+                            disabledForegroundColor: Colors.white38,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          onPressed: (wifi?.hasRouter == true && !_rebooting)
+                              ? _confirmAndRebootRouter
+                              : null,
+                          icon: _rebooting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.power_settings_new_rounded, size: 17),
+                          label: Text(
+                            _rebooting ? 'Rebooting...' : 'Reboot',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -453,68 +944,137 @@ class _WifiScreenState extends State<WifiScreen> {
                   onShare: () => _shareBand('5 GHz', wifi.wifi5g!),
                 ),
               ),
-            TactileCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionEyebrow(
-                    title: 'Connected Devices',
-                    badge: '${wifi.hosts.length}',
-                  ),
-                  const SizedBox(height: 12),
-                  if (wifi.hosts.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        'No connected LAN/Wi-Fi devices reported right now.',
-                        style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
-                      ),
-                    )
-                  else
-                    for (final host in wifi.hosts)
-                      Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          border: Border(bottom: BorderSide(color: AppTheme.borderOf(context))),
+            SmoothReveal(
+              child: TactileCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SectionEyebrow(
+                            title: 'Connected Devices',
+                            badge: '${wifi.hosts.length}',
+                          ),
                         ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: host.active ? AppTheme.emerald : AppTheme.mutedOf(context),
-                                shape: BoxShape.circle,
+                        if (wifi.hosts.any((h) => h.blocked))
+                          StatusPill(
+                            label: '${wifi.hosts.where((h) => h.blocked).length} Blocked',
+                            color: AppTheme.crimson,
+                            icon: Icons.block_rounded,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (wifi.hosts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Text(
+                          'No connected LAN/Wi-Fi devices reported right now.',
+                          style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                        ),
+                      )
+                    else
+                      for (final host in wifi.hosts)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            border: Border(bottom: BorderSide(color: AppTheme.borderOf(context))),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: host.blocked
+                                      ? AppTheme.crimson
+                                      : (host.active ? AppTheme.emerald : AppTheme.mutedOf(context)),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    host.name,
-                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-                                  ),
-                                  Text(
-                                    '${host.ip} • ${host.mac}',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontFamily: 'monospace',
-                                      color: AppTheme.mutedOf(context),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            host.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13.5,
+                                              color: host.blocked ? AppTheme.crimson : null,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        StatusPill(
+                                          label: host.blocked
+                                              ? 'Blocked'
+                                              : (host.active ? 'Active' : 'Idle'),
+                                          color: host.blocked
+                                              ? AppTheme.crimson
+                                              : (host.active
+                                                  ? AppTheme.emerald
+                                                  : AppTheme.mutedOf(context)),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${host.ip} • ${host.mac}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontFamily: 'monospace',
+                                        color: AppTheme.mutedOf(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            StatusPill(
-                              label: host.active ? 'Active' : 'Idle',
-                              color: host.active ? AppTheme.emerald : AppTheme.mutedOf(context),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              TextButton(
+                                key: ValueKey(
+                                  '${host.blocked ? 'unblock' : 'block'}_host_btn_${host.mac}',
+                                ),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  backgroundColor: (host.blocked ? AppTheme.emerald : AppTheme.crimson)
+                                      .withValues(alpha: 0.14),
+                                  foregroundColor:
+                                      host.blocked ? AppTheme.emerald : AppTheme.crimson,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                ),
+                                onPressed: _blockingMac == host.mac
+                                    ? null
+                                    : () => _confirmAndToggleHostBlock(host),
+                                child: Text(
+                                  _blockingMac == host.mac
+                                      ? '...'
+                                      : (host.blocked ? 'Unblock' : 'Block'),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],

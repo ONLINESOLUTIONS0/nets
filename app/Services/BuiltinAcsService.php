@@ -376,6 +376,11 @@ class BuiltinAcsService
                 $rpc = strtolower($cmd) === 'addobject' ? 'AddObject' : 'DeleteObject';
                 return '<cwmp:' . $rpc . '><ObjectName>' . $this->x(rtrim($obj, '.') . '.') . '</ObjectName>'
                     . '<ParameterKey>' . $ref . '</ParameterKey></cwmp:' . $rpc . '>';
+            case 'getparameternames':
+                $path = (string) ($value['parameterPath'] ?? ($this->rootFor($device) . '.'));
+                $nextLevel = !empty($value['nextLevel']) ? '1' : '0';
+                return '<cwmp:GetParameterNames><ParameterPath>' . $this->x($path) . '</ParameterPath>'
+                    . '<NextLevel>' . $nextLevel . '</NextLevel></cwmp:GetParameterNames>';
         }
 
         $names = $this->resolveTaskNames($device, $task);
@@ -530,6 +535,25 @@ class BuiltinAcsService
                 $this->storeParameters($device->id, ['_acs.provision_hash' => (string) $value['hash']]);
             }
             $this->markTask($task->id, 'completed');
+            return;
+        }
+
+        if ($method === 'GetParameterNamesResponse') {
+            $names = [];
+            foreach ($msg['xp']->query(".//*[local-name()='ParameterInfoStruct']", $msg['node']) as $pis) {
+                $n = $this->firstText($msg['xp'], $pis, 'Name');
+                if ($n !== '') {
+                    $names[] = $n;
+                }
+            }
+            if ($names) {
+                $value = $task ? (json_decode((string) $task->value, true) ?: []) : [];
+                $storeKey = !empty($value['storeKey']) ? (string) $value['storeKey'] : '_acs.param_names_root';
+                $this->storeParameters($device->id, [$storeKey => json_encode($names, JSON_UNESCAPED_SLASHES)]);
+            }
+            if ($task) {
+                $this->markTask($task->id, 'completed', count($names) . ' names');
+            }
             return;
         }
 

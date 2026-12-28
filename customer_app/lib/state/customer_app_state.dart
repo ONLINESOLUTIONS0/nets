@@ -26,6 +26,8 @@ class CustomerAppState extends ChangeNotifier {
   List<CustomerTicket> tickets = const [];
   AppUpdateRelease? availableUpdate;
   bool _alertNotifiedThisSession = false;
+  bool promoPopupDismissed = false;
+  final Set<int> dismissedAdIds = <int>{};
 
   CustomerAppState({CustomerApiClient? apiClient})
       : api = apiClient ?? CustomerApiClient(baseUrl: AppConfig.defaultBaseUrl);
@@ -115,6 +117,8 @@ class CustomerAppState extends ChangeNotifier {
     tickets = const [];
     biometricLocked = false;
     _alertNotifiedThisSession = false;
+    promoPopupDismissed = false;
+    dismissedAdIds.clear();
     errorMessage = null;
     await AbsTuneService.cancelExpiryReminders();
     notifyListeners();
@@ -148,6 +152,19 @@ class CustomerAppState extends ChangeNotifier {
     });
   }
 
+  void dismissPromoPopup() {
+    if (!promoPopupDismissed) {
+      promoPopupDismissed = true;
+      notifyListeners();
+    }
+  }
+
+  void dismissAdBanner(int adId) {
+    if (dismissedAdIds.add(adId)) {
+      notifyListeners();
+    }
+  }
+
   Future<void> refreshLiveSpeedSilently() async {
     final cur = dashboard;
     if (cur == null || !isLoggedIn || biometricLocked) return;
@@ -156,6 +173,7 @@ class CustomerAppState extends ChangeNotifier {
       dashboard = DashboardPayload(
         customer: cur.customer,
         isOnline: live.isOnline,
+        router: cur.router,
         speed: live,
         usageMonth: cur.usageMonth,
         sparkline7d: cur.sparkline7d,
@@ -163,6 +181,29 @@ class CustomerAppState extends ChangeNotifier {
         openTicketsCount: cur.openTicketsCount,
         advertisements: cur.advertisements,
       );
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshWifiSilently() async {
+    if (!isLoggedIn || biometricLocked) return;
+    try {
+      final w = await api.fetchWifi();
+      wifi = w;
+      final cur = dashboard;
+      if (cur != null && w.device != null) {
+        dashboard = DashboardPayload(
+          customer: cur.customer,
+          isOnline: w.device!.isOnline,
+          router: w.device,
+          speed: cur.speed,
+          usageMonth: cur.usageMonth,
+          sparkline7d: cur.sparkline7d,
+          billingSummary: cur.billingSummary,
+          openTicketsCount: cur.openTicketsCount,
+          advertisements: cur.advertisements,
+        );
+      }
       notifyListeners();
     } catch (_) {}
   }

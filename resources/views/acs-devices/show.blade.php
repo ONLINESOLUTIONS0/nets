@@ -675,19 +675,26 @@
                     </thead>
                     <tbody>
                         @foreach($extracted['hosts'] as $host)
+                        @php $isBlocked = !empty($host['blocked']); @endphp
                         <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
                             <td style="padding: 12px 8px; color: white;">{{ $host['name'] }}</td>
                             <td style="padding: 12px 8px; color: #cbd5e1; font-family: monospace;">{{ $host['ip'] }}</td>
                             <td style="padding: 12px 8px; color: #cbd5e1; font-family: monospace;">{{ $host['mac'] }}</td>
                             <td style="padding: 12px 8px;" id="status_{{ str_replace(':', '', $host['mac']) }}" data-original-status="{{ ($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true) ? 'active' : 'inactive' }}">
-                                @if($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true)
+                                @if($isBlocked)
+                                    <span style="color: #ef4444; font-size: 12px;"><i class="fas fa-ban" style="font-size: 10px; margin-right: 4px;"></i>Blocked</span>
+                                @elseif($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true)
                                     <span style="color: #4ade80; font-size: 12px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 4px;"></i>Active</span>
                                 @else
                                     <span style="color: #64748b; font-size: 12px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 4px;"></i>Inactive</span>
                                 @endif
                             </td>
                             <td style="padding: 12px 8px; text-align: right;">
-                                <button onclick="toggleBlockHost(this, '{{ $host['mac'] }}')" class="btn" style="padding: 6px 12px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #ef4444; border-radius: 6px; cursor: pointer; font-size: 12px;">Block</button>
+                                @if($isBlocked)
+                                    <button onclick='toggleBlockHost(this, @json($host["mac"]), "unblock", @json($host["name"]), @json($host["ip"]))' class="btn" style="padding: 6px 12px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.3); color: #10b981; border-radius: 6px; cursor: pointer; font-size: 12px;">Unblock</button>
+                                @else
+                                    <button onclick='toggleBlockHost(this, @json($host["mac"]), "block", @json($host["name"]), @json($host["ip"]))' class="btn" style="padding: 6px 12px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #ef4444; border-radius: 6px; cursor: pointer; font-size: 12px;">Block</button>
+                                @endif
                             </td>
                         </tr>
                         @endforeach
@@ -915,55 +922,20 @@
                     document.getElementById('commandForm').submit();
                 }
 
-                function toggleBlockHost(btn, mac) {
-                    let cleanMac = mac.replace(/:/g, '');
-                    let statusTd = document.getElementById('status_' + cleanMac);
-                    
-                    if (btn.innerText === 'Block') {
-                        if(confirm("Are you sure you want to block the MAC Address: " + mac + "?")) {
-                            // Visually toggle to Unblock
-                            btn.innerText = 'Unblock';
-                            btn.style.background = 'rgba(16, 185, 129, 0.1)';
-                            btn.style.border = '1px solid rgba(16, 185, 129, 0.2)';
-                            btn.style.color = '#10b981';
-                            
-                            // Change status to Blocked
-                            if (statusTd) {
-                                statusTd.innerHTML = '<span style="color: #ef4444; font-size: 12px;"><i class="fas fa-ban" style="font-size: 10px; margin-right: 4px;"></i>Blocked</span>';
-                            }
-                            
-                            // Send dummy command to backend
-                            let payload = { mac: mac, action: 'block' };
-                            document.getElementById('commandInput').value = 'BlockHost';
-                            document.getElementById('payloadInput').value = JSON.stringify(payload);
-                            // We comment out submit() so the page doesn't refresh and lose the visual state
-                            // document.getElementById('commandForm').submit();
-                        }
-                    } else {
-                        if(confirm("Are you sure you want to unblock the MAC Address: " + mac + "?")) {
-                            // Visually toggle back to Block
-                            btn.innerText = 'Block';
-                            btn.style.background = 'rgba(239, 68, 68, 0.1)';
-                            btn.style.border = '1px solid rgba(239, 68, 68, 0.2)';
-                            btn.style.color = '#ef4444';
-                            
-                            // Change status back to original
-                            if (statusTd) {
-                                let orig = statusTd.getAttribute('data-original-status');
-                                if (orig === 'active') {
-                                    statusTd.innerHTML = '<span style="color: #4ade80; font-size: 12px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 4px;"></i>Active</span>';
-                                } else {
-                                    statusTd.innerHTML = '<span style="color: #64748b; font-size: 12px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 4px;"></i>Inactive</span>';
-                                }
-                            }
-                            
-                            // Send dummy command to backend
-                            let payload = { mac: mac, action: 'unblock' };
-                            document.getElementById('commandInput').value = 'BlockHost';
-                            document.getElementById('payloadInput').value = JSON.stringify(payload);
-                            // document.getElementById('commandForm').submit();
-                        }
-                    }
+                function toggleBlockHost(btn, mac, actionOverride, hostName, hostIp) {
+                    const action = actionOverride || (btn.innerText.trim() === 'Block' ? 'block' : 'unblock');
+                    const msg = action === 'block'
+                        ? ("Are you sure you want to block " + (hostName || mac) + " (" + mac + ") from connecting to Wi-Fi & internet?")
+                        : ("Are you sure you want to unblock " + (hostName || mac) + " (" + mac + ")?");
+                    if (!confirm(msg)) return;
+                    document.getElementById('commandInput').value = 'BlockHost';
+                    document.getElementById('payloadInput').value = JSON.stringify({
+                        mac: mac,
+                        action: action,
+                        name: hostName || '',
+                        ip: hostIp || ''
+                    });
+                    document.getElementById('commandForm').submit();
                 }
 
                 function addNewWAN() {

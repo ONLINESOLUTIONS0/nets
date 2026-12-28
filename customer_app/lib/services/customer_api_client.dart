@@ -510,6 +510,26 @@ class CustomerApiClient {
     return (map['message'] ?? 'Wi-Fi command queued.').toString();
   }
 
+  Future<String> rebootRouter() async {
+    final map = await _post('/api/customer/wifi/reboot', {});
+    return (map['message'] ?? 'Router reboot command sent!').toString();
+  }
+
+  Future<String> toggleHostBlock({
+    required String mac,
+    required String action,
+    String? name,
+    String? ip,
+  }) async {
+    final map = await _post('/api/customer/wifi/block-host', {
+      'mac': mac,
+      'action': action,
+      if (name != null && name.isNotEmpty) 'name': name,
+      if (ip != null && ip.isNotEmpty) 'ip': ip,
+    });
+    return (map['message'] ?? (action == 'block' ? 'Device blocked.' : 'Device unblocked.')).toString();
+  }
+
   Future<String> testWifi() async {
     final map = await _post('/api/customer/wifi/test', {});
     return (map['message'] ?? 'Router connectivity check queued.').toString();

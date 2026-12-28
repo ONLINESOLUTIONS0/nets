@@ -23,6 +23,8 @@ import 'package:absnet_customer/services/app_update_service.dart';
 import 'package:absnet_customer/services/biometric_service.dart';
 import 'package:absnet_customer/services/customer_api_client.dart';
 import 'package:absnet_customer/state/customer_app_state.dart';
+import 'package:absnet_customer/widgets/promo_ad_popup.dart';
+import 'package:absnet_customer/widgets/speedometer_gauge.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class _CapturedApiCalls {
@@ -31,6 +33,7 @@ class _CapturedApiCalls {
   Map<String, dynamic>? lastWifiPayload;
   String? lastTicketReply;
   String? lastReopenedReason;
+  int rebootCalls = 0;
 }
 
 MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
@@ -321,6 +324,14 @@ MockClient _buildMockHttp([_CapturedApiCalls? captured]) {
       return http.Response(jsonEncode({'status': 'ok', 'message': 'Wi-Fi command queued.'}), 200);
     }
 
+    if (path == '/api/customer/wifi/reboot') {
+      if (captured != null) captured.rebootCalls++;
+      return http.Response(
+        jsonEncode({'status': 'ok', 'message': 'Router reboot command sent successfully.'}),
+        200,
+      );
+    }
+
     if (path == '/api/customer/wifi/test') {
       return http.Response(
         jsonEncode({'status': 'ok', 'is_online': true, 'message': 'Router diagnostic executed. Status: Connected & Online'}),
@@ -554,6 +565,18 @@ void main() {
 
     expect(find.text('Fiber Super 100M'), findsOneWidget);
     expect(find.text('Pending Bill: ₹825'), findsOneWidget);
+    expect(find.text('ACCOUNT'), findsOneWidget);
+    expect(find.text('PLAN SPEED'), findsOneWidget);
+    expect(find.text('MONTH USAGE'), findsOneWidget);
+    expect(find.text('RENEWAL'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Live Speedometer'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Live Speedometer'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, 400));
+    await tester.pumpAndSettle();
 
     // Navigate to Usage & Speed Test tab
     await tester.tap(find.text('Usage').last);
@@ -561,6 +584,11 @@ void main() {
     expect(find.text('Real-Time Speed Diagnostic'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('run_speed_test_btn')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Monthly'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Monthly'), findsOneWidget);
 
     // Navigate to Billing tab
@@ -983,5 +1011,272 @@ void main() {
     } finally {
       await tmp.delete(recursive: true);
     }
+  });
+
+  testWidgets('UsageScreen displays twin car speedometers for Download and Upload', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _buildMockHttp();
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_token_usage';
+    await state.login('aarif_home', 'pass123');
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: UsageScreen(state: state))));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CarSpeedometerGauge), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('download_speedometer_gauge')), findsOneWidget);
+    expect(find.byKey(const ValueKey('upload_speedometer_gauge')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('run_speed_test_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byType(CarSpeedometerGauge), findsNWidgets(2));
+  });
+
+  testWidgets('WifiScreen shows instant OFFLINE badge near model and executes router Reboot flow', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var isRebooted = false;
+    var rebootRequests = 0;
+
+    final client = MockClient((req) async {
+      final path = req.url.path;
+      if (path == '/api/customer/wifi') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'has_router': true,
+            'device': {
+              'id': 88,
+              'serial_number': 'HWTC93220D2E',
+              'model': 'FS-HGR2001VW-D',
+              'manufacturer': 'Huawei',
+              'status': isRebooted ? 'rebooting' : 'offline',
+              'is_online': false,
+              'last_inform_human': isRebooted ? 'just now' : '18 minutes ago',
+              'ip_address': '192.168.66.5',
+            },
+            'wifi_2g': {'idx': 1, 'enable': '1', 'ssid': 'ABSNET_2G', 'password': 'pass2g123'},
+            'hosts': [],
+          }),
+          200,
+        );
+      }
+      if (path == '/api/customer/wifi/reboot') {
+        rebootRequests++;
+        isRebooted = true;
+        return http.Response(
+          jsonEncode({'status': 'ok', 'message': 'Reboot command sent to router.'}),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_token_reboot';
+    state.customer = CustomerProfile.fromJson({
+      'id': 11,
+      'username': 'aarif_home',
+      'full_name': 'Aarif Ahmad',
+      'phone': '9906112233',
+    });
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: WifiScreen(state: state))));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('router_live_status_badge')), findsOneWidget);
+    expect(find.text('OFFLINE'), findsOneWidget);
+    expect(find.byKey(const ValueKey('router_offline_alert')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('reboot_router_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reboot Wi-Fi Router?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('confirm_reboot_router_btn')));
+    await tester.pumpAndSettle();
+
+    expect(rebootRequests, 1);
+    expect(find.text('REBOOTING'), findsOneWidget);
+    expect(find.byKey(const ValueKey('router_rebooting_alert')), findsOneWidget);
+  });
+
+  testWidgets('PromoAdPopupOverlay displays network ad artwork and closes when swiped horizontally', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((req) async {
+      if (req.url.path == '/api/customer/dashboard') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'is_online': true,
+            'customer': {
+              'id': 11,
+              'username': 'aarif_home',
+              'full_name': 'Aarif Ahmad',
+              'phone': '9906112233',
+              'status': 'Active',
+              'plan_name': 'Fiber Super 100M',
+              'download_mbps': 100,
+              'upload_mbps': 100,
+              'monthly_price': 699,
+            },
+            'speed': {
+              'status': 'online',
+              'download_mbps': 100,
+              'upload_mbps': 100,
+              'current_download': 25.0,
+              'current_upload': 8.0,
+              'ping_ms': 6,
+            },
+            'usage_month': {
+              'month': '2026-12',
+              'download_gb': 10,
+              'upload_gb': 2,
+              'total_gb': 12,
+            },
+            'sparkline_7d': [],
+            'billing_summary': {
+              'unpaid_count': 0,
+              'unpaid_total': 0,
+              'renewal_total_with_gst': 824.82,
+              'gst_percent': 18,
+              'active_gateways': {},
+            },
+            'open_tickets_count': 0,
+            'advertisements': [
+              {
+                'id': 91,
+                'title': 'Mega Speed Festive Deal',
+                'description': 'Zero installation charges this week!',
+                'image_url': 'https://user.absnet.in/uploads/ads/test_popup.png',
+                'position': 'popup',
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_token_popup';
+    state.customer = CustomerProfile.fromJson({
+      'id': 11,
+      'username': 'aarif_home',
+      'full_name': 'Aarif Ahmad',
+      'phone': '9906112233',
+    });
+    await state.refreshDashboard();
+
+    await tester.pumpWidget(
+      MaterialApp(home: CustomerShellScreen(state: state, enableLivePolling: false)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('promo_popup_overlay')), findsOneWidget);
+    expect(find.byType(PromoAdPopupOverlay), findsOneWidget);
+    expect(find.byType(Image), findsWidgets);
+
+    await tester.fling(find.byType(Dismissible).first, const Offset(500, 0), 1500);
+    await tester.pumpAndSettle();
+
+    expect(state.promoPopupDismissed, isTrue);
+    expect(find.byKey(const ValueKey('promo_popup_overlay')), findsNothing);
+  });
+
+  testWidgets('WifiScreen allows blocking and unblocking connected devices via /api/customer/wifi/block-host', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var blockedGuest = false;
+    final recordedActions = <String>[];
+
+    final client = MockClient((req) async {
+      final path = req.url.path;
+      if (path == '/api/customer/wifi') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'has_router': true,
+            'device': {
+              'id': 90,
+              'serial_number': 'HWTC93220D2E',
+              'model': 'FS-HGR2001VW-D',
+              'status': 'online',
+              'is_online': true,
+              'ip_address': '192.168.66.5',
+            },
+            'wifi_2g': {'idx': 6, 'enable': '1', 'ssid': 'ABSNET_2G', 'password': 'pass2g123'},
+            'hosts': [
+              {
+                'name': 'Guest-iPhone',
+                'ip': '192.168.120.7',
+                'mac': '62:D6:3A:19:7A:7D',
+                'active': !blockedGuest,
+                'blocked': blockedGuest,
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      if (req.url.path == '/api/customer/wifi/block-host') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        final act = body['action'].toString();
+        recordedActions.add('$act:${body['mac']}');
+        blockedGuest = act == 'block';
+        return http.Response(
+          jsonEncode({'status': 'ok', 'message': 'Host updated'}),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_token_block';
+    state.customer = CustomerProfile.fromJson({
+      'id': 11,
+      'username': 'aarif_home',
+      'full_name': 'Aarif Ahmad',
+      'phone': '9906112233',
+    });
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: WifiScreen(state: state))));
+    await tester.pumpAndSettle();
+
+    final blockBtn = find.byKey(const ValueKey('block_host_btn_62:D6:3A:19:7A:7D'));
+    await tester.scrollUntilVisible(blockBtn, 200, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    expect(blockBtn, findsOneWidget);
+
+    await tester.tap(blockBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Block Wi-Fi Device?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('confirm_host_block_btn')));
+    await tester.pumpAndSettle();
+
+    expect(recordedActions, ['block:62:D6:3A:19:7A:7D']);
+    expect(find.text('Blocked'), findsOneWidget);
+    final unblockBtn = find.byKey(const ValueKey('unblock_host_btn_62:D6:3A:19:7A:7D'));
+    expect(unblockBtn, findsOneWidget);
+
+    await tester.tap(unblockBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Unblock Wi-Fi Device?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('confirm_host_block_btn')));
+    await tester.pumpAndSettle();
+    expect(recordedActions, ['block:62:D6:3A:19:7A:7D', 'unblock:62:D6:3A:19:7A:7D']);
   });
 }

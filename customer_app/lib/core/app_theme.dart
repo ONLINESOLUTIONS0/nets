@@ -1,31 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
-  static const Color cyan = Color(0xFF06B6D4);
-  static const Color skyDeep = Color(0xFF0284C7);
-  static const Color indigo = Color(0xFF6366F1);
-  static const Color violet = Color(0xFF8B5CF6);
-  static const Color emerald = Color(0xFF10B981);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color crimson = Color(0xFFF43F5E);
+  // ABSNET Customer Portal exact palette (Slate Navy + Sky Blue / Indigo)
+  static const Color cyan = Color(0xFF38BDF8); // --accent-blue
+  static const Color skyDeep = Color(0xFF0EA5E9);
+  static const Color indigo = Color(0xFF818CF8); // --accent-purple
+  static const Color violet = Color(0xFFA855F7);
+  static const Color emerald = Color(0xFF10B981); // --success
+  static const Color amber = Color(0xFFF59E0B); // --warning
+  static const Color crimson = Color(0xFFEF4444); // --danger
 
-  // Modern Zinc / Obsidian palette (React + Tailwind / shadcn / Linear style)
-  static const Color darkBg = Color(0xFF09090B);
-  static const Color darkSurface = Color(0xFF111115);
-  static const Color darkCard = Color(0xFF18181B);
-  static const Color darkBorder = Color(0xFF27272A);
-  static const Color darkMuted = Color(0xFFA1A1AA);
+  // Portal dark & light surface tokens
+  static const Color darkBg = Color(0xFF0F172A); // --bg-dark
+  static const Color darkSurface = Color(0xFF162033);
+  static const Color darkCard = Color(0xFF1E293B); // --card-bg
+  static const Color darkBorder = Color(0x14FFFFFF); // rgba(255,255,255,0.08)
+  static const Color darkMuted = Color(0xFF94A3B8); // --text-secondary
 
-  static const Color lightBg = Color(0xFFF8FAFC);
+  static const Color lightBg = Color(0xFFF1F5F9); // light --bg-dark
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFE4E4E7);
-  static const Color lightMuted = Color(0xFF71717A);
+  static const Color lightBorder = Color(0x1A000000); // rgba(0,0,0,0.10)
+  static const Color lightMuted = Color(0xFF475569);
 
   static const LinearGradient heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF0B1120), Color(0xFF111827), Color(0xFF1E1B4B)],
+    colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF172554)],
   );
 
   static const LinearGradient accentGradient = LinearGradient(
@@ -41,7 +42,7 @@ class AppTheme {
   static Color cardOf(BuildContext context) => isDark(context) ? darkCard : lightCard;
   static Color borderOf(BuildContext context) => isDark(context) ? darkBorder : lightBorder;
   static Color mutedOf(BuildContext context) => isDark(context) ? darkMuted : lightMuted;
-  static Color textOf(BuildContext context) => isDark(context) ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+  static Color textOf(BuildContext context) => isDark(context) ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
 
   static List<BoxShadow> cardShadow(BuildContext context) => isDark(context)
       ? [

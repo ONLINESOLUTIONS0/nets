@@ -98,6 +98,98 @@ class SectionEyebrow extends StatelessWidget {
   }
 }
 
+class LiveStatusBadge extends StatelessWidget {
+  final String status;
+
+  const LiveStatusBadge({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final norm = status.trim().toLowerCase();
+    final isOnline = norm == 'online';
+    final isRebooting = norm == 'rebooting';
+    final color = isOnline
+        ? AppTheme.emerald
+        : (isRebooting ? AppTheme.amber : AppTheme.crimson);
+    final label = isOnline
+        ? 'ONLINE'
+        : (isRebooting ? 'REBOOTING' : (norm == 'unlinked' ? 'UNLINKED' : 'OFFLINE'));
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.48)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7.5,
+            height: 7.5,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.55),
+                  blurRadius: 6,
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w900,
+              fontSize: 10.5,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SmoothReveal extends StatelessWidget {
+  final Widget child;
+  final Duration duration;
+  final double offsetY;
+
+  const SmoothReveal({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 280),
+    this.offsetY = 10,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, childWidget) {
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * offsetY),
+            child: childWidget,
+          ),
+        );
+      },
+    );
+  }
+}
+
 class StatusPill extends StatelessWidget {
   final String label;
   final Color color;

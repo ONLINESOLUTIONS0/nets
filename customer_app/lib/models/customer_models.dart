@@ -599,6 +599,7 @@ class PromoAd {
   final String description;
   final String? imageUrl;
   final String? linkUrl;
+  final String position;
 
   const PromoAd({
     required this.id,
@@ -606,7 +607,10 @@ class PromoAd {
     required this.description,
     this.imageUrl,
     this.linkUrl,
+    this.position = 'dashboard',
   });
+
+  bool get hasImage => imageUrl != null && imageUrl!.trim().isNotEmpty;
 
   factory PromoAd.fromJson(Map<String, dynamic> j) => PromoAd(
         id: _asInt(j['id']),
@@ -614,6 +618,7 @@ class PromoAd {
         description: _asString(j['description']),
         imageUrl: _asNullableString(j['image_url']),
         linkUrl: _asNullableString(j['link_url']),
+        position: _asString(j['position'], 'dashboard'),
       );
 }
 
@@ -624,6 +629,8 @@ class AcsDeviceSummary {
   final String? manufacturer;
   final String status;
   final String? ipAddress;
+  final int? latencyMs;
+  final String? lastInformHuman;
 
   const AcsDeviceSummary({
     required this.id,
@@ -632,9 +639,13 @@ class AcsDeviceSummary {
     this.manufacturer,
     required this.status,
     this.ipAddress,
+    this.latencyMs,
+    this.lastInformHuman,
   });
 
   bool get isOnline => status.toLowerCase() == 'online';
+  bool get isRebooting => status.toLowerCase() == 'rebooting';
+  bool get isOffline => !isOnline && !isRebooting;
 
   factory AcsDeviceSummary.fromJson(Map<String, dynamic> j) => AcsDeviceSummary(
         id: _asInt(j['id']),
@@ -643,6 +654,8 @@ class AcsDeviceSummary {
         manufacturer: _asNullableString(j['manufacturer']),
         status: _asString(j['status'], 'offline'),
         ipAddress: _asNullableString(j['ip_address']),
+        latencyMs: _asNullableInt(j['latency_ms']),
+        lastInformHuman: _asNullableString(j['last_inform_human']),
       );
 }
 
@@ -715,12 +728,16 @@ class ConnectedHost {
   final String ip;
   final String mac;
   final bool active;
+  final bool blocked;
+  final String interfaceType;
 
   const ConnectedHost({
     required this.name,
     required this.ip,
     required this.mac,
     required this.active,
+    this.blocked = false,
+    this.interfaceType = '',
   });
 
   factory ConnectedHost.fromJson(Map<String, dynamic> j) => ConnectedHost(
@@ -728,6 +745,8 @@ class ConnectedHost {
         ip: _asString(j['ip'], '-'),
         mac: _asString(j['mac'], '-'),
         active: _asBool(j['active']),
+        blocked: _asBool(j['blocked']),
+        interfaceType: _asString(j['interface_type']),
       );
 }
 
@@ -884,6 +903,7 @@ class CustomerPaymentOrder {
 class DashboardPayload {
   final CustomerProfile customer;
   final bool isOnline;
+  final AcsDeviceSummary? router;
   final CustomerSpeedData speed;
   final UsageMonth usageMonth;
   final List<SparklinePoint> sparkline7d;
@@ -894,6 +914,7 @@ class DashboardPayload {
   const DashboardPayload({
     required this.customer,
     required this.isOnline,
+    this.router,
     required this.speed,
     required this.usageMonth,
     required this.sparkline7d,
@@ -905,6 +926,9 @@ class DashboardPayload {
   factory DashboardPayload.fromJson(Map<String, dynamic> j) => DashboardPayload(
         customer: CustomerProfile.fromJson((j['customer'] as Map<String, dynamic>?) ?? const {}),
         isOnline: _asBool(j['is_online']),
+        router: j['router'] is Map<String, dynamic>
+            ? AcsDeviceSummary.fromJson(j['router'] as Map<String, dynamic>)
+            : null,
         speed: CustomerSpeedData.fromJson((j['speed'] as Map<String, dynamic>?) ?? const {}),
         usageMonth: UsageMonth.fromJson((j['usage_month'] as Map<String, dynamic>?) ?? const {}),
         sparkline7d: ((j['sparkline_7d'] as List?) ?? const [])

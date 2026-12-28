@@ -171,16 +171,27 @@
             </thead>
             <tbody>
                 @foreach($extracted['hosts'] as $host)
-                @php $isAct = ($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true); @endphp
+                @php
+                    $isAct = ($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true);
+                    $isBlocked = !empty($host['blocked']);
+                @endphp
                 <tr style="border-bottom:1px solid var(--border-color);">
                     <td style="padding:12px 8px; color:var(--text-primary); font-weight:600;">{{ $host['name'] }}</td>
                     <td style="padding:12px 8px; color:var(--text-secondary); font-family:monospace;">{{ $host['ip'] }}</td>
                     <td style="padding:12px 8px; color:var(--text-secondary); font-family:monospace;">{{ $host['mac'] }}</td>
                     <td style="padding:12px 8px;" id="status_{{ str_replace(':', '', $host['mac']) }}" data-original-status="{{ $isAct ? 'active' : 'inactive' }}">
-                        <span style="color:{{ $isAct ? '#10b981' : 'var(--text-secondary)' }}; font-size:12px; font-weight:700;">{{ $isAct ? 'Active' : 'Inactive' }}</span>
+                        @if($isBlocked)
+                            <span style="color:#ef4444; font-size:12px; font-weight:700;"><i class="fas fa-ban" style="margin-right:4px;"></i>Blocked</span>
+                        @else
+                            <span style="color:{{ $isAct ? '#10b981' : 'var(--text-secondary)' }}; font-size:12px; font-weight:700;">{{ $isAct ? 'Active' : 'Inactive' }}</span>
+                        @endif
                     </td>
                     <td style="padding:12px 8px; text-align:right;">
-                        <button type="button" onclick="toggleBlockHost(this, '{{ $host['mac'] }}')" class="btn" style="padding:6px 12px; background:rgba(239,68,68,0.12); color:#ef4444; border-radius:8px; font-size:12px;">Block</button>
+                        @if($isBlocked)
+                            <button type="button" onclick='toggleBlockHost(this, @json($host["mac"]), "unblock", @json($host["name"]), @json($host["ip"]))' class="btn" style="padding:6px 12px; background:rgba(16,185,129,0.14); color:#10b981; border-radius:8px; font-size:12px;">Unblock</button>
+                        @else
+                            <button type="button" onclick='toggleBlockHost(this, @json($host["mac"]), "block", @json($host["name"]), @json($host["ip"]))' class="btn" style="padding:6px 12px; background:rgba(239,68,68,0.12); color:#ef4444; border-radius:8px; font-size:12px;">Block</button>
+                        @endif
                     </td>
                 </tr>
                 @endforeach
@@ -189,13 +200,25 @@
 
         <div class="wifi-hosts-mobile">
             @foreach($extracted['hosts'] as $host)
-            @php $isAct = ($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true); @endphp
-            <div class="portal-surface" style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            @php
+                $isAct = ($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true);
+                $isBlocked = !empty($host['blocked']);
+            @endphp
+            <div class="portal-surface" style="padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px; border-color:{{ $isBlocked ? 'rgba(239,68,68,0.38)' : 'var(--border-color)' }};">
                 <div style="min-width:0;">
-                    <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $host['name'] }}</div>
+                    <div style="font-weight:700; color:var(--text-primary); font-size:0.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        {{ $host['name'] }}
+                        @if($isBlocked)
+                            <span style="margin-left:6px; font-size:0.68rem; background:rgba(239,68,68,0.14); color:#ef4444; padding:2px 7px; border-radius:999px;">Blocked</span>
+                        @endif
+                    </div>
                     <div style="font-size:0.74rem; color:var(--text-secondary); font-family:monospace; margin-top:2px;">{{ $host['ip'] }} · {{ $host['mac'] }}</div>
                 </div>
-                <button type="button" onclick="toggleBlockHost(this, '{{ $host['mac'] }}')" class="btn" style="padding:6px 12px; background:rgba(239,68,68,0.12); color:#ef4444; border-radius:8px; font-size:0.78rem; flex-shrink:0;">Block</button>
+                @if($isBlocked)
+                    <button type="button" onclick='toggleBlockHost(this, @json($host["mac"]), "unblock", @json($host["name"]), @json($host["ip"]))' class="btn" style="padding:6px 12px; background:rgba(16,185,129,0.14); color:#10b981; border-radius:8px; font-size:0.78rem; flex-shrink:0;">Unblock</button>
+                @else
+                    <button type="button" onclick='toggleBlockHost(this, @json($host["mac"]), "block", @json($host["name"]), @json($host["ip"]))' class="btn" style="padding:6px 12px; background:rgba(239,68,68,0.12); color:#ef4444; border-radius:8px; font-size:0.78rem; flex-shrink:0;">Block</button>
+                @endif
             </div>
             @endforeach
         </div>
@@ -277,11 +300,20 @@ function toggleWiFiSettings(band) {
     }
 }
 
-function toggleBlockHost(btn, mac) {
-    const blocking = btn.innerText.trim() === 'Block';
-    if (!confirm((blocking ? 'Block ' : 'Unblock ') + 'MAC Address: ' + mac + '?')) return;
+function toggleBlockHost(btn, mac, actionOverride, hostName, hostIp) {
+    const action = actionOverride || (btn.innerText.trim() === 'Block' ? 'block' : 'unblock');
+    const blocking = action === 'block';
+    const promptMsg = blocking
+        ? `Block ${hostName || mac} (${mac})? Its phone/device will be disconnected and blocked from connecting to Wi-Fi and internet.`
+        : `Unblock ${hostName || mac} (${mac})? Wi-Fi and internet access will be restored.`;
+    if (!confirm(promptMsg)) return;
     document.getElementById('commandInput').value = 'BlockHost';
-    document.getElementById('payloadInput').value = JSON.stringify({ mac, action: blocking ? 'block' : 'unblock' });
+    document.getElementById('payloadInput').value = JSON.stringify({
+        mac,
+        action,
+        name: hostName || '',
+        ip: hostIp || '',
+    });
     document.getElementById('commandForm').submit();
 }
 </script>
