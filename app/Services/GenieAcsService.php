@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Setting;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -11,14 +13,65 @@ class GenieAcsService
     protected $baseUrl;
     protected $username;
     protected $password;
+    protected array $settings = [];
 
     public function __construct()
     {
-        $settings = Setting::where('group', 'acs_server')->pluck('value', 'key')->toArray();
+        try {
+            $settings = Setting::where('group', 'acs_server')->pluck('value', 'key')->toArray();
+        } catch (\Throwable $e) {
+            $settings = [];
+        }
+        $this->settings = $settings;
         // Remove trailing slashes
         $this->baseUrl = rtrim($settings['acs_url'] ?? '', '/');
         $this->username = $settings['acs_username'] ?? '';
         $this->password = $settings['acs_password'] ?? '';
+    }
+
+    /**
+     * 'builtin'  = Laravel CWMP endpoint (/api/cwmp) + acs_parameters/acs_tasks
+     * 'genieacs' = external GenieACS NBI
+     * Setting acs_mode: auto (default) | builtin | genieacs. Auto falls back to built-in when GenieACS is unreachable.
+     */
+    public function mode(): string
+    {
+        $mode = strtolower(trim((string) ($this->settings['acs_mode'] ?? 'auto')));
+        if ($mode === 'builtin' || $mode === 'genieacs') {
+            return $mode;
+        }
+        if (empty($this->baseUrl)) {
+            return 'builtin';
+        }
+        return $this->genieReachable() ? 'genieacs' : 'builtin';
+    }
+
+    public function isBuiltin(): bool
+    {
+        return $this->mode() === 'builtin';
+    }
+
+    protected function builtin(): BuiltinAcsService
+    {
+        return app(BuiltinAcsService::class);
+    }
+
+    protected function genieReachable(): bool
+    {
+        return (bool) Cache::remember('acs_genie_reachable:' . md5($this->baseUrl), 60, function () {
+            $parts = parse_url($this->baseUrl);
+            $host = $parts['host'] ?? null;
+            if (!$host) {
+                return false;
+            }
+            $port = (int) ($parts['port'] ?? ((($parts['scheme'] ?? 'http') === 'https') ? 443 : 80));
+            $fp = @fsockopen($host, $port, $errno, $errstr, 1.5);
+            if ($fp) {
+                fclose($fp);
+                return true;
+            }
+            return false;
+        });
     }
 
     protected function client()
@@ -39,6 +92,10 @@ class GenieAcsService
 
     public function getDevices()
     {
+        if ($this->isBuiltin()) {
+            return $this->builtin()->listDeviceDocuments();
+        }
+
         $projection = implode(',', [
             '_id',
             '_deviceId',
@@ -223,6 +280,10 @@ class GenieAcsService
 
     public function getDeviceData($deviceId)
     {
+        if ($this->isBuiltin()) {
+            return $this->builtin()->documentForSerial((string) $deviceId);
+        }
+
         // Query GenieACS for specific device
         $query = json_encode(['_deviceId._SerialNumber' => $deviceId]);
         $encodedQuery = urlencode($query);
@@ -242,6 +303,10 @@ class GenieAcsService
 
     public function queueTask($deviceId, $taskName, $options = [])
     {
+        if ($this->isBuiltin()) {
+            return $this->builtin()->queueGenieTask((string) $deviceId, (string) $taskName, (array) $options);
+        }
+
         // $deviceId is the serial number. We need the actual GenieACS _id.
         $deviceData = $this->getDeviceData($deviceId);
         if (!$deviceData || !isset($deviceData['_id'])) {
@@ -304,6 +369,10 @@ class GenieAcsService
 
     public function getOverviewSummary(): array
     {
+        if ($this->isBuiltin()) {
+            return $this->builtinOverviewSummary();
+        }
+
         $parsedHost = $this->baseUrl ? parse_url($this->baseUrl, PHP_URL_HOST) : null;
         $cwmpUrl = $parsedHost ? "http://{$parsedHost}:7547" : url('/api/cwmp');
         $uiUrl = $parsedHost ? "http://{$parsedHost}:3000/#!/overview" : null;
@@ -438,12 +507,19 @@ class GenieAcsService
 
     public function deleteFault(string $id): bool
     {
+        if ($this->isBuiltin()) {
+            return DB::table('acs_tasks')->where('id', (int) $id)->where('status', 'failed')
+                ->update(['status' => 'fault_cleared', 'updated_at' => now()]) > 0;
+        }
         $res = $this->client()->delete('/faults/' . rawurlencode($id));
         return $res->successful();
     }
 
     public function deleteAllFaults(): int
     {
+        if ($this->isBuiltin()) {
+            return DB::table('acs_tasks')->where('status', 'failed')->update(['status' => 'fault_cleared', 'updated_at' => now()]);
+        }
         $res = $this->client()->get('/faults');
         if (!$res->successful() || !is_array($res->json())) {
             return 0;
@@ -482,8 +558,74 @@ class GenieAcsService
 
     public function deleteTask(string $id): bool
     {
+        if ($this->isBuiltin()) {
+            return DB::table('acs_tasks')->where('id', (int) $id)->whereIn('status', ['pending', 'processing'])
+                ->update(['status' => 'cancelled', 'updated_at' => now()]) > 0;
+        }
         $res = $this->client()->delete('/tasks/' . rawurlencode($id));
         return $res->successful();
+    }
+
+    protected function builtinOverviewSummary(): array
+    {
+        $acs = $this->builtin();
+        $summary = [
+            'mode' => 'builtin',
+            'configured' => true,
+            'nbi_url' => 'Built-in Laravel ACS',
+            'cwmp_url' => url('/api/cwmp'),
+            'ui_url' => null,
+            'nbi_ok' => true,
+            'nbi_latency_ms' => 0,
+            'cwmp_up' => true,
+            'live_devices' => [],
+            'live_total' => 0,
+            'live_online' => 0,
+            'analytics' => [
+                'wan_connected' => 0,
+                'wan_disconnected' => 0,
+                'pppoe_configured' => 0,
+                'optical_optimal' => 0,
+                'optical_warning' => 0,
+                'optical_critical' => 0,
+                'optical_unknown' => 0,
+                'vendors' => [],
+            ],
+            'faults' => [],
+            'tasks' => [],
+            'presets' => [],
+            'provisions' => [],
+            'virtual_parameters' => [],
+            'permissions' => [],
+            'error' => null,
+        ];
+
+        try {
+            foreach ($acs->listDeviceDocuments() as $doc) {
+                $t = $this->extractTelemetry($doc);
+                if ($t['online']) {
+                    $summary['live_online']++;
+                }
+                $summary['analytics'][$t['wan_status'] === 'Connected' ? 'wan_connected' : 'wan_disconnected']++;
+                if (!empty($t['pppoe_user'])) {
+                    $summary['analytics']['pppoe_configured']++;
+                }
+                $rx = $t['optical_rx'];
+                $bucket = $rx === null ? 'optical_unknown' : ($rx >= -24 ? 'optical_optimal' : ($rx >= -27 ? 'optical_warning' : 'optical_critical'));
+                $summary['analytics'][$bucket]++;
+                $vendor = $t['manufacturer'] ?: 'Unknown';
+                $summary['analytics']['vendors'][$vendor] = ($summary['analytics']['vendors'][$vendor] ?? 0) + 1;
+                $summary['live_devices'][] = $t;
+            }
+            arsort($summary['analytics']['vendors']);
+            $summary['live_total'] = count($summary['live_devices']);
+            $summary['tasks'] = $acs->overviewTasks();
+            $summary['faults'] = $acs->overviewFaults();
+        } catch (\Throwable $e) {
+            $summary['error'] = $e->getMessage();
+        }
+
+        return $summary;
     }
 
     public function getPresets(): array

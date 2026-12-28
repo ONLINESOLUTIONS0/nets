@@ -28,8 +28,10 @@ Route::get('cron', function (Request $request) {
     ]);
 });
 
-// CWMP TR-069 Endpoint
-Route::any('/cwmp', [\App\Http\Controllers\CwmpController::class, 'handle'])->middleware('throttle:60,1');
+// CWMP TR-069 Endpoint (Built-in ACS). No session/cookie-encryption middleware (CPEs keep their own CWMPSID cookie,
+// and the database session driver would otherwise create a row per Inform) and no per-IP throttle (many ONTs share NAT IPs).
+Route::any('/cwmp', [\App\Http\Controllers\CwmpController::class, 'handle'])
+    ->withoutMiddleware([\Illuminate\Session\Middleware\StartSession::class, \Illuminate\Cookie\Middleware\EncryptCookies::class]);
 
 Route::middleware('auth:web')->group(function () {
     
