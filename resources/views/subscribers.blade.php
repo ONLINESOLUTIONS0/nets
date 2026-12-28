@@ -910,8 +910,8 @@ function renderTable() {
       </td>
       <td class="hide-on-mobile" style="white-space:nowrap;">
         <div style="font-size:.7rem; color:var(--text-secondary); line-height:1.35;">
-          <div style="color:var(--text-primary);"><i class="fas fa-arrow-down" style="color:var(--accent-blue); font-size:.6rem; margin-right:2px;"></i><span id="speed-dl-${s.id}">${s.live_dl !== undefined ? s.live_dl.toFixed(2) : '0.00'}</span>M</div>
-          <div><i class="fas fa-arrow-up" style="color:var(--accent-teal); font-size:.6rem; margin-right:2px;"></i><span id="speed-ul-${s.id}">${s.live_ul !== undefined ? s.live_ul.toFixed(2) : '0.00'}</span>M</div>
+          <div style="color:var(--text-primary);"><i class="fas fa-arrow-down" style="color:var(--accent-blue); font-size:.6rem; margin-right:2px;"></i><span id="speed-dl-${s.id}">${Number(s.live_dl || 0).toFixed(2)}</span>M</div>
+          <div><i class="fas fa-arrow-up" style="color:var(--accent-teal); font-size:.6rem; margin-right:2px;"></i><span id="speed-ul-${s.id}">${Number(s.live_ul || 0).toFixed(2)}</span>M</div>
         </div>
       </td>
       <td class="hide-on-mobile">
@@ -1695,91 +1695,131 @@ async function executeMikrotikSync(e) {
 
 let trafficPollTimer = null;
 let isFetchingTraffic = false;
+let trafficPollGen = 0;
+
+function stopTrafficPolling() {
+  if (trafficPollTimer) {
+    clearInterval(trafficPollTimer);
+    trafficPollTimer = null;
+  }
+}
+
+if (!window.__subPollCleanupRegistered) {
+  window.__subPollCleanupRegistered = true;
+  document.addEventListener('spa:navigated', () => {
+    if (!document.getElementById('subTableBody')) {
+      stopTrafficPolling();
+    }
+  });
+}
+
+function resolveSubscriberTrafficFromBulk(s, trafficData) {
+  if (!trafficData) return null;
+  const user = (s.pppoe_username || s.username || '').trim();
+  if (s.mikrotik_queue && trafficData[s.mikrotik_queue]) return trafficData[s.mikrotik_queue];
+  if (user && trafficData[user]) return trafficData[user];
+  if (user && trafficData['queue_' + user]) return trafficData['queue_' + user];
+  if (user && trafficData['<' + user + '>']) return trafficData['<' + user + '>'];
+  if (user && trafficData['<pppoe-' + user + '>']) return trafficData['<pppoe-' + user + '>'];
+  if (s.static_ip && trafficData[s.static_ip]) return trafficData[s.static_ip];
+  if (s.public_ip && trafficData[s.public_ip]) return trafficData[s.public_ip];
+  return null;
+}
+
+function applyRouterTrafficUpdate(targetSubs, data) {
+  if (!data || !data.success || !Array.isArray(targetSubs) || targetSubs.length === 0) return;
+
+  const trafficData = data.traffic || {};
+  const onlineData = data.online || {};
+  const hasOnlineIdList = Array.isArray(data.online_subscriber_ids);
+  const onlineIdSet = hasOnlineIdList ? new Set(data.online_subscriber_ids.map(Number)) : null;
+
+  targetSubs.forEach(s => {
+    const tr = resolveSubscriberTrafficFromBulk(s, trafficData);
+    const dlEl = document.getElementById('speed-dl-' + s.id);
+    const ulEl = document.getElementById('speed-ul-' + s.id);
+    const trafDlEl = document.getElementById('traffic-dl-' + s.id);
+    const trafUlEl = document.getElementById('traffic-ul-' + s.id);
+    const netEl = document.getElementById('netstatus-' + s.id);
+
+    let isOnline = false;
+    if ((s.status || '') === 'Active') {
+      if (onlineIdSet) {
+        isOnline = onlineIdSet.has(Number(s.id));
+      } else {
+        const user = (s.pppoe_username || s.username || '').trim();
+        if (user && onlineData[user]) isOnline = true;
+        if (s.static_ip && onlineData[s.static_ip]) isOnline = true;
+        if (s.public_ip && onlineData[s.public_ip]) isOnline = true;
+        if (tr && Number(tr.rx) > 0) isOnline = true;
+      }
+    }
+    s.is_online = isOnline;
+
+    if (tr) {
+      const dl_mbps = parseFloat((tr.tx / 1024 / 1024).toFixed(2));
+      const ul_mbps = parseFloat((tr.rx / 1024 / 1024).toFixed(2));
+      s.live_dl = dl_mbps;
+      s.live_ul = ul_mbps;
+      if (dlEl) dlEl.textContent = dl_mbps.toFixed(2);
+      if (ulEl) ulEl.textContent = ul_mbps.toFixed(2);
+
+      if (tr.total_download_bytes !== undefined) {
+        const dl_gb = parseFloat((tr.total_download_bytes / (1024 * 1024 * 1024)).toFixed(2));
+        const ul_gb = parseFloat((tr.total_upload_bytes / (1024 * 1024 * 1024)).toFixed(2));
+        s.downloaded_gb = dl_gb;
+        s.uploaded_gb = ul_gb;
+        if (trafDlEl) trafDlEl.textContent = dl_gb.toFixed(2);
+        if (trafUlEl) trafUlEl.textContent = ul_gb.toFixed(2);
+      }
+    } else {
+      s.live_dl = 0.00;
+      s.live_ul = 0.00;
+      if (dlEl) dlEl.textContent = '0.00';
+      if (ulEl) ulEl.textContent = '0.00';
+    }
+
+    if (netEl) {
+      netEl.innerHTML = isOnline
+        ? '<span style="color:#22c55e; font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Online</span>'
+        : '<span style="color:var(--text-secondary); font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Offline</span>';
+    }
+  });
+}
+
 async function fetchTrafficBulk() {
+  if (!document.getElementById('subTableBody')) {
+    stopTrafficPolling();
+    return;
+  }
   if (document.hidden || isFetchingTraffic || !allSubs || allSubs.length === 0) return;
   isFetchingTraffic = true;
+  const gen = trafficPollGen;
   try {
-    const routerIds = [...new Set(allSubs.map(s => s.mikrotik_id).filter(id => id != null))];
-    if (allSubs.some(s => s.mikrotik_id == null) && !routerIds.includes('default')) {
-        routerIds.push('default');
-    }
-    if (routerIds.length === 0) routerIds.push('default');
-
-    const trafficData = {};
-    const onlineData = {};
-
-    const requests = routerIds.map(rid => {
-        let url = `${API_BASE}/subscribers/traffic/bulk`;
-        if (rid !== 'default') url += '?router_id=' + rid;
-        return fetch(url).then(r => r.json());
-    });
-
-    const results = await Promise.allSettled(requests);
-    for (const res of results) {
-        if (res.status === 'fulfilled' && res.value && res.value.success) {
-            if (res.value.traffic) Object.assign(trafficData, res.value.traffic);
-            if (res.value.online) Object.assign(onlineData, res.value.online);
-        }
-    }
-
+    const subsByRouter = new Map();
     allSubs.forEach(s => {
-      let tr = null;
-      if (s.mikrotik_queue && trafficData[s.mikrotik_queue]) tr = trafficData[s.mikrotik_queue];
-      else if (s.pppoe_username && trafficData[s.pppoe_username]) tr = trafficData[s.pppoe_username];
-      else if (s.pppoe_username && trafficData['queue_' + s.pppoe_username]) tr = trafficData['queue_' + s.pppoe_username];
-      else if (s.pppoe_username && trafficData['<' + s.pppoe_username + '>']) tr = trafficData['<' + s.pppoe_username + '>'];
-      else if (s.pppoe_username && trafficData['<pppoe-' + s.pppoe_username + '>']) tr = trafficData['<pppoe-' + s.pppoe_username + '>'];
-      else if (s.static_ip && trafficData[s.static_ip]) tr = trafficData[s.static_ip];
-      else if (s.public_ip && trafficData[s.public_ip]) tr = trafficData[s.public_ip];
-      
-      const dlEl = document.getElementById('speed-dl-' + s.id);
-      const ulEl = document.getElementById('speed-ul-' + s.id);
-      const trafDlEl = document.getElementById('traffic-dl-' + s.id);
-      const trafUlEl = document.getElementById('traffic-ul-' + s.id);
-      const netEl = document.getElementById('netstatus-' + s.id);
-      
-      let isOnline = false;
-      if (s.pppoe_username && onlineData[s.pppoe_username]) isOnline = true;
-      if (s.static_ip && onlineData[s.static_ip]) isOnline = true;
-      if (s.public_ip && onlineData[s.public_ip]) isOnline = true;
-      
-      if (tr && (tr.tx > 0 || tr.rx > 0)) {
-          isOnline = true;
-      }
-      
-      if (tr) {
-        // Router TX = Client Download, Router RX = Client Upload
-        // Convert from bits per second to Mbps: (bits / 1024 / 1024)
-        const dl_mbps = parseFloat((tr.tx / 1024 / 1024).toFixed(2));
-        const ul_mbps = parseFloat((tr.rx / 1024 / 1024).toFixed(2));
-        s.live_dl = dl_mbps;
-        s.live_ul = ul_mbps;
-        if (dlEl) dlEl.textContent = dl_mbps.toFixed(2);
-        if (ulEl) ulEl.textContent = ul_mbps.toFixed(2);
-        
-        if (tr.total_download_bytes !== undefined) {
-          const dl_gb = parseFloat((tr.total_download_bytes / (1024 * 1024 * 1024)).toFixed(2));
-          const ul_gb = parseFloat((tr.total_upload_bytes / (1024 * 1024 * 1024)).toFixed(2));
-          s.downloaded_gb = dl_gb;
-          s.uploaded_gb = ul_gb;
-          if (trafDlEl) trafDlEl.textContent = dl_gb.toFixed(2);
-          if (trafUlEl) trafUlEl.textContent = ul_gb.toFixed(2);
-        }
-      } else {
-        s.live_dl = 0.00;
-        s.live_ul = 0.00;
-        if (dlEl) dlEl.textContent = '0.00';
-        if (ulEl) ulEl.textContent = '0.00';
-      }
-      
-      if (isOnline) {
-        if (netEl) netEl.innerHTML = '<span style="color:#22c55e; font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Online</span>';
-      } else {
-        if (netEl) netEl.innerHTML = '<span style="color:var(--text-secondary); font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Offline</span>';
-      }
+      const ridKey = (s.mikrotik_id != null && s.mikrotik_id !== '') ? String(s.mikrotik_id) : 'default';
+      if (!subsByRouter.has(ridKey)) subsByRouter.set(ridKey, []);
+      subsByRouter.get(ridKey).push(s);
     });
-    
-    if (sortCol === 'live_dl' || sortCol === 'downloaded_gb') {
+
+    const requests = Array.from(subsByRouter.entries()).map(([rid, ridSubs]) => {
+      let url = `${API_BASE}/subscribers/traffic/bulk`;
+      if (rid !== 'default') url += '?router_id=' + encodeURIComponent(rid);
+      return fetch(url)
+        .then(r => r.json())
+        .then(data => {
+          if (gen !== trafficPollGen || !document.getElementById('subTableBody')) return;
+          if (data && data.success) {
+            applyRouterTrafficUpdate(ridSubs, data);
+          }
+        })
+        .catch(() => {});
+    });
+
+    await Promise.allSettled(requests);
+
+    if (gen === trafficPollGen && (sortCol === 'live_dl' || sortCol === 'downloaded_gb')) {
       renderTable();
     }
   } catch(e) {
@@ -1790,7 +1830,9 @@ async function fetchTrafficBulk() {
 }
 
 function startTrafficPolling() {
-  if (trafficPollTimer) clearInterval(trafficPollTimer);
+  stopTrafficPolling();
+  trafficPollGen++;
+  isFetchingTraffic = false;
   fetchTrafficBulk();
   trafficPollTimer = setInterval(fetchTrafficBulk, 5000);
 }

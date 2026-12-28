@@ -115,14 +115,7 @@ class PollMikrotikSessions extends Command
             $publicIp = trim((string) ($sub->public_ip ?? ''));
             $targetIp = $staticIp !== '' ? $staticIp : $publicIp;
 
-            $tr = null;
-            if ($sub->mikrotik_queue && isset($trafficData[$sub->mikrotik_queue])) $tr = $trafficData[$sub->mikrotik_queue];
-            elseif ($username !== '' && isset($trafficData[$username])) $tr = $trafficData[$username];
-            elseif ($username !== '' && isset($trafficData['queue_' . $username])) $tr = $trafficData['queue_' . $username];
-            elseif ($username !== '' && isset($trafficData['<' . $username . '>'])) $tr = $trafficData['<' . $username . '>'];
-            elseif ($username !== '' && isset($trafficData['<pppoe-' . $username . '>'])) $tr = $trafficData['<pppoe-' . $username . '>'];
-            elseif ($staticIp !== '' && isset($trafficData[$staticIp])) $tr = $trafficData[$staticIp];
-            elseif ($publicIp !== '' && isset($trafficData[$publicIp])) $tr = $trafficData[$publicIp];
+            $tr = MikrotikService::resolveSubscriberTrafficEntry($sub, $trafficData);
 
             $rx = (int) ($tr['rx'] ?? 0); // Client -> Router upload bps
             $tx = (int) ($tr['tx'] ?? 0); // Router -> Client download bps

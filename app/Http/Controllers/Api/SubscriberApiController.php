@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Subscriber;
+use App\Models\SubscriberSession;
 use App\Models\MikrotikRouter;
 use App\Services\MikrotikService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class SubscriberApiController extends Controller
@@ -131,10 +133,27 @@ class SubscriberApiController extends Controller
             $q->where('date', date('Y-m-d'));
         }])->orderBy('id', 'desc')->get();
         
+        $subIds = $subscribers->pluck('id')->all();
+        $openSessionMap = !empty($subIds)
+            ? SubscriberSession::whereNull('end_time')
+                ->whereIn('subscriber_id', $subIds)
+                ->orderByDesc('start_time')
+                ->get(['subscriber_id', 'start_time'])
+                ->unique('subscriber_id')
+                ->keyBy('subscriber_id')
+            : collect();
+
+        $activeRouters = MikrotikRouter::where('is_active', true)->orderBy('id')->get();
+        $defaultRouterId = $activeRouters->first()?->id;
+        $snapshotsByRouter = [];
+        foreach ($activeRouters as $routerItem) {
+            $snapshotsByRouter[$routerItem->id] = MikrotikService::getCachedBulkSnapshot($routerItem);
+        }
+
         $nowDate = \Carbon\Carbon::now()->format('Y-m-d');
         $threeMonthsAgoStr = \Carbon\Carbon::now()->subMonths(3)->format('Y-m-d');
         
-        $subscribers->transform(function($sub) use ($nowDate, $threeMonthsAgoStr) {
+        $subscribers->transform(function($sub) use ($nowDate, $threeMonthsAgoStr, $openSessionMap, $snapshotsByRouter, $defaultRouterId) {
             $todayUsage = $sub->dataUsages->first();
             $sub->downloaded_gb = $todayUsage ? number_format($todayUsage->download_bytes / 1073741824, 2, '.', '') : '0.00';
             $sub->uploaded_gb = $todayUsage ? number_format($todayUsage->upload_bytes / 1073741824, 2, '.', '') : '0.00';
@@ -153,6 +172,16 @@ class SubscriberApiController extends Controller
                     $sub->status = 'Expired';
                 }
             }
+
+            $rid = $sub->mikrotik_id ?: $defaultRouterId;
+            $snap = $rid ? ($snapshotsByRouter[$rid] ?? null) : null;
+            $openSession = $openSessionMap->get($sub->id);
+            $isOnline = MikrotikService::isSubscriberOnlineFromBulk($sub, $snap, $openSession, false);
+            $tr = $snap ? MikrotikService::resolveSubscriberTrafficEntry($sub, $snap['traffic'] ?? []) : null;
+
+            $sub->is_online = $isOnline;
+            $sub->live_dl = ($isOnline && $tr) ? round(((int) ($tr['tx'] ?? 0)) / 1048576, 2) : 0.0;
+            $sub->live_ul = ($isOnline && $tr) ? round(((int) ($tr['rx'] ?? 0)) / 1048576, 2) : 0.0;
             
             return $sub;
         });
@@ -180,6 +209,17 @@ class SubscriberApiController extends Controller
             $now->copy()->startOfMonth()->format('Y-m-d'), $now->copy()->endOfMonth()->format('Y-m-d'), $now->format('Y-m-d') // expire_this_month
         ])->first();
 
+        $onlineCount = $this->getSubscriberQuery()
+            ->where('status', 'Active')
+            ->where(function($q) use ($now) {
+                $q->whereNull('expiry_date')
+                  ->orWhere('expiry_date', '>=', $now->format('Y-m-d'));
+            })
+            ->whereHas('sessions', function ($sq) {
+                $sq->whereNull('end_time');
+            })
+            ->count();
+
         $stats = [
             'total' => (int) ($statsRaw->total ?? 0),
             'active' => (int) ($statsRaw->active ?? 0),
@@ -191,7 +231,7 @@ class SubscriberApiController extends Controller
             'expiring_today' => (int) ($statsRaw->expiring_today ?? 0),
             'expiring_soon' => (int) ($statsRaw->expiring_soon ?? 0),
             'expire_this_month' => (int) ($statsRaw->expire_this_month ?? 0),
-            'online' => 0 // Dummy online count for now
+            'online' => (int) $onlineCount
         ];
         
         $packages = $this->getSubscriberQuery()->whereNotNull('package')->distinct()->pluck('package');
@@ -897,14 +937,55 @@ class SubscriberApiController extends Controller
             return response()->json(['success' => false, 'message' => 'No active router found']);
         }
 
-        $service = new \App\Services\MikrotikService();
-        $result = $service->getTrafficBulk($router->ip_address, $router->username, $router->password, (int) ($router->port ?: 8728));
+        $port = (int) ($router->port ?: 8728);
+        $liveCacheKey = MikrotikService::bulkLiveCacheKey((string) $router->ip_address, $port);
+        $result = (!app()->runningUnitTests() && !$request->boolean('fresh')) ? Cache::get($liveCacheKey) : null;
+
+        if (!is_array($result) || empty($result['success'])) {
+            $service = new \App\Services\MikrotikService();
+            $result = $service->getTrafficBulk($router->ip_address, $router->username, $router->password, $port);
+        }
 
         if ($result && isset($result['success']) && $result['success']) {
+            $defaultRouterId = MikrotikRouter::where('is_active', true)->orderBy('id')->value('id');
+            $todayDate = now()->format('Y-m-d');
+            $routerSubsQuery = $this->getSubscriberQuery()
+                ->where('status', 'Active')
+                ->where(function ($q) use ($todayDate) {
+                    $q->whereNull('expiry_date')
+                        ->orWhere('expiry_date', '>=', $todayDate);
+                })
+                ->where(function ($q) use ($router, $defaultRouterId) {
+                    $q->where('mikrotik_id', $router->id);
+                    if ($defaultRouterId !== null && (int) $router->id === (int) $defaultRouterId) {
+                        $q->orWhereNull('mikrotik_id');
+                    }
+                });
+            $routerSubs = $routerSubsQuery->get();
+            $subIds = $routerSubs->pluck('id')->all();
+            $openSessions = !empty($subIds)
+                ? SubscriberSession::whereNull('end_time')
+                    ->whereIn('subscriber_id', $subIds)
+                    ->orderByDesc('start_time')
+                    ->get(['subscriber_id', 'start_time'])
+                    ->unique('subscriber_id')
+                    ->keyBy('subscriber_id')
+                : collect();
+
+            $onlineSubscriberIds = [];
+            foreach ($routerSubs as $rSub) {
+                $openSess = $openSessions->get($rSub->id);
+                if (MikrotikService::isSubscriberOnlineFromBulk($rSub, $result, $openSess, true)) {
+                    $onlineSubscriberIds[] = (int) $rSub->id;
+                }
+            }
+
             return response()->json([
                 'success' => true,
+                'router_id' => (int) $router->id,
                 'traffic' => $result['traffic'] ?? [],
                 'online' => $result['online'] ?? [],
+                'online_subscriber_ids' => $onlineSubscriberIds,
                 'timestamp' => now()->toIso8601String(),
                 'sample_interval_ms' => 5000,
             ]);
@@ -912,6 +993,7 @@ class SubscriberApiController extends Controller
 
         return response()->json([
             'success' => false,
+            'router_id' => (int) $router->id,
             'message' => $result['message'] ?? 'Failed to fetch traffic from router'
         ], 200);
     }

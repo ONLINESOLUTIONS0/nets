@@ -24,7 +24,7 @@ class MikrotikService
     protected array $cachedQueues = [];
     protected array $cachedNat = [];
 
-    public function __construct(MikrotikRouter $router = null)
+    public function __construct(?MikrotikRouter $router = null)
     {
         if ($router) {
             $this->connect($router);
@@ -1751,21 +1751,25 @@ class MikrotikService
                     if ($host === '') {
                         continue;
                     }
+                    $nwStatus = strtolower(trim((string) ($nw['status'] ?? 'unknown')));
                     $sinceRaw = (string) ($nw['since'] ?? '');
                     $rawTs = self::parseRouterOsSince($sinceRaw);
                     $adjustedTs = $rawTs !== null ? ($rawTs + $routerClockOffsetSec) : null;
                     $netwatch[$host] = [
-                        'status' => strtolower(trim((string) ($nw['status'] ?? 'unknown'))),
+                        'status' => $nwStatus,
                         'since' => $sinceRaw,
                         'since_ts' => $adjustedTs,
                         'comment' => (string) ($nw['comment'] ?? ''),
                     ];
+                    if ($nwStatus === 'up') {
+                        $online[$host] = true;
+                    }
                 }
             } catch (\Throwable $e) {
                 // Non-fatal if user permissions omit /tool/netwatch read
             }
 
-            return [
+            $payload = [
                 'success' => true,
                 'traffic' => $traffic,
                 'online' => $online,
@@ -1773,13 +1777,145 @@ class MikrotikService
                 'hotspot_sessions' => $hotspotSessions,
                 'arp_meta' => $arpMeta,
                 'netwatch' => $netwatch,
+                'fetched_at' => microtime(true),
             ];
+
+            if (!app()->runningUnitTests()) {
+                Cache::put(self::bulkSnapshotCacheKey((string) $ip, $port), $payload, now()->addSeconds(120));
+                Cache::put(self::bulkLiveCacheKey((string) $ip, $port), $payload, now()->addSeconds(3));
+            }
+
+            return $payload;
         } catch (\Exception $e) {
             if (!app()->runningUnitTests()) {
                 Cache::put($downKey, 1, now()->addSeconds(55));
             }
             return ['success' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    public static function bulkSnapshotCacheKey(string $ip, int $port = 8728): string
+    {
+        return 'mk_bulk_snapshot:' . md5($ip . ':' . $port);
+    }
+
+    public static function bulkLiveCacheKey(string $ip, int $port = 8728): string
+    {
+        return 'mk_bulk_live:' . md5($ip . ':' . $port);
+    }
+
+    public static function getCachedBulkSnapshot(MikrotikRouter $router): ?array
+    {
+        $key = self::bulkSnapshotCacheKey((string) $router->ip_address, (int) ($router->port ?: 8728));
+        $snap = Cache::get($key);
+        return is_array($snap) && !empty($snap['success']) ? $snap : null;
+    }
+
+    public static function resolveSubscriberTrafficEntry(Subscriber $sub, array $trafficData): ?array
+    {
+        if (empty($trafficData)) {
+            return null;
+        }
+
+        $queueName = trim((string) ($sub->mikrotik_queue ?? ''));
+        $username = trim((string) ($sub->pppoe_username ?: $sub->username));
+        $staticIp = trim((string) ($sub->static_ip ?? ''));
+        $publicIp = trim((string) ($sub->public_ip ?? ''));
+
+        $candidates = [];
+        if ($queueName !== '') {
+            $candidates[] = $queueName;
+        }
+        if ($username !== '') {
+            $candidates[] = $username;
+            $candidates[] = 'queue_' . $username;
+            $candidates[] = '<' . $username . '>';
+            $candidates[] = '<pppoe-' . $username . '>';
+        }
+        if ($staticIp !== '') {
+            $candidates[] = $staticIp;
+        }
+        if ($publicIp !== '') {
+            $candidates[] = $publicIp;
+        }
+
+        foreach ($candidates as $key) {
+            if (isset($trafficData[$key]) && is_array($trafficData[$key])) {
+                return $trafficData[$key];
+            }
+        }
+
+        return null;
+    }
+
+    public static function isSubscriberOnlineFromBulk(Subscriber $sub, ?array $bulk, $openSession = null, bool $trackUploadBytes = false): bool
+    {
+        if (strtolower((string) $sub->status) !== 'active') {
+            return false;
+        }
+
+        $fetchedAt = (float) ($bulk['fetched_at'] ?? 0);
+        $hookState = Cache::get("mk_hook_state:{$sub->id}");
+        if (is_array($hookState) && isset($hookState['ts'], $hookState['online']) && (float) $hookState['ts'] > $fetchedAt) {
+            return (bool) $hookState['online'];
+        }
+
+        if (!$bulk || empty($bulk['success'])) {
+            return $openSession !== null;
+        }
+
+        $pppoeUser = trim((string) ($sub->pppoe_username ?: $sub->username));
+        $staticIp = trim((string) ($sub->static_ip ?? ''));
+        $publicIp = trim((string) ($sub->public_ip ?? ''));
+        $targetIp = $staticIp !== '' ? $staticIp : $publicIp;
+        $onlineMap = $bulk['online'] ?? [];
+
+        if (
+            ($pppoeUser !== '' && !empty($onlineMap[$pppoeUser]))
+            || ($staticIp !== '' && !empty($onlineMap[$staticIp]))
+            || ($publicIp !== '' && !empty($onlineMap[$publicIp]))
+        ) {
+            return true;
+        }
+
+        $tr = self::resolveSubscriberTrafficEntry($sub, $bulk['traffic'] ?? []);
+        if ($tr && (int) ($tr['rx'] ?? 0) > 0) {
+            if ($trackUploadBytes) {
+                Cache::put("mk_ul_active:{$sub->id}", 1, now()->addSeconds(90));
+            }
+            return true;
+        }
+
+        if ($trackUploadBytes && $tr && isset($tr['total_upload_bytes'])) {
+            $curUlBytes = (int) $tr['total_upload_bytes'];
+            $liveUlKey = "mk_live_ul_bytes:{$sub->id}";
+            $prevUlBytes = Cache::get($liveUlKey);
+            Cache::put($liveUlKey, $curUlBytes, now()->addMinutes(15));
+            if ($prevUlBytes !== null && $curUlBytes > ((int) $prevUlBytes + 64)) {
+                Cache::put("mk_ul_active:{$sub->id}", 1, now()->addSeconds(90));
+                return true;
+            }
+        }
+
+        $nw = $targetIp !== '' ? ($bulk['netwatch'][$targetIp] ?? null) : null;
+        $nwStatus = $nw['status'] ?? null;
+        $nwSinceTs = isset($nw['since_ts']) ? (int) $nw['since_ts'] : null;
+
+        if ($openSession !== null) {
+            $sessStartTs = !empty($openSession->start_time) ? strtotime((string) $openSession->start_time) : null;
+            if ($nwStatus === 'down' && $nwSinceTs !== null && $sessStartTs !== null && $nwSinceTs > $sessStartTs) {
+                return false;
+            }
+            return true;
+        }
+
+        if (Cache::has("mk_ul_active:{$sub->id}")) {
+            if ($nwStatus !== 'down' || ($nwSinceTs !== null && $nwSinceTs < (time() - 120))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function parseRouterOsUptimeSec(?string $uptime): int

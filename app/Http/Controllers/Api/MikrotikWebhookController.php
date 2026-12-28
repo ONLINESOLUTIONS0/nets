@@ -78,6 +78,8 @@ class MikrotikWebhookController extends Controller
             }
 
             Cache::forget("mk_sub_ping:{$sub->id}");
+            Cache::forget("mk_ul_active:{$sub->id}");
+            Cache::put("mk_hook_state:{$sub->id}", ['online' => false, 'ts' => microtime(true)], now()->addMinutes(5));
             return response()->json(['status' => 'ok', 'event' => 'session_closed', 'subscriber_id' => $sub->id]);
         }
 
@@ -112,6 +114,7 @@ class MikrotikWebhookController extends Controller
         }
 
         Cache::forget("mk_sub_ping:{$sub->id}");
+        Cache::put("mk_hook_state:{$sub->id}", ['online' => true, 'ts' => microtime(true)], now()->addMinutes(5));
         return response()->json(['status' => 'ok', 'event' => 'session_started', 'subscriber_id' => $sub->id]);
     }
 }
