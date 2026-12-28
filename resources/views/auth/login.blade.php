@@ -17,16 +17,17 @@
     @endphp
     <link rel="icon" href="{{ asset($faviconPath) }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #0f172a;
-            --card-bg: #1e293b;
-            --accent-blue: #38bdf8;
-            --accent-purple: #818cf8;
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --glass-border: rgba(255,255,255,0.08);
-            --error: #ef4444;
+            --bg-dark: #f6f8fb;
+            --card-bg: #ffffff;
+            --accent-blue: #4f46e5;
+            --accent-purple: #6d28d9;
+            --text-primary: #09090b;
+            --text-secondary: #334155;
+            --glass-border: #e2e8f0;
+            --error: #dc2626;
         }
 
         * {
@@ -36,7 +37,7 @@
         }
 
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
             background-color: var(--bg-dark);
             color: var(--text-primary);
             display: flex;
@@ -99,12 +100,12 @@
         }
 
         .login-card {
-            background: #0f172a;
-            border: 1px solid #334155;
-            border-radius: 14px;
-            padding: 40px 34px;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
-            animation: slideUp 0.28s ease-out;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 36px 32px;
+            box-shadow: 0 20px 50px rgba(9, 9, 11, 0.14);
+            animation: slideUp 0.24s ease-out;
         }
 
         @keyframes slideUp {
@@ -247,42 +248,43 @@
 
         input {
             width: 100%;
-            padding: 14px 16px 14px 48px;
-            background: #090e1a;
-            border: 1px solid #334155;
-            border-radius: 10px;
-            color: #f8fafc;
-            font-size: 1rem;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            padding: 13px 16px 13px 46px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 11px;
+            color: #09090b;
+            font-size: 0.96rem;
+            font-weight: 500;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
             outline: none;
         }
 
         input::placeholder {
-            color: #94a3b8;
+            color: #475569;
             opacity: 1;
         }
 
         input:focus {
-            border-color: var(--accent-blue);
-            background: #090e1a;
-            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+            border-color: #4f46e5;
+            background: #ffffff;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
         }
 
         .form-group:focus-within .input-icon {
-            color: var(--accent-blue);
+            color: #4f46e5;
         }
 
         button {
             width: 100%;
-            padding: 14px 16px;
-            background: #2563eb;
+            padding: 13px 16px;
+            background: #4f46e5;
             color: #ffffff;
-            border: 1px solid #3b82f6;
-            border-radius: 10px;
+            border: 1px solid #4f46e5;
+            border-radius: 11px;
             cursor: pointer;
-            font-size: 1.02rem;
-            font-weight: 600;
-            letter-spacing: 0.01em;
+            font-size: 0.98rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
             transition: background-color 0.15s ease, border-color 0.15s ease;
             display: flex;
             justify-content: center;
@@ -292,8 +294,8 @@
         }
 
         button:hover {
-            background: #1d4ed8;
-            border-color: #60a5fa;
+            background: #4338ca;
+            border-color: #4338ca;
         }
 
         button:active {
@@ -305,28 +307,28 @@
             justify-content: center;
             align-items: center;
             width: 100%;
-            padding: 14px 16px;
-            margin-top: 14px;
-            background: #141e33;
-            color: #e2e8f0;
-            border: 1px solid #334155;
-            border-radius: 10px;
+            padding: 13px 16px;
+            margin-top: 12px;
+            background: #f1f5f9;
+            color: #09090b;
+            border: 1px solid #cbd5e1;
+            border-radius: 11px;
             text-decoration: none;
-            font-size: 1rem;
+            font-size: 0.95rem;
             font-weight: 600;
             transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
 
         .btn-portal:hover {
-            background: #1b2842;
-            border-color: var(--accent-blue);
-            color: #ffffff;
+            background: #e2e8f0;
+            border-color: #94a3b8;
+            color: #09090b;
         }
 
         .error-alert {
-            background: rgba(239, 68, 68, 0.1);
+            background: #fef2f2;
             border-left: 4px solid var(--error);
-            color: #fca5a5;
+            color: #991b1b;
             padding: 14px 16px;
             border-radius: 8px;
             margin-bottom: 24px;

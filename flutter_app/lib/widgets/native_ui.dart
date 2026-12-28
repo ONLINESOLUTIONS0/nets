@@ -28,15 +28,15 @@ class TactileCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: gradient == null ? (backgroundColor ?? AppTheme.cardOf(context)) : null,
         gradient: gradient,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor ?? AppTheme.borderOf(context)),
         boxShadow: AppTheme.cardShadow(context),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Padding(padding: padding, child: child),
         ),
@@ -112,25 +112,33 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
+    final fgColor = isDark
+        ? (Color.lerp(color, Colors.white, 0.52) ?? Colors.white)
+        : (Color.lerp(color, Colors.black, 0.30) ?? color);
+    final bgColor = isDark
+        ? color.withValues(alpha: 0.20)
+        : (Color.lerp(color, Colors.white, 0.87) ?? color.withValues(alpha: 0.14));
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: bgColor,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withValues(alpha: isDark ? 0.42 : 0.34)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
+            Icon(icon, size: 12, color: fgColor),
             const SizedBox(width: 4),
           ],
           Text(
             label,
             style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
+              color: fgColor,
+              fontWeight: FontWeight.w700,
               fontSize: 11,
             ),
           ),

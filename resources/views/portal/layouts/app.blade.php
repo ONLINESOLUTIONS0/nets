@@ -25,11 +25,12 @@
     @endphp
     <link rel="icon" href="{{ asset($faviconPath) }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <script src="{{ asset('js/spa-nav.js') }}?v={{ filemtime(public_path('js/spa-nav.js')) }}" defer></script>
     <script>
         (function() {
-            const currentTheme = localStorage.getItem('theme') || 'dark';
+            const currentTheme = localStorage.getItem('theme') || 'light';
             if (currentTheme === 'light') document.documentElement.setAttribute('data-theme', 'light');
 
             const customAccent = localStorage.getItem('customAccent');
@@ -47,41 +48,46 @@
     </script>
     <style>
         :root {
-            --bg-dark: #0f172a;
-            --bg-color: #0f172a;
-            --card-bg: #1e293b;
-            --accent-blue: #38bdf8;
+            --bg-dark: #09090b;
+            --bg-color: #09090b;
+            --card-bg: #141418;
+            --accent-blue: #6366f1;
             --accent-purple: #818cf8;
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --glass-border: rgba(255,255,255,0.08);
-            --border-color: rgba(255,255,255,0.08);
+            --text-primary: #fafafa;
+            --text-secondary: #cbd5e1;
+            --glass-border: #27272a;
+            --border-color: #27272a;
             --success: #10b981;
-            --danger: #ef4444;
+            --danger: #f43f5e;
             --warning: #f59e0b;
-            --radius-sm: 8px;
+            --radius-sm: 10px;
         }
         [data-theme="light"] {
-            --bg-dark: #f1f5f9;
-            --bg-color: #f1f5f9;
+            --bg-dark: #f6f8fb;
+            --bg-color: #f6f8fb;
             --card-bg: #ffffff;
-            --text-primary: #0f172a;
-            --text-secondary: #475569;
-            --glass-border: rgba(0,0,0,0.1);
-            --border-color: rgba(0,0,0,0.1);
+            --text-primary: #09090b;
+            --text-secondary: #334155;
+            --glass-border: #e2e8f0;
+            --border-color: #e2e8f0;
+            --accent-blue: #4f46e5;
+            --accent-purple: #6d28d9;
+            --success: #059669;
+            --danger: #dc2626;
+            --warning: #d97706;
         }
         [data-theme="light"] .navbar {
-            background: rgba(255, 255, 255, 0.8);
-            border-bottom: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.94);
+            border-bottom: 1px solid #e2e8f0;
         }
         [data-theme="light"] .mobile-bottom-nav {
-            background: rgba(255, 255, 255, 0.95);
-            border-top: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.98);
+            border-top: 1px solid #e2e8f0;
         }
-        [data-theme="light"] .navbar-brand { color: var(--text-primary); }
-        [data-theme="light"] .nav-links a { color: var(--text-secondary); }
+        [data-theme="light"] .navbar-brand { color: #09090b; }
+        [data-theme="light"] .nav-links a { color: #334155; }
         [data-theme="light"] .nav-links a:hover, [data-theme="light"] .nav-links a.active { color: var(--accent-blue); }
-        [data-theme="light"] .card { box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06); border: 1px solid var(--border-color); }
+        [data-theme="light"] .card { box-shadow: 0 2px 10px rgba(9, 9, 11, 0.04); border: 1px solid #e2e8f0; }
 
         /* Modern Portal Design System Tokens & Surfaces */
         .portal-surface {
@@ -189,7 +195,7 @@
         @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
         @keyframes fadeOut { to { transform: translateX(20px); opacity: 0; } }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
 
         body {
             background-color: var(--bg-dark);

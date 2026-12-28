@@ -1,37 +1,38 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
-  static const Color cyan = Color(0xFF06B6D4);
-  static const Color skyDeep = Color(0xFF0284C7);
-  static const Color indigo = Color(0xFF6366F1);
-  static const Color violet = Color(0xFF8B5CF6);
-  static const Color emerald = Color(0xFF10B981);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color crimson = Color(0xFFF43F5E);
+  static const Color cyan = Color(0xFF0284C7);
+  static const Color skyDeep = Color(0xFF4F46E5);
+  static const Color indigo = Color(0xFF4F46E5);
+  static const Color violet = Color(0xFF7C3AED);
+  static const Color emerald = Color(0xFF059669);
+  static const Color amber = Color(0xFFD97706);
+  static const Color crimson = Color(0xFFDC2626);
 
-  // Modern Zinc / Obsidian palette (React + Tailwind / shadcn / Linear style)
+  // Obsidian Dark tokens (secondary toggle)
   static const Color darkBg = Color(0xFF09090B);
   static const Color darkSurface = Color(0xFF111115);
   static const Color darkCard = Color(0xFF18181B);
   static const Color darkBorder = Color(0xFF27272A);
-  static const Color darkMuted = Color(0xFFA1A1AA);
+  static const Color darkMuted = Color(0xFFCBD5E1);
 
-  static const Color lightBg = Color(0xFFF8FAFC);
+  // Stripe Daylight Pearl tokens (Primary Default - WCAG AAA Ink)
+  static const Color lightBg = Color(0xFFF6F8FB);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFE4E4E7);
-  static const Color lightMuted = Color(0xFF71717A);
+  static const Color lightBorder = Color(0xFFE2E8F0);
+  static const Color lightMuted = Color(0xFF334155);
 
   static const LinearGradient heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF0B1120), Color(0xFF111827), Color(0xFF1E1B4B)],
+    colors: [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4338CA)],
   );
 
   static const LinearGradient accentGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [cyan, indigo],
+    colors: [Color(0xFF4F46E5), Color(0xFF0284C7)],
   );
 
   static bool isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
@@ -159,19 +160,19 @@ class AppTheme {
         error: crimson,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: lightBg,
+        backgroundColor: lightSurface,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: Color(0xFF0F172A),
+        foregroundColor: Color(0xFF09090B),
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A), letterSpacing: -0.2),
+        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF09090B), letterSpacing: -0.3),
       ),
       cardTheme: CardThemeData(
         color: lightCard,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: lightBorder, width: 1),
         ),
       ),
@@ -179,14 +180,14 @@ class AppTheme {
         backgroundColor: lightSurface,
         surfaceTintColor: Colors.transparent,
         height: 64,
-        indicatorColor: skyDeep.withValues(alpha: 0.12),
+        indicatorColor: const Color(0xFFE0E7FF),
         indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11.5,
-            fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-            color: active ? skyDeep : lightMuted,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+            color: active ? indigo : lightMuted,
           );
         }),
       ),
@@ -200,19 +201,21 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0xFFF8FAFC),
+        hintStyle: const TextStyle(color: Color(0xFF475569)),
+        labelStyle: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w500),
         contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: lightBorder),
+          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: lightBorder),
+          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: skyDeep, width: 1.5),
+          borderSide: const BorderSide(color: skyDeep, width: 1.6),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(

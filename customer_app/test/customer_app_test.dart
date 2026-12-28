@@ -572,10 +572,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Live Speedometer'),
       200,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Live Speedometer'), findsOneWidget);
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, 400));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 400));
     await tester.pumpAndSettle();
 
     // Navigate to Usage & Speed Test tab

@@ -28,15 +28,15 @@ class TactileCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: gradient == null ? (backgroundColor ?? AppTheme.cardOf(context)) : null,
         gradient: gradient,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor ?? AppTheme.borderOf(context)),
         boxShadow: AppTheme.cardShadow(context),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Padding(padding: padding, child: child),
         ),
@@ -79,9 +79,9 @@ class SectionEyebrow extends StatelessWidget {
               Text(
                 title.toUpperCase(),
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.05,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.75,
                   color: AppTheme.mutedOf(context),
                 ),
               ),
@@ -100,17 +100,25 @@ class SectionEyebrow extends StatelessWidget {
 
 class LiveStatusBadge extends StatelessWidget {
   final String status;
+  final bool onDark;
 
-  const LiveStatusBadge({super.key, required this.status});
+  const LiveStatusBadge({super.key, required this.status, this.onDark = false});
 
   @override
   Widget build(BuildContext context) {
     final norm = status.trim().toLowerCase();
     final isOnline = norm == 'online';
     final isRebooting = norm == 'rebooting';
-    final color = isOnline
+    final darkMode = onDark || AppTheme.isDark(context);
+    final baseColor = isOnline
         ? AppTheme.emerald
         : (isRebooting ? AppTheme.amber : AppTheme.crimson);
+    final fgColor = darkMode
+        ? (isOnline ? const Color(0xFF6EE7B7) : (isRebooting ? const Color(0xFFFCD34D) : const Color(0xFFFCA5A5)))
+        : (Color.lerp(baseColor, Colors.black, 0.28) ?? baseColor);
+    final bgColor = darkMode
+        ? baseColor.withValues(alpha: 0.22)
+        : (Color.lerp(baseColor, Colors.white, 0.87) ?? baseColor.withValues(alpha: 0.14));
     final label = isOnline
         ? 'ONLINE'
         : (isRebooting ? 'REBOOTING' : (norm == 'unlinked' ? 'UNLINKED' : 'OFFLINE'));
@@ -120,9 +128,9 @@ class LiveStatusBadge extends StatelessWidget {
       curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
+        color: bgColor,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.48)),
+        border: Border.all(color: baseColor.withValues(alpha: darkMode ? 0.48 : 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -131,25 +139,18 @@ class LiveStatusBadge extends StatelessWidget {
             width: 7.5,
             height: 7.5,
             decoration: BoxDecoration(
-              color: color,
+              color: darkMode ? fgColor : baseColor,
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.55),
-                  blurRadius: 6,
-                  spreadRadius: 1,
-                ),
-              ],
             ),
           ),
           const SizedBox(width: 6),
           Text(
             label,
             style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w900,
+              color: fgColor,
+              fontWeight: FontWeight.w800,
               fontSize: 10.5,
-              letterSpacing: 0.6,
+              letterSpacing: 0.5,
             ),
           ),
         ],
@@ -194,35 +195,45 @@ class StatusPill extends StatelessWidget {
   final String label;
   final Color color;
   final IconData? icon;
+  final bool onDark;
 
   const StatusPill({
     super.key,
     required this.label,
     required this.color,
     this.icon,
+    this.onDark = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final darkMode = onDark || AppTheme.isDark(context);
+    final fgColor = darkMode
+        ? (Color.lerp(color, Colors.white, 0.55) ?? Colors.white)
+        : (Color.lerp(color, Colors.black, 0.30) ?? color);
+    final bgColor = darkMode
+        ? color.withValues(alpha: 0.20)
+        : (Color.lerp(color, Colors.white, 0.87) ?? color.withValues(alpha: 0.12));
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: bgColor,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withValues(alpha: darkMode ? 0.42 : 0.34)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
+            Icon(icon, size: 12, color: fgColor),
             const SizedBox(width: 4),
           ],
           Text(
             label,
             style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
+              color: fgColor,
+              fontWeight: FontWeight.w700,
               fontSize: 11,
             ),
           ),

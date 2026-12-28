@@ -219,17 +219,57 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: AppTheme.borderOf(context)),
+          ),
           title: _tabIndex == 0
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              ? Row(
                   children: [
-                    Text(
-                      'Hi, $firstName',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppTheme.indigo.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: AppTheme.indigo.withValues(alpha: 0.25)),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        firstName.isNotEmpty ? firstName[0].toUpperCase() : 'A',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.isDark(context) ? const Color(0xFFA5B4FC) : AppTheme.indigo,
+                        ),
+                      ),
                     ),
-                    Text(
-                      c?.area != null ? '${c!.companyName} • ${c.area}' : (c?.companyName ?? 'ABSNET Customer'),
-                      style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Hi, $firstName',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              color: AppTheme.textOf(context),
+                            ),
+                          ),
+                          Text(
+                            c?.area != null ? '${c!.companyName} • ${c.area}' : (c?.companyName ?? 'ABSNET Customer'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.mutedOf(context),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 )
@@ -292,44 +332,49 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
             );
           },
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: _selectTab,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded, color: AppTheme.cyan),
-              label: 'Home',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart_rounded, color: AppTheme.cyan),
-              label: 'Usage',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long_rounded, color: AppTheme.cyan),
-              label: 'Billing',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.wifi_outlined),
-              selectedIcon: Icon(Icons.wifi_rounded, color: AppTheme.cyan),
-              label: 'Wi-Fi',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: openTickets > 0,
-                label: Text('$openTickets'),
-                child: const Icon(Icons.support_agent_outlined),
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: AppTheme.borderOf(context))),
+          ),
+          child: NavigationBar(
+            selectedIndex: _tabIndex,
+            onDestinationSelected: _selectTab,
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded, color: AppTheme.indigo),
+                label: 'Home',
               ),
-              selectedIcon: Badge(
-                isLabelVisible: openTickets > 0,
-                label: Text('$openTickets'),
-                child: const Icon(Icons.support_agent_rounded, color: AppTheme.cyan),
+              const NavigationDestination(
+                icon: Icon(Icons.bar_chart_outlined),
+                selectedIcon: Icon(Icons.bar_chart_rounded, color: AppTheme.indigo),
+                label: 'Usage',
               ),
-              label: 'Support',
-            ),
-          ],
+              const NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon: Icon(Icons.receipt_long_rounded, color: AppTheme.indigo),
+                label: 'Billing',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.wifi_outlined),
+                selectedIcon: Icon(Icons.wifi_rounded, color: AppTheme.indigo),
+                label: 'Wi-Fi',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: openTickets > 0,
+                  label: Text('$openTickets'),
+                  child: const Icon(Icons.support_agent_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: openTickets > 0,
+                  label: Text('$openTickets'),
+                  child: const Icon(Icons.support_agent_rounded, color: AppTheme.indigo),
+                ),
+                label: 'Support',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -378,7 +423,8 @@ class _HomeDashboardBody extends StatelessWidget {
         children: [
           TactileCard(
             gradient: AppTheme.heroGradient,
-            borderColor: AppTheme.cyan.withValues(alpha: 0.4),
+            borderColor: const Color(0xFF4338CA),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -395,12 +441,14 @@ class _HomeDashboardBody extends StatelessWidget {
                           label: (dash?.isOnline ?? false) ? 'ONLINE' : 'STANDBY',
                           color: (dash?.isOnline ?? false) ? AppTheme.emerald : AppTheme.amber,
                           icon: Icons.circle,
+                          onDark: true,
                         ),
                         if (dash?.router != null) ...[
                           const SizedBox(width: 6),
                           LiveStatusBadge(
                             key: const ValueKey('home_router_status_badge'),
                             status: dash!.router!.status,
+                            onDark: true,
                           ),
                         ],
                       ],
@@ -408,29 +456,34 @@ class _HomeDashboardBody extends StatelessWidget {
                     StatusPill(
                       label: _validityBadge(c),
                       color: validityColor,
+                      onDark: true,
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 Text(
                   c?.planName ?? 'ABSNET Broadband Plan',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.3,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                   ),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   '${c?.connectionType ?? 'Optical Fiber'} • ${(c?.pppoeUsername?.isNotEmpty == true ? c!.pppoeUsername! : (c?.username ?? ''))} • ↓ ${(c?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  style: const TextStyle(color: Color(0xFFE0E7FF), fontSize: 12.5, fontWeight: FontWeight.w500),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Row(
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF1E1B4B),
+                        ),
                         onPressed: () => onNavigateTab(2),
                         icon: const Icon(Icons.bolt_rounded, size: 18),
                         label: Text(
@@ -445,7 +498,8 @@ class _HomeDashboardBody extends StatelessWidget {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white24),
+                          side: const BorderSide(color: Color(0x66FFFFFF)),
+                          backgroundColor: Colors.white.withValues(alpha: 0.1),
                         ),
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
@@ -560,31 +614,35 @@ class _HomeDashboardBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          // PWA Live Speedometer Card right on Home
+          // Crisp Daylight Live Speedometer Card right on Home
           SmoothReveal(
             child: TactileCard(
-              gradient: AppTheme.heroGradient,
-              borderColor: AppTheme.cyan.withValues(alpha: 0.35),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Live Speedometer',
                               style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textOf(context),
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
                               ),
                             ),
                             Text(
                               'Auto-updates every 4s',
-                              style: TextStyle(color: Colors.white60, fontSize: 11),
+                              style: TextStyle(
+                                color: AppTheme.mutedOf(context),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
@@ -597,9 +655,9 @@ class _HomeDashboardBody extends StatelessWidget {
                       const SizedBox(width: 8),
                       TextButton.icon(
                         style: TextButton.styleFrom(
-                          backgroundColor: AppTheme.crimson.withValues(alpha: 0.16),
-                          foregroundColor: const Color(0xFFFCA5A5),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          backgroundColor: AppTheme.indigo.withValues(alpha: 0.1),
+                          foregroundColor: AppTheme.isDark(context) ? const Color(0xFFA5B4FC) : AppTheme.indigo,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           shape: RoundedRectangleBorder(
@@ -610,7 +668,7 @@ class _HomeDashboardBody extends StatelessWidget {
                         icon: const Icon(Icons.bolt_rounded, size: 15),
                         label: const Text(
                           'Test',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -626,7 +684,7 @@ class _HomeDashboardBody extends StatelessWidget {
                           maxScaleMbps: speed != null && speed.maxDownload > 0
                               ? speed.maxDownload
                               : (c?.downloadMbps ?? 100),
-                          gradientColors: const [AppTheme.cyan, Color(0xFF34D399)],
+                          gradientColors: const [AppTheme.indigo, AppTheme.cyan],
                           icon: Icons.arrow_downward_rounded,
                         ),
                       ),
@@ -639,7 +697,7 @@ class _HomeDashboardBody extends StatelessWidget {
                           maxScaleMbps: speed != null && speed.maxUpload > 0
                               ? speed.maxUpload
                               : (c?.uploadMbps ?? 100),
-                          gradientColors: const [Color(0xFF34D399), AppTheme.indigo],
+                          gradientColors: const [AppTheme.emerald, Color(0xFF0D9488)],
                           icon: Icons.arrow_upward_rounded,
                         ),
                       ),
@@ -651,14 +709,18 @@ class _HomeDashboardBody extends StatelessWidget {
                     children: [
                       Text(
                         c?.routerName ?? 'ABSNET Core',
-                        style: const TextStyle(color: Colors.white60, fontSize: 11),
+                        style: TextStyle(
+                          color: AppTheme.mutedOf(context),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       Text(
                         'Live: ↓ ${speed?.formattedDownload ?? '0 Kbps'}  •  ↑ ${speed?.formattedUpload ?? '0 Kbps'}'
                         '${(speed?.pingMs ?? 0) > 0 ? '  •  ${speed!.pingMs} ms' : ''}',
-                        style: const TextStyle(
-                          color: AppTheme.cyan,
-                          fontSize: 11,
+                        style: TextStyle(
+                          color: AppTheme.isDark(context) ? const Color(0xFF38BDF8) : AppTheme.indigo,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -967,27 +1029,41 @@ class _QuickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
+    final fgColor = isDark ? color : (Color.lerp(color, Colors.black, 0.18) ?? color);
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: 0.22)),
+          color: AppTheme.cardOf(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.borderOf(context)),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: color, size: 24),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: isDark ? 0.18 : 0.1),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: fgColor, size: 20),
+            ),
             const SizedBox(height: 7),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textOf(context),
+              ),
             ),
           ],
         ),
@@ -1017,6 +1093,10 @@ class _HomeKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
+    final resolvedValColor = valueColor == AppTheme.textOf(context) || isDark
+        ? valueColor
+        : (Color.lerp(valueColor, Colors.black, 0.18) ?? valueColor);
     return TactileCard(
       padding: const EdgeInsets.all(14),
       onTap: onTap,
@@ -1026,31 +1106,32 @@ class _HomeKpiCard extends StatelessWidget {
           Text(
             title.toUpperCase(),
             style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.65,
               color: AppTheme.mutedOf(context),
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 17.5,
-              fontWeight: FontWeight.w900,
-              color: valueColor,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              color: resolvedValColor,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           if (progressValue != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(5),
               child: LinearProgressIndicator(
                 value: progressValue,
                 minHeight: 5,
-                color: AppTheme.cyan,
+                color: AppTheme.indigo,
                 backgroundColor: AppTheme.borderOf(context),
               ),
             )
@@ -1060,7 +1141,7 @@ class _HomeKpiCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: subtitleColor ?? AppTheme.mutedOf(context),
               ),

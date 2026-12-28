@@ -129,22 +129,33 @@
 .balance-positive { color:var(--accent-red); font-weight:600; }
 .balance-zero { color:var(--accent-green); font-weight:600; }
 
-/* Light Theme Overrides for Subscribers Page */
-[data-theme="light"] .sub-stat-card { background: rgba(255, 255, 255, 0.9); }
-[data-theme="light"] .sub-stat-card:hover { background: #ffffff; }
-[data-theme="light"] .sub-table-wrap { background: rgba(255, 255, 255, 0.8); }
-[data-theme="light"] .sub-table th { background: rgba(0, 0, 0, 0.04); }
-[data-theme="light"] .sub-table td { border-bottom: 1px solid rgba(0, 0, 0, 0.05); }
-[data-theme="light"] .sub-table tr:hover { background: rgba(0, 0, 0, 0.03); }
+/* High-Contrast Daylight Overrides for Subscribers Page */
+[data-theme="light"] .sub-stat-card { background: #ffffff; border-color: #e2e8f0; }
+[data-theme="light"] .sub-stat-card:hover { background: #f8fafc; border-color: var(--accent-blue); }
+[data-theme="light"] .sub-table-wrap { background: #ffffff; border-color: #e2e8f0; }
+[data-theme="light"] .sub-table th { background: #f8fafc; color: #334155; border-bottom: 1px solid #cbd5e1; }
+[data-theme="light"] .sub-table td { border-bottom: 1px solid #e2e8f0; color: #09090b; }
+[data-theme="light"] .sub-table tr:hover { background: #f8fafc; }
 [data-theme="light"] .sub-toolbar input[type="search"],
-[data-theme="light"] .sub-toolbar select { background: #ffffff; color: var(--text-primary); border-color: rgba(0,0,0,0.15); }
-[data-theme="light"] .sub-toolbar select option { background: #ffffff; color: var(--text-primary); }
-[data-theme="light"] .btn-export { background: rgba(0, 0, 0, 0.05); border-color: rgba(0, 0, 0, 0.1); }
-[data-theme="light"] .btn-export:hover { background: rgba(0, 0, 0, 0.1); }
+[data-theme="light"] .sub-toolbar select { background: #ffffff; color: #09090b; border-color: #cbd5e1; }
+[data-theme="light"] .sub-toolbar select option { background: #ffffff; color: #09090b; }
+[data-theme="light"] .btn-export { background: #ffffff; border-color: #cbd5e1; color: #09090b; }
+[data-theme="light"] .btn-export:hover { background: #f1f5f9; border-color: var(--accent-blue); }
+[data-theme="light"] .badge-active { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+[data-theme="light"] .badge-suspended { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+[data-theme="light"] .badge-terminated { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+[data-theme="light"] .conn-pppoe { background: #f5f3ff; color: #5b21b6; }
+[data-theme="light"] .conn-ipoe { background: #ecfeff; color: #0e7490; }
+[data-theme="light"] .conn-dhcp { background: #eff6ff; color: #1d4ed8; }
+[data-theme="light"] .conn-static { background: #ecfdf5; color: #047857; }
+[data-theme="light"] .conn-hotspot { background: #fff7ed; color: #c2410c; }
+[data-theme="light"] .conn-l2tp { background: #faf5ff; color: #6b21a8; }
+[data-theme="light"] .conn-wireguard { background: #ecfeff; color: #0e7490; }
+[data-theme="light"] .conn-bridge { background: #fffbeb; color: #b45309; }
 [data-theme="light"] .form-group select option { background: #ffffff; color: var(--text-primary); }
-[data-theme="light"] .modal-tabs { background: rgba(0, 0, 0, 0.05); }
-[data-theme="light"] .modal-tabs button:hover { background: rgba(0, 0, 0, 0.05); }
-[data-theme="light"] .pay-row:hover { background: rgba(0, 0, 0, 0.03); }
+[data-theme="light"] .modal-tabs { background: #f1f5f9; }
+[data-theme="light"] .modal-tabs button:hover { background: #e2e8f0; }
+[data-theme="light"] .pay-row:hover { background: #f8fafc; }
 
 @media (max-width:1100px) { .form-grid { grid-template-columns:1fr 1fr; } }
 @media (max-width:900px) { .sub-stats { grid-template-columns:repeat(2,1fr); } .form-grid { grid-template-columns:1fr; } .form-grid .full,.form-grid .span2 { grid-column:1; } }
@@ -349,12 +360,12 @@
   @endif
 </div>
 
-<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:28px; flex-wrap:wrap; gap:18px; padding: 20px;">
+<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:22px; flex-wrap:wrap; gap:16px;">
   <div>
-    <h1 style="font-size:2rem; font-weight:800; letter-spacing:-0.03em; background:linear-gradient(135deg, #fff 0%, #c084fc 50%, #38bdf8 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin:0;">Subscribers Management</h1>
-    <p style="color:var(--text-secondary); margin:4px 0 0; font-size:.88rem;">Full ISP subscriber management — plans, PPPoE, billing & connections</p>
+    <h1 style="font-size:1.65rem; font-weight:800; letter-spacing:-0.025em; color:var(--text-primary); margin:0;">Subscribers Management</h1>
+    <p style="color:var(--text-muted); margin:4px 0 0; font-size:.88rem;">Manage active broadband subscribers, PPPoE/static bindings, billing & live sessions</p>
   </div>
-  <div style="display:flex; gap:10px;">
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
     <button class="btn-export" onclick="syncMikrotik()" id="syncMkBtn"><i class="fas fa-sync"></i> Sync MikroTik</button>
     <button class="btn-export" onclick="window.location.href='{{ url('/api/subscribers/import/template') }}'"><i class="fas fa-download"></i> Sample CSV</button>
     <input type="file" id="csvFileInput" accept=".csv" style="display:none;" onchange="importCSV(event)">
@@ -373,20 +384,20 @@
     <div class="sub-stat-info"><div class="label">Pending Activation</div><div class="value" id="statNotActivated" style="color:var(--accent-red);">-</div></div>
   </div>
   <div class="sub-stat-card" onclick="filterByStatus('Active')">
-    <div class="sub-stat-icon" style="background:rgba(34,197,94,.15);"><i class="fas fa-user-check" style="color:#22c55e;"></i></div>
-    <div class="sub-stat-info"><div class="label">Active</div><div class="value" id="statActive" style="color:#22c55e;">-</div></div>
+    <div class="sub-stat-icon" style="background:rgba(5,150,105,.12);"><i class="fas fa-user-check" style="color:var(--accent-green);"></i></div>
+    <div class="sub-stat-info"><div class="label">Active</div><div class="value" id="statActive" style="color:var(--accent-green);">-</div></div>
   </div>
   <div class="sub-stat-card" onclick="filterByStatus('ExpiringToday')">
-    <div class="sub-stat-icon" style="background:rgba(251,146,60,.15);"><i class="fas fa-calendar-day" style="color:#fb923c;"></i></div>
-    <div class="sub-stat-info"><div class="label">Expiring Today</div><div class="value" id="statExpiringToday" style="color:#fb923c;">-</div></div>
+    <div class="sub-stat-icon" style="background:rgba(217,119,6,.12);"><i class="fas fa-calendar-day" style="color:var(--accent-amber);"></i></div>
+    <div class="sub-stat-info"><div class="label">Expiring Today</div><div class="value" id="statExpiringToday" style="color:var(--accent-amber);">-</div></div>
   </div>
   <div class="sub-stat-card" onclick="filterByStatus('ExpiredToday')">
-    <div class="sub-stat-icon" style="background:rgba(239,68,68,.15);"><i class="fas fa-calendar-times" style="color:#ef4444;"></i></div>
-    <div class="sub-stat-info"><div class="label">Expired Today</div><div class="value" id="statExpiredToday" style="color:#ef4444;">-</div></div>
+    <div class="sub-stat-icon" style="background:rgba(220,38,38,.12);"><i class="fas fa-calendar-times" style="color:var(--accent-red);"></i></div>
+    <div class="sub-stat-info"><div class="label">Expired Today</div><div class="value" id="statExpiredToday" style="color:var(--accent-red);">-</div></div>
   </div>
   <div class="sub-stat-card" onclick="filterByStatus('Expiring')">
-    <div class="sub-stat-icon" style="background:rgba(168,85,247,.15);"><i class="fas fa-hourglass-half" style="color:#a855f7;"></i></div>
-    <div class="sub-stat-info"><div class="label">Expiring ≤ 7d</div><div class="value" id="statExpiringSoon" style="color:#a855f7;">-</div></div>
+    <div class="sub-stat-icon" style="background:rgba(109,40,217,.12);"><i class="fas fa-hourglass-half" style="color:var(--accent-purple);"></i></div>
+    <div class="sub-stat-info"><div class="label">Expiring ≤ 7d</div><div class="value" id="statExpiringSoon" style="color:var(--accent-purple);">-</div></div>
   </div>
   <div class="sub-stat-card" onclick="filterByStatus('ExpireThisMonth')">
     <div class="sub-stat-icon" style="background:rgba(244,63,94,.15);"><i class="fas fa-calendar-times" style="color:var(--accent-rose);"></i></div>

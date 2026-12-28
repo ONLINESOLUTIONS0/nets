@@ -113,7 +113,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
       floatingActionButton: _tabIndex == 0 || _tabIndex == 1
           ? FloatingActionButton.extended(
               elevation: 2,
-              backgroundColor: AppTheme.cyan,
+              backgroundColor: AppTheme.indigo,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               onPressed: () async {

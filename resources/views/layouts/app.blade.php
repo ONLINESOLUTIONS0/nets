@@ -20,7 +20,7 @@
     @endphp
     <link rel="icon" href="{{ asset($faviconPath) }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v={{ filemtime(public_path('css/style.css')) }}">
     @php
         $uiThemeDefaults = [];
@@ -73,7 +73,8 @@
         }
 
         (function() {
-            const currentTheme = localStorage.getItem('theme') || (SYSTEM_UI_DEFAULTS && SYSTEM_UI_DEFAULTS.default_theme) || 'dark';
+            const dbDefault = (SYSTEM_UI_DEFAULTS && SYSTEM_UI_DEFAULTS.default_theme) ? SYSTEM_UI_DEFAULTS.default_theme : 'light';
+            const currentTheme = localStorage.getItem('theme') || dbDefault || 'light';
             document.documentElement.setAttribute('data-theme', currentTheme);
             applySavedCustomColors();
         })();
@@ -94,33 +95,36 @@
 <body>
     <div class="app-wrapper">
         <div id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
-        <!-- Floating Sidebar -->
+        <!-- Quiet-Chrome SaaS Sidebar -->
         <div class="nav-sidebar">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 8px 20px;">
-                <a href="{{ route('dashboard') }}" data-spa-nav="1" style="text-decoration: none; display: flex; align-items: center; flex: 1; min-width: 0;">
-                    <div style="background: #ffffff; border-radius: 10px; padding: 5px 10px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-color); width: 100%; max-width: 176px;">
-                        <video autoplay loop muted playsinline poster="{{ asset('branding/absnet-logo.png') }}" style="width: 100%; height: 42px; object-fit: contain; display: block;">
-                            <source src="{{ asset('branding/absnet-logo.mp4') }}" type="video/mp4">
-                            <img src="{{ asset('branding/absnet-logo.gif') }}" alt="ABSNet Logo" style="width: 100%; height: 42px; object-fit: contain; display: block;">
-                        </video>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px;">
+                <a href="{{ route('dashboard') }}" data-spa-nav="1" style="text-decoration: none; display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;">
+                    <div style="width: 34px; height: 34px; border-radius: 9px; background: var(--accent-blue); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; box-shadow: 0 2px 6px rgba(79,70,229,0.28);">
+                        <img src="{{ asset($faviconPath) }}" alt="ABSNET" style="width: 24px; height: 24px; object-fit: contain;" onerror="this.style.display='none'; this.parentNode.innerHTML='<span style=&quot;color:#fff;font-weight:800;font-size:0.9rem;&quot;>A</span>';">
+                    </div>
+                    <div style="min-width: 0;">
+                        <div style="font-size: 0.96rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.02em; line-height: 1.15;">ABSNET</div>
+                        <div style="font-size: 0.68rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em;">ISP Console</div>
                     </div>
                 </a>
                 <button id="mobileSidebarClose" type="button" onclick="toggleSidebar(false)" aria-label="Close Menu">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <div style="font-size: 0.72rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; padding: 2px 22px 16px;">Network Monitor Pro</div>
-            
-            <div style="flex: 1; overflow-y: auto; overflow-x: hidden;">
+
+            <div style="flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: 10px;">
                 @if(Auth::check())
                     @php $userRole = strtolower(Auth::user()->role); @endphp
                     @if($userRole === 'subscriber')
+                        <div class="nav-section-label">Overview</div>
                         <a href="{{ url('/user-dashboard') }}" class="nav-link active"><i class="fas fa-th-large"></i> Dashboard</a>
                     @else
-                        <!-- Admin & Staff Sidebar -->
+                        <div class="nav-section-label">Overview</div>
                         <a href="{{ url('/') }}" class="nav-link {{ request()->is('/') ? 'active' : '' }}"><i class="fas fa-th-large"></i> Dashboard</a>
-                        
+
                         <a href="{{ route('wallet.index') }}" class="nav-link {{ request()->is('wallet*') ? 'active' : '' }}"><i class="fas fa-wallet"></i> My Wallet</a>
+
+                        <div class="nav-section-label">Customers &amp; Billing</div>
                         
                         @if(Auth::user()->hasPermission('manage_subscribers') || Auth::user()->hasPermission('view_subscribers') || Auth::user()->hasPermission('manage_routers') || Auth::user()->hasPermission('manage_plans') || Auth::user()->hasPermission('manage_billing') || Auth::user()->hasPermission('view_billing') || Auth::user()->hasPermission('support_tickets') || Auth::user()->hasPermission('manage_customer_kyc'))
                         <div class="nav-group">
@@ -207,6 +211,7 @@
                         </div>
                         @endif
                         
+                        <div class="nav-section-label">Network &amp; ODN</div>
                         @if(Auth::user()->hasPermission('manage_inventory') || Auth::user()->hasPermission('view_devices') || Auth::user()->hasPermission('manage_devices'))
                             <a href="{{ url('/devices') }}" class="nav-link {{ request()->is('devices*') ? 'active' : '' }}"><i class="fas fa-server"></i> Devices List</a>
                         @endif
@@ -234,6 +239,7 @@
                             <a href="{{ url('/firmwares') }}" class="nav-link {{ request()->is('firmwares*') ? 'active' : '' }}"><i class="fas fa-file-archive"></i> Firmware Manager</a>
                         @endif
 
+                        <div class="nav-section-label">Operations &amp; System</div>
                         @if(Auth::user()->hasPermission('manage_users'))
                         <div class="nav-group">
                             <button class="nav-link" onclick="document.getElementById('hrmsMenu').style.display = document.getElementById('hrmsMenu').style.display === 'none' ? 'block' : 'none'">
@@ -268,7 +274,8 @@
                                     <a href="{{ url('/settings/configurations') }}" class="nav-link {{ request()->is('settings/configurations') ? 'active' : '' }}"><i class="fas fa-sliders-h"></i> Configurations</a>
                                     <a href="{{ url('/settings/terms') }}" class="nav-link {{ request()->is('settings/terms') ? 'active' : '' }}"><i class="fas fa-file-contract"></i> Terms & Conditions</a>
                                 @endif
-                                @if(Auth::user()->hasPermission('manage_users'))
+                                <div class="nav-section-label">Operations &amp; System</div>
+                        @if(Auth::user()->hasPermission('manage_users'))
                                     <a href="{{ route('users.index') }}" class="nav-link {{ request()->is('users*') ? 'active' : '' }}"><i class="fas fa-users-cog"></i> Manage Users</a>
                                     <a href="{{ route('roles.index') }}" class="nav-link {{ request()->is('roles*') ? 'active' : '' }}"><i class="fas fa-user-shield"></i> Manage Roles</a>
                                 @endif
@@ -300,12 +307,16 @@
                     </button>
                     <h1 class="page-title">@yield('title', 'Dashboard')</h1>
                 </div>
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <button class="action-btn" onclick="showModal('appearanceModal')" title="Appearance Settings" style="width: 38px; height: 38px; border-radius: 50%; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color);">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button type="button" class="cmdk-trigger" onclick="openCmdk()" title="Quick Jump (Ctrl+K)">
+                        <span style="display:flex;align-items:center;gap:8px;"><i class="fas fa-search"></i><span class="cmdk-label">Quick jump to page...</span></span>
+                        <span class="cmdk-kbd">⌘K</span>
+                    </button>
+                    <button class="action-btn" onclick="showModal('appearanceModal')" title="Appearance Settings" style="width: 36px; height: 36px; border-radius: 9px; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color);">
                         <i class="fas fa-palette"></i>
                     </button>
-                    <button class="action-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Theme" style="width: 38px; height: 38px; border-radius: 50%; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color);">
-                        <i class="fas fa-sun" id="themeIcon"></i>
+                    <button class="action-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Daylight / Dark Mode" style="width: 36px; height: 36px; border-radius: 9px; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color);">
+                        <i class="fas fa-moon" id="themeIcon"></i>
                     </button>
                     @php
                         $displayName = 'Administrator';
@@ -467,10 +478,10 @@
                 picker.value = val;
                 hexLabel.textContent = val;
             };
-            syncField('accentColorPicker', 'accentColorHex', 'customAccent', '--accent-blue', '#3b82f6');
-            syncField('textColorPicker', 'textColorHex', 'customTextPrimary', '--text-primary', '#ffffff');
-            syncField('textSecondaryPicker', 'textSecondaryHex', 'customTextSecondary', '--text-secondary', '#a1a1aa');
-            syncField('bgColorPicker', 'bgColorHex', 'customBg', '--bg-color', '#050505');
+            syncField('accentColorPicker', 'accentColorHex', 'customAccent', '--accent-blue', '#4f46e5');
+            syncField('textColorPicker', 'textColorHex', 'customTextPrimary', '--text-primary', '#09090b');
+            syncField('textSecondaryPicker', 'textSecondaryHex', 'customTextSecondary', '--text-secondary', '#1e293b');
+            syncField('bgColorPicker', 'bgColorHex', 'customBg', '--bg-color', '#f6f8fb');
         }
 
         // Theme icon & appearance modal sync on load (theme & colors already applied in <head>)
@@ -579,10 +590,10 @@
                 });
             }
             
-            setupPicker('accentColorPicker', 'accentColorHex', 'customAccent', '#3b82f6');
-            setupPicker('textColorPicker', 'textColorHex', 'customTextPrimary', '#ffffff');
-            setupPicker('textSecondaryPicker', 'textSecondaryHex', 'customTextSecondary', '#a1a1aa');
-            setupPicker('bgColorPicker', 'bgColorHex', 'customBg', '#050505');
+            setupPicker('accentColorPicker', 'accentColorHex', 'customAccent', '#4f46e5');
+            setupPicker('textColorPicker', 'textColorHex', 'customTextPrimary', '#09090b');
+            setupPicker('textSecondaryPicker', 'textSecondaryHex', 'customTextSecondary', '#1e293b');
+            setupPicker('bgColorPicker', 'bgColorHex', 'customBg', '#f6f8fb');
         });
 
         function saveAppearance() {
@@ -623,18 +634,18 @@
             document.documentElement.style.removeProperty('--text-secondary');
             document.documentElement.style.removeProperty('--bg-color');
             
-            document.getElementById('accentColorPicker').value = '#3b82f6';
-            document.getElementById('accentColorHex').textContent = '#3b82f6';
-            
-            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-            document.getElementById('textColorPicker').value = isLight ? '#0f172a' : '#ffffff';
-            document.getElementById('textColorHex').textContent = isLight ? '#0f172a' : '#ffffff';
-            
-            document.getElementById('textSecondaryPicker').value = isLight ? '#475569' : '#a1a1aa';
-            document.getElementById('textSecondaryHex').textContent = isLight ? '#475569' : '#a1a1aa';
-            
-            document.getElementById('bgColorPicker').value = isLight ? '#f1f5f9' : '#050505';
-            document.getElementById('bgColorHex').textContent = isLight ? '#f1f5f9' : '#050505';
+            document.getElementById('accentColorPicker').value = '#4f46e5';
+            document.getElementById('accentColorHex').textContent = '#4f46e5';
+
+            const isLight = (document.documentElement.getAttribute('data-theme') || 'light') === 'light';
+            document.getElementById('textColorPicker').value = isLight ? '#09090b' : '#fafafa';
+            document.getElementById('textColorHex').textContent = isLight ? '#09090b' : '#fafafa';
+
+            document.getElementById('textSecondaryPicker').value = isLight ? '#1e293b' : '#e4e4e7';
+            document.getElementById('textSecondaryHex').textContent = isLight ? '#1e293b' : '#e4e4e7';
+
+            document.getElementById('bgColorPicker').value = isLight ? '#f6f8fb' : '#09090b';
+            document.getElementById('bgColorHex').textContent = isLight ? '#f6f8fb' : '#09090b';
 
             toast('Colors reset to default');
         }
@@ -714,6 +725,119 @@
                     }
                 };
             } catch(e) {}
+        })();
+    </script>
+    <div id="cmdkModal" onclick="if (event.target === this) closeCmdk();">
+        <div class="cmdk-box">
+            <div class="cmdk-head">
+                <i class="fas fa-search" style="color:var(--text-muted);"></i>
+                <input id="cmdkInput" type="text" placeholder="Type a page name (Subscribers, SmartOLT, Invoices, HRMS, Tickets)..." autocomplete="off">
+                <button type="button" onclick="closeCmdk()" style="border:none;background:none;color:var(--text-muted);cursor:pointer;font-size:0.85rem;font-weight:600;">ESC</button>
+            </div>
+            <div class="cmdk-list" id="cmdkResults"></div>
+        </div>
+    </div>
+    <script>
+        (function(){
+            let cmdkItems = [];
+            let selectedIdx = 0;
+
+            function collectSidebarRoutes() {
+                const links = Array.from(document.querySelectorAll('.nav-sidebar a.nav-link'));
+                return links.map(a => {
+                    const iconEl = a.querySelector('i');
+                    return {
+                        label: (a.textContent || '').trim(),
+                        href: a.getAttribute('href') || '#',
+                        icon: iconEl ? iconEl.className : 'fas fa-arrow-right',
+                        el: a
+                    };
+                }).filter(item => item.label.length > 0);
+            }
+
+            function renderCmdk(query) {
+                const box = document.getElementById('cmdkResults');
+                if (!box) return;
+                const q = (query || '').trim().toLowerCase();
+                const filtered = q
+                    ? cmdkItems.filter(it => it.label.toLowerCase().includes(q) || it.href.toLowerCase().includes(q))
+                    : cmdkItems.slice(0, 14);
+                selectedIdx = Math.min(selectedIdx, Math.max(0, filtered.length - 1));
+                if (!filtered.length) {
+                    box.innerHTML = '<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:0.86rem;">No matching sections found</div>';
+                    return;
+                }
+                box.innerHTML = filtered.map((it, idx) => `
+                    <button type="button" class="cmdk-item ${idx === selectedIdx ? 'selected' : ''}" data-cmdk-idx="${idx}">
+                        <span style="display:flex;align-items:center;gap:10px;">
+                            <i class="${it.icon}" style="width:16px;text-align:center;color:var(--accent-blue);"></i>
+                            <span>${it.label.replace(/</g, '&lt;')}</span>
+                        </span>
+                        <span class="cmdk-item-group">Open ↵</span>
+                    </button>
+                `).join('');
+                box.querySelectorAll('.cmdk-item').forEach((btn, idx) => {
+                    btn.addEventListener('click', () => {
+                        const target = filtered[idx];
+                        closeCmdk();
+                        if (target && target.el) target.el.click();
+                    });
+                });
+            }
+
+            window.openCmdk = function() {
+                cmdkItems = collectSidebarRoutes();
+                selectedIdx = 0;
+                const modal = document.getElementById('cmdkModal');
+                const input = document.getElementById('cmdkInput');
+                if (!modal || !input) return;
+                modal.classList.add('open');
+                input.value = '';
+                renderCmdk('');
+                setTimeout(() => input.focus(), 20);
+            };
+
+            window.closeCmdk = function() {
+                const modal = document.getElementById('cmdkModal');
+                if (modal) modal.classList.remove('open');
+            };
+
+            document.addEventListener('DOMContentLoaded', () => {
+                const input = document.getElementById('cmdkInput');
+                if (input) {
+                    input.addEventListener('input', () => {
+                        selectedIdx = 0;
+                        renderCmdk(input.value);
+                    });
+                    input.addEventListener('keydown', (e) => {
+                        const items = document.querySelectorAll('#cmdkResults .cmdk-item');
+                        if (!items.length) return;
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            selectedIdx = (selectedIdx + 1) % items.length;
+                            renderCmdk(input.value);
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            selectedIdx = (selectedIdx - 1 + items.length) % items.length;
+                            renderCmdk(input.value);
+                        } else if (e.key === 'Enter') {
+                            e.preventDefault();
+                            items[selectedIdx]?.click();
+                        }
+                    });
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                    e.preventDefault();
+                    const modal = document.getElementById('cmdkModal');
+                    if (modal && modal.classList.contains('open')) closeCmdk();
+                    else openCmdk();
+                } else if (e.key === 'Escape') {
+                    closeCmdk();
+                }
+            });
         })();
     </script>
     <div id="spa-page-extras">

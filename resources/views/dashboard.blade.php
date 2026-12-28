@@ -5,9 +5,9 @@
 @section('content')
 <style>
     .noc-card {
-        background: var(--card-bg, #141b28);
-        border: 1px solid var(--border-color, #273349);
-        border-radius: var(--radius-lg, 10px);
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg, 12px);
         padding: 20px;
         box-shadow: var(--shadow-sm);
         transition: border-color 0.14s ease, box-shadow 0.14s ease;
@@ -15,8 +15,64 @@
         overflow: hidden;
     }
     .noc-card:hover {
-        border-color: var(--accent-blue, #3b82f6);
+        border-color: var(--border-strong, var(--accent-blue));
         box-shadow: var(--shadow-md);
+    }
+    .noc-card::before {
+        display: none;
+    }
+    .stat-label {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+    }
+    .stat-val {
+        font-size: 1.7rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        margin-top: 4px;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+    }
+    .stat-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 999px;
+        margin-top: 10px;
+        border: 1px solid transparent;
+    }
+    .badge-success { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+    .badge-danger { background: rgba(239, 68, 68, 0.14); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+    .badge-info { background: rgba(79, 70, 229, 0.14); color: #818cf8; border-color: rgba(79, 70, 229, 0.3); }
+    .badge-warning { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
+    .badge-purple { background: rgba(139, 92, 246, 0.14); color: #c084fc; border-color: rgba(139, 92, 246, 0.3); }
+
+    .quick-act-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 9px;
+        color: var(--text-primary);
+        font-weight: 600;
+        font-size: 0.82rem;
+        text-decoration: none;
+        box-shadow: var(--shadow-sm);
+        transition: all 0.15s ease;
+    }
+    .quick-act-btn:hover {
+        background: var(--surface-subtle);
+        border-color: var(--accent-blue);
+        color: var(--accent-blue);
     }
     .noc-grid-2-1 {
         display: grid;
@@ -32,66 +88,6 @@
     }
     @media (max-width: 1024px) {
         .noc-grid-2-1, .noc-grid-1-1 { grid-template-columns: 1fr; }
-    }
-    .noc-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background: var(--card-accent, linear-gradient(90deg, #3b82f6, #60a5fa));
-        border-radius: 14px 14px 0 0;
-    }
-    .stat-label {
-        font-size: 0.76rem;
-        color: var(--text-secondary, #94a3b8);
-        text-transform: uppercase;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-    }
-    .stat-val {
-        font-size: 1.65rem;
-        font-weight: 800;
-        color: var(--text-primary, #f8fafc);
-        margin-top: 5px;
-        line-height: 1.2;
-        font-variant-numeric: tabular-nums;
-    }
-    .stat-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 0.74rem;
-        font-weight: 600;
-        padding: 3px 8px;
-        border-radius: 20px;
-        margin-top: 8px;
-    }
-    .badge-success { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
-    .badge-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
-    .badge-info { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
-    .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-    .badge-purple { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
-
-    .quick-act-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 14px;
-        background: var(--card-bg, rgba(255, 255, 255, 0.05));
-        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
-        border-radius: 8px;
-        color: var(--text-primary, #f8fafc);
-        font-weight: 600;
-        font-size: 0.82rem;
-        text-decoration: none;
-        transition: all 0.2s ease;
-    }
-    .quick-act-btn:hover {
-        background: rgba(59, 130, 246, 0.16);
-        border-color: var(--accent-blue, #3b82f6);
-        color: var(--accent-blue, #60a5fa);
     }
     .pulse-dot {
         width: 8px;
@@ -112,10 +108,10 @@
 <!-- Header & Quick Actions Bar -->
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 25px;">
     <div>
-        <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-primary, #f8fafc); margin: 0; display: flex; align-items: center; gap: 10px;">
+        <h2 style="font-size: 1.55rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.025em; margin: 0; display: flex; align-items: center; gap: 10px;">
             <span class="pulse-dot"></span> Central Command & NOC Telemetry
         </h2>
-        <p style="color: var(--text-secondary, #94a3b8); font-size: 0.88rem; margin: 4px 0 0 0;">
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin: 4px 0 0 0;">
             Real-time ISP infrastructure observability, subscriber operations, traffic throughput, and hardware health
         </p>
     </div>
@@ -125,7 +121,7 @@
         <div style="display: flex; align-items: center; gap: 12px; background: var(--card-bg, var(--card-bg)); padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));">
             <div style="text-align: right;">
                 <div style="font-size: 0.65rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700;">NOC Health</div>
-                <div id="healthPercent" style="font-size: 1.15rem; font-weight: 800; color: #4ade80;">100%</div>
+                <div id="healthPercent" style="font-size: 1.15rem; font-weight: 800; color: var(--accent-green);">100%</div>
             </div>
             <div style="width: 36px; height: 36px;"><canvas id="gaugeChart"></canvas></div>
         </div>
@@ -146,13 +142,13 @@
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 25px;">
     
     <!-- 1. Active Subscribers -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #22c55e, #4ade80);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Active Subscribers</div>
-                <div class="stat-val" style="color: #4ade80;">{{ number_format($totalActiveSubscribers) }}</div>
+                <div class="stat-val">{{ number_format($totalActiveSubscribers) }}</div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(34, 197, 94, 0.12); color: #22c55e; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(16, 185, 129, 0.12); color: var(--accent-green); display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-users"></i>
             </div>
         </div>
@@ -162,13 +158,13 @@
     </div>
 
     <!-- 2. Monthly Billed Revenue -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #3b82f6, #60a5fa);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Est. Billed Monthly</div>
-                <div class="stat-val" style="color: #60a5fa;">₹{{ number_format($monthlyRevenue, 0) }}</div>
+                <div class="stat-val">₹{{ number_format($monthlyRevenue, 0) }}</div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(59, 130, 246, 0.12); color: #3b82f6; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(79, 70, 229, 0.12); color: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-wallet"></i>
             </div>
         </div>
@@ -178,13 +174,13 @@
     </div>
 
     <!-- 3. Open NOC Tickets -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #f59e0b, #fbbf24);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Open Support Tickets</div>
-                <div class="stat-val" style="color: #fbbf24;">{{ number_format($openTickets) }}</div>
+                <div class="stat-val">{{ number_format($openTickets) }}</div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); color: #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); color: var(--accent-amber); display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-ticket-alt"></i>
             </div>
         </div>
@@ -194,13 +190,13 @@
     </div>
 
     <!-- 4. Network Nodes Status -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #a855f7, #c084fc);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Nodes Online</div>
-                <div class="stat-val" style="color: #c084fc;">{{ $onlineCount }} <span style="font-size: 0.9rem; color: var(--text-secondary);">/ {{ $totalDevicesCount }}</span></div>
+                <div class="stat-val">{{ $onlineCount }} <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-muted);">/ {{ $totalDevicesCount }}</span></div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(168, 85, 247, 0.12); color: #a855f7; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(109, 40, 217, 0.12); color: var(--accent-purple); display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-server"></i>
             </div>
         </div>
@@ -210,13 +206,13 @@
     </div>
 
     <!-- 5. Unpaid Invoice Debts -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #ef4444, #f87171);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Unpaid Invoices</div>
-                <div class="stat-val" style="color: #f87171;">₹{{ number_format($unpaidInvoicesSum, 0) }}</div>
+                <div class="stat-val">₹{{ number_format($unpaidInvoicesSum, 0) }}</div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(239, 68, 68, 0.12); color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(220, 38, 38, 0.12); color: var(--accent-red); display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-file-invoice-dollar"></i>
             </div>
         </div>
@@ -226,13 +222,13 @@
     </div>
 
     <!-- 6. Today Download Throughput -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #06b6d4, #67e8f9);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Today's Download</div>
-                <div class="stat-val" style="color: #67e8f9;">{{ number_format($todayDownload / 1073741824, 2) }} <span style="font-size: 0.9rem;">GB</span></div>
+                <div class="stat-val">{{ number_format($todayDownload / 1073741824, 2) }} <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-muted);">GB</span></div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(6, 182, 212, 0.12); color: #06b6d4; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(2, 132, 199, 0.12); color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-cloud-download-alt"></i>
             </div>
         </div>
@@ -242,13 +238,13 @@
     </div>
 
     <!-- 7. Today Upload Throughput -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #14b8a6, #2dd4bf);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Today's Upload</div>
-                <div class="stat-val" style="color: #2dd4bf;">{{ number_format($todayUpload / 1073741824, 2) }} <span style="font-size: 0.9rem;">GB</span></div>
+                <div class="stat-val">{{ number_format($todayUpload / 1073741824, 2) }} <span style="font-size: 0.95rem; font-weight: 600; color: var(--text-muted);">GB</span></div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(20, 184, 166, 0.12); color: #14b8a6; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(15, 118, 110, 0.12); color: #0f766e; display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-cloud-upload-alt"></i>
             </div>
         </div>
@@ -258,13 +254,13 @@
     </div>
 
     <!-- 8. Hardware & ACS Topology -->
-    <div class="noc-card" style="--card-accent: linear-gradient(90deg, #64748b, #cbd5e1);">
+    <div class="noc-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Core Infrastructure</div>
-                <div class="stat-val" style="color: #cbd5e1;">{{ $hardwareMikrotik }} Rtr / {{ $hardwareOlt }} OLT</div>
+                <div class="stat-val">{{ $hardwareMikrotik }} Rtr / {{ $hardwareOlt }} OLT</div>
             </div>
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(100, 116, 139, 0.12); color: #94a3b8; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: var(--surface-subtle); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
                 <i class="fas fa-network-wired"></i>
             </div>
         </div>
@@ -691,8 +687,8 @@ function renderNOCFeed(data) {
         item.style.borderLeft = `3px solid ${event.status === 'Online' ? '#22c55e' : '#ef4444'}`;
         item.innerHTML = `
             <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                <span style="font-weight: 700; color: ${event.status === 'Online' ? '#4ade80' : '#f87171'}; font-size: 0.82rem;">[${event.status}]</span>
-                <span style="color: var(--text-secondary); font-size: 0.7rem;">Live Ping</span>
+                <span style="font-weight: 700; color: ${event.status === 'Online' ? 'var(--accent-green)' : 'var(--accent-red)'}; font-size: 0.82rem;">[${event.status}]</span>
+                <span style="color: var(--text-muted); font-size: 0.72rem;">Live Ping</span>
             </div>
             <div style="color: var(--text-primary); font-size: 0.82rem;">${event.name} is running normally</div>
         `;

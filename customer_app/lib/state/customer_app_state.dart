@@ -11,7 +11,7 @@ class CustomerAppState extends ChangeNotifier {
 
   bool initialized = false;
   bool isBusy = false;
-  bool darkMode = true;
+  bool darkMode = false;
   bool biometricAvailable = false;
   bool biometricEnabled = false;
   bool biometricLocked = false;

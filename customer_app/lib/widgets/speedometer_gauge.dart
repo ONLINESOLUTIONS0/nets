@@ -11,6 +11,7 @@ class CarSpeedometerGauge extends StatelessWidget {
   final double maxScaleMbps;
   final List<Color> gradientColors;
   final IconData icon;
+  final bool darkSurface;
 
   const CarSpeedometerGauge({
     super.key,
@@ -20,6 +21,7 @@ class CarSpeedometerGauge extends StatelessWidget {
     this.maxScaleMbps = 100,
     required this.gradientColors,
     required this.icon,
+    this.darkSurface = false,
   });
 
   double _effectiveScaleMax(double current) {
@@ -40,12 +42,19 @@ class CarSpeedometerGauge extends StatelessWidget {
     final numText = parts.isNotEmpty ? parts.first : '0';
     final unitText = parts.length > 1 ? parts.last : 'Mbps';
 
+    final effectiveDark = darkSurface || AppTheme.isDark(context);
+    final boxBg = effectiveDark ? const Color(0xFF0E1320) : const Color(0xFFF8FAFC);
+    final boxBorder = effectiveDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFE2E8F0);
+    final numColor = effectiveDark ? Colors.white : const Color(0xFF09090B);
+    final titleColor = effectiveDark ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF334155);
+    final unitColor = effectiveDark ? gradientColors.first : (Color.lerp(gradientColors.first, Colors.black, 0.22) ?? gradientColors.first);
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.28),
+        color: boxBg,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(color: boxBorder),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -53,15 +62,15 @@ class CarSpeedometerGauge extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 13, color: gradientColors.first),
+              Icon(icon, size: 13.5, color: unitColor),
               const SizedBox(width: 4),
               Text(
                 title.toUpperCase(),
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
+                  color: titleColor,
                   fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
                 ),
               ),
             ],
@@ -80,6 +89,7 @@ class CarSpeedometerGauge extends StatelessWidget {
                     fraction: animFraction,
                     gradientColors: gradientColors,
                     scaleMax: scaleMax,
+                    darkSurface: effectiveDark,
                   ),
                   child: Center(
                     child: Padding(
@@ -89,21 +99,21 @@ class CarSpeedometerGauge extends StatelessWidget {
                         children: [
                           Text(
                             numText,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 17,
+                            style: TextStyle(
+                              color: numColor,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 17.5,
                               height: 1.0,
                               letterSpacing: -0.4,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             unitText,
                             style: TextStyle(
-                              color: gradientColors.first,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 10,
+                              color: unitColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10.5,
                             ),
                           ),
                         ],
@@ -124,29 +134,29 @@ class _CarDialPainter extends CustomPainter {
   final double fraction;
   final List<Color> gradientColors;
   final double scaleMax;
+  final bool darkSurface;
 
   const _CarDialPainter({
     required this.fraction,
     required this.gradientColors,
     required this.scaleMax,
+    required this.darkSurface,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height * 0.56);
     final radius = math.min(size.width, size.height) * 0.44;
-    const startAngle = math.pi * 0.83; // ~150 deg (bottom-left)
-    const sweepTotal = math.pi * 1.34; // ~240 deg (car dial sweep)
+    const startAngle = math.pi * 0.83;
+    const sweepTotal = math.pi * 1.34;
 
-    // Subtle dark inner dial plate
     final bgPlatePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.04)
+      ..color = darkSurface ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFE2E8F0).withValues(alpha: 0.35)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, radius, bgPlatePaint);
 
-    // Outer metallic rim
     final rimPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.14)
+      ..color = darkSurface ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFCBD5E1)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
     canvas.drawArc(
@@ -157,10 +167,9 @@ class _CarDialPainter extends CustomPainter {
       rimPaint,
     );
 
-    // Base background arc track
     final trackRect = Rect.fromCircle(center: center, radius: radius - 7);
     final trackPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
+      ..color = darkSurface ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFE2E8F0)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 8.5;
@@ -201,8 +210,8 @@ class _CarDialPainter extends CustomPainter {
       final outerR = radius - 11.5;
       final tickPaint = Paint()
         ..color = t <= fraction
-            ? gradientColors.last.withValues(alpha: isMajor ? 0.95 : 0.65)
-            : Colors.white.withValues(alpha: isMajor ? 0.45 : 0.22)
+            ? gradientColors.last.withValues(alpha: isMajor ? 0.95 : 0.72)
+            : (darkSurface ? Colors.white.withValues(alpha: isMajor ? 0.45 : 0.22) : const Color(0xFF94A3B8).withValues(alpha: isMajor ? 0.85 : 0.55))
         ..strokeWidth = isMajor ? 2.0 : 1.1
         ..strokeCap = StrokeCap.round;
 
@@ -242,7 +251,7 @@ class _CarDialPainter extends CustomPainter {
     canvas.drawPath(needlePath, Paint()..color = needleColor);
 
     // Center hub cap
-    canvas.drawCircle(center, 7.2, Paint()..color = const Color(0xFF0F172A));
+    canvas.drawCircle(center, 7.2, Paint()..color = darkSurface ? const Color(0xFF0F172A) : const Color(0xFF1E293B));
     canvas.drawCircle(center, 5.2, Paint()..color = needleColor);
     canvas.drawCircle(center, 2.2, Paint()..color = Colors.white);
   }
@@ -251,5 +260,6 @@ class _CarDialPainter extends CustomPainter {
   bool shouldRepaint(covariant _CarDialPainter oldDelegate) =>
       oldDelegate.fraction != fraction ||
       oldDelegate.scaleMax != scaleMax ||
-      oldDelegate.gradientColors != gradientColors;
+      oldDelegate.gradientColors != gradientColors ||
+      oldDelegate.darkSurface != darkSurface;
 }

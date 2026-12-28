@@ -75,14 +75,21 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF09090B), Color(0xFF111827), Color(0xFF09090B)],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF09090B), Color(0xFF111827), Color(0xFF09090B)],
+                )
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFEEF2FF), Color(0xFFF6F8FB)],
+                ),
         ),
         child: SafeArea(
           child: Center(
@@ -99,11 +106,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppTheme.lightBorder),
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.cyan.withValues(alpha: 0.34),
-                              blurRadius: 28,
-                              offset: const Offset(0, 10),
+                              color: AppTheme.indigo.withValues(alpha: 0.14),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
                             ),
                           ],
                         ),
@@ -117,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             fit: BoxFit.contain,
                             errorBuilder: (_, _, _) => const Icon(
                               Icons.cell_tower_rounded,
-                              color: Color(0xFF0A2463),
+                              color: AppTheme.indigo,
                               size: 40,
                             ),
                           ),
@@ -125,31 +133,34 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'ABSNET Field Work',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.4),
+                      style: TextStyle(
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textOf(context),
+                        letterSpacing: -0.4,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'FTTH & Wireless Provisioning • Live OLT • Online Pay',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: Colors.blueGrey.shade300, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.mutedOf(context),
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(height: 26),
                     Container(
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
-                        color: AppTheme.darkSurface.withValues(alpha: 0.96),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppTheme.darkBorder),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            blurRadius: 24,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
+                        color: AppTheme.surfaceOf(context),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppTheme.borderOf(context)),
+                        boxShadow: AppTheme.cardShadow(context),
                       ),
                       child: Form(
                         key: _formKey,
@@ -160,9 +171,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               'ENGINEER PORTAL SIGN IN',
                               style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.1,
-                                color: Colors.blueGrey.shade300,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.0,
+                                color: AppTheme.mutedOf(context),
                               ),
                             ),
                             const SizedBox(height: 14),

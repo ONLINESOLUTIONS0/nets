@@ -58,7 +58,7 @@ class AppConfig {
 
   static Future<bool> getDarkTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_keyDarkTheme) ?? true;
+    return prefs.getBool(_keyDarkTheme) ?? false;
   }
 
   static Future<void> setDarkTheme(bool enabled) async {

@@ -15,7 +15,7 @@ class AppState extends ChangeNotifier {
   DateTime? _lastAutoGpsSyncAt;
   bool initialized = false;
   bool loading = false;
-  bool isDark = true;
+  bool isDark = false;
   bool biometricEnabled = false;
   bool biometricLocked = false;
   bool absTuneEnabled = true;
