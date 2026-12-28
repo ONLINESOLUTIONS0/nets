@@ -342,10 +342,11 @@
                 </div>
 
                 <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;">
-                    <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" name="tr069_enabled" value="1" {{ $onu->tr069_enabled ? 'checked' : '' }}> TR-069 Enabled</label>
+                    <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" name="tr069_enabled" value="1" {{ $onu->tr069_enabled ? 'checked' : '' }}> TR-069 Enabled (VLAN {{ $onu->vlan ?: 4002 }})</label>
                     <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" name="voip_enabled" value="1" {{ $onu->voip_enabled ? 'checked' : '' }}> VoIP Enabled</label>
                     <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" name="catv_enabled" value="1" {{ $onu->catv_enabled ? 'checked' : '' }}> CATV RF Enabled</label>
                 </div>
+                <div style="font-size:11px;color:var(--text-secondary);margin-top:-6px;">TR-069 OMCI (<code style="font-family:monospace;">tr069serv</code>) binds VEIP to VLAN {{ $onu->vlan ?: 4002 }}; ACS URL is supplied by DHCP Option 43 / ONT config.</div>
 
                 <button type="submit" class="solt-btn primary" style="align-self:flex-start;"><i class="fas fa-save"></i> Save & Push Changes to OLT</button>
             </form>

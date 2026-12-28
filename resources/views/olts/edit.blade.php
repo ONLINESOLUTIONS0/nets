@@ -20,7 +20,7 @@
         </div>
     @endif
 
-    <form action="{{ route('olts.update', $olt->id) }}" method="POST" style="display:flex;flex-direction:column;gap:16px;">
+    <form action="{{ route('olts.update', $olt->id) }}" method="POST" autocomplete="off" style="display:flex;flex-direction:column;gap:16px;">
         @csrf @method('PUT')
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div>
@@ -99,11 +99,14 @@
         <div style="display:grid;grid-template-columns:1fr 1fr 110px 110px;gap:14px;">
             <div>
                 <label class="solt-label">CLI Username</label>
-                <input type="text" name="username" value="{{ $olt->username }}" class="solt-input">
+                <input type="text" name="username" value="{{ $olt->username }}" class="solt-input" autocomplete="off" spellcheck="false">
             </div>
             <div>
                 <label class="solt-label">CLI Password (blank keeps current)</label>
-                <input type="password" name="password" class="solt-input" placeholder="••••••••">
+                <div style="position:relative;">
+                    <input type="password" id="olt-cli-password-edit" name="password" class="solt-input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" placeholder="Leave blank to keep saved CLI password" style="padding-right:34px;">
+                    <button type="button" onclick="var i=document.getElementById('olt-cli-password-edit');i.removeAttribute('readonly');i.type=i.type==='password'?'text':'password';" title="Show / Hide password" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--text-secondary);cursor:pointer;padding:2px 4px;"><i class="fas fa-eye"></i></button>
+                </div>
             </div>
             <div>
                 <label class="solt-label">SSH Port</label>

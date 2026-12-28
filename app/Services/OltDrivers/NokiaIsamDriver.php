@@ -269,7 +269,7 @@ class NokiaIsamDriver extends AbstractOltDriver
         $qos = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($options['qos_profile'] ?? 'HSI')) ?: 'HSI';
 
         // Route and Bridge HGUs are both provisioned as VEIP on the OLT; the WAN mode itself is set over TR-069.
-        return [
+        $cmds = [
             'create_ont'  => "configure equipment ont interface {$idx} sw-ver-pland disabled sernum {$sn} subslocid WILDCARD fec-up enable sw-dnload-version disabled enable-aes enable planned-us-rate nominal-line-rate",
             'admin_up'    => "configure equipment ont interface {$idx} admin-state up",
             'slot_veip'   => "configure equipment ont slot {$idx}/14 planned-card-type veip plndnumdataports 1 plndnumvoiceports 0",
@@ -278,8 +278,17 @@ class NokiaIsamDriver extends AbstractOltDriver
             'br_vlan'     => "configure bridge port {$idx}/14/1 vlan-id {$vlan} tag single-tagged",
             'qos_shaper'  => "configure qos interface {$idx}/14/1 queue 0 shaper-profile name:{$qos}",
             'qos_up'      => "configure qos interface {$idx}/14/1 upstream-queue 0 bandwidth-profile name:{$qos}",
-            'save'        => 'admin save',
         ];
+        if (!empty($options['tr069_enabled'])) {
+            $tr069Vlan = (int) ($options['tr069_vlan'] ?? 4002);
+            if ($tr069Vlan < 1 || $tr069Vlan > 4094) {
+                throw new \InvalidArgumentException("TR-069 VLAN {$tr069Vlan} is out of range.");
+            }
+            $cmds['tr069_serv'] = "configure tr069serv ont {$idx}/14/1 vlan {$tr069Vlan} pbit 0 admin-state up";
+        }
+        $cmds['save'] = 'admin save';
+
+        return $cmds;
     }
 
     public function buildDeauthorizeCommands(string $ponPort, ?int $ontId, string $serial): array
@@ -339,6 +348,23 @@ class NokiaIsamDriver extends AbstractOltDriver
         $cmds['set_vlan'] = "configure bridge port {$idx}/14/1 vlan-id {$vlan} tag single-tagged";
         $cmds['save'] = 'admin save';
         return $cmds;
+    }
+
+    public function buildConfigureTr069Commands(string $ponPort, ?int $ontId, int $vlan = 4002, bool $enable = true): array
+    {
+        if ($ontId === null) {
+            return [];
+        }
+        if ($vlan < 1 || $vlan > 4094) {
+            throw new \InvalidArgumentException("TR-069 VLAN {$vlan} is out of range.");
+        }
+        $idx = $this->buildOntIndex($ponPort, $ontId);
+        return [
+            'tr069_serv' => $enable
+                ? "configure tr069serv ont {$idx}/14/1 vlan {$vlan} pbit 0 admin-state up"
+                : "configure tr069serv ont {$idx}/14/1 admin-state down",
+            'save' => 'admin save',
+        ];
     }
 
     /** $downProfile / $upProfile are OLT-side profile NAMES that must already exist on the OLT. */

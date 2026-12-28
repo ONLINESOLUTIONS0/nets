@@ -20,7 +20,7 @@
         </div>
     @endif
 
-    <form action="{{ route('olts.store') }}" method="POST" style="display:flex;flex-direction:column;gap:16px;">
+    <form action="{{ route('olts.store') }}" method="POST" autocomplete="off" style="display:flex;flex-direction:column;gap:16px;">
         @csrf
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div>
@@ -102,11 +102,14 @@
         <div style="display:grid;grid-template-columns:1fr 1fr 110px 110px;gap:14px;">
             <div>
                 <label class="solt-label">CLI Username</label>
-                <input type="text" name="username" class="solt-input" placeholder="isadmin / root / zte">
+                <input type="text" name="username" class="solt-input" autocomplete="off" spellcheck="false" placeholder="isadmin / root / zte">
             </div>
             <div>
                 <label class="solt-label">CLI Password</label>
-                <input type="password" name="password" class="solt-input" placeholder="••••••••">
+                <div style="position:relative;">
+                    <input type="password" id="olt-cli-password-create" name="password" class="solt-input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" placeholder="••••••••" style="padding-right:34px;">
+                    <button type="button" onclick="var i=document.getElementById('olt-cli-password-create');i.removeAttribute('readonly');i.type=i.type==='password'?'text':'password';" title="Show / Hide password" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--text-secondary);cursor:pointer;padding:2px 4px;"><i class="fas fa-eye"></i></button>
+                </div>
             </div>
             <div>
                 <label class="solt-label">SSH Port</label>

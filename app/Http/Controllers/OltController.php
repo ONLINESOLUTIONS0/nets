@@ -256,7 +256,14 @@ class OltController extends Controller
         }
         AuditLog::log('OLT', 'Update OLT', "Updated OLT '{$olt->name}' settings.");
 
-        return redirect()->route('olts.show', $olt->id)->with('success', 'OLT configuration updated.');
+        $syncRes = $this->oltService->syncOltData($olt->fresh(), false);
+        if (!empty($syncRes['success'])) {
+            return redirect()->route('olts.show', $olt->id)
+                ->with('success', "OLT configuration updated and verified online ({$syncRes['ports']} PON ports, {$syncRes['onus']} ONUs).");
+        }
+
+        return redirect()->route('olts.show', $olt->id)
+            ->with('warning', 'OLT configuration saved, but live check reported offline: ' . ($syncRes['error'] ?? 'unreachable'));
     }
 
     private function oltRules(): array
@@ -830,6 +837,8 @@ class OltController extends Controller
             return back()->with('error', "Pre-check failed, authorization aborted: {$qosErr}");
         }
 
+        $tr069Enabled = $request->boolean('tr069_enabled', true);
+
         $cmds = $driver->buildAuthorizeCommands((string) $onu->pon_port, $nextOntId, (string) $onu->serial_number, [
             'vlan'            => $vlan,
             'connection_mode' => $mode,
@@ -837,6 +846,8 @@ class OltController extends Controller
             'qos_profile'     => $qosName,
             'onu_model'       => $onuType->name ?? $onu->onu_model ?? 'Generic',
             'description'     => $desc,
+            'tr069_enabled'   => $tr069Enabled,
+            'tr069_vlan'      => 4002,
         ]);
 
         $cli = $this->runWrite($olt, $cmds);
@@ -1112,10 +1123,13 @@ class OltController extends Controller
         $oldVlan = is_numeric($onu->vlan) ? (int) $onu->vlan : null;
         $oldDown = (string) ($onu->download_profile ?: $onu->bandwidth_profile);
         $oldUp = (string) ($onu->upload_profile ?: $onu->bandwidth_profile);
+        $oldTr069 = (bool) $onu->tr069_enabled;
+        $newTr069 = $request->boolean('tr069_enabled');
         $onuType = !empty($data['onu_type_id']) ? OltOnuType::find($data['onu_type_id']) : null;
         $down = $data['download_profile'] ?: $oldDown ?: '50M';
         $up = $data['upload_profile'] ?: $down;
         $newVlan = !empty($data['vlan']) ? (int) $data['vlan'] : $oldVlan;
+        $tr069Vlan = ($newVlan !== null && $newVlan >= 1 && $newVlan <= 4094) ? $newVlan : 4002;
         if ($err = $this->odbPortError($data['odb_id'] ?? null, $data['odb_port'] ?? null, $onu->id)) {
             return back()->with('error', $err);
         }
@@ -1126,7 +1140,12 @@ class OltController extends Controller
             $resolvedName = $linkedSub->full_name ?: $linkedSub->username;
         }
 
-        // Panel-only fields are always saved.
+        $driver = $this->oltService->driverFor($olt);
+        $tr069Cmds = ($newTr069 !== $oldTr069 && $onu->ont_id)
+            ? $driver->buildConfigureTr069Commands((string) $onu->pon_port, $onu->ont_id, $tr069Vlan, $newTr069)
+            : [];
+
+        // Panel-only fields are always saved; TR-069 CLI toggle defers DB commit until OLT confirms.
         $onu->update([
             'name'            => $resolvedName !== '' ? $resolvedName : null,
             'subscriber_id'   => $onu->removal_pending ? null : ($data['subscriber_id'] ?: null),
@@ -1139,7 +1158,7 @@ class OltController extends Controller
             'wan_mode'        => $data['wan_mode'],
             'catv_enabled'    => $request->boolean('catv_enabled'),
             'voip_enabled'    => $request->boolean('voip_enabled'),
-            'tr069_enabled'   => $request->boolean('tr069_enabled'),
+            'tr069_enabled'   => empty($tr069Cmds) ? $newTr069 : $oldTr069,
             'address_note'    => $data['address_note'],
         ]);
         AuditLog::log('OLT', 'Update ONU Config', "Updated ONU {$onu->serial_number} service details.");
@@ -1148,7 +1167,7 @@ class OltController extends Controller
 
         // OLT-affecting fields: only saved once the OLT confirmed.
         if ($newVlan !== null && $newVlan !== $oldVlan && $onu->ont_id) {
-            $cmds = $this->oltService->driverFor($olt)->buildChangeVlanCommands((string) $onu->pon_port, $onu->ont_id, $newVlan, $data['connection_mode'], $oldVlan);
+            $cmds = $driver->buildChangeVlanCommands((string) $onu->pon_port, $onu->ont_id, $newVlan, $data['connection_mode'], $oldVlan);
             $cli = $this->runWrite($olt, $cmds);
             if ($gate = $this->writeGate($cli, "Change VLAN of {$onu->serial_number} to {$newVlan}")) {
                 return $gate->with('success', 'Panel details saved; VLAN was not changed.');
@@ -1164,6 +1183,15 @@ class OltController extends Controller
             }
             $onu->update(['bandwidth_profile' => $down, 'download_profile' => $down, 'upload_profile' => $up]);
             $messages[] = "Speed → {$down}/{$up}";
+        }
+
+        if (!empty($tr069Cmds)) {
+            $cli = $this->runWrite($olt, $tr069Cmds);
+            if ($gate = $this->writeGate($cli, ($newTr069 ? 'Enable' : 'Disable') . " TR-069 OMCI on {$onu->serial_number} (VLAN {$tr069Vlan})")) {
+                return $gate->with('success', 'Panel details saved; TR-069 OMCI on OLT was not changed.');
+            }
+            $onu->update(['tr069_enabled' => $newTr069]);
+            $messages[] = 'TR-069 OMCI ' . ($newTr069 ? "enabled on VLAN {$tr069Vlan}" : 'disabled');
         }
 
         return back()->with('success', "ONU '{$onu->serial_number}' saved." . ($messages ? ' ' . implode(', ', $messages) . '.' : ''));

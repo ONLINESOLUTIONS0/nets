@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\Olt;
 use App\Models\OltDiscoveredOnu;
 use App\Services\AirtelFibreArchitecture;
+use App\Services\OltCommandGuard;
 use App\Services\OltDrivers\NokiaIsamDriver;
 use App\Services\OltService;
 use Tests\TestCase;
@@ -87,5 +88,42 @@ class OltFaultAndPromptTest extends TestCase
         $combinedTelnetPattern = '/(Login incorrect|Authentication failed|Permission denied|invalid password|' . substr(OltService::PROMPT_REGEX, 1, -2) . ')/im';
         $this->assertSame(1, preg_match($combinedTelnetPattern, "\r\nLogin incorrect\r\nlogin: "));
         $this->assertSame(1, preg_match($combinedTelnetPattern, "typ:isadmin># "));
+    }
+
+    public function test_nokia_tr069_omci_commands_for_vlan_4002_and_guard_risk(): void
+    {
+        $driver = new NokiaIsamDriver();
+
+        $authWithTr069 = $driver->buildAuthorizeCommands('GPON 1/1/1/1', 12, 'ALCLB2D1DB1D', [
+            'vlan'          => 4002,
+            'tr069_enabled' => true,
+            'tr069_vlan'    => 4002,
+        ]);
+        $this->assertArrayHasKey('tr069_serv', $authWithTr069);
+        $this->assertSame(
+            'configure tr069serv ont 1/1/1/1/12/14/1 vlan 4002 pbit 0 admin-state up',
+            $authWithTr069['tr069_serv']
+        );
+        $this->assertSame('admin save', end($authWithTr069));
+
+        $authWithoutTr069 = $driver->buildAuthorizeCommands('GPON 1/1/1/1', 12, 'ALCLB2D1DB1D', [
+            'vlan' => 4002,
+        ]);
+        $this->assertArrayNotHasKey('tr069_serv', $authWithoutTr069);
+
+        $enableCmds = $driver->buildConfigureTr069Commands('GPON 1/1/1/2', 5, 4002, true);
+        $this->assertSame([
+            'tr069_serv' => 'configure tr069serv ont 1/1/1/2/5/14/1 vlan 4002 pbit 0 admin-state up',
+            'save'       => 'admin save',
+        ], $enableCmds);
+        $this->assertSame('write', OltCommandGuard::batchRisk($enableCmds));
+
+        $disableCmds = $driver->buildConfigureTr069Commands('GPON 1/1/1/2', 5, 4002, false);
+        $this->assertSame([
+            'tr069_serv' => 'configure tr069serv ont 1/1/1/2/5/14/1 admin-state down',
+            'save'       => 'admin save',
+        ], $disableCmds);
+        $this->assertSame('write', OltCommandGuard::batchRisk($disableCmds));
+        $this->assertSame([], $driver->buildConfigureTr069Commands('GPON 1/1/1/2', null, 4002, true));
     }
 }
