@@ -594,4 +594,168 @@ class PollMikrotikSessionsTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_session_records_and_renders_total_data_usage_for_static_and_pppoe_sessions(): void
+    {
+        Cache::flush();
+        $t0 = Carbon::parse('2026-12-28 22:40:00', 'UTC');
+        Carbon::setTestNow($t0);
+
+        try {
+            $admin = User::create([
+                'username' => 'admin_sess_bytes',
+                'full_name' => 'Admin Usage',
+                'password' => Hash::make('secret123'),
+                'role' => 'Admin',
+                'is_admin' => true,
+                'is_active' => true,
+            ]);
+            $staticSub = $this->createSubscriber([
+                'username' => 'sub_static_bytes',
+                'phone' => '9906112277',
+                'mikrotik_id' => 1,
+                'static_ip' => '192.168.66.77',
+            ]);
+
+            // Cumulative Simple Queue starts at 500 MB DL / 100 MB UL on session start (must NOT credit 600 MB to session 1!)
+            $baseDl = 500 * 1048576;
+            $baseUl = 100 * 1048576;
+            PollMikrotikSessions::applySessionDecisions([
+                $staticSub->id => [
+                    'sub' => $staticSub,
+                    'ip' => '192.168.66.77',
+                    'online' => true,
+                    'is_pppoe_or_hs' => false,
+                    'nw_down_ts' => null,
+                    'start_at' => $t0->copy(),
+                    'bounced' => false,
+                    'tr' => [
+                        'rx' => 4096,
+                        'tx' => 8192,
+                        'total_download_bytes' => $baseDl,
+                        'total_upload_bytes' => $baseUl,
+                        'per_session_counter' => false,
+                    ],
+                ],
+            ], $t0);
+
+            $sess1 = SubscriberSession::where('subscriber_id', $staticSub->id)->firstOrFail();
+            $this->assertSame(0, (int) $sess1->total_bytes);
+
+            // Customer downloads +50 MB and uploads +10 MB during Session 1, then closes on Netwatch down
+            $t1 = $t0->copy()->addMinutes(10);
+            Carbon::setTestNow($t1);
+            PollMikrotikSessions::applySessionDecisions([
+                $staticSub->id => [
+                    'sub' => $staticSub,
+                    'ip' => '192.168.66.77',
+                    'online' => true,
+                    'is_pppoe_or_hs' => false,
+                    'nw_down_ts' => null,
+                    'start_at' => $t0->copy(),
+                    'bounced' => false,
+                    'tr' => [
+                        'rx' => 4096,
+                        'tx' => 8192,
+                        'total_download_bytes' => $baseDl + (50 * 1048576),
+                        'total_upload_bytes' => $baseUl + (10 * 1048576),
+                        'per_session_counter' => false,
+                    ],
+                ],
+            ], $t1);
+
+            $tDown = $t1->copy()->addMinutes(2);
+            Carbon::setTestNow($tDown);
+            PollMikrotikSessions::applySessionDecisions([
+                $staticSub->id => [
+                    'sub' => $staticSub,
+                    'ip' => '192.168.66.77',
+                    'online' => false,
+                    'is_pppoe_or_hs' => false,
+                    'nw_down_ts' => $tDown->timestamp,
+                    'start_at' => null,
+                    'bounced' => false,
+                    'tr' => [
+                        'rx' => 0,
+                        'tx' => 0,
+                        'total_download_bytes' => $baseDl + (55 * 1048576),
+                        'total_upload_bytes' => $baseUl + (11 * 1048576),
+                        'per_session_counter' => false,
+                    ],
+                ],
+            ], $tDown);
+
+            $sess1->refresh();
+            $this->assertSame(55 * 1048576, (int) $sess1->download_bytes);
+            $this->assertSame(11 * 1048576, (int) $sess1->upload_bytes);
+            $this->assertSame(66 * 1048576, (int) $sess1->total_bytes);
+
+            // Reconnects later via Netwatch UP webhook + live traffic API sees +20 MB -> Session 2 shows only 20 MB!
+            $tRe = $tDown->copy()->addMinutes(5);
+            Carbon::setTestNow($tRe);
+            $secret = MikrotikWebhookController::getOrCreateSecret();
+            $this->getJson("/api/mikrotik/session-hook?token={$secret}&sub={$staticSub->id}&state=up&ip=192.168.66.77")
+                ->assertOk();
+
+            $mock = $this->createMock(MikrotikService::class);
+            $mock->method('getSubscriberTraffic')->willReturn([
+                'success' => true,
+                'rx' => 1024000,
+                'tx' => 256000,
+                'total_download_bytes' => $baseDl + (75 * 1048576),
+                'total_upload_bytes' => $baseUl + (15 * 1048576),
+                'per_session_counter' => false,
+                'cpe_upload_active' => true,
+                'netwatch_up' => true,
+            ]);
+            $this->app->instance(MikrotikService::class, $mock);
+
+            $this->actingAs($admin)
+                ->getJson("/api/subscribers/{$staticSub->id}/traffic")
+                ->assertOk()
+                ->assertJsonPath('session_download_bytes', 20 * 1048576)
+                ->assertJsonPath('session_upload_bytes', 4 * 1048576)
+                ->assertJsonPath('session_total_bytes', 24 * 1048576);
+
+            // Profile view renders Data Used column with both sessions' totals
+            $this->actingAs($admin)
+                ->get("/subscribers/{$staticSub->id}/view")
+                ->assertOk()
+                ->assertSee('Data Used')
+                ->assertSee('66.00 MB')
+                ->assertSee('24.00 MB');
+
+            // PPPoE per-session interface counter directly populates full connect usage immediately
+            $pppSub = $this->createSubscriber([
+                'username' => 'ppp_bytes_user',
+                'pppoe_username' => 'ppp_bytes_user',
+                'phone' => '9906112266',
+                'connection_type' => 'PPPoE',
+                'static_ip' => null,
+            ]);
+            PollMikrotikSessions::applySessionDecisions([
+                $pppSub->id => [
+                    'sub' => $pppSub,
+                    'ip' => '10.20.30.40',
+                    'online' => true,
+                    'is_pppoe_or_hs' => true,
+                    'nw_down_ts' => null,
+                    'start_at' => $tRe->copy()->subMinutes(5),
+                    'bounced' => false,
+                    'tr' => [
+                        'rx' => 5000,
+                        'tx' => 50000,
+                        'total_download_bytes' => 120 * 1048576,
+                        'total_upload_bytes' => 30 * 1048576,
+                        'per_session_counter' => true,
+                    ],
+                ],
+            ], $tRe);
+
+            $pppSess = SubscriberSession::where('subscriber_id', $pppSub->id)->firstOrFail();
+            $this->assertSame(150 * 1048576, (int) $pppSess->total_bytes);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

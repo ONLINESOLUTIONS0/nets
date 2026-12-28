@@ -1339,6 +1339,10 @@ class MikrotikService
                         if (!empty($active[0]['address'])) {
                             $resolvedIp = (string) $active[0]['address'];
                         }
+                        if (!$foundQueue) {
+                            $sessionUlBytes = max($sessionUlBytes, (int) ($active[0]['bytes-in'] ?? 0));
+                            $sessionDlBytes = max($sessionDlBytes, (int) ($active[0]['bytes-out'] ?? 0));
+                        }
                         if ($currentDlBps === 0 && $currentUlBps === 0) {
                             $pppName = (string) ($active[0]['name'] ?? $pppUserRaw);
                             foreach (["<pppoe-{$pppName}>", $pppName] as $ifaceCandidate) {
@@ -1458,6 +1462,7 @@ class MikrotikService
             'current_upload_bps'   => $currentUlBps,
             'session_download_bytes' => $sessionDlBytes,
             'session_upload_bytes'   => $sessionUlBytes,
+            'per_session_counter'    => (!$foundQueue && ($connType === 'pppoe' || $connType === 'hotspot')),
             'ping_ms'         => $pingMs,
             'max_download'    => $maxDl,
             'max_upload'      => $maxUl,
@@ -1566,6 +1571,7 @@ class MikrotikService
                         'tx' => 0,
                         'total_upload_bytes' => $rxByte,
                         'total_download_bytes' => $txByte,
+                        'per_session_counter' => (($iface['type'] ?? '') === 'pppoe-in'),
                     ];
                     if (($iface['type'] ?? '') === 'pppoe-in' && ($iface['running'] ?? 'false') === 'true') {
                         $runningPppoe[] = $name;
@@ -1595,7 +1601,7 @@ class MikrotikService
             
             // Fetch Simple Queue traffic
             $queueQuery = (new Query('/queue/simple/print'))
-                ->equal('.proplist', 'name,rate,bytes,target,disabled,invalid');
+                ->equal('.proplist', 'name,rate,bytes,target,dynamic,disabled,invalid');
             $queues = $client->query($queueQuery)->read();
             foreach ($queues as $q) {
                 if (($q['disabled'] ?? 'false') === 'true' || ($q['invalid'] ?? 'false') === 'true') {
@@ -1612,11 +1618,14 @@ class MikrotikService
                         $clientUploadBytes = (int)$byteParts[0];
                         $clientDownloadBytes = (int)$byteParts[1];
                         
+                        $isDynamicQueue = ($q['dynamic'] ?? 'false') === 'true'
+                            && str_starts_with(strtolower((string) $q['name']), '<pppoe-');
                         $queueData = [
                             'rx' => $clientUpload, 
                             'tx' => $clientDownload,
                             'total_upload_bytes' => $clientUploadBytes,
-                            'total_download_bytes' => $clientDownloadBytes
+                            'total_download_bytes' => $clientDownloadBytes,
+                            'per_session_counter' => $isDynamicQueue,
                         ];
                         
                         if (!isset($traffic[$q['name']]) || ($clientUpload + $clientDownload) > ($traffic[$q['name']]['rx'] + $traffic[$q['name']]['tx'])) {
@@ -2199,6 +2208,7 @@ class MikrotikService
                             'tx' => $clientUpload,
                             'total_download_bytes' => (int) ($interfaces[0]['tx-byte'] ?? 0),
                             'total_upload_bytes' => (int) ($interfaces[0]['rx-byte'] ?? 0),
+                            'per_session_counter' => true,
                             'uptime' => $sessionUptime,
                             'caller_id' => $sessionCallerId
                         ];
@@ -2342,6 +2352,7 @@ class MikrotikService
                                 'tx' => $clientUpload,
                                 'total_download_bytes' => $totalDownloadBytes,
                                 'total_upload_bytes' => $totalUploadBytes,
+                                'per_session_counter' => ($connType === 'hotspot' || (($q['dynamic'] ?? 'false') === 'true' && str_starts_with(strtolower((string) ($q['name'] ?? '')), '<pppoe-'))),
                                 'uptime' => $sessionUptime,
                                 'caller_id' => $sessionCallerId,
                                 'cpe_upload_active' => $cpeUploadActive,

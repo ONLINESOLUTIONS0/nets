@@ -51,6 +51,7 @@ class MikrotikWebhookController extends Controller
 
         $now = now();
         $resolvedIp = $ip !== '' ? $ip : ($sub->static_ip ?: $sub->public_ip ?: null);
+        SubscriberSession::ensureUsageTrackingReady();
 
         $handle = function () use ($sub, $state, $now, $resolvedIp) {
             if ($state === 'down') {
@@ -60,11 +61,12 @@ class MikrotikWebhookController extends Controller
                     ->get();
 
                 if ($openRows->isNotEmpty()) {
+                    $liveSpeed = null;
                     // Guard against routers with WAN ICMP disabled while actively transferring traffic
                     if ($sub->status === 'Active') {
                         try {
-                            $speed = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
-                            if (($speed['current_upload_bps'] ?? 0) > 0) {
+                            $liveSpeed = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
+                            if (($liveSpeed['current_upload_bps'] ?? 0) > 0) {
                                 return response()->json([
                                     'status' => 'ignored',
                                     'reason' => 'active_traffic_present',
@@ -74,7 +76,14 @@ class MikrotikWebhookController extends Controller
                             // Proceed to close on Netwatch down when check fails cleanly
                         }
                     }
-                    foreach ($openRows as $open) {
+                    $finalDl = $liveSpeed ? (int) ($liveSpeed['session_download_bytes'] ?? 0) : 0;
+                    $finalUl = $liveSpeed ? (int) ($liveSpeed['session_upload_bytes'] ?? 0) : 0;
+                    $finalPerSess = $liveSpeed && !empty($liveSpeed['per_session_counter']);
+
+                    foreach ($openRows as $idx => $open) {
+                        if ($idx === 0 && $liveSpeed && ($finalDl > 0 || $finalUl > 0) && ($finalPerSess || $open->last_counter_dl !== null)) {
+                            SubscriberSession::recordSessionCounter($open, $finalDl, $finalUl, $finalPerSess, false);
+                        }
                         $openStart = $open->start_time ? \Carbon\Carbon::parse($open->start_time) : $now;
                         $open->end_time = $now->gte($openStart) ? $now : $openStart;
                         $open->save();
@@ -97,6 +106,10 @@ class MikrotikWebhookController extends Controller
                 ->whereNull('end_time')
                 ->orderByDesc('start_time')
                 ->first();
+
+            $newBaseline = (strtolower((string) ($sub->connection_type ?? 'static')) !== 'pppoe')
+                ? SubscriberSession::latestBaselineForSubscriber($sub->id, 600)
+                : null;
 
             if ($open) {
                 $openStart = $open->start_time ? \Carbon\Carbon::parse($open->start_time) : null;
@@ -123,6 +136,8 @@ class MikrotikWebhookController extends Controller
                         'start_time' => $now,
                         'ip_address' => $resolvedIp,
                         'mac_address' => $sub->mac_address ?: null,
+                        'last_counter_dl' => $newBaseline['dl'] ?? null,
+                        'last_counter_ul' => $newBaseline['ul'] ?? null,
                     ]);
                 } else {
                     $open->touch();
@@ -133,6 +148,8 @@ class MikrotikWebhookController extends Controller
                     'start_time' => $now,
                     'ip_address' => $resolvedIp,
                     'mac_address' => $sub->mac_address ?: null,
+                    'last_counter_dl' => $newBaseline['dl'] ?? null,
+                    'last_counter_ul' => $newBaseline['ul'] ?? null,
                 ]);
             }
 

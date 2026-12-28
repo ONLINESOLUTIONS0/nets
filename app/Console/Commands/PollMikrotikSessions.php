@@ -293,6 +293,7 @@ class PollMikrotikSessions extends Command
      */
     public static function applySessionDecisions(array $decisions, Carbon $pollAt, ?string $today = null): void
     {
+        SubscriberSession::ensureUsageTrackingReady();
         $todayStr = $today ?: $pollAt->toDateString();
 
         foreach ($decisions as $subId => $dec) {
@@ -341,12 +342,25 @@ class PollMikrotikSessions extends Command
                         }
                     }
 
-                    SubscriberSession::create([
+                    $createdSess = SubscriberSession::create([
                         'subscriber_id' => $sub->id,
                         'start_time' => $newStart,
                         'ip_address' => $dec['ip'] ?? null,
                         'mac_address' => $dec['mac'] ?? null,
                     ]);
+                    if ($tr && isset($tr['total_download_bytes'], $tr['total_upload_bytes'])) {
+                        $isPerSess = !empty($tr['per_session_counter']);
+                        $baseline = !$isPerSess ? SubscriberSession::latestBaselineForSubscriber($sub->id, 600) : null;
+                        SubscriberSession::recordSessionCounter(
+                            $createdSess,
+                            (int) $tr['total_download_bytes'],
+                            (int) $tr['total_upload_bytes'],
+                            $isPerSess,
+                            true,
+                            $baseline['dl'] ?? null,
+                            $baseline['ul'] ?? null
+                        );
+                    }
                 } else {
                     $openStart = Carbon::parse($openSession->start_time);
                     $validNewStart = ($authoritativeStart instanceof Carbon
@@ -368,15 +382,40 @@ class PollMikrotikSessions extends Command
                         $openSession->end_time = $closeAt;
                         $openSession->save();
 
-                        SubscriberSession::create([
+                        $splitSess = SubscriberSession::create([
                             'subscriber_id' => $sub->id,
                             'start_time' => $splitAt,
                             'ip_address' => $dec['ip'] ?? null,
                             'mac_address' => $dec['mac'] ?? null,
                         ]);
+                        if ($tr && isset($tr['total_download_bytes'], $tr['total_upload_bytes'])) {
+                            SubscriberSession::recordSessionCounter(
+                                $splitSess,
+                                (int) $tr['total_download_bytes'],
+                                (int) $tr['total_upload_bytes'],
+                                !empty($tr['per_session_counter']),
+                                true
+                            );
+                        }
                     } else {
-                        // Refresh continuous session heartbeat without opening a duplicate row
-                        $openSession->touch();
+                        // Refresh continuous session heartbeat and accumulate session bytes
+                        if ($tr && isset($tr['total_download_bytes'], $tr['total_upload_bytes'])) {
+                            $isPerSess = !empty($tr['per_session_counter']);
+                            $baseline = (!$isPerSess && $openSession->last_counter_dl === null)
+                                ? SubscriberSession::latestBaselineForSubscriber($sub->id, 600)
+                                : null;
+                            SubscriberSession::recordSessionCounter(
+                                $openSession,
+                                (int) $tr['total_download_bytes'],
+                                (int) $tr['total_upload_bytes'],
+                                $isPerSess,
+                                true,
+                                $baseline['dl'] ?? null,
+                                $baseline['ul'] ?? null
+                            );
+                        } else {
+                            $openSession->touch();
+                        }
                     }
                 }
             } elseif ($openSession) {
@@ -395,6 +434,19 @@ class PollMikrotikSessions extends Command
                     }
                 }
                 \Illuminate\Support\Facades\Cache::forget($missKey);
+
+                if ($tr && isset($tr['total_download_bytes'], $tr['total_upload_bytes'])) {
+                    $isPerSess = !empty($tr['per_session_counter']);
+                    if ($isPerSess || $openSession->last_counter_dl !== null) {
+                        SubscriberSession::recordSessionCounter(
+                            $openSession,
+                            (int) $tr['total_download_bytes'],
+                            (int) $tr['total_upload_bytes'],
+                            $isPerSess,
+                            false
+                        );
+                    }
+                }
 
                 $closeAt = $pollAt;
                 if (!empty($dec['nw_down_ts'])) {
@@ -472,6 +524,15 @@ class PollMikrotikSessions extends Command
 
                 if ($sameIp && ($looksLikeCronFragment || $singlePollGap)) {
                     $prev->end_time = $cur->end_time;
+                    $prev->download_bytes = (int) ($prev->download_bytes ?? 0) + (int) ($cur->download_bytes ?? 0);
+                    $prev->upload_bytes = (int) ($prev->upload_bytes ?? 0) + (int) ($cur->upload_bytes ?? 0);
+                    $prev->total_bytes = $prev->download_bytes + $prev->upload_bytes;
+                    if ($cur->last_counter_dl !== null) {
+                        $prev->last_counter_dl = $cur->last_counter_dl;
+                    }
+                    if ($cur->last_counter_ul !== null) {
+                        $prev->last_counter_ul = $cur->last_counter_ul;
+                    }
                     if (!empty($cur->mac_address) && empty($prev->mac_address)) {
                         $prev->mac_address = $cur->mac_address;
                     }

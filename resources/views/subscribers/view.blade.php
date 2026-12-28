@@ -524,10 +524,11 @@
                   <div style="color:var(--accent-blue);"><i class="fas fa-arrow-down"></i> Download: <span id="lblDownload" style="font-weight:bold;">0 Mbps</span></div>
                   <div style="color:var(--accent-purple);"><i class="fas fa-arrow-up"></i> Upload: <span id="lblUpload" style="font-weight:bold;">0 Mbps</span></div>
               </div>
-              <div id="sessionDetails" style="display:none; justify-content:space-between; gap:14px; margin-top:8px; font-size:0.8rem; border-top:1px solid var(--border-color); padding-top:8px; text-align:center;">
-                  <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-clock"></i> Start Time<br><span id="lblSessionStart" style="color:var(--text-primary); font-weight:600;">—</span></div>
-                  <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-stopwatch"></i> Uptime<br><span id="lblSessionUptime" style="color:var(--text-primary); font-weight:600;">—</span></div>
-                  <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-power-off"></i> End Time<br><span style="color:#22c55e; font-weight:600;">Active Now</span></div>
+              <div id="sessionDetails" style="display:none; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:8px; font-size:0.8rem; border-top:1px solid var(--border-color); padding-top:8px; text-align:center;">
+                  <div style="color:var(--text-secondary); flex:1; min-width:90px;"><i class="fas fa-clock"></i> Start Time<br><span id="lblSessionStart" style="color:var(--text-primary); font-weight:600;">—</span></div>
+                  <div style="color:var(--text-secondary); flex:1; min-width:75px;"><i class="fas fa-stopwatch"></i> Uptime<br><span id="lblSessionUptime" style="color:var(--text-primary); font-weight:600;">—</span></div>
+                  <div style="color:var(--text-secondary); flex:1; min-width:75px;"><i class="fas fa-power-off"></i> End Time<br><span style="color:#22c55e; font-weight:600;">Active Now</span></div>
+                  <div style="color:var(--text-secondary); flex:1; min-width:85px;"><i class="fas fa-database"></i> Data Used<br><span id="lblSessionDataUsed" style="color:var(--accent-blue); font-weight:700;">—</span></div>
               </div>
           </div>
 
@@ -537,6 +538,15 @@
           </div>
       </div>
       
+      @php
+          $fmtSubBytes = function($bytes) {
+              $b = max(0, (float) $bytes);
+              if ($b >= 1073741824) return number_format($b / 1073741824, 2) . ' GB';
+              if ($b >= 1048576) return number_format($b / 1048576, 2) . ' MB';
+              if ($b >= 1024) return number_format($b / 1024, 1) . ' KB';
+              return (int) $b . ' B';
+          };
+      @endphp
       <div class="sub-sec-card">
         <h3 class="sub-sec-title"><i class="fas fa-history" style="margin-right:4px;"></i>Session History</h3>
         <div class="sub-table-scroll">
@@ -546,6 +556,7 @@
                 <th style="padding:8px 6px;">Start Time (IST)</th>
                 <th style="padding:8px 6px;">End Time (IST)</th>
                 <th style="padding:8px 6px;">Duration</th>
+                <th style="padding:8px 6px;">Data Used</th>
               </tr>
             </thead>
             <tbody id="sessionHistoryBody">
@@ -560,6 +571,7 @@
                       $m = intdiv($secs % 3600, 60);
                       $s = $secs % 60;
                       $durText = ($d > 0 ? "{$d}d " : '') . ($h > 0 || $d > 0 ? "{$h}h " : '') . "{$m}m" . ($d === 0 && $h === 0 ? " {$s}s" : '');
+                      $hasTrackedBytes = !$sess->end_time || $sess->last_counter_dl !== null || (int) ($sess->total_bytes ?? 0) > 0;
                   @endphp
                   <tr style="border-bottom:1px solid var(--border-color);" @if(!$sess->end_time) data-active-session="1" @endif>
                     <td style="padding:8px 6px; color:var(--text-primary);" class="sess-start-cell">{{ $startC->format('Y-m-d h:i:s A') }}</td>
@@ -571,10 +583,18 @@
                         @endif
                     </td>
                     <td style="padding:8px 6px; font-weight:600; color:var(--text-primary);" @if(!$sess->end_time) id="activeSessionDurationCell" @endif>{{ $durText }}</td>
+                    <td style="padding:8px 6px; font-family:monospace; color:var(--text-primary); white-space:nowrap;" @if(!$sess->end_time) id="activeSessionDataCell" @endif>
+                        @if($hasTrackedBytes)
+                            <div style="font-weight:700;">{{ $fmtSubBytes($sess->total_bytes ?? 0) }}</div>
+                            <div style="font-size:0.68rem; color:var(--text-secondary);">&#8595; {{ $fmtSubBytes($sess->download_bytes ?? 0) }} &middot; &#8593; {{ $fmtSubBytes($sess->upload_bytes ?? 0) }}</div>
+                        @else
+                            <span style="color:var(--text-muted);">&mdash;</span>
+                        @endif
+                    </td>
                   </tr>
                   @endforeach
               @else
-                  <tr id="emptySessionRow"><td colspan="3" style="padding:16px; text-align:center; color:var(--text-secondary);">No session history available</td></tr>
+                  <tr id="emptySessionRow"><td colspan="4" style="padding:16px; text-align:center; color:var(--text-secondary);">No session history available</td></tr>
               @endif
             </tbody>
           </table>
@@ -594,15 +614,6 @@
               </tr>
             </thead>
             <tbody id="dailyDataUsageBody">
-              @php
-                  $fmtSubBytes = function($bytes) {
-                      $b = max(0, (float) $bytes);
-                      if ($b >= 1073741824) return number_format($b / 1073741824, 2) . ' GB';
-                      if ($b >= 1048576) return number_format($b / 1048576, 2) . ' MB';
-                      if ($b >= 1024) return number_format($b / 1024, 1) . ' KB';
-                      return (int) $b . ' B';
-                  };
-              @endphp
               @if(isset($sub->dataUsages) && $sub->dataUsages->count() > 0)
                   @foreach($sub->dataUsages as $usage)
                   <tr style="border-bottom:1px solid var(--border-color);" data-usage-date="{{ $usage->date }}">
@@ -1348,7 +1359,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
 
-                // Update active session duration / create active row if none existed
+                // Update active session duration & data used / create active row if none existed
+                const sDlB = Number(data.session_download_bytes || 0);
+                const sUlB = Number(data.session_upload_bytes || 0);
+                const sTotB = Number(data.session_total_bytes || (sDlB + sUlB));
+                const sUsageHtml = `<div style="font-weight:700;">${fmtLiveBytes(sTotB)}</div><div style="font-size:0.68rem; color:var(--text-secondary);">&#8595; ${fmtLiveBytes(sDlB)} &middot; &#8593; ${fmtLiveBytes(sUlB)}</div>`;
+
                 if (data.session_start) {
                     const sessBody = document.getElementById('sessionHistoryBody');
                     if (sessBody) {
@@ -1359,7 +1375,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             activeRow = document.createElement('tr');
                             activeRow.style.borderBottom = '1px solid var(--border-color)';
                             activeRow.setAttribute('data-active-session', '1');
-                            activeRow.innerHTML = `<td style="padding:8px 6px; color:var(--text-primary);" class="sess-start-cell">${data.session_start}</td><td style="padding:8px 6px;"><span style="background:rgba(34,197,94,0.14); color:#22c55e; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;">Active Now</span></td><td style="padding:8px 6px; font-weight:600; color:var(--text-primary);" id="activeSessionDurationCell">${data.uptime || 'Just now'}</td>`;
+                            activeRow.innerHTML = `<td style="padding:8px 6px; color:var(--text-primary);" class="sess-start-cell">${data.session_start}</td><td style="padding:8px 6px;"><span style="background:rgba(34,197,94,0.14); color:#22c55e; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;">Active Now</span></td><td style="padding:8px 6px; font-weight:600; color:var(--text-primary);" id="activeSessionDurationCell">${data.uptime || 'Just now'}</td><td style="padding:8px 6px; font-family:monospace; color:var(--text-primary); white-space:nowrap;" id="activeSessionDataCell">${sUsageHtml}</td>`;
                             sessBody.prepend(activeRow);
                         } else {
                             const startCell = activeRow.querySelector('.sess-start-cell');
@@ -1368,6 +1384,8 @@ document.addEventListener('DOMContentLoaded', function() {
                                 const durCell = document.getElementById('activeSessionDurationCell');
                                 if (durCell) durCell.textContent = data.uptime;
                             }
+                            const dataCell = document.getElementById('activeSessionDataCell');
+                            if (dataCell && data.session_total_bytes !== undefined) dataCell.innerHTML = sUsageHtml;
                         }
                     }
                 }
@@ -1376,6 +1394,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.uptime) {
                     sessionDetails.style.display = 'flex';
                     document.getElementById('lblSessionUptime').textContent = data.uptime;
+                    const lblSessData = document.getElementById('lblSessionDataUsed');
+                    if (lblSessData) lblSessData.textContent = fmtLiveBytes(sTotB);
                     
                     let totalSeconds = 0;
                     const wMatch = data.uptime.match(/(\d+)w/);

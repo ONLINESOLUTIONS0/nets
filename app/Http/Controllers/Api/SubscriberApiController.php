@@ -871,6 +871,8 @@ class SubscriberApiController extends Controller
                 ]);
             }
 
+            \App\Models\SubscriberSession::ensureUsageTrackingReady();
+
             // Only open a new session when real uptime, genuine CPE upload, or Netwatch UP is present (never downstream probes)
             $openSession = \App\Models\SubscriberSession::where('subscriber_id', $sub->id)
                 ->whereNull('end_time')
@@ -913,6 +915,22 @@ class SubscriberApiController extends Controller
 
             $dlBytes = (int) ($result['total_download_bytes'] ?? 0);
             $ulBytes = (int) ($result['total_upload_bytes'] ?? 0);
+            if ($openSession && ($dlBytes > 0 || $ulBytes > 0)) {
+                $isPerSess = !empty($result['per_session_counter']);
+                $baseline = (!$isPerSess && $openSession->last_counter_dl === null)
+                    ? \App\Models\SubscriberSession::latestBaselineForSubscriber($sub->id, 600)
+                    : null;
+                \App\Models\SubscriberSession::recordSessionCounter(
+                    $openSession,
+                    $dlBytes,
+                    $ulBytes,
+                    $isPerSess,
+                    true,
+                    $baseline['dl'] ?? null,
+                    $baseline['ul'] ?? null
+                );
+            }
+
             $todayUsage = null;
             if ($dlBytes > 0 || $ulBytes > 0) {
                 $todayUsage = \App\Models\SubscriberDataUsage::recordRouterCounter(
@@ -940,6 +958,9 @@ class SubscriberApiController extends Controller
                 'tx' => $result['tx'] ?? 0,
                 'total_download_bytes' => $todayUsage ? (int) $todayUsage->download_bytes : $dlBytes,
                 'total_upload_bytes' => $todayUsage ? (int) $todayUsage->upload_bytes : $ulBytes,
+                'session_download_bytes' => $openSession ? (int) ($openSession->download_bytes ?? 0) : 0,
+                'session_upload_bytes' => $openSession ? (int) ($openSession->upload_bytes ?? 0) : 0,
+                'session_total_bytes' => $openSession ? (int) ($openSession->total_bytes ?? 0) : 0,
                 'today_date' => now()->toDateString(),
                 'session_start' => $openSession ? \Carbon\Carbon::parse($openSession->start_time, 'UTC')->timezone('Asia/Kolkata')->format('Y-m-d h:i:s A') : null,
                 'uptime' => $uptime,
