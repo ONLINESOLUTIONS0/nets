@@ -3,16 +3,11 @@ package `in`.absnet.absnet_customer
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
-import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -34,7 +29,6 @@ class MainActivity : FlutterActivity() {
 
         private const val REQ_KEYGUARD = 9201
         private const val REQ_POST_NOTIF = 9202
-        private const val ALERT_CHANNEL_ID = "absnet_priority_alerts_v1"
     }
 
     private var pendingBiometricResult: MethodChannel.Result? = null
@@ -162,6 +156,28 @@ class MainActivity : FlutterActivity() {
                         val body = call.argument<String>("body") ?: ""
                         val playTune = call.argument<Boolean>("playTune") ?: true
                         postAlertNotification(title, body, playTune)
+                        result.success(true)
+                    }
+
+                    "syncExpiryReminders" -> {
+                        val expiryDate = call.argument<String>("expiryDate")
+                        val planName = call.argument<String>("planName")
+                        val fullName = call.argument<String>("fullName")
+                        val unpaidDue = (call.argument<Number>("unpaidDue"))?.toDouble() ?: 0.0
+                        val playTune = call.argument<Boolean>("playTune") ?: true
+                        val scheduled = ExpiryReminderScheduler.scheduleAll(
+                            context = applicationContext,
+                            expiryDateRaw = expiryDate,
+                            planName = planName,
+                            fullName = fullName,
+                            unpaidDue = unpaidDue,
+                            playTune = playTune
+                        )
+                        result.success(scheduled)
+                    }
+
+                    "cancelExpiryReminders" -> {
+                        ExpiryReminderScheduler.cancelAll(applicationContext)
                         result.success(true)
                     }
 
@@ -305,28 +321,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun alertTuneUri(): Uri =
-        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://$packageName/raw/absnet_tune")
-
     private fun ensureAlertChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            if (mgr.getNotificationChannel(ALERT_CHANNEL_ID) != null) return
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            val channel = NotificationChannel(
-                ALERT_CHANNEL_ID,
-                "ABSNET Customer Alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Bill due, plan expiry, and support alerts with ABS Tune"
-                setSound(alertTuneUri(), attrs)
-                enableVibration(true)
-            }
-            mgr.createNotificationChannel(channel)
-        }
+        ExpiryReminderScheduler.ensureChannels(applicationContext)
     }
 
     private fun playRawAbsTune() {
@@ -345,27 +341,16 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun postAlertNotification(title: String, body: String, playTune: Boolean) {
-        ensureAlertChannel()
         if (playTune) {
             playRawAbsTune()
         }
-        try {
-            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Notification.Builder(this, ALERT_CHANNEL_ID)
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(this).setSound(alertTuneUri())
-            }
-            val notif = builder
-                .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(Notification.BigTextStyle().bigText(body))
-                .setAutoCancel(true)
-                .build()
-            mgr.notify((System.currentTimeMillis() % 100000).toInt(), notif)
-        } catch (_: Exception) {}
+        ExpiryReminderScheduler.postSystemNotification(
+            context = applicationContext,
+            notificationId = (System.currentTimeMillis() % 100000).toInt(),
+            title = title,
+            body = body,
+            playTune = playTune
+        )
     }
 
     override fun onDestroy() {

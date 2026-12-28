@@ -15,12 +15,13 @@ class SendExpiryReminders extends Command
 {
     protected $signature = 'subscribers:expiry-reminders';
 
-    protected $description = 'Send polite pre-expiry renewal reminders to subscribers expiring within the next 48 hours';
+    protected $description = 'Send pre-expiry renewal reminders at 7, 3, 2, 1, and 0 days before plan expiry';
 
     public function handle(): int
     {
         $today = Carbon::today()->toDateString();
-        $horizon = Carbon::today()->addDays(2)->toDateString();
+        $horizon = Carbon::today()->addDays(7)->toDateString();
+        $milestones = [7, 3, 2, 1, 0];
 
         $subs = Subscriber::with('plan')
             ->where('status', 'Active')
@@ -29,7 +30,7 @@ class SendExpiryReminders extends Command
             ->get();
 
         if ($subs->isEmpty()) {
-            $this->info('No subscribers expiring in the next 48 hours.');
+            $this->info('No subscribers expiring within the next 7 days.');
             return self::SUCCESS;
         }
 
@@ -38,19 +39,27 @@ class SendExpiryReminders extends Command
 
         $sent = 0;
         foreach ($subs as $sub) {
+            $daysLeft = (int) Carbon::today()->diffInDays(Carbon::parse($sub->expiry_date)->startOfDay(), false);
+            if (!in_array($daysLeft, $milestones, true)) {
+                continue;
+            }
             $phone = InputValidator::normalizePhone((string) ($sub->phone ?? ''));
             if ($phone === '' || !$provider) {
                 continue;
             }
-            $guardKey = "expiry_reminded:{$sub->id}:{$today}";
+            $guardKey = "expiry_reminded:{$sub->id}:m{$daysLeft}:{$today}";
             if (!Cache::add($guardKey, 1, now()->addHours(23))) {
                 continue;
             }
-            $daysLeft = max(0, (int) Carbon::today()->diffInDays(Carbon::parse($sub->expiry_date)->startOfDay(), false));
-            $dueTxt = $daysLeft === 0 ? 'today' : "in {$daysLeft} day(s)";
+            $dueTxt = match ($daysLeft) {
+                7 => 'in 1 week (7 days)',
+                1 => 'tomorrow',
+                0 => 'today',
+                default => "in {$daysLeft} days",
+            };
             $dueDateFmt = Carbon::parse($sub->expiry_date)->format('d M Y');
             $planName = $sub->plan?->plan_name ?: ($sub->plan_name ?: 'Broadband');
-            $msg = "Hello {$sub->full_name}, your ABSNET {$planName} plan expires {$dueTxt} ({$dueDateFmt}). Renew anytime via the ABSNET Customer App or https://user.absnet.in/portal to keep uninterrupted speed.";
+            $msg = "Hello {$sub->full_name}, reminder: your ABSNET {$planName} plan expires {$dueTxt} ({$dueDateFmt}). Renew early via the ABSNET Customer App or https://user.absnet.in/portal to avoid interruption.";
 
             try {
                 $cfg = is_array($activeNotifs[$provider]->config) ? $activeNotifs[$provider]->config : [];
@@ -58,6 +67,7 @@ class SendExpiryReminders extends Command
                 app(NotificationService::class)->sendTest($provider, $cfg, $msg);
                 $sent++;
             } catch (\Throwable $e) {
+                Cache::forget($guardKey);
                 Log::warning("Expiry reminder skipped for sub #{$sub->id}: " . $e->getMessage());
             }
         }

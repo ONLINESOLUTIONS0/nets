@@ -12,6 +12,18 @@ class AbsTuneService {
   @visibleForTesting
   static Future<bool> Function(String title, String body, bool playTune)? alertOverride;
 
+  @visibleForTesting
+  static Future<int> Function(
+    String expiryDate,
+    String? planName,
+    String? fullName,
+    double unpaidDue,
+    bool playTune,
+  )? scheduleOverride;
+
+  @visibleForTesting
+  static Future<void> Function()? cancelOverride;
+
   static Future<void> openAppSettings() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
@@ -67,5 +79,50 @@ class AbsTuneService {
     } catch (_) {
       return false;
     }
+  }
+
+  static Future<int> syncExpiryReminders({
+    required String? expiryDate,
+    String? planName,
+    String? fullName,
+    double unpaidDue = 0,
+    bool playTune = true,
+  }) async {
+    final cleanDate = expiryDate?.trim() ?? '';
+    if (cleanDate.isEmpty) {
+      await cancelExpiryReminders();
+      return 0;
+    }
+    if (scheduleOverride != null) {
+      return scheduleOverride!(cleanDate, planName, fullName, unpaidDue, playTune);
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return 0;
+    }
+    try {
+      final count = await _channel.invokeMethod<int>('syncExpiryReminders', {
+        'expiryDate': cleanDate,
+        'planName': planName,
+        'fullName': fullName,
+        'unpaidDue': unpaidDue,
+        'playTune': playTune,
+      });
+      return count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<void> cancelExpiryReminders() async {
+    if (cancelOverride != null) {
+      await cancelOverride!();
+      return;
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    try {
+      await _channel.invokeMethod<bool>('cancelExpiryReminders');
+    } catch (_) {}
   }
 }

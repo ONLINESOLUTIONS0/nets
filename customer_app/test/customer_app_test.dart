@@ -463,6 +463,8 @@ Future<CustomerAppState> _loggedInState([_CapturedApiCalls? captured]) async {
   BiometricService.authOverride = (_, _) async => true;
   AbsTuneService.playTuneOverride = () async => true;
   AbsTuneService.alertOverride = (_, _, _) async => true;
+  AbsTuneService.scheduleOverride = (_, _, _, _, _) async => 4;
+  AbsTuneService.cancelOverride = () async {};
   AppUpdateService.checkOverride = () async => const AppUpdateRelease(
         version: '9.9.0',
         buildNumber: 99,
@@ -487,6 +489,8 @@ void main() {
     BiometricService.authOverride = null;
     AbsTuneService.playTuneOverride = null;
     AbsTuneService.alertOverride = null;
+    AbsTuneService.scheduleOverride = null;
+    AbsTuneService.cancelOverride = null;
     AppUpdateService.checkOverride = null;
   });
 
@@ -658,6 +662,7 @@ void main() {
     await tester.scrollUntilVisible(updateTile, 180, scrollable: settingsScroll);
     await tester.ensureVisible(updateTile);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('expiry_alert_schedule_tile')), findsOneWidget);
     await tester.tap(updateTile);
     await tester.pumpAndSettle();
     expect(find.text('ABSNET Customer App Update'), findsOneWidget);
@@ -727,5 +732,88 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: widget));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Background 7/3/2/1-day expiry alerts sync on boot, show 7-day notice & cancel on logout', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'absnet_customer_api_token': 'cust_token_7d',
+      'absnet_customer_dark_theme': true,
+      'absnet_customer_abs_tune_enabled': true,
+    });
+    BiometricService.availableOverride = () async => false;
+    AbsTuneService.playTuneOverride = () async => true;
+
+    String? scheduledExpiry;
+    String? alertedTitle;
+    String? alertedBody;
+    var cancelledCount = 0;
+
+    AbsTuneService.scheduleOverride = (expiry, plan, name, due, playTune) async {
+      scheduledExpiry = expiry;
+      return 5;
+    };
+    AbsTuneService.alertOverride = (title, body, playTune) async {
+      alertedTitle = title;
+      alertedBody = body;
+      return true;
+    };
+    AbsTuneService.cancelOverride = () async {
+      cancelledCount++;
+    };
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(
+        baseUrl: 'https://user.absnet.in',
+        httpClient: MockClient((http.Request req) async {
+          if (req.url.path == '/api/customer/dashboard') {
+            return http.Response(
+              jsonEncode({
+                'status': 'ok',
+                'customer': {
+                  'id': 21,
+                  'username': 'seven_day_user',
+                  'full_name': 'Tariq Lone',
+                  'phone': '9906554433',
+                  'status': 'Active',
+                  'plan_id': 1,
+                  'plan_name': 'Fiber Super 100M',
+                  'download_mbps': 100,
+                  'upload_mbps': 100,
+                  'monthly_price': 699,
+                  'expiry_date': '2027-01-04',
+                  'days_remaining': 7,
+                  'company_name': 'ABSNET Broadband',
+                },
+                'is_online': true,
+                'speed': {'status': 'online', 'download_mbps': 100, 'upload_mbps': 100, 'current_download': 20, 'current_upload': 5, 'ping_ms': 8, 'utilization_percent': 20},
+                'usage_month': {'month': '2026-12', 'download_gb': 10, 'upload_gb': 2, 'total_gb': 12},
+                'sparkline_7d': const [],
+                'billing_summary': {'unpaid_count': 0, 'unpaid_total': 0, 'renewal_total_with_gst': 824.82, 'gst_percent': 18, 'active_gateways': {'razorpay': true}},
+                'open_tickets_count': 0,
+                'advertisements': const [],
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({'status': 'ok'}), 200);
+        }),
+      ),
+    );
+
+    await state.boot(checkUpdates: false);
+    expect(scheduledExpiry, '2027-01-04');
+    expect(alertedTitle, 'ABSNET Plan Renewal Alert');
+    expect(alertedBody, contains('1 week (7 days)'));
+
+    await tester.pumpWidget(MaterialApp(home: CustomerShellScreen(state: state, enableLivePolling: false)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Alerts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan expiring in 1 week (7 days)'), findsOneWidget);
+    expect(find.textContaining('7, 3, 2 & 1 day'), findsOneWidget);
+
+    await state.logout();
+    expect(cancelledCount, 1);
   });
 }

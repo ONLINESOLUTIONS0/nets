@@ -56,6 +56,7 @@ class CustomerAppState extends ChangeNotifier {
         dashboard = d;
         customer = d.customer;
         biometricLocked = biometricEnabled && biometricAvailable;
+        _syncExpiryReminders(d);
         _maybeFireBillingAlert(d);
       } on CustomerApiException catch (e) {
         if (e.statusCode == 401) {
@@ -86,6 +87,9 @@ class CustomerAppState extends ChangeNotifier {
       biometricLocked = false;
       try {
         await refreshDashboard();
+        if (absTuneEnabled) {
+          AbsTuneService.ensureNotificationPermission();
+        }
       } catch (_) {}
       isBusy = false;
       notifyListeners();
@@ -112,6 +116,7 @@ class CustomerAppState extends ChangeNotifier {
     biometricLocked = false;
     _alertNotifiedThisSession = false;
     errorMessage = null;
+    await AbsTuneService.cancelExpiryReminders();
     notifyListeners();
   }
 
@@ -137,6 +142,7 @@ class CustomerAppState extends ChangeNotifier {
       final d = await api.fetchDashboard();
       dashboard = d;
       customer = d.customer;
+      _syncExpiryReminders(d);
       _maybeFireBillingAlert(d);
       notifyListeners();
     });
@@ -258,6 +264,9 @@ class CustomerAppState extends ChangeNotifier {
     if (enabled) {
       await AbsTuneService.ensureNotificationPermission();
     }
+    if (dashboard != null) {
+      _syncExpiryReminders(dashboard!);
+    }
     notifyListeners();
   }
 
@@ -275,17 +284,36 @@ class CustomerAppState extends ChangeNotifier {
     return null;
   }
 
+  void _syncExpiryReminders(DashboardPayload d) {
+    AbsTuneService.syncExpiryReminders(
+      expiryDate: d.customer.expiryDate,
+      planName: d.customer.planName,
+      fullName: d.customer.fullName,
+      unpaidDue: d.billingSummary.unpaidTotal,
+      playTune: absTuneEnabled,
+    );
+  }
+
   void _maybeFireBillingAlert(DashboardPayload d) {
     if (_alertNotifiedThisSession || !absTuneEnabled) return;
     final due = d.billingSummary.unpaidTotal;
     final days = d.customer.daysRemaining;
-    if (due > 0 || (days != null && days <= 3)) {
+    if (due > 0 || (days != null && days <= 7)) {
       _alertNotifiedThisSession = true;
-      final body = due > 0
-          ? 'Unpaid invoice due: Rs ${due.toStringAsFixed(0)}. Tap Billing to pay seamlessly.'
-          : (days! < 0
-              ? 'Your ABSNET broadband plan expired. Renew now to restore speed.'
-              : 'Your plan expires in $days day(s). Renew early to avoid interruption.');
+      final String body;
+      if (due > 0) {
+        body = 'Unpaid invoice due: Rs ${due.toStringAsFixed(0)}. Tap Billing to pay seamlessly.';
+      } else if (days! < 0) {
+        body = 'Your ABSNET broadband plan expired. Renew now to restore speed.';
+      } else if (days == 0) {
+        body = 'Your ABSNET plan expires today! Renew now to stay connected.';
+      } else if (days == 1) {
+        body = 'Your ABSNET plan expires tomorrow! Renew early to avoid interruption.';
+      } else if (days == 7) {
+        body = 'Your ABSNET plan expires in 1 week (7 days). Renew early anytime.';
+      } else {
+        body = 'Your plan expires in $days day(s). Renew early to avoid interruption.';
+      }
       AbsTuneService.showAlertNotification(
         title: due > 0 ? 'ABSNET Bill Payment Due' : 'ABSNET Plan Renewal Alert',
         body: body,

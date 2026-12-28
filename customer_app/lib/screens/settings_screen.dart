@@ -286,6 +286,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         label: const Text('Test ABS Tune'),
                       ),
                     ),
+                    ListTile(
+                      key: const ValueKey('expiry_alert_schedule_tile'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.notifications_active_outlined, color: AppTheme.amber),
+                      title: const Text('Pre-Expiry Alerts (7, 3, 2 & 1 Day)'),
+                      subtitle: Text(
+                        c?.expiryDate != null
+                            ? 'Phone & WhatsApp/SMS reminders armed before ${c!.expiryDate}'
+                            : 'Background phone alerts active 7, 3, 2 & 1 day before expiry',
+                      ),
+                      trailing: const StatusPill(label: 'Armed', color: AppTheme.emerald),
+                      onTap: () async {
+                        await AbsTuneService.ensureNotificationPermission();
+                        if (widget.state.dashboard != null) {
+                          await AbsTuneService.syncExpiryReminders(
+                            expiryDate: c?.expiryDate,
+                            planName: c?.planName,
+                            fullName: c?.fullName,
+                            unpaidDue: widget.state.dashboard?.billingSummary.unpaidTotal ?? 0,
+                            playTune: widget.state.absTuneEnabled,
+                          );
+                        }
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Background alerts armed for 7, 3, 2 & 1 day before expiry.'),
+                            backgroundColor: AppTheme.emerald,
+                          ),
+                        );
+                      },
+                    ),
                     const Divider(height: 20),
                     ListTile(
                       key: const ValueKey('check_customer_update_tile'),

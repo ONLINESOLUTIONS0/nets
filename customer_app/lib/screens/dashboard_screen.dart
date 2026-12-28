@@ -69,7 +69,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final days = dash?.customer.daysRemaining;
     final tickets = dash?.openTicketsCount ?? 0;
 
-    if (widget.state.absTuneEnabled && (due > 0 || (days != null && days <= 3))) {
+    if (widget.state.absTuneEnabled && (due > 0 || (days != null && days <= 7))) {
       AbsTuneService.playTune();
     }
 
@@ -97,11 +97,24 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                     _selectTab(2);
                   },
                 ),
-              if (days != null && days <= 3)
+              if (days != null && days <= 7)
                 ListTile(
-                  leading: const Icon(Icons.event_busy_rounded, color: AppTheme.crimson),
-                  title: Text(days < 0 ? 'Plan Expired' : 'Plan expiring in $days day(s)'),
-                  subtitle: const Text('Renew early for uninterrupted high-speed internet.'),
+                  leading: Icon(
+                    Icons.event_busy_rounded,
+                    color: days <= 3 ? AppTheme.crimson : AppTheme.amber,
+                  ),
+                  title: Text(
+                    days < 0
+                        ? 'Plan Expired'
+                        : (days == 0
+                            ? 'Plan expires today!'
+                            : (days == 1
+                                ? 'Plan expires tomorrow!'
+                                : (days == 7 ? 'Plan expiring in 1 week (7 days)' : 'Plan expiring in $days days'))),
+                  ),
+                  subtitle: const Text(
+                    'Phone & WhatsApp/SMS reminders active at 7, 3, 2 & 1 day before expiry.',
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _selectTab(2);
@@ -117,11 +130,11 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                     _selectTab(4);
                   },
                 ),
-              if (due <= 0 && (days == null || days > 3) && tickets == 0)
+              if (due <= 0 && (days == null || days > 7) && tickets == 0)
                 const ListTile(
                   leading: Icon(Icons.check_circle_outline_rounded, color: AppTheme.emerald),
                   title: Text('All Good! No urgent alerts.'),
-                  subtitle: Text('Your connection, billing, and plan validity are up to date.'),
+                  subtitle: Text('Scheduled reminders active 7, 3, 2 & 1 day before plan expiry.'),
                 ),
             ],
           ),
@@ -137,7 +150,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final firstName = (c?.fullName ?? 'Subscriber').split(' ').first;
     final openTickets = dash?.openTicketsCount ?? 0;
     final hasAlert = (dash?.billingSummary.unpaidTotal ?? 0) > 0 ||
-        (c?.daysRemaining != null && c!.daysRemaining! <= 3);
+        (c?.daysRemaining != null && c!.daysRemaining! <= 7);
 
     final tabTitles = const [
       'Home',
