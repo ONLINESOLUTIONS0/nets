@@ -5,21 +5,21 @@
 .wifi-grid-container {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 18px;
+    gap: 10px;
 }
 .wifi-form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
 }
 .wifi-hosts-table { display: table; width: 100%; border-collapse: collapse; text-align: left; }
 .wifi-hosts-mobile { display: none; }
 @media (max-width: 768px) {
-    .wifi-grid-container { grid-template-columns: 1fr; gap: 14px; }
+    .wifi-grid-container { grid-template-columns: 1fr; gap: 8px; }
     .wifi-form-grid { grid-template-columns: 1fr; }
     .wifi-form-grid .wifi-span-2 { grid-column: span 1 !important; }
     .wifi-hosts-table { display: none; }
-    .wifi-hosts-mobile { display: flex; flex-direction: column; gap: 10px; }
+    .wifi-hosts-mobile { display: flex; flex-direction: column; gap: 6px; }
 }
 </style>
 
@@ -56,11 +56,11 @@
 </div>
 @else
 
-<div class="wifi-grid-container" style="margin-bottom: 16px;">
+<div class="wifi-grid-container" style="margin-bottom: 10px;">
     @foreach([['key' => 'wifi_2g', 'b' => '2g', 'label' => '2.4 GHz Network', 'btn' => '2G'], ['key' => 'wifi_5g', 'b' => '5g', 'label' => '5 GHz Network', 'btn' => '5G']] as $band)
     @php $w = $extracted[$band['key']] ?? null; $b = $band['b']; @endphp
-    <div class="card" style="margin-bottom:0; padding:18px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:10px; margin-bottom:14px;">
+    <div class="card" style="margin-bottom:0; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:6px; margin-bottom:10px;">
             <h4 style="margin:0; color:var(--accent-blue); font-size:0.95rem; font-weight:800;"><i class="fas fa-wifi" style="margin-right:6px;"></i>{{ $band['label'] }}</h4>
             @if($w)
                 <span style="font-size:0.72rem; font-weight:700; padding:3px 9px; border-radius:999px; background:{{ $w['enable'] == '1' ? 'rgba(16,185,129,0.14)' : 'rgba(128,128,128,0.16)' }}; color:{{ $w['enable'] == '1' ? '#10b981' : 'var(--text-secondary)' }};">

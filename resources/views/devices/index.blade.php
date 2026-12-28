@@ -8,14 +8,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 24px;
+    margin-bottom: 10px;
     flex-wrap: wrap;
-    gap: 16px;
+    gap: 8px;
 }
 
 .device-header h1 {
     margin: 0;
-    font-size: 1.85rem;
+    font-size: 1.25rem;
     font-weight: 800;
     color: var(--text-primary);
 }
@@ -23,29 +23,29 @@
 .device-stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-bottom: 24px;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 
 .stat-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
-    padding: 20px;
+    border-radius: 9px;
+    padding: 9px 10px;
     text-align: center;
 }
 
 .stat-card .stat-value {
-    font-size: 2rem;
+    font-size: 1.35rem;
     font-weight: 700;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
 }
 
 .stat-card .stat-label {
-    font-size: 0.85rem;
+    font-size: 0.72rem;
     color: var(--text-secondary);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
 }
 
 .stat-card.online .stat-value { color: var(--accent-green); }
@@ -56,8 +56,19 @@
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 10px;
-    padding: 20px;
-    margin-bottom: 24px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+
+@media (max-width: 768px) {
+    .device-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+    }
+    .search-form {
+        grid-template-columns: 1fr !important;
+        gap: 8px;
+    }
 }
 
 .search-form {
@@ -97,8 +108,9 @@
 .devices-table {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
-    overflow: hidden;
+    border-radius: 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
 }
 
 .devices-table table {
@@ -264,43 +276,49 @@
 
 .empty-state {
     text-align: center;
-    padding: 60px 20px;
+    padding: 24px 14px;
     color: var(--text-secondary);
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .empty-state i {
-    font-size: 3rem;
-    margin-bottom: 16px;
+    font-size: 2rem;
+    margin-bottom: 8px;
     opacity: 0.5;
 }
 
 .btn-add {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 24px;
+    gap: 6px;
+    padding: 5px 11px;
     background: linear-gradient(135deg, #38bdf8, #2563eb);
     color: #fff;
     border: none;
-    border-radius: 10px;
+    border-radius: 7px;
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: 0.78rem;
     cursor: pointer;
     transition: all 0.3s;
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .btn-add:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 20px rgba(56, 189, 248, 0.3);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.25);
 }
 
 @media (max-width: 768px) {
-    .device-stats {
-        grid-template-columns: 1fr;
-    }
     .search-form {
         grid-template-columns: 1fr;
+    }
+    .empty-state {
+        text-align: left;
+        padding: 16px 10px;
+        max-width: calc(100vw - 44px);
+        white-space: normal;
     }
 }
 </style>
@@ -309,10 +327,10 @@
 @section('content')
 <div class="device-header">
     <div>
-        <h1 style="margin: 0; font-size: 1.8rem; color: var(--text-primary);"><i class="fas fa-network-wired" style="margin-right: 10px; color: var(--accent-blue);"></i> Network Infrastructure Monitoring (NOC)</h1>
-        <p style="color: var(--text-secondary); margin-top: 4px; font-size: 0.9rem;">Real-time ping, telemetry, and uptime monitoring for Core Routers, Switches, OLTs, APs & Gateways</p>
+        <h1 style="margin: 0; font-size: 1.25rem; color: var(--text-primary);"><i class="fas fa-network-wired" style="margin-right: 8px; color: var(--accent-blue);"></i> Network Infrastructure Monitoring (NOC)</h1>
+        <p style="color: var(--text-secondary); margin-top: 2px; font-size: 0.78rem;">Real-time ping, telemetry, and uptime monitoring for Core Routers, Switches, OLTs, APs & Gateways</p>
     </div>
-    <div style="display: flex; gap: 12px; align-items: center;">
+    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
         <a href="{{ route('devices.sample') }}" class="btn" style="background: var(--card-bg); color: var(--accent-blue); padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.85rem;">
             <i class="fas fa-file-csv"></i> Download Sample CSV
         </a>

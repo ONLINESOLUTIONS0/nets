@@ -8,7 +8,7 @@
         background: var(--card-bg);
         border: 1px solid var(--border-color);
         border-radius: var(--radius-lg, 12px);
-        padding: 20px;
+        padding: 10px 12px;
         box-shadow: var(--shadow-sm);
         transition: border-color 0.14s ease, box-shadow 0.14s ease;
         position: relative;
@@ -22,30 +22,30 @@
         display: none;
     }
     .stat-label {
-        font-size: 0.75rem;
+        font-size: 0.65rem;
         color: var(--text-muted);
         text-transform: uppercase;
         font-weight: 700;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
     }
     .stat-val {
-        font-size: 1.7rem;
+        font-size: 1.25rem;
         font-weight: 800;
         color: var(--text-primary);
-        margin-top: 4px;
-        line-height: 1.15;
+        margin-top: 2px;
+        line-height: 1.1;
         letter-spacing: -0.02em;
         font-variant-numeric: tabular-nums;
     }
     .stat-badge {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
-        font-size: 0.74rem;
+        gap: 4px;
+        font-size: 0.66rem;
         font-weight: 600;
-        padding: 3px 9px;
+        padding: 2px 7px;
         border-radius: 999px;
-        margin-top: 10px;
+        margin-top: 5px;
         border: 1px solid transparent;
     }
     .badge-success { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
@@ -57,14 +57,14 @@
     .quick-act-btn {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        padding: 8px 14px;
+        gap: 5px;
+        padding: 5px 10px;
         background: var(--card-bg);
         border: 1px solid var(--border-color);
-        border-radius: 9px;
+        border-radius: 7px;
         color: var(--text-primary);
         font-weight: 600;
-        font-size: 0.82rem;
+        font-size: 0.74rem;
         text-decoration: none;
         box-shadow: var(--shadow-sm);
         transition: all 0.15s ease;
@@ -77,14 +77,14 @@
     .noc-grid-2-1 {
         display: grid;
         grid-template-columns: 2fr 1fr;
-        gap: 20px;
-        margin-bottom: 25px;
+        gap: 10px;
+        margin-bottom: 12px;
     }
     .noc-grid-1-1 {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 20px;
-        margin-bottom: 25px;
+        gap: 10px;
+        margin-bottom: 12px;
     }
     @media (max-width: 1024px) {
         .noc-grid-2-1, .noc-grid-1-1 { grid-template-columns: 1fr; }
@@ -106,24 +106,24 @@
 </style>
 
 <!-- Header & Quick Actions Bar -->
-<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 25px;">
+<div class="header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
     <div>
-        <h2 style="font-size: 1.55rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.025em; margin: 0; display: flex; align-items: center; gap: 10px;">
+        <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.025em; margin: 0; display: flex; align-items: center; gap: 8px;">
             <span class="pulse-dot"></span> Central Command & NOC Telemetry
         </h2>
-        <p style="color: var(--text-muted); font-size: 0.88rem; margin: 4px 0 0 0;">
+        <p style="color: var(--text-muted); font-size: 0.78rem; margin: 2px 0 0 0;">
             Real-time ISP infrastructure observability, subscriber operations, traffic throughput, and hardware health
         </p>
     </div>
 
     <!-- Health Gauge Widget & Shortcuts -->
-    <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-        <div style="display: flex; align-items: center; gap: 12px; background: var(--card-bg, var(--card-bg)); padding: 8px 16px; border-radius: 12px; border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));">
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 10px; background: var(--card-bg, var(--card-bg)); padding: 5px 10px; border-radius: 9px; border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));">
             <div style="text-align: right;">
-                <div style="font-size: 0.65rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700;">NOC Health</div>
-                <div id="healthPercent" style="font-size: 1.15rem; font-weight: 800; color: var(--accent-green);">100%</div>
+                <div style="font-size: 0.62rem; color: var(--text-secondary); text-transform: uppercase; font-weight: 700;">NOC Health</div>
+                <div id="healthPercent" style="font-size: 1.02rem; font-weight: 800; color: var(--accent-green);">100%</div>
             </div>
-            <div style="width: 36px; height: 36px;"><canvas id="gaugeChart"></canvas></div>
+            <div style="width: 30px; height: 30px;"><canvas id="gaugeChart"></canvas></div>
         </div>
 
         <a href="{{ url('/financial/dashboard') }}" class="quick-act-btn">
@@ -139,7 +139,7 @@
 </div>
 
 <!-- Primary 8 KPI Cards Grid -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 25px;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-bottom: 10px;">
     
     <!-- 1. Active Subscribers -->
     <div class="noc-card">

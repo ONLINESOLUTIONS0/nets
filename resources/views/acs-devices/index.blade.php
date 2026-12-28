@@ -6,8 +6,8 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 14px;
-            margin-bottom: 20px;
+            gap: 8px;
+            margin-bottom: 10px;
         }
 
         .acs-status-strip {
@@ -15,9 +15,9 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 12px;
-            padding: 14px 18px;
-            margin-bottom: 18px;
+            gap: 8px;
+            padding: 8px 12px;
+            margin-bottom: 10px;
             background: var(--card-bg);
             border: 1px solid var(--border-color);
             border-radius: 10px;
@@ -26,15 +26,15 @@
         .acs-kpi-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 14px;
-            margin-bottom: 16px;
+            gap: 8px;
+            margin-bottom: 10px;
         }
 
         .acs-analytics-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 14px;
-            margin-bottom: 20px;
+            gap: 8px;
+            margin-bottom: 10px;
         }
 
         .acs-kpi,
@@ -42,35 +42,35 @@
             background: var(--card-bg);
             border: 1px solid var(--border-color);
             border-radius: 10px;
-            padding: 16px 18px;
+            padding: 10px 12px;
         }
 
         .acs-kpi {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            gap: 8px;
         }
 
         .acs-kpi-icon {
-            width: 44px;
-            height: 44px;
-            border-radius: 12px;
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 18px;
+            font-size: 14px;
             flex-shrink: 0;
         }
 
         .acs-tabs {
             display: inline-flex;
-            gap: 6px;
-            padding: 5px;
+            gap: 4px;
+            padding: 3px;
             background: var(--card-bg);
             border: 1px solid var(--border-color);
-            border-radius: 12px;
-            margin-bottom: 16px;
+            border-radius: 10px;
+            margin-bottom: 10px;
             flex-wrap: wrap;
         }
 
@@ -78,14 +78,14 @@
             background: transparent;
             border: none;
             color: var(--text-muted);
-            padding: 8px 14px;
-            border-radius: 9px;
-            font-size: 13px;
+            padding: 5px 10px;
+            border-radius: 7px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 7px;
+            gap: 6px;
             transition: all 0.2s ease;
         }
 
@@ -169,7 +169,16 @@
 
         @media (max-width: 540px) {
             .acs-kpi-grid {
-                grid-template-columns: 1fr;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px;
+            }
+            .acs-kpi {
+                padding: 8px 9px;
+            }
+            .acs-kpi-icon {
+                width: 28px;
+                height: 28px;
+                font-size: 12px;
             }
         }
     </style>

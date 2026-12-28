@@ -7,7 +7,7 @@
         background: var(--card-bg, #141b28);
         border: 1px solid var(--border-color, #273349);
         border-radius: var(--radius-lg, 10px);
-        padding: 20px;
+        padding: 10px 12px;
         box-shadow: var(--shadow-sm);
         transition: border-color 0.14s ease, box-shadow 0.14s ease;
         position: relative;
@@ -23,33 +23,33 @@
         top: 0;
         left: 0;
         right: 0;
-        height: 3px;
+        height: 2px;
         background: var(--card-accent, linear-gradient(90deg, #3b82f6, #60a5fa));
-        border-radius: 14px 14px 0 0;
+        border-radius: 10px 10px 0 0;
     }
     .stat-label {
-        font-size: 0.78rem;
+        font-size: 0.66rem;
         color: var(--text-secondary);
         text-transform: uppercase;
         font-weight: 700;
-        letter-spacing: 0.06em;
+        letter-spacing: 0.04em;
     }
     .stat-val {
-        font-size: 1.75rem;
+        font-size: 1.25rem;
         font-weight: 800;
         color: var(--text-primary);
-        margin-top: 6px;
-        line-height: 1.2;
+        margin-top: 2px;
+        line-height: 1.1;
     }
     .stat-badge {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        font-size: 0.75rem;
+        font-size: 0.66rem;
         font-weight: 600;
-        padding: 3px 8px;
+        padding: 2px 7px;
         border-radius: 20px;
-        margin-top: 8px;
+        margin-top: 5px;
     }
     .badge-success { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
     .badge-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
@@ -83,17 +83,17 @@
     }
     .fin-table th {
         text-align: left;
-        padding: 12px;
-        font-size: 0.75rem;
+        padding: 6px 8px;
+        font-size: 0.7rem;
         text-transform: uppercase;
         color: var(--text-secondary);
         border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
         font-weight: 700;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
     }
     .fin-table td {
-        padding: 12px;
-        font-size: 0.88rem;
+        padding: 5px 8px;
+        font-size: 0.8rem;
         border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.04));
         color: var(--text-primary);
     }
@@ -122,18 +122,18 @@
 </style>
 
 <!-- Header & Filter Bar -->
-<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 25px;">
+<div class="header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
     <div>
-        <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 10px;">
+        <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-chart-line" style="color: #3b82f6;"></i> Financial & Revenue Command Center
         </h2>
-        <p style="color: var(--text-secondary); font-size: 0.88rem; margin: 4px 0 0 0;">
+        <p style="color: var(--text-secondary); font-size: 0.78rem; margin: 2px 0 0 0;">
             Real-time ISP revenue analytics, collections, operating expenses, and tax compliance overview
         </p>
     </div>
 
     <!-- Date Range Filter Actions -->
-    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
         <a href="{{ route('financial.dashboard', ['filter' => 'today']) }}" class="filter-btn {{ $filter === 'today' ? 'active' : '' }}">Today</a>
         <a href="{{ route('financial.dashboard', ['filter' => 'this_week']) }}" class="filter-btn {{ $filter === 'this_week' ? 'active' : '' }}">This Week</a>
         <a href="{{ route('financial.dashboard', ['filter' => 'this_month']) }}" class="filter-btn {{ $filter === 'this_month' ? 'active' : '' }}">This Month</a>
@@ -162,7 +162,7 @@
 </form>
 
 <!-- Primary 6-Card KPI Grid -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; margin-bottom: 25px;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-bottom: 10px;">
     
     <!-- 1. Billed Revenue -->
     <div class="fin-card" style="--card-accent: linear-gradient(90deg, #3b82f6, #60a5fa);">
@@ -454,7 +454,7 @@
 </div>
 
 <!-- Bottom Row: Top Debtors & Top Revenue Plans -->
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px;">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
     
     <!-- Top Overdue Debtors -->
     <div class="fin-card" style="--card-accent: #ef4444;">

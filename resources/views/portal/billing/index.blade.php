@@ -5,15 +5,15 @@
 .billing-grid {
     display: grid;
     grid-template-columns: 1fr 1.8fr;
-    gap: 18px;
-    margin-bottom: 16px;
+    gap: 10px;
+    margin-bottom: 10px;
 }
 .mobile-history-list { display: none; }
-.desktop-history-table { display: table; width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.desktop-history-table { display: table; width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 @media (max-width: 768px) {
-    .billing-grid { grid-template-columns: 1fr; gap: 14px; }
+    .billing-grid { grid-template-columns: 1fr; gap: 8px; }
     .desktop-history-table { display: none; }
-    .mobile-history-list { display: flex; flex-direction: column; gap: 10px; }
+    .mobile-history-list { display: flex; flex-direction: column; gap: 6px; }
 }
 </style>
 
@@ -202,21 +202,21 @@
                     <tbody>
                         @foreach($invoices as $invoice)
                         <tr style="border-bottom:1px solid var(--border-color);">
-                            <td style="padding:12px 8px; font-weight:700; color:var(--text-primary);">{{ $invoice->invoice_number }}</td>
-                            <td style="padding:12px 8px;">{{ \Carbon\Carbon::parse($invoice->issue_date)->format('d M, Y') }}</td>
-                            <td style="padding:12px 8px; text-align:center;">
+                            <td style="padding:6px 8px; font-weight:700; color:var(--text-primary);">{{ $invoice->invoice_number }}</td>
+                            <td style="padding:6px 8px;">{{ \Carbon\Carbon::parse($invoice->issue_date)->format('d M, Y') }}</td>
+                            <td style="padding:6px 8px; text-align:center;">
                                 <span style="font-weight:700; color:{{ strtolower($invoice->status) === 'paid' ? '#10b981' : (strtolower($invoice->status) === 'unpaid' ? '#f59e0b' : '#ef4444') }};">{{ ucfirst($invoice->status) }}</span>
                             </td>
-                            <td style="padding:12px 8px; text-align:right; font-weight:700;">₹{{ number_format($invoice->total_amount, 2) }}</td>
-                            <td style="padding:12px 8px; text-align:right;">
-                                <div style="display:inline-flex; gap:6px;">
-                                    <a href="{{ route('portal.billing.invoice.show', $invoice->id) }}" target="_blank" class="btn secondary" style="padding:6px 10px; font-size:0.78rem; text-decoration:none;">View</a>
-                                    <a href="{{ route('portal.billing.invoice.print', $invoice->id) }}" target="_blank" class="btn" style="background:rgba(129,140,248,0.14); color:#818cf8; padding:6px 10px; font-size:0.78rem; text-decoration:none;">Print</a>
+                            <td style="padding:6px 8px; text-align:right; font-weight:700;">₹{{ number_format($invoice->total_amount, 2) }}</td>
+                            <td style="padding:6px 8px; text-align:right;">
+                                <div style="display:inline-flex; flex-wrap:nowrap; gap:4px; white-space:nowrap;">
+                                    <a href="{{ route('portal.billing.invoice.show', $invoice->id) }}" target="_blank" class="btn secondary" style="padding:4px 8px; font-size:0.74rem; text-decoration:none;">View</a>
+                                    <a href="{{ route('portal.billing.invoice.print', $invoice->id) }}" target="_blank" class="btn" style="background:rgba(129,140,248,0.14); color:#818cf8; padding:4px 8px; font-size:0.74rem; text-decoration:none;">Print</a>
                                     @if(strtolower($invoice->status) !== 'paid')
                                         <form action="{{ route('portal.billing.pay') }}" method="POST" style="margin:0;">
                                             @csrf
                                             <input type="hidden" name="invoice_id" value="{{ $invoice->id }}">
-                                            <button type="submit" class="btn primary" style="padding:6px 10px; font-size:0.78rem;" {{ empty($activeGateways) ? 'disabled' : '' }}>Pay</button>
+                                            <button type="submit" class="btn primary" style="padding:4px 8px; font-size:0.74rem;" {{ empty($activeGateways) ? 'disabled' : '' }}>Pay</button>
                                         </form>
                                     @endif
                                 </div>

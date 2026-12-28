@@ -4,27 +4,27 @@
 
 @section('head')
 <style>
-.hrms-grid { display:grid; grid-template-columns:repeat(6,minmax(140px,1fr)); gap:12px; margin-bottom:18px; }
-@media (max-width:1100px){ .hrms-grid { grid-template-columns:repeat(3,minmax(140px,1fr)); } }
-@media (max-width:640px){ .hrms-grid { grid-template-columns:repeat(2,minmax(130px,1fr)); } }
-.hrms-kpi { background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:14px 16px; }
-.hrms-kpi-lbl { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-secondary); font-weight:700; }
-.hrms-kpi-val { font-size:22px; font-weight:900; margin-top:4px; color:var(--text-primary); }
-.hrms-tabs { display:flex; gap:8px; flex-wrap:wrap; background:var(--card-bg); border:1px solid var(--border-color); padding:7px; border-radius:12px; margin-bottom:16px; }
-.hrms-tab { padding:8px 14px; border-radius:8px; text-decoration:none; font-size:13px; font-weight:700; color:var(--text-secondary); display:inline-flex; align-items:center; gap:7px; }
+.hrms-grid { display:grid; grid-template-columns:repeat(6,minmax(120px,1fr)); gap:8px; margin-bottom:10px; }
+@media (max-width:1100px){ .hrms-grid { grid-template-columns:repeat(3,minmax(110px,1fr)); } }
+@media (max-width:640px){ .hrms-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; } }
+.hrms-kpi { background:var(--card-bg); border:1px solid var(--border-color); border-radius:9px; padding:7px 10px; }
+.hrms-kpi-lbl { font-size:10px; text-transform:uppercase; letter-spacing:.03em; color:var(--text-secondary); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hrms-kpi-val { font-size:17px; font-weight:900; margin-top:2px; color:var(--text-primary); }
+.hrms-tabs { display:flex; gap:5px; flex-wrap:wrap; background:var(--card-bg); border:1px solid var(--border-color); padding:4px; border-radius:10px; margin-bottom:10px; }
+.hrms-tab { padding:5px 10px; border-radius:7px; text-decoration:none; font-size:12px; font-weight:700; color:var(--text-secondary); display:inline-flex; align-items:center; gap:5px; }
 .hrms-tab.active { background:var(--accent-blue); color:#fff; }
-.hrms-card { background:var(--card-bg); border:1px solid var(--border-color); border-radius:14px; padding:16px; margin-bottom:16px; }
-.hrms-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; }
+.hrms-card { background:var(--card-bg); border:1px solid var(--border-color); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+.hrms-pill { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:800; }
 .hrms-pill.on { background:rgba(16,185,129,.16); color:var(--accent-green); border:1px solid rgba(16,185,129,.35); }
 .hrms-pill.off { background:rgba(148,163,184,.14); color:var(--text-muted); border:1px solid rgba(148,163,184,.28); }
 .hrms-pill.leave { background:rgba(245,158,11,.16); color:var(--accent-amber); border:1px solid rgba(245,158,11,.35); }
 .hrms-pill.bad { background:rgba(239,68,68,.16); color:var(--accent-red); border:1px solid rgba(239,68,68,.35); }
 .hrms-pill.info { background:rgba(56,189,248,.16); color:var(--accent-blue); border:1px solid rgba(56,189,248,.35); }
-.hrms-table { width:100%; border-collapse:collapse; font-size:13px; }
-.hrms-table th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--text-secondary); padding:10px 8px; border-bottom:1px solid var(--border-color); white-space:nowrap; }
-.hrms-table td { padding:10px 8px; border-bottom:1px solid var(--border-color); vertical-align:middle; }
-.hrms-input, .hrms-select, .hrms-textarea { background:var(--input-bg, var(--bg-color)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; }
-.hrms-btn { border:none; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; text-decoration:none; white-space:nowrap; }
+.hrms-table { width:100%; border-collapse:collapse; font-size:12px; }
+.hrms-table th { text-align:left; font-size:10px; text-transform:uppercase; color:var(--text-secondary); padding:6px 6px; border-bottom:1px solid var(--border-color); white-space:nowrap; }
+.hrms-table td { padding:5px 6px; border-bottom:1px solid var(--border-color); vertical-align:middle; }
+.hrms-input, .hrms-select, .hrms-textarea { background:var(--input-bg, var(--bg-color)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:6px 9px; font-size:12.5px; width:100%; box-sizing:border-box; }
+.hrms-btn { border:none; border-radius:7px; padding:5px 9px; font-size:11.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; text-decoration:none; white-space:nowrap; }
 .hrms-btn.primary { background:#0ea5e9; color:#fff; }
 .hrms-btn.green { background:#10b981; color:#fff; }
 .hrms-btn.red { background:#ef4444; color:#fff; }
@@ -49,18 +49,18 @@
 @endsection
 
 @section('content')
-<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
     <div>
-        <h1 style="margin:0;font-size:24px;font-weight:900;color:var(--text-primary);">HRMS &amp; Employee Management</h1>
-        <p style="margin:3px 0 0;font-size:13px;color:var(--text-secondary);">Employee onboarding, HR profiles, live GPS tracking, route trails, attendance, leave quotas &amp; payroll</p>
+        <h1 style="margin:0;font-size:1.25rem;font-weight:800;color:var(--text-primary);">HRMS &amp; Employee Management</h1>
+        <p style="margin:2px 0 0;font-size:0.78rem;color:var(--text-secondary);">Employee onboarding, HR profiles, live GPS tracking, route trails, attendance, leave quotas &amp; payroll</p>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <button type="button" class="hrms-btn green" onclick="window.__hrmsOpenAddModal()"><i class="fas fa-user-plus"></i> Add Employee</button>
         <a href="{{ route('users.index') }}" class="hrms-btn gray"><i class="fas fa-user-shield"></i> Roles &amp; Logins</a>
     </div>
 </div>
 
-<form method="GET" action="{{ route('hrms.index') }}" id="hrmsFilterForm" class="hrms-card" style="padding:12px;margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+<form method="GET" action="{{ route('hrms.index') }}" id="hrmsFilterForm" class="hrms-card" style="padding:8px 10px;margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
     <input type="hidden" name="tab" value="{{ $tab }}">
     @if($month)<input type="hidden" name="month" value="{{ $month }}">@endif
     <input type="text" name="search" value="{{ $search }}" class="hrms-input" style="max-width:230px;" placeholder="Search name, code, phone...">

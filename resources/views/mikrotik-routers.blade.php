@@ -10,14 +10,14 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    margin-bottom: 28px;
+    margin-bottom: 12px;
     flex-wrap: wrap;
-    gap: 18px;
+    gap: 10px;
 }
 
 .mk-header-title h1 {
     margin: 0;
-    font-size: 1.85rem;
+    font-size: 1.28rem;
     font-weight: 800;
     letter-spacing: -0.015em;
     color: var(--text-primary);
@@ -25,34 +25,33 @@
 
 .mk-header-title p {
     color: var(--text-secondary);
-    margin: 4px 0 0 0;
-    font-size: 0.88rem;
+    margin: 2px 0 0 0;
+    font-size: 0.78rem;
 }
 
 .mk-controls {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     flex-wrap: wrap;
 }
 
 .mk-select {
-    padding: 9px 14px;
+    padding: 6px 28px 6px 10px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
     background: var(--input-bg, var(--card-bg));
     color: var(--text-primary);
-    font-size: 0.88rem;
+    font-size: 0.8rem;
     font-family: inherit;
-    min-width: 210px;
+    min-width: 175px;
     cursor: pointer;
     transition: border-color 0.3s, box-shadow 0.3s;
     -webkit-appearance: none;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 12px center;
-    padding-right: 34px;
+    background-position: right 10px center;
 }
 
 .mk-select:focus {
@@ -64,10 +63,10 @@
 .mk-btn {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 9px 18px;
-    border-radius: 10px;
-    font-size: 0.85rem;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
     font-weight: 600;
     font-family: 'Inter', sans-serif;
     cursor: pointer;
@@ -181,8 +180,8 @@
 .mk-resources-grid {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 16px;
-    margin-bottom: 28px;
+    gap: 8px;
+    margin-bottom: 12px;
 }
 
 @media (max-width: 1100px) {
@@ -195,8 +194,8 @@
 .mk-res-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
-    padding: 20px;
+    border-radius: 9px;
+    padding: 10px;
     text-align: center;
     position: relative;
     overflow: hidden;
@@ -209,16 +208,16 @@
 }
 
 .mk-res-card .mk-res-label {
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     color: var(--text-secondary);
-    margin-bottom: 10px;
+    margin-bottom: 4px;
     font-weight: 600;
 }
 
 .mk-res-card .mk-res-value {
-    font-size: 1.35rem;
+    font-size: 1.08rem;
     font-weight: 700;
     color: var(--text-primary);
     letter-spacing: -0.02em;

@@ -17,16 +17,16 @@
 .u-stats-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 .u-desktop-table { display: table; width: 100%; border-collapse: collapse; }
 .u-mobile-list { display: none; }
 @media (max-width: 768px) {
-    .u-stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-    .u-stats-grid .u-total-card { grid-column: span 2; }
+    .u-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .u-stats-grid .card { padding: 8px 9px !important; gap: 6px !important; }
     .u-desktop-table { display: none; }
-    .u-mobile-list { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+    .u-mobile-list { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
 }
 </style>
 
@@ -38,38 +38,38 @@
 </div>
 
 <div class="u-stats-grid">
-    <div class="card" style="margin-bottom:0; padding:16px; display:flex; align-items:center; gap:12px;">
-        <div style="width:40px; height:40px; border-radius:12px; background:rgba(56,189,248,0.14); color:var(--accent-blue); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+    <div class="card" style="margin-bottom:0; padding:10px 12px; display:flex; align-items:center; gap:9px;">
+        <div style="width:32px; height:32px; border-radius:9px; background:rgba(56,189,248,0.14); color:var(--accent-blue); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
             <i class="fas fa-arrow-down"></i>
         </div>
         <div>
-            <div style="color:var(--text-secondary); font-size:0.72rem; text-transform:uppercase; font-weight:700;">Download</div>
-            <div style="font-size:1.2rem; font-weight:800; color:var(--text-primary);">{{ formatBytes($totalDownload) }}</div>
+            <div style="color:var(--text-secondary); font-size:0.66rem; text-transform:uppercase; font-weight:700;">Download</div>
+            <div style="font-size:1.05rem; font-weight:800; color:var(--text-primary);">{{ formatBytes($totalDownload) }}</div>
         </div>
     </div>
 
-    <div class="card" style="margin-bottom:0; padding:16px; display:flex; align-items:center; gap:12px;">
-        <div style="width:40px; height:40px; border-radius:12px; background:rgba(16,185,129,0.14); color:#10b981; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+    <div class="card" style="margin-bottom:0; padding:10px 12px; display:flex; align-items:center; gap:9px;">
+        <div style="width:32px; height:32px; border-radius:9px; background:rgba(16,185,129,0.14); color:#10b981; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
             <i class="fas fa-arrow-up"></i>
         </div>
         <div>
-            <div style="color:var(--text-secondary); font-size:0.72rem; text-transform:uppercase; font-weight:700;">Upload</div>
-            <div style="font-size:1.2rem; font-weight:800; color:var(--text-primary);">{{ formatBytes($totalUpload) }}</div>
+            <div style="color:var(--text-secondary); font-size:0.66rem; text-transform:uppercase; font-weight:700;">Upload</div>
+            <div style="font-size:1.05rem; font-weight:800; color:var(--text-primary);">{{ formatBytes($totalUpload) }}</div>
         </div>
     </div>
 
-    <div class="card u-total-card" style="margin-bottom:0; padding:16px; display:flex; align-items:center; gap:12px;">
-        <div style="width:40px; height:40px; border-radius:12px; background:rgba(129,140,248,0.14); color:#818cf8; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+    <div class="card u-total-card" style="margin-bottom:0; padding:10px 12px; display:flex; align-items:center; gap:9px;">
+        <div style="width:32px; height:32px; border-radius:9px; background:rgba(129,140,248,0.14); color:#818cf8; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
             <i class="fas fa-chart-pie"></i>
         </div>
         <div>
-            <div style="color:var(--text-secondary); font-size:0.72rem; text-transform:uppercase; font-weight:700;">Total Monthly Data</div>
-            <div style="font-size:1.25rem; font-weight:800; color:var(--accent-blue);">{{ formatBytes($totalUsage) }}</div>
+            <div style="color:var(--text-secondary); font-size:0.66rem; text-transform:uppercase; font-weight:700;">Total Monthly</div>
+            <div style="font-size:1.08rem; font-weight:800; color:var(--accent-blue);">{{ formatBytes($totalUsage) }}</div>
         </div>
     </div>
 </div>
 
-<div class="card" style="padding:16px; margin-bottom:16px;">
+<div class="card" style="padding:12px; margin-bottom:10px;">
     <div class="portal-seg-tabs" style="margin-bottom:16px;">
         <button type="button" onclick="switchSpeedGraph('Daily')" id="tabSpeedDaily" class="portal-seg-btn active">Daily</button>
         <button type="button" onclick="switchSpeedGraph('Weekly')" id="tabSpeedWeekly" class="portal-seg-btn">Weekly</button>

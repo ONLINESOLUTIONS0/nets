@@ -2,24 +2,24 @@
 @section('title', 'Helpdesk Tickets – NetMon Pro')
 
 @section('content')
-<div class="header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px;">
+<div class="header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
     <div>
-        <h1 style="margin:0; font-size:1.8rem; color:var(--text-primary);"><i class="fas fa-ticket-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Helpdesk Tickets</h1>
-        <p style="color:var(--text-secondary); margin:5px 0 0;">Manage, filter, and resolve subscriber support requests</p>
+        <h1 style="margin:0; font-size:1.25rem; color:var(--text-primary);"><i class="fas fa-ticket-alt" style="color:var(--accent-blue); margin-right:6px;"></i>Helpdesk Tickets</h1>
+        <p style="color:var(--text-secondary); margin:2px 0 0; font-size:0.78rem;">Manage, filter, and resolve subscriber support requests</p>
     </div>
-    <button type="button" onclick="document.getElementById('addTicketModal').style.display='flex'" class="btn primary" style="padding:10px 20px;">
+    <button type="button" onclick="document.getElementById('addTicketModal').style.display='flex'" class="btn primary" style="padding:6px 12px; font-size:0.8rem;">
         <i class="fas fa-plus"></i> New Ticket
     </button>
 </div>
 
 @if(session('success'))
-<div style="background:rgba(34,197,94,0.12); border-left:4px solid #22c55e; color:#22c55e; padding:12px 16px; margin-bottom:20px; border-radius:6px;">
+<div style="background:rgba(34,197,94,0.12); border-left:4px solid #22c55e; color:#22c55e; padding:8px 12px; margin-bottom:10px; border-radius:6px; font-size:0.84rem;">
     <i class="fas fa-check-circle" style="margin-right:6px;"></i> {{ session('success') }}
 </div>
 @endif
 
 @if(isset($errors) && $errors->any())
-<div style="background:rgba(239,68,68,0.12); border-left:4px solid #ef4444; color:#ef4444; padding:12px 16px; margin-bottom:20px; border-radius:6px;">
+<div style="background:rgba(239,68,68,0.12); border-left:4px solid #ef4444; color:#ef4444; padding:8px 12px; margin-bottom:10px; border-radius:6px; font-size:0.84rem;">
     <ul style="margin:0; padding-left:18px;">
         @foreach($errors->all() as $err)
             <li>{{ $err }}</li>
@@ -29,32 +29,32 @@
 @endif
 
 <!-- KPI Summary Strip -->
-<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:14px; margin-bottom:20px;">
-    <a href="{{ route('tickets.index') }}" class="card" style="padding:14px 16px; margin:0; text-decoration:none; border-left:3px solid var(--accent-blue);">
-        <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Total</div>
-        <div style="font-size:1.45rem; font-weight:800; color:var(--text-primary); margin-top:4px;">{{ $counts['all'] }}</div>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px; margin-bottom:10px;">
+    <a href="{{ route('tickets.index') }}" class="card" style="padding:8px 10px; margin:0; text-decoration:none; border-left:3px solid var(--accent-blue);">
+        <div style="font-size:0.65rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Total</div>
+        <div style="font-size:1.15rem; font-weight:800; color:var(--text-primary); margin-top:2px;">{{ $counts['all'] }}</div>
     </a>
-    <a href="{{ route('tickets.index', ['status' => 'Open']) }}" class="card" style="padding:14px 16px; margin:0; text-decoration:none; border-left:3px solid #38bdf8;">
-        <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Open</div>
-        <div style="font-size:1.45rem; font-weight:800; color:var(--accent-blue); margin-top:4px;">{{ $counts['open'] }}</div>
+    <a href="{{ route('tickets.index', ['status' => 'Open']) }}" class="card" style="padding:8px 10px; margin:0; text-decoration:none; border-left:3px solid #38bdf8;">
+        <div style="font-size:0.65rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Open</div>
+        <div style="font-size:1.15rem; font-weight:800; color:var(--accent-blue); margin-top:2px;">{{ $counts['open'] }}</div>
     </a>
-    <a href="{{ route('tickets.index', ['status' => 'Pending']) }}" class="card" style="padding:14px 16px; margin:0; text-decoration:none; border-left:3px solid #f59e0b;">
-        <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Pending</div>
-        <div style="font-size:1.45rem; font-weight:800; color:#f59e0b; margin-top:4px;">{{ $counts['pending'] }}</div>
+    <a href="{{ route('tickets.index', ['status' => 'Pending']) }}" class="card" style="padding:8px 10px; margin:0; text-decoration:none; border-left:3px solid #f59e0b;">
+        <div style="font-size:0.65rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Pending</div>
+        <div style="font-size:1.15rem; font-weight:800; color:#f59e0b; margin-top:2px;">{{ $counts['pending'] }}</div>
     </a>
-    <a href="{{ route('tickets.index', ['status' => 'Resolved']) }}" class="card" style="padding:14px 16px; margin:0; text-decoration:none; border-left:3px solid #22c55e;">
-        <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Resolved</div>
-        <div style="font-size:1.45rem; font-weight:800; color:#22c55e; margin-top:4px;">{{ $counts['resolved'] }}</div>
+    <a href="{{ route('tickets.index', ['status' => 'Resolved']) }}" class="card" style="padding:8px 10px; margin:0; text-decoration:none; border-left:3px solid #22c55e;">
+        <div style="font-size:0.65rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Resolved</div>
+        <div style="font-size:1.15rem; font-weight:800; color:#22c55e; margin-top:2px;">{{ $counts['resolved'] }}</div>
     </a>
-    <a href="{{ route('tickets.index', ['priority' => 'High']) }}" class="card" style="padding:14px 16px; margin:0; text-decoration:none; border-left:3px solid #ef4444;">
-        <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">High Priority</div>
-        <div style="font-size:1.45rem; font-weight:800; color:#ef4444; margin-top:4px;">{{ $counts['high'] }}</div>
+    <a href="{{ route('tickets.index', ['priority' => 'High']) }}" class="card" style="padding:8px 10px; margin:0; text-decoration:none; border-left:3px solid #ef4444;">
+        <div style="font-size:0.65rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">High Priority</div>
+        <div style="font-size:1.15rem; font-weight:800; color:#ef4444; margin-top:2px;">{{ $counts['high'] }}</div>
     </a>
 </div>
 
 <!-- Search & Filter Bar -->
-<div class="card" style="padding:16px 20px; margin-bottom:20px;">
-    <form action="{{ route('tickets.index') }}" method="GET" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+<div class="card" style="padding:10px 12px; margin-bottom:10px;">
+    <form action="{{ route('tickets.index') }}" method="GET" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Search ticket #, subject, subscriber, phone, PPPoE..." style="flex:1; min-width:220px; padding:9px 12px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-primary); font-size:0.9rem;">
         <select name="status" style="padding:9px 12px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-primary); font-size:0.9rem;">
             <option value="">All Statuses</option>

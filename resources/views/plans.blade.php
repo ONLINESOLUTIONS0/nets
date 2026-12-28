@@ -4,38 +4,38 @@
 @section('head')
 <style>
 .plans-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 20px; margin-top: 24px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 10px; margin-top: 10px;
 }
 .plan-card {
   background: var(--card-bg); border: 1px solid var(--border-color);
-  border-radius: 16px; padding: 24px; transition: transform .2s, box-shadow .2s;
+  border-radius: 12px; padding: 14px; transition: transform .2s, box-shadow .2s;
   position: relative; overflow: hidden;
 }
-.plan-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+.plan-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.22); }
 .plan-card.inactive { opacity: .55; }
-.plan-card .plan-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
-.plan-card .plan-name { font-size: 1.25rem; font-weight: 700; margin: 0; word-break: break-word; line-height: 1.3; }
-.plan-card .plan-price { font-size: 1.5rem; font-weight: 800; color: var(--accent-blue); line-height: 1.2; flex-shrink: 0; }
-.plan-card .plan-price small { font-size: .75rem; font-weight: 500; color: var(--text-secondary); display: block; margin-top: 2px; }
+.plan-card .plan-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.plan-card .plan-name { font-size: 1.05rem; font-weight: 700; margin: 0; word-break: break-word; line-height: 1.25; }
+.plan-card .plan-price { font-size: 1.25rem; font-weight: 800; color: var(--accent-blue); line-height: 1.15; flex-shrink: 0; }
+.plan-card .plan-price small { font-size: .7rem; font-weight: 500; color: var(--text-secondary); display: block; margin-top: 1px; }
 .plan-speed {
-  display: flex; gap: 10px; margin: 16px 0;
-  padding: 16px 14px; background: var(--surface-subtle);
+  display: flex; gap: 8px; margin: 8px 0;
+  padding: 8px 10px; background: var(--surface-subtle);
   border-radius: var(--radius-md); border: 1px solid var(--border-color);
   flex-wrap: wrap;
 }
 .plan-speed .sp { flex: 1; text-align: center; min-width: 45%; }
-.plan-speed .sp .val { font-size: 1.25rem; font-weight: 700; color: var(--text-primary); word-break: break-word; }
-.plan-speed .sp .lbl { font-size: .7rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
-.plan-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: .82rem; }
-.plan-meta .item { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
-.plan-meta .item i { width: 16px; color: var(--accent-blue); font-size: .75rem; }
+.plan-speed .sp .val { font-size: 1.02rem; font-weight: 700; color: var(--text-primary); word-break: break-word; }
+.plan-speed .sp .lbl { font-size: .64rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+.plan-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: .76rem; }
+.plan-meta .item { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+.plan-meta .item i { width: 14px; color: var(--accent-blue); font-size: .72rem; }
 .plan-meta .item span { color: var(--text-primary); font-weight: 500; }
-.plan-actions { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.plan-actions { display: flex; gap: 5px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color); }
 .plan-actions button {
-  flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--border-color);
+  flex: 1; padding: 5px 7px; border-radius: 7px; border: 1px solid var(--border-color);
   background: var(--surface-subtle); color: var(--text-primary); cursor: pointer;
-  font-size: .82rem; transition: .15s;
+  font-size: .76rem; transition: .15s;
 }
 .plan-actions button:hover { background: var(--card-bg-hover); color: var(--accent-blue); }
 .plan-actions button.del:hover { color: var(--accent-red); border-color: rgba(239,68,68,.3); }

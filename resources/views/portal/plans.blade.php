@@ -11,17 +11,17 @@
 <style>
 .plans-grid-container {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 10px;
 }
 @media (max-width: 600px) {
-    .plans-grid-container { grid-template-columns: 1fr; gap: 12px; }
+    .plans-grid-container { grid-template-columns: 1fr; gap: 8px; }
 }
 </style>
 
 @forelse($plans as $category => $categoryPlans)
-    <div style="margin-bottom: 28px;">
-        <div style="display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; background:rgba(56,189,248,0.12); color:var(--accent-blue); font-size:0.88rem; font-weight:800; margin-bottom:14px;">
+    <div style="margin-bottom: 14px;">
+        <div style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:rgba(56,189,248,0.12); color:var(--accent-blue); font-size:0.8rem; font-weight:800; margin-bottom:8px;">
             @if(strtolower($category) === 'broadband')
                 <i class="fas fa-wifi"></i>
             @elseif(strtolower($category) === 'leased line')

@@ -156,24 +156,24 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 18px;
+            gap: 8px;
+            margin-bottom: 10px;
         }
         .portal-page-header h2 {
             margin: 0;
-            font-size: 1.5rem;
+            font-size: 1.24rem;
             font-weight: 800;
             color: var(--text-primary);
             letter-spacing: -0.02em;
         }
         .portal-page-header p {
-            margin: 3px 0 0;
+            margin: 2px 0 0;
             color: var(--text-secondary);
-            font-size: 0.88rem;
+            font-size: 0.8rem;
         }
         @media (max-width: 768px) {
-            .portal-page-header h2 { font-size: 1.32rem; }
-            .portal-seg-btn { font-size: 0.75rem; padding: 8px 6px; }
+            .portal-page-header h2 { font-size: 1.1rem; }
+            .portal-seg-btn { font-size: 0.72rem; padding: 6px 5px; }
         }
         
         /* Modal & UI Elements */
@@ -359,7 +359,7 @@
         .container {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 28px 24px;
+            padding: 14px 16px;
             width: 100%;
             flex: 1;
         }
@@ -367,9 +367,9 @@
         .card {
             background: var(--card-bg);
             border: 1px solid var(--glass-border);
-            border-radius: 16px;
-            padding: 24px;
-            margin-bottom: 24px;
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
 
@@ -419,13 +419,13 @@
             .btn-logout { padding: 6px 10px; font-size: 0.8rem; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.25); display: inline-flex; align-items: center; justify-content: center; }
             .whatsapp-float-btn { display: none !important; }
             .container {
-                padding: 14px 12px;
-                padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+                padding: 8px 10px;
+                padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
             }
             .card {
-                border-radius: 18px;
-                padding: 16px;
-                margin-bottom: 14px;
+                border-radius: 14px;
+                padding: 10px 12px;
+                margin-bottom: 10px;
                 backdrop-filter: none !important;
                 -webkit-backdrop-filter: none !important;
             }

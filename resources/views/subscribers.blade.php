@@ -962,12 +962,9 @@ function renderTable() {
         <div class="sub-actions-wrap">
         ${s.status === 'Not Activated' ? `<button class="sub-act-btn sub-act-activate" title="Activate Now" onclick="activateSubscriber(${s.id})"><i class="fas fa-play"></i></button>` : ''}
         ${acsBtn}
-        <button class="sub-act-btn sub-act-sync" title="Sync to MikroTik" onclick="syncSingleSubscriber(${s.id})"><i class="fas fa-sync"></i></button>
-        <a class="sub-act-btn sub-act-view" title="View" href="/subscribers/${s.id}/view"><i class="fas fa-eye"></i></a>
         <button class="sub-act-btn sub-act-recharge" title="Recharge" data-username="${esc(s.username)}" onclick="openRechargeModal(${s.id}, this.dataset.username)"><i class="fas fa-bolt"></i></button>
         <button class="sub-act-btn sub-act-pay" title="Payment" data-username="${esc(s.username)}" onclick="openPayModal(${s.id}, this.dataset.username)"><i class="fas fa-money-bill"></i></button>
         <button class="sub-act-btn sub-act-edit" title="Edit" onclick="openEditModal(${s.id})"><i class="fas fa-edit"></i></button>
-        <button class="sub-act-btn sub-act-del" title="Delete" data-username="${esc(s.username)}" onclick="openDeleteModal(${s.id}, this.dataset.username)"><i class="fas fa-trash"></i></button>
         </div>
       </td>
     </tr>`;

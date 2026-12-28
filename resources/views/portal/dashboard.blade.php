@@ -44,9 +44,9 @@
 .m-hero {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 22px;
-    padding: 20px;
-    margin-bottom: 16px;
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
     position: relative;
     overflow: hidden;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
@@ -66,8 +66,8 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-bottom: 8px;
 }
 .m-status-pill {
     display: inline-flex;
@@ -91,27 +91,27 @@
 .m-hero-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 14px;
+    gap: 8px;
+    margin-top: 8px;
 }
 
 .m-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin-bottom: 16px;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 .m-kpi-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 18px;
-    padding: 16px;
+    border-radius: 12px;
+    padding: 10px 12px;
 }
 
 .m-quick-grid {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 10px;
+    gap: 6px;
 }
 .m-quick-tile {
     display: flex;
@@ -119,8 +119,8 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 14px 8px;
-    border-radius: 16px;
+    padding: 9px 6px;
+    border-radius: 12px;
     background: rgba(128, 128, 128, 0.07);
     border: 1px solid var(--border-color);
     text-decoration: none;
@@ -183,25 +183,25 @@
 .m-2col {
     display: grid;
     grid-template-columns: 1.7fr 1fr;
-    gap: 16px;
-    margin-bottom: 16px;
+    gap: 10px;
+    margin-bottom: 10px;
 }
 .m-info-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 6px;
 }
 
 @media (max-width: 900px) {
-    .m-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .m-quick-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .m-2col { grid-template-columns: 1fr; gap: 14px; }
+    .m-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .m-quick-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .m-2col { grid-template-columns: 1fr; gap: 10px; }
 }
 @media (max-width: 480px) {
-    .m-hero { padding: 16px; border-radius: 20px; }
-    .m-kpi-card { padding: 13px; border-radius: 16px; }
-    .sw-arc { max-width: 112px; }
-    .sw-pill { padding: 5px 8px; font-size: 0.68rem; }
+    .m-hero { padding: 10px 12px; border-radius: 14px; }
+    .m-kpi-card { padding: 9px 10px; border-radius: 11px; }
+    .sw-arc { max-width: 104px; }
+    .sw-pill { padding: 4px 7px; font-size: 0.66rem; }
 }
 </style>
 
