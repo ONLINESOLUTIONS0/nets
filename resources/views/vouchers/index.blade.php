@@ -33,7 +33,7 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
+<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px;">
     <div style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
         <h3 style="margin: 0; font-size: 16px; font-weight: 600;">Transaction Log</h3>
         <span class="badge" style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600;">{{ $vouchers->total() }} Vouchers</span>
@@ -98,7 +98,7 @@
 </div>
 
 <!-- Add Modal -->
-<div id="addModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="addModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:700px; max-width:95%; max-height: 90vh; overflow-y: auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-book" style="color:#22c55e; margin-right:8px;"></i>Create Voucher</h3>
     <form action="{{ route('vouchers.store') }}" method="POST">

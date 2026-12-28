@@ -68,9 +68,7 @@
             height: 100%;
             object-fit: cover;
             object-position: center center;
-            transform: scale(1.02);
-            filter: brightness(0.85) contrast(1.05);
-            transition: transform 0.5s ease, opacity 0.5s ease;
+            filter: brightness(0.72) contrast(1.06);
         }
 
         .device-bg-overlay {
@@ -81,9 +79,7 @@
             height: 100vh;
             height: 100dvh;
             z-index: -9;
-            background: radial-gradient(circle at 50% 40%, rgba(15, 23, 42, 0.45) 0%, rgba(15, 23, 42, 0.8) 100%);
-            backdrop-filter: blur(2px);
-            -webkit-backdrop-filter: blur(2px);
+            background: radial-gradient(circle at 50% 45%, rgba(8, 12, 22, 0.62) 0%, rgba(7, 10, 18, 0.88) 100%);
             pointer-events: none;
         }
 
@@ -92,36 +88,6 @@
                 object-fit: cover;
                 object-position: center top;
             }
-        }
-
-        /* Ambient Background Glows */
-        .ambient-glow {
-            position: absolute;
-            width: 500px;
-            height: 500px;
-            border-radius: 50%;
-            filter: blur(120px);
-            opacity: 0.15;
-            z-index: 0;
-            animation: pulse 8s ease-in-out infinite alternate;
-        }
-
-        .ambient-glow.blue {
-            background: var(--accent-blue);
-            top: -150px;
-            left: -150px;
-        }
-
-        .ambient-glow.purple {
-            background: var(--accent-purple);
-            bottom: -150px;
-            right: -150px;
-            animation-delay: -4s;
-        }
-
-        @keyframes pulse {
-            0% { transform: scale(0.8) translate(0, 0); opacity: 0.1; }
-            100% { transform: scale(1.2) translate(30px, -30px); opacity: 0.25; }
         }
 
         .login-wrapper {
@@ -133,33 +99,32 @@
         }
 
         .login-card {
-            background: rgba(30, 41, 59, 0.68);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border: 1px solid var(--glass-border);
-            border-radius: 24px;
-            padding: 44px 36px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.1);
-            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 40px 34px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+            animation: slideUp 0.28s ease-out;
         }
 
         @keyframes slideUp {
-            0% { opacity: 0; transform: translateY(40px); }
-            100% { opacity: 1; transform: translateY(0); }
+            0% { opacity: 0; }
+            100% { opacity: 1; }
         }
 
         .logo-container {
             text-align: center;
-            margin-bottom: 32px;
+            margin-bottom: 28px;
         }
 
         .brand-logo-wrap {
             background: #ffffff;
             padding: 10px 18px;
-            border-radius: 18px;
+            border-radius: 12px;
             display: inline-block;
             margin: 0 auto 16px auto;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.8);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            border: 1px solid #e2e8f0;
         }
 
         .brand-logo {
@@ -170,17 +135,14 @@
             object-fit: contain;
             margin: 0 auto;
             display: block;
-            border-radius: 8px;
+            border-radius: 6px;
         }
 
         .logo-icon {
-            font-size: 50px;
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            font-size: 48px;
+            color: var(--accent-blue);
             margin-bottom: 14px;
             display: inline-block;
-            filter: drop-shadow(0 10px 15px rgba(56, 189, 248, 0.2));
         }
 
         @media (max-width: 768px) {
@@ -285,26 +247,25 @@
 
         input {
             width: 100%;
-            padding: 16px 16px 16px 52px;
-            background: rgba(15, 23, 42, 0.5);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 14px;
-            color: #fff;
+            padding: 14px 16px 14px 48px;
+            background: #090e1a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            color: #f8fafc;
             font-size: 1rem;
-            transition: all 0.3s;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
             outline: none;
-            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
         }
 
         input::placeholder {
-            color: var(--text-secondary);
-            opacity: 0.7;
+            color: #94a3b8;
+            opacity: 1;
         }
 
         input:focus {
             border-color: var(--accent-blue);
-            background: rgba(15, 23, 42, 0.8);
-            box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.15), inset 0 2px 4px rgba(0,0,0,0.2);
+            background: #090e1a;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
         }
 
         .form-group:focus-within .input-icon {
@@ -313,17 +274,16 @@
 
         button {
             width: 100%;
-            padding: 16px;
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            color: white;
-            border: none;
-            border-radius: 14px;
+            padding: 14px 16px;
+            background: #2563eb;
+            color: #ffffff;
+            border: 1px solid #3b82f6;
+            border-radius: 10px;
             cursor: pointer;
-            font-size: 1.05rem;
+            font-size: 1.02rem;
             font-weight: 600;
-            letter-spacing: 0.02em;
-            transition: all 0.3s;
-            box-shadow: 0 10px 20px -10px rgba(56, 189, 248, 0.6);
+            letter-spacing: 0.01em;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -332,14 +292,12 @@
         }
 
         button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 15px 25px -10px rgba(56, 189, 248, 0.8);
-            filter: brightness(1.1);
+            background: #1d4ed8;
+            border-color: #60a5fa;
         }
 
         button:active {
-            transform: translateY(1px);
-            box-shadow: 0 5px 10px -5px rgba(56, 189, 248, 0.6);
+            filter: brightness(0.95);
         }
 
         .btn-portal {
@@ -347,23 +305,22 @@
             justify-content: center;
             align-items: center;
             width: 100%;
-            padding: 16px;
-            margin-top: 16px;
-            background: transparent;
-            color: var(--text-primary);
-            border: 1px solid rgba(255,255,255,0.2);
-            border-radius: 14px;
+            padding: 14px 16px;
+            margin-top: 14px;
+            background: #141e33;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 10px;
             text-decoration: none;
-            font-size: 1.05rem;
+            font-size: 1rem;
             font-weight: 600;
-            transition: all 0.3s;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
 
         .btn-portal:hover {
-            background: rgba(255,255,255,0.05);
+            background: #1b2842;
             border-color: var(--accent-blue);
-            color: var(--accent-blue);
-            transform: translateY(-2px);
+            color: #ffffff;
         }
 
         .error-alert {
@@ -402,9 +359,6 @@
         <div class="device-bg-overlay"></div>
     </div>
     @endif
-
-    <div class="ambient-glow blue"></div>
-    <div class="ambient-glow purple"></div>
 
     <div class="login-wrapper">
         <div class="login-card">

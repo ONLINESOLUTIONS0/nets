@@ -22,8 +22,8 @@
 .hrms-pill.info { background:rgba(56,189,248,.16); color:#38bdf8; border:1px solid rgba(56,189,248,.35); }
 .hrms-table { width:100%; border-collapse:collapse; font-size:13px; }
 .hrms-table th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--text-secondary); padding:10px 8px; border-bottom:1px solid var(--border-color); white-space:nowrap; }
-.hrms-table td { padding:10px 8px; border-bottom:1px solid rgba(255,255,255,.06); vertical-align:middle; }
-.hrms-input, .hrms-select, .hrms-textarea { background:rgba(15,23,42,.65); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; }
+.hrms-table td { padding:10px 8px; border-bottom:1px solid var(--border-color); vertical-align:middle; }
+.hrms-input, .hrms-select, .hrms-textarea { background:var(--input-bg, var(--bg-color)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; }
 .hrms-btn { border:none; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; text-decoration:none; white-space:nowrap; }
 .hrms-btn.primary { background:#0ea5e9; color:#fff; }
 .hrms-btn.green { background:#10b981; color:#fff; }
@@ -31,7 +31,7 @@
 .hrms-btn.amber { background:#f59e0b; color:#0f172a; }
 .hrms-btn.gray { background:rgba(148,163,184,.16); color:var(--text-primary); border:1px solid var(--border-color); }
 .hrms-avatar { width:38px; height:38px; border-radius:10px; object-fit:cover; background:linear-gradient(135deg,#0ea5e9,#6366f1); color:#fff; font-weight:800; font-size:13px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border:1px solid rgba(255,255,255,.15); }
-.hrms-modal-bg { position:fixed; inset:0; background:rgba(2,6,23,.78); backdrop-filter:blur(6px); z-index:99999; display:none; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; box-sizing:border-box; }
+.hrms-modal-bg { position:fixed; inset:0; background:rgba(2,6,23,.82); z-index:99999; display:none; align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; box-sizing:border-box; }
 .hrms-modal-bg.open { display:flex; }
 .hrms-modal { background:var(--card-bg); border:1px solid var(--border-color); border-radius:16px; width:100%; max-width:860px; padding:22px; margin:auto; box-shadow:0 24px 60px rgba(0,0,0,.6); position:relative; box-sizing:border-box; }
 .hrms-split-track { display:grid; grid-template-columns:1.35fr 1fr; gap:16px; align-items:start; }
@@ -42,8 +42,8 @@
 @media (max-width:760px){ .hrms-form-grid { grid-template-columns:1fr; } }
 .hrms-field label { display:block; font-size:11.5px; font-weight:700; color:var(--text-secondary); margin-bottom:4px; }
 .hrms-sec-title { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:#38bdf8; margin:14px 0 8px; padding-bottom:4px; border-bottom:1px solid rgba(56,189,248,.22); }
-.hrms-chip-box { display:flex; flex-wrap:wrap; gap:8px; max-height:140px; overflow-y:auto; padding:10px; border-radius:10px; border:1px solid var(--border-color); background:rgba(15,23,42,.45); }
-.hrms-chip-lbl { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:4px 9px; border-radius:999px; border:1px solid rgba(148,163,184,.25); background:rgba(30,41,59,.7); cursor:pointer; }
+.hrms-chip-box { display:flex; flex-wrap:wrap; gap:8px; max-height:140px; overflow-y:auto; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--input-bg, var(--bg-color)); }
+.hrms-chip-lbl { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:4px 9px; border-radius:999px; border:1px solid var(--border-color); background:var(--surface-subtle, var(--card-bg)); cursor:pointer; }
 #hrmsLiveMap { width:100%; height:410px; border-radius:12px; border:1px solid var(--border-color); background:#0f172a; z-index:1; }
 </style>
 @endsection

@@ -23,7 +23,7 @@
 </div>
 @endif
 
-<div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; overflow-x:auto;">
+<div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; overflow-x:auto;">
     <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
             <tr style="background:rgba(255,255,255,0.02); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
@@ -115,7 +115,7 @@
 @section('modals')
 
 <!-- View User Modal -->
-<div id="viewUserModal" style="display:none; position:fixed; z-index:100000; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:flex-start; justify-content:center; backdrop-filter:blur(3px); padding:24px 16px; overflow-y:auto; box-sizing:border-box;">
+<div id="viewUserModal" style="display:none; position:fixed; z-index:100000; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; box-sizing:border-box;">
     <div style="background:var(--bg-color); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:460px; max-width:100%; margin:auto; box-shadow:var(--shadow-lg); position:relative;">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:12px; margin-bottom:20px;">
             <h3 style="margin:0; color:var(--text-primary); font-size:1.4rem;">User Details</h3>
@@ -123,22 +123,22 @@
         </div>
         
         <div style="display:flex; flex-direction:column; gap:16px;">
-            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;">User ID</div>
                 <div id="viewUserId" style="color:#fff; font-size:1.1rem; font-weight:600;"></div>
             </div>
             
-            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;">Username</div>
                 <div id="viewUsername" style="color:#fff; font-size:1.1rem; font-weight:600;"></div>
             </div>
             
-            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;">Assigned Role</div>
                 <div id="viewUserRole" style="color:var(--accent-blue); font-size:1.1rem; font-weight:600;"></div>
             </div>
             
-            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+            <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;">Account Created</div>
                 <div id="viewUserCreated" style="color:#fff; font-size:1.1rem; font-weight:600;"></div>
             </div>
@@ -151,7 +151,7 @@
 </div>
 
 <!-- User Modal -->
-<div id="userModal" style="display:none; position:fixed; z-index:100000; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:flex-start; justify-content:center; backdrop-filter:blur(3px); padding:24px 16px; overflow-y:auto; box-sizing:border-box;">
+<div id="userModal" style="display:none; position:fixed; z-index:100000; inset:0; width:100%; height:100%; background:rgba(0,0,0,0.65); align-items:flex-start; justify-content:center; padding:24px 16px; overflow-y:auto; box-sizing:border-box;">
     <div style="background:var(--bg-color); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:680px; max-width:100%; max-height:calc(100vh - 48px); overflow-y:auto; box-shadow:var(--shadow-lg); margin:auto; position:relative;">
         <h3 id="userModalTitle" style="margin-top:0; color:var(--text-primary); font-size:1.4rem; margin-bottom:20px; border-bottom:1px solid var(--border-color); padding-bottom:10px;">Add New User</h3>
         

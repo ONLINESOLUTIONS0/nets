@@ -21,7 +21,7 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05);">
+<div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border-color);">
     <table style="width: 100%; border-collapse: collapse; text-align: left;">
         <thead>
             <tr style="background: var(--card-bg); color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">

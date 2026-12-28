@@ -23,7 +23,7 @@
 </div>
 @endif
 
-<div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; overflow:hidden;">
+<div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; overflow:hidden;">
     <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
             <tr style="background:rgba(255,255,255,0.02); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
@@ -89,7 +89,7 @@
 @section('modals')
 
 <!-- Role Modal -->
-<div id="roleModal" style="display:none; position:fixed; z-index:100000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:flex-start; justify-content:center; backdrop-filter:blur(3px); padding:40px 20px; overflow-y:auto; box-sizing:border-box;">
+<div id="roleModal" style="display:none; position:fixed; z-index:100000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:flex-start; justify-content:center; padding:40px 20px; overflow-y:auto; box-sizing:border-box;">
     <div style="background:var(--bg-color); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:750px; max-width:100%; box-shadow:var(--shadow-lg); margin:0 auto; position:relative;">
         <h3 id="roleModalTitle" style="margin-top:0; color:var(--text-primary); font-size:1.4rem; margin-bottom:20px; border-bottom:1px solid var(--border-color); padding-bottom:10px;">Create New Role</h3>
         

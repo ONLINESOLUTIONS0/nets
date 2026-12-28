@@ -19,8 +19,8 @@
             padding: 14px 18px;
             margin-bottom: 18px;
             background: var(--card-bg);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
         }
 
         .acs-kpi-grid {
@@ -40,8 +40,8 @@
         .acs-kpi,
         .acs-analytic-card {
             background: var(--card-bg);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
             padding: 16px 18px;
         }
 
@@ -131,8 +131,7 @@
         .acs-modal-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(2, 6, 23, 0.78);
-            backdrop-filter: blur(5px);
+            background: rgba(2, 6, 23, 0.82);
             z-index: 9999;
             display: none;
             align-items: center;
@@ -446,7 +445,7 @@
             @csrf
         </form>
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
             <div
                 style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
                 <div style="font-size: 15px; font-weight: 700; color: #f1f5f9;">Managed Routers &amp; ONTs</div>
@@ -619,7 +618,7 @@
     <!-- TAB 2: Live GenieACS Devices -->
     <div id="acs-pane-live" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
             <div
                 style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                 <div style="font-size: 15px; font-weight: 700; color: #f1f5f9;">Direct Live GenieACS Registry</div>
@@ -699,7 +698,7 @@
     <!-- TAB 3: Task Queue -->
     <div id="acs-pane-tasks" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
             <div
                 style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 15px; font-weight: 700; color: #f1f5f9;">
                 Queued GenieACS Tasks</div>
@@ -752,7 +751,7 @@
     <!-- TAB 4: Faults -->
     <div id="acs-pane-faults" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
             <div
                 style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center;">
                 <div style="font-size: 15px; font-weight: 700; color: #f1f5f9;">GenieACS Fault Log</div>
@@ -814,7 +813,7 @@
     <!-- TAB 5: Presets Studio (Visual Preset Creator / Editor) -->
     <div id="acs-pane-presets" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; padding: 22px;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 22px;">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
                 <div>
@@ -958,7 +957,7 @@
                                     @forelse($configs as $cfg)
                                         @php $cfgType = $cfg['type'] ?? 'provision'; @endphp
                                         <div
-                                            style="display: flex; align-items: center; justify-content: space-between; background: rgba(30,41,59,0.5); border: 1px solid rgba(255,255,255,0.05); border-radius: 6px; padding: 5px 9px; font-size: 11.5px;">
+                                            style="display: flex; align-items: center; justify-content: space-between; background: rgba(30,41,59,0.5); border: 1px solid var(--border-color); border-radius: 6px; padding: 5px 9px; font-size: 11.5px;">
                                             @if($cfgType === 'provision')
                                                 <div style="color: #4ade80; display: inline-flex; align-items: center; gap: 6px;">
                                                     <i class="fas fa-file-code" style="color: #4ade80;"></i>
@@ -1064,7 +1063,7 @@
     <!-- TAB 6: Provisions Studio (Visual Script Editor) -->
     <div id="acs-pane-provisions" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; padding: 20px;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 20px;">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                 <div>
@@ -1129,7 +1128,7 @@
     <!-- TAB 7: Virtual Parameters Studio -->
     <div id="acs-pane-vparams" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; padding: 20px;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 20px;">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                 <div>
@@ -1186,7 +1185,7 @@
     <!-- TAB 8: UI Layout & Page Configurator -->
     <div id="acs-pane-uiconfig" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 16px; padding: 22px;">
+            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 22px;">
             <div style="margin-bottom: 20px;">
                 <h3 style="margin: 0; font-size: 18px; color: #f8fafc;"><i class="fas fa-desktop"
                         style="color:#0ea5e9;margin-right:8px;"></i>GenieACS Visual Layout Configurator</h3>

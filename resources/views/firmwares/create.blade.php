@@ -15,7 +15,7 @@
     </div>
 </div>
 
-<div class="glass-card" style="max-width: 600px; margin: 0 auto; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 30px;">
+<div class="glass-card" style="max-width: 600px; margin: 0 auto; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 30px;">
     
     @if ($errors->any())
         <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; padding: 16px; border-radius: 8px; color: #ef4444; margin-bottom: 20px;">

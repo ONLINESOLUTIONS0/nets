@@ -18,7 +18,7 @@
     @csrf
     
     <!-- Cashfree Gateway -->
-    <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
+    <div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; margin-bottom:24px; overflow:hidden;">
         <div style="padding:16px 20px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:12px;">
                 <div style="width:40px; height:40px; background:white; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:4px;">
@@ -80,7 +80,7 @@
     </div>
     
     <!-- PayU Gateway -->
-    <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
+    <div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; margin-bottom:24px; overflow:hidden;">
         <div style="padding:16px 20px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:12px;">
                 <div style="width:40px; height:40px; background:#a3cc39; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:4px;">
@@ -126,7 +126,7 @@
     </div>
 
     <!-- Razorpay Gateway -->
-    <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.05); border-radius:12px; margin-bottom:24px; overflow:hidden;">
+    <div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; margin-bottom:24px; overflow:hidden;">
         <div style="padding:16px 20px; background:rgba(255,255,255,0.02); border-bottom:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:12px;">
                 <div style="width:40px; height:40px; background:#fff; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:4px;">

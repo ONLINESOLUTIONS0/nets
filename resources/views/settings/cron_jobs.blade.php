@@ -3,7 +3,7 @@
 @section('title', 'Cron Jobs Settings')
 
 @section('content')
-<div class="card" style="max-width: 1050px; margin: 0 auto; background: var(--card-bg); backdrop-filter: blur(10px); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px;">
+<div class="card" style="max-width: 1050px; margin: 0 auto; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px;">
     
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 24px; flex-wrap: wrap; gap: 10px;">
         <div>

@@ -428,7 +428,7 @@
 </div>
 
 <!-- Renew Modal -->
-<div id="renewModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="renewModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-sync" style="color:var(--accent-blue); margin-right:8px;"></i>Renew Subscriber</h3>
     <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:20px;">Has the payment been received for this renewal?</p>
@@ -442,7 +442,7 @@
 </div>
 
 <!-- Payment Modal -->
-<div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-file-invoice-dollar" style="color:#10b981; margin-right:8px;"></i>Record Payment — {{ $sub->full_name }}</h3>
     
@@ -490,7 +490,7 @@
 </div>
 
 <!-- Change Plan Modal -->
-<div id="changePlanModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="changePlanModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Change Plan</h3>
     <div style="margin-bottom:16px;">
@@ -514,7 +514,7 @@
 </div>
 
 <!-- Data Usage Modal -->
-<div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:800px; max-width:95%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
         <h3 style="margin:0; color:#fff; font-size:1.4rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:8px;"></i>Data Usage Analytics</h3>

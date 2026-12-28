@@ -7,7 +7,7 @@
         <div style="color:var(--text-secondary); margin-top:4px;">Secure Online Wallet Funding</div>
     </div>
 
-    <div class="glass-card" style="padding:32px; text-align:center; border-radius:16px;">
+    <div class="glass-card" style="padding:32px; text-align:center; border-radius: 10px;">
         <div style="width:64px; height:64px; background:rgba(56, 189, 248, 0.1); color:var(--accent-blue); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 20px;">
             <i class="fas fa-wallet"></i>
         </div>

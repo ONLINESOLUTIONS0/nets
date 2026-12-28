@@ -9,7 +9,7 @@
     <a href="{{ route('devices.index') }}" class="btn" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: white; border-radius: 8px; padding: 10px 18px; text-decoration: none;"><i class="fas fa-arrow-left"></i> Back to Device List</a>
 </div>
 
-<div class="glass-card" style="max-width: 820px; margin: 0 auto; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 14px; padding: 28px;">
+<div class="glass-card" style="max-width: 820px; margin: 0 auto; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 14px; padding: 28px;">
     @if($errors->any())
         <div style="background: rgba(225, 29, 72, 0.1); color: #f43f5e; padding: 16px; border-radius: 12px; margin-bottom: 24px; border: 1px solid rgba(225, 29, 72, 0.2);">
             <ul style="margin: 0; padding-left: 20px;">

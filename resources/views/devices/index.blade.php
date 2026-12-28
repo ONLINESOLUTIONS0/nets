@@ -15,11 +15,9 @@
 
 .device-header h1 {
     margin: 0;
-    font-size: 2rem;
-    font-weight: 700;
-    background: linear-gradient(135deg, #fff 0%, #38bdf8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    font-size: 1.85rem;
+    font-weight: 800;
+    color: var(--text-primary);
 }
 
 .device-stats {
@@ -32,10 +30,9 @@
 .stat-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: 10px;
     padding: 20px;
     text-align: center;
-    backdrop-filter: blur(10px);
 }
 
 .stat-card .stat-value {
@@ -58,10 +55,9 @@
 .search-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: 10px;
     padding: 20px;
     margin-bottom: 24px;
-    backdrop-filter: blur(10px);
 }
 
 .search-form {
@@ -85,11 +81,11 @@
     padding: 10px 14px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
-    background: var(--card-bg);
-    color: #fff;
-    font-family: 'Inter', sans-serif;
+    background: var(--input-bg, var(--card-bg));
+    color: var(--text-primary);
+    font-family: inherit;
     font-size: 0.9rem;
-    transition: border-color 0.3s;
+    transition: border-color 0.14s ease;
 }
 
 .search-form input:focus,
@@ -103,7 +99,6 @@
     border: 1px solid var(--border-color);
     border-radius: 12px;
     overflow: hidden;
-    backdrop-filter: blur(10px);
 }
 
 .devices-table table {
@@ -486,7 +481,7 @@
     </div>
 </div>
 
-<div id="importModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; backdrop-filter: blur(5px);">
+<div id="importModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(2,6,15,0.78); z-index:9999; align-items:center; justify-content:center;">
     <div style="background:var(--card-bg); padding:24px; border-radius:12px; width:400px; max-width:90%; position:relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255,255,255,0.1);">
         <h3 style="margin-top:0; color:#fff; font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-file-import" style="color: #38bdf8;"></i> Import Devices

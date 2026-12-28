@@ -168,7 +168,7 @@
 </div>
 
 <!-- Add Ticket Modal -->
-<div id="addTicketModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="addTicketModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div class="card" style="width:500px; max-width:92%; margin:0; padding:24px; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
         <h3 style="margin:0; color:var(--text-primary); font-size:1.35rem;"><i class="fas fa-ticket-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Create New Ticket</h3>

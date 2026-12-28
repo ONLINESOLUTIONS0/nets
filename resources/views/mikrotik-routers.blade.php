@@ -17,12 +17,10 @@
 
 .mk-header-title h1 {
     margin: 0;
-    font-size: 2rem;
+    font-size: 1.85rem;
     font-weight: 800;
-    letter-spacing: -0.03em;
-    background: linear-gradient(135deg, #fff 0%, #c084fc 50%, #38bdf8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
 }
 
 .mk-header-title p {
@@ -40,12 +38,12 @@
 
 .mk-select {
     padding: 9px 14px;
-    border-radius: 10px;
-    border: 1px solid rgba(139, 92, 246, 0.25);
-    background: var(--card-bg);
-    color: #fff;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--input-bg, var(--card-bg));
+    color: var(--text-primary);
     font-size: 0.88rem;
-    font-family: 'Inter', sans-serif;
+    font-family: inherit;
     min-width: 210px;
     cursor: pointer;
     transition: border-color 0.3s, box-shadow 0.3s;
@@ -86,8 +84,8 @@
 }
 
 .mk-btn-primary:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(139, 92, 246, 0.35);
+    background: #6366f1;
+    border-color: #818cf8;
 }
 
 .mk-btn-ghost {
@@ -109,13 +107,12 @@
     justify-content: space-between;
     padding: 16px 24px;
     margin-bottom: 24px;
-    border-radius: 16px;
+    border-radius: 10px;
     background: var(--card-bg);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
+    border: 1px solid var(--border-color);
     position: relative;
     overflow: hidden;
-    transition: border-color 0.4s;
+    transition: border-color 0.2s;
 }
 
 .mk-conn-banner::before {
@@ -197,19 +194,18 @@
 
 .mk-res-card {
     background: var(--card-bg);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
-    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
     padding: 20px;
     text-align: center;
     position: relative;
     overflow: hidden;
-    transition: transform 0.25s, border-color 0.3s;
+    transition: border-color 0.16s, background-color 0.16s;
 }
 
 .mk-res-card:hover {
-    transform: translateY(-3px);
-    border-color: rgba(255,255,255,0.12);
+    background: var(--card-bg-hover);
+    border-color: var(--accent-blue);
 }
 
 .mk-res-card .mk-res-label {
@@ -315,17 +311,16 @@
 }
 
 .mk-tab.active {
-    color: #fff;
+    color: var(--text-primary);
     background: rgba(139, 92, 246, 0.18);
-    box-shadow: 0 2px 12px rgba(139, 92, 246, 0.12);
+    border: 1px solid rgba(139, 92, 246, 0.4);
 }
 
 /* ── Data Tables ── */
 .mk-table-card {
     background: var(--card-bg);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
-    border-radius: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
     overflow: hidden;
     margin-bottom: 28px;
 }

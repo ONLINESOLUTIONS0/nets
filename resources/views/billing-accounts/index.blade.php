@@ -15,15 +15,15 @@
 
 <!-- Dashboard Stats -->
 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 25px;">
-    <div class="stat-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
+    <div class="stat-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
         <div class="stat-icon" style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); width: 50px; height: 50px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;"><i class="fas fa-wallet"></i></div>
         <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Total Accounts</div><div style="font-size: 1.8rem; font-weight: 700; color: #fff;">{{ $totalAccounts }}</div></div>
     </div>
-    <div class="stat-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
+    <div class="stat-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
         <div class="stat-icon" style="background: rgba(34, 197, 94, 0.1); color: var(--accent-green); width: 50px; height: 50px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;"><i class="fas fa-check-circle"></i></div>
         <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Active Accounts</div><div style="font-size: 1.8rem; font-weight: 700; color: var(--accent-green);">{{ $activeAccounts }}</div></div>
     </div>
-    <div class="stat-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
+    <div class="stat-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
         <div class="stat-icon" style="background: rgba(139, 92, 246, 0.1); color: #c084fc; width: 50px; height: 50px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;"><i class="fas fa-coins"></i></div>
         <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Total System Balance</div><div style="font-size: 1.8rem; font-weight: 700; color: #c084fc;">{{ number_format($totalBalance, 2) }}</div></div>
     </div>
@@ -49,7 +49,7 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
+<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px;">
     <div style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
         <h3 style="margin: 0; font-size: 16px; font-weight: 600;">All Accounts</h3>
         <span class="badge" style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600;">{{ $items->total() }} Records</span>
@@ -119,7 +119,7 @@
 </div>
 
 <!-- Add Modal -->
-<div id="addModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="addModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-wallet" style="color:var(--accent-blue); margin-right:8px;"></i>Add Account</h3>
     <form action="{{ route('billing-accounts.store') }}" method="POST">
@@ -157,7 +157,7 @@
 </div>
 
 <!-- Import User Modal -->
-<div id="importModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="importModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-users" style="color:var(--accent-blue); margin-right:8px;"></i>Import User Account</h3>
     <form action="{{ route('billing-accounts.import-user') }}" method="POST">
@@ -180,7 +180,7 @@
 </div>
 
 <!-- Adjust Balance Modal -->
-<div id="adjustModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="adjustModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-exchange-alt" style="color:#22c55e; margin-right:8px;"></i>Adjust Balance</h3>
     <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:-10px; margin-bottom:20px;">Account: <strong id="adjustAccountName" style="color:#fff;"></strong> (Balance: <span id="adjustCurrentBalance"></span>)</p>

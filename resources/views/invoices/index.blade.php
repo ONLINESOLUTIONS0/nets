@@ -18,7 +18,7 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
+<div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px;">
     
     <div style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
         <form method="GET" action="{{ route('invoices.index') }}" style="display:flex; gap:10px; width: 100%;">

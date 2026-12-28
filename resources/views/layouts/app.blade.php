@@ -98,7 +98,7 @@
         <div class="nav-sidebar">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 8px 20px;">
                 <a href="{{ route('dashboard') }}" data-spa-nav="1" style="text-decoration: none; display: flex; align-items: center; flex: 1; min-width: 0;">
-                    <div style="background: #ffffff; border-radius: 12px; padding: 5px 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); border: 1px solid rgba(255, 255, 255, 0.85); width: 100%; max-width: 176px;">
+                    <div style="background: #ffffff; border-radius: 10px; padding: 5px 10px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-color); width: 100%; max-width: 176px;">
                         <video autoplay loop muted playsinline poster="{{ asset('branding/absnet-logo.png') }}" style="width: 100%; height: 42px; object-fit: contain; display: block;">
                             <source src="{{ asset('branding/absnet-logo.mp4') }}" type="video/mp4">
                             <img src="{{ asset('branding/absnet-logo.gif') }}" alt="ABSNet Logo" style="width: 100%; height: 42px; object-fit: contain; display: block;">
@@ -127,7 +127,7 @@
                             <button class="nav-link" onclick="document.getElementById('customerPortalMenu').style.display = document.getElementById('customerPortalMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-user-circle"></i> Customer Portal <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="customerPortalMenu" style="display: {{ request()->is('subscribers*') || request()->is('kyc*') || request()->is('leads*') || request()->is('plans*') || request()->is('mikrotik-routers*') || request()->is('tickets*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="customerPortalMenu" style="display: {{ request()->is('subscribers*') || request()->is('kyc*') || request()->is('leads*') || request()->is('plans*') || request()->is('mikrotik-routers*') || request()->is('tickets*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 @if(Auth::user()->hasPermission('manage_subscribers') || Auth::user()->hasPermission('view_subscribers'))
                                     <a href="{{ url('/subscribers') }}" class="nav-link {{ request()->is('subscribers*') ? 'active' : '' }}"><i class="fas fa-users"></i> Subscribers</a>
                                 @endif
@@ -152,7 +152,7 @@
                             <button class="nav-link" onclick="document.getElementById('financialMenu').style.display = document.getElementById('financialMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-chart-line"></i> Financial <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="financialMenu" style="display: {{ request()->is('financial*') || request()->is('audit-reports*') || request()->is('billing-accounts*') || request()->is('invoices*') || request()->is('payments*') || request()->is('vouchers*') || request()->is('chart-of-accounts*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="financialMenu" style="display: {{ request()->is('financial*') || request()->is('audit-reports*') || request()->is('billing-accounts*') || request()->is('invoices*') || request()->is('payments*') || request()->is('vouchers*') || request()->is('chart-of-accounts*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 <a href="{{ url('/financial/dashboard') }}" class="nav-link {{ request()->is('financial/dashboard') ? 'active' : '' }}"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
                                 <a href="{{ url('/billing-accounts') }}" class="nav-link {{ request()->is('billing-accounts*') ? 'active' : '' }}"><i class="fas fa-users-cog"></i> Billing Accounts</a>
                                 <a href="{{ url('/invoices') }}" class="nav-link {{ request()->is('invoices*') ? 'active' : '' }}"><i class="fas fa-receipt"></i> Invoices</a>
@@ -178,7 +178,7 @@
                             <button class="nav-link" onclick="document.getElementById('auditMenu').style.display = document.getElementById('auditMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-clipboard-check"></i> Audit <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="auditMenu" style="display: {{ request()->is('audit*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="auditMenu" style="display: {{ request()->is('audit*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 <a href="{{ url('/audit/activity') }}" class="nav-link"><i class="fas fa-list-ol"></i> Activity Logs</a>
                                 <a href="{{ url('/audit/logins') }}" class="nav-link"><i class="fas fa-sign-in-alt"></i> Login History</a>
                                 <a href="{{ url('/audit/billing') }}" class="nav-link"><i class="fas fa-file-invoice"></i> Billing Audit</a>
@@ -196,7 +196,7 @@
                             <button class="nav-link" onclick="document.getElementById('resellerMenu').style.display = document.getElementById('resellerMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-handshake"></i> Reseller / LCO <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="resellerMenu" style="display: {{ request()->is('resellers*') || request()->is('lcos*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="resellerMenu" style="display: {{ request()->is('resellers*') || request()->is('lcos*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 @if(Auth::user()->hasPermission('manage_resellers'))
                                 <a href="{{ route('resellers.index') }}" class="nav-link {{ request()->is('resellers*') ? 'active' : '' }}"><i class="fas fa-user-tie"></i> Reseller</a>
                                 @endif
@@ -215,7 +215,7 @@
                             <button class="nav-link" onclick="document.getElementById('oltMenu').style.display = document.getElementById('oltMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-network-wired"></i> SmartOLT <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="oltMenu" style="display: {{ request()->is('olts*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="oltMenu" style="display: {{ request()->is('olts*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 <a href="{{ route('olts.index') }}" class="nav-link {{ request()->routeIs('olts.index') || request()->routeIs('olts.show') || request()->routeIs('olts.ports.*') || request()->routeIs('olts.onus.*') ? 'active' : '' }}"><i class="fas fa-server"></i> OLT Fleet</a>
                                 <a href="{{ route('olts.unconfigured') }}" class="nav-link {{ request()->routeIs('olts.unconfigured') ? 'active' : '' }}"><i class="fas fa-plug"></i> Unconfigured ONUs</a>
                                 <a href="{{ route('olts.configured') }}" class="nav-link {{ request()->routeIs('olts.configured') ? 'active' : '' }}"><i class="fas fa-list-ul"></i> Configured ONUs</a>
@@ -239,7 +239,7 @@
                             <button class="nav-link" onclick="document.getElementById('hrmsMenu').style.display = document.getElementById('hrmsMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-id-badge"></i> HRMS &amp; Tracking <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="hrmsMenu" style="display: {{ request()->is('hrms*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="hrmsMenu" style="display: {{ request()->is('hrms*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 <a href="{{ route('hrms.index', ['tab' => 'tracking']) }}" class="nav-link {{ request()->is('hrms*') && request('tab', 'tracking') === 'tracking' ? 'active' : '' }}"><i class="fas fa-map-marked-alt"></i> Live Staff Location</a>
                                 <a href="{{ route('hrms.index', ['tab' => 'employees']) }}" class="nav-link {{ request()->is('hrms*') && request('tab') === 'employees' ? 'active' : '' }}"><i class="fas fa-users"></i> Employees &amp; Salary</a>
                                 <a href="{{ route('hrms.index', ['tab' => 'attendance']) }}" class="nav-link {{ request()->is('hrms*') && request('tab') === 'attendance' ? 'active' : '' }}"><i class="fas fa-fingerprint"></i> Attendance</a>
@@ -254,7 +254,7 @@
                             <button class="nav-link" onclick="document.getElementById('settingsMenu').style.display = document.getElementById('settingsMenu').style.display === 'none' ? 'block' : 'none'">
                                 <i class="fas fa-cog"></i> Settings <i class="fas fa-chevron-down" style="margin-left:auto; font-size: 0.8em;"></i>
                             </button>
-                            <div id="settingsMenu" style="display: {{ request()->is('settings*') || request()->is('users*') || request()->is('roles*') || request()->is('mikrotik-routers*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 10px;">
+                            <div id="settingsMenu" style="display: {{ request()->is('settings*') || request()->is('users*') || request()->is('roles*') || request()->is('mikrotik-routers*') ? 'block' : 'none' }}; margin-left: 20px; border-left: 1px solid var(--border-color); padding-left: 10px;">
                                 @if(Auth::user()->hasPermission('manage_settings'))
                                     <a href="{{ url('/settings/company-profile') }}" class="nav-link {{ request()->is('settings/company-profile') ? 'active' : '' }}"><i class="fas fa-building"></i> Company Profile</a>
                                     <a href="{{ route('settings.ui-themes') }}" class="nav-link {{ request()->is('settings/ui-themes') ? 'active' : '' }}"><i class="fas fa-palette"></i> UI Themes &amp; Settings</a>
@@ -295,16 +295,16 @@
             <!-- Top Navbar -->
             <div class="top-navbar">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <button id="mobileMenuBtn" class="action-btn" style="width: 40px; height: 40px; border-radius: 4px; background: rgba(100,100,100,0.1); margin-right: 8px;" onclick="toggleSidebar()">
+                    <button id="mobileMenuBtn" class="action-btn" style="width: 38px; height: 38px; border-radius: 6px; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color); margin-right: 8px;" onclick="toggleSidebar()">
                         <i class="fas fa-bars"></i>
                     </button>
                     <h1 class="page-title">@yield('title', 'Dashboard')</h1>
                 </div>
-                <div style="display: flex; align-items: center; gap: 15px;">
-                    <button class="action-btn" onclick="showModal('appearanceModal')" title="Appearance Settings" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(100,100,100,0.1);">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <button class="action-btn" onclick="showModal('appearanceModal')" title="Appearance Settings" style="width: 38px; height: 38px; border-radius: 50%; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color);">
                         <i class="fas fa-palette"></i>
                     </button>
-                    <button class="action-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Theme" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(100,100,100,0.1);">
+                    <button class="action-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Theme" style="width: 38px; height: 38px; border-radius: 50%; background: var(--surface-subtle, var(--card-bg)); border: 1px solid var(--border-color);">
                         <i class="fas fa-sun" id="themeIcon"></i>
                     </button>
                     @php

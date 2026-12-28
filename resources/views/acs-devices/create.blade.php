@@ -12,7 +12,7 @@
     </div>
 </div>
 
-<div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 30px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); max-width: 800px;">
+<div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 30px; box-shadow: var(--shadow-sm); max-width: 800px;">
     
     @if ($errors->any())
         <div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; padding: 16px; border-radius: 8px; color: #f87171; margin-bottom: 24px;">

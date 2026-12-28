@@ -32,9 +32,8 @@
         gap: 10px;
     }
     .theme-card:hover {
-        transform: translateY(-2px);
         border-color: var(--accent-blue);
-        background: rgba(56, 189, 248, 0.06);
+        background: var(--card-bg-hover);
     }
     .theme-card.active {
         border: 2px solid var(--accent-blue);

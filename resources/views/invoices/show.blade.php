@@ -53,7 +53,7 @@
 </div>
 @endif
 
-<div class="glass-card" style="padding: 40px; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 12px;">
+<div class="glass-card" style="padding: 40px; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px;">
     
     <!-- Top Section: Company and Status -->
     <div style="display: flex; justify-content: space-between; margin-bottom: 40px; border-bottom: 1px solid var(--border-color); padding-bottom: 30px;">
@@ -186,7 +186,7 @@
 </div>
 
 <!-- Payment Modal -->
-<div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+<div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
   <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-money-bill-wave" style="color:#22c55e; margin-right:8px;"></i>Record Payment</h3>
     
@@ -195,7 +195,7 @@
         $balanceDue = max(0, $invoice->total_amount - $totalPaid);
     @endphp
 
-    <div style="margin-bottom: 20px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
+    <div style="margin-bottom: 20px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid var(--border-color);">
         <div style="display: flex; justify-content: space-between; color: var(--text-secondary); margin-bottom: 5px;">
             <span>Invoice Total:</span>
             <span>Rs {{ number_format($invoice->total_amount, 2) }}</span>

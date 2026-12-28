@@ -147,7 +147,7 @@
 <div style="display: flex; gap: 24px; align-items: start;">
     
     <!-- Sidebar -->
-    <div style="width: 260px; flex-shrink: 0; background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+    <div style="width: 260px; flex-shrink: 0; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-sm);">
         <div style="padding: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; gap: 10px; color: #f1f5f9; cursor: pointer;">
             <i class="fas fa-network-wired" style="color: #38bdf8;"></i>
             <span style="font-weight: 600; font-size: 14px;">TR-069</span>
@@ -184,28 +184,28 @@
             <div style="display: flex; flex-direction: column; gap: 24px;">
                 <!-- Health & Status -->
                 <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(56, 189, 248, 0.1); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-microchip"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">CPU Usage</div>
                             <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['cpu_usage'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(168, 85, 247, 0.1); color: #a855f7; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-memory"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Memory Usage</div>
                             <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['memory_usage'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(34, 197, 94, 0.1); color: #4ade80; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-signal"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Optical Signal</div>
                             <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['optical_signal'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
+                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(249, 115, 22, 0.1); color: #f97316; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-clock"></i></div>
                         <div>
                             <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Uptime</div>
@@ -217,7 +217,7 @@
                 <!-- Identity & Network Settings Grid -->
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
                     
-                    <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden;">
+                    <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;">
                         <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; gap: 10px;">
                             <i class="fas fa-fingerprint" style="color: #818cf8;"></i>
                             <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;">Hardware Identity</h3>
@@ -233,7 +233,7 @@
                         </div>
                     </div>
 
-                    <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+                    <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-sm);">
                         <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
                             <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;"><i class="fas fa-history" style="color: #94a3b8; margin-right: 6px;"></i> Connection Log</h3>
                         </div>
@@ -268,7 +268,7 @@
 
         <!-- PANE: WIFI -->
         <div id="pane-wifi" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #60a5fa; margin-right: 8px;"></i> Wi-Fi Settings</h3>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
                     <div>
@@ -429,7 +429,7 @@
 
         <!-- PANE: LAN -->
         <div id="pane-lan" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #38bdf8; margin-right: 8px;"></i> LAN Settings</h3>
                 <div style="margin-top: 12px; max-width: 500px;">
                     <div style="margin-bottom: 16px;">
@@ -446,7 +446,7 @@
             <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-globe" style="color: #fb923c; margin-right: 8px;"></i> WAN Connections</h3>
             
             @if(count($extracted['wan_connections']) === 0)
-                <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; padding: 24px; text-align: center; color: #94a3b8;">
+                <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 24px; text-align: center; color: #94a3b8;">
                     No WAN connections found on this device.
                 </div>
             @else
@@ -454,7 +454,7 @@
                 @if(!$conn['enable'])
                     @continue
                 @endif
-                <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px; margin-bottom: 20px;">
+                <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px; margin-bottom: 20px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px;">
                         <div style="font-weight: 600; color: #f1f5f9; font-size: 16px;">
                             {{ $conn['name'] }}
@@ -560,7 +560,7 @@
 
                         <!-- Read-Only Active IP Display -->
                         @if($conn['ip'] && $conn['ip'] !== '0.0.0.0' && $conn['type'] !== 'Static')
-                        <div style="margin-bottom: 16px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
+                        <div style="margin-bottom: 16px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid var(--border-color);">
                             <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Currently Assigned IP</div>
                             <div style="color: white; font-family: monospace; font-size: 14px;">{{ $conn['ip'] }}</div>
                         </div>
@@ -581,7 +581,7 @@
 
         <!-- PANE: VOIP -->
         <div id="pane-voip" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-phone-alt" style="color: #a855f7; margin-right: 8px;"></i> VOIP Configuration</h3>
                 <table style="width: 100%; max-width: 500px; border-collapse: collapse;">
                     <tr><td style="padding: 12px 0; color:#94a3b8; font-size: 14px;">SIP Username</td><td style="text-align: right; color:white; font-weight: 500;">{{ $extracted['voip_user'] }}</td></tr>
@@ -593,7 +593,7 @@
 
         <!-- PANE: DHCP SETTINGS -->
         <div id="pane-dhcp" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-server" style="color: #34d399; margin-right: 8px;"></i> DHCP Settings</h3>
                 
                 <div style="margin-top: 12px; max-width: 500px;">
@@ -622,9 +622,9 @@
 
         <!-- PANE: PING DIAGNOSTIC -->
         <div id="pane-ping" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #60a5fa; margin-right: 8px;"></i> Ping Diagnostic</h3>
-                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
                     <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Last Status</div>
                     <div style="color: {{ $extracted['ping_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['ping_status'] }}</div>
                     
@@ -648,9 +648,9 @@
 
         <!-- PANE: TRACE ROUTE DIAGNOSTIC -->
         <div id="pane-traceroute" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-route" style="color: #f43f5e; margin-right: 8px;"></i> Trace Route Diagnostic</h3>
-                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
                     <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Last Status</div>
                     <div style="color: {{ $extracted['traceroute_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['traceroute_status'] }}</div>
                 </div>
@@ -660,7 +660,7 @@
 
         <!-- PANE: ASSOCIATED HOSTS -->
         <div id="pane-hosts" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-desktop" style="color: #818cf8; margin-right: 8px;"></i> Associated Hosts</h3>
                 @if(count($extracted['hosts']) > 0)
                 <table style="width: 100%; border-collapse: collapse; text-align: left;">
@@ -703,9 +703,9 @@
 
         <!-- PANE: SPEED TEST -->
         <div id="pane-speedtest" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-tachometer-alt" style="color: #f59e0b; margin-right: 8px;"></i> Speed Test (TR-143)</h3>
-                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 20px;">
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
                     <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
                     <div style="color: {{ $extracted['speedtest_status'] === 'Completed' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['speedtest_status'] }}</div>
                     
@@ -722,7 +722,7 @@
 
         <!-- PANE: NEIGHBORING WI-FI -->
         <div id="pane-neighboring" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #10b981; margin-right: 8px;"></i> Neighboring Wi-Fi Scan</h3>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
                     <div style="color: #94a3b8; font-size: 13px;">Last Scan Status: <strong style="color: white;">{{ $extracted['wifi_scan_status'] }}</strong></div>
@@ -760,7 +760,7 @@
 
         <!-- PANE: PORT MAPPING -->
         <div id="pane-portmapping" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; padding: 24px;">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #ec4899; margin-right: 8px;"></i> Port Mapping (Forwarding)</h3>
                 
                 @if(count($extracted['port_mappings']) > 0)
@@ -801,7 +801,7 @@
 
         <!-- PANE: ACTIONS -->
         <div id="pane-actions" class="tab-pane">
-            <div class="glass-card" style="background: var(--card-bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+            <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-sm);">
                 <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
                     <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;"><i class="fas fa-bolt" style="color: #fbbf24; margin-right: 6px;"></i> Remote Actions</h3>
                 </div>
@@ -842,7 +842,7 @@
                         @csrf
                         <input type="hidden" name="command" value="{{ $opts['cmd'] }}">
                         <input type="hidden" name="payload" id="payload-{{ $opts['cmd'] }}" value="">
-                        <button type="button" onclick="executeCommand('{{ $opts['cmd'] }}')" class="btn" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); color: #f1f5f9; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.08)'" onmouseout="this.style.background='rgba(255, 255, 255, 0.03)'">
+                        <button type="button" onclick="executeCommand('{{ $opts['cmd'] }}')" class="btn" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); color: #f1f5f9; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.08)'" onmouseout="this.style.background='rgba(255, 255, 255, 0.03)'">
                             <div style="width: 24px; text-align: center; color: {{ $opts['color'] }}; font-size: 16px;">
                                 <i class="fas fa-{{ $opts['icon'] }}"></i>
                             </div>

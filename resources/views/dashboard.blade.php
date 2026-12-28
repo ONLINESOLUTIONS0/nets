@@ -5,21 +5,18 @@
 @section('content')
 <style>
     .noc-card {
-        background: var(--card-bg, var(--card-bg));
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
-        border-radius: var(--radius-lg, 14px);
+        background: var(--card-bg, #141b28);
+        border: 1px solid var(--border-color, #273349);
+        border-radius: var(--radius-lg, 10px);
         padding: 20px;
         box-shadow: var(--shadow-sm);
-        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        transition: border-color 0.14s ease, box-shadow 0.14s ease;
         position: relative;
         overflow: hidden;
     }
     .noc-card:hover {
-        transform: translateY(-2px);
-        border-color: var(--accent-blue, rgba(255, 255, 255, 0.18));
-        box-shadow: var(--shadow-lg, 0 8px 25px rgba(0, 0, 0, 0.35));
+        border-color: var(--accent-blue, #3b82f6);
+        box-shadow: var(--shadow-md);
     }
     .noc-grid-2-1 {
         display: grid;
@@ -59,6 +56,7 @@
         color: var(--text-primary, #f8fafc);
         margin-top: 5px;
         line-height: 1.2;
+        font-variant-numeric: tabular-nums;
     }
     .stat-badge {
         display: inline-flex;

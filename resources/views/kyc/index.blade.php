@@ -425,7 +425,7 @@
 </div>
 
 <!-- Terms & Conditions Modal -->
-<div id="termsConditionsModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(5px);">
+<div id="termsConditionsModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center;">
     <div class="glass-card" style="max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; padding: 30px; position: relative; margin: auto;">
         <h3 class="kyc-section-title" style="margin-top: 0; margin-bottom: 20px; font-size: 1.3rem;"><i class="fas fa-file-contract"></i> ISP Terms & Conditions</h3>
         <button type="button" onclick="closeTermsModal()" style="position: absolute; top: 20px; right: 20px; background: none; border: none; color: var(--text-secondary); font-size: 1.2rem; cursor: pointer;"><i class="fas fa-times"></i></button>

@@ -21,7 +21,7 @@
 
 <div style="display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px;">
     <!-- Forgot Password Recovery Options -->
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px;">
         <h3 style="margin: 0 0 12px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-key" style="color: #38bdf8; font-size: 1.4rem;"></i> Customer Portal "Forgot Password?" Recovery Options
         </h3>
@@ -38,7 +38,7 @@
         <form action="{{ route('settings.notifications.forgot-options.store') }}" method="POST">
             @csrf
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px;">
-                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[sms]" value="1" {{ $optSms == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #38bdf8;">
                         <i class="fas fa-comment-alt" style="color: #38bdf8; margin-right: 8px;"></i> SMS OTP
@@ -46,7 +46,7 @@
                     <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; margin-left: 28px;">Send OTP code via SMS</div>
                 </div>
 
-                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[email]" value="1" {{ $optEmail == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #818cf8;">
                         <i class="fas fa-envelope" style="color: #818cf8; margin-right: 8px;"></i> Email OTP
@@ -54,7 +54,7 @@
                     <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; margin-left: 28px;">Send OTP code via Email</div>
                 </div>
 
-                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[whatsapp]" value="1" {{ $optWhatsapp == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #25d366;">
                         <i class="fab fa-whatsapp" style="color: #25d366; margin-right: 8px;"></i> WhatsApp OTP
@@ -62,7 +62,7 @@
                     <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; margin-left: 28px;">Send OTP code via WhatsApp</div>
                 </div>
 
-                <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 14px;">
+                <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
                     <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-weight: 600; font-size: 0.95rem;">
                         <input type="checkbox" name="forgot_options[account_id]" value="1" {{ $optAccount == '1' ? 'checked' : '' }} style="margin-right: 10px; width: 18px; height: 18px; cursor: pointer; accent-color: #f59e0b;">
                         <i class="fas fa-id-card" style="color: #f59e0b; margin-right: 8px;"></i> Account ID
@@ -78,7 +78,7 @@
     </div>
 
     <!-- Event Routing Settings -->
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px;">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-route" style="color: #a855f7; font-size: 1.5rem;"></i> Event Routing Rules
         </h3>
@@ -102,7 +102,7 @@
             
             <div style="display: grid; grid-template-columns: 1fr; gap: 20px;">
                 @foreach($events as $eventKey => $event)
-                    <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 16px;">
+                    <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px;">
                         <h4 style="margin: 0 0 16px 0; color: #fff; display: flex; align-items: center; gap: 8px;"><i class="fas {{ $event['icon'] }}" style="color: var(--accent-blue);"></i> {{ $event['name'] }}</h4>
                         
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
@@ -112,7 +112,7 @@
                                     $targetKey = "notification_route_{$eventKey}_{$channelKey}_target";
                                     $isEnabled = isset($routingSettings[$enabledKey]) && $routingSettings[$enabledKey] == '1';
                                 @endphp
-                                <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
+                                <div style="background: rgba(0,0,0,0.2); padding: 12px; border-radius: 6px; border: 1px solid var(--border-color);">
                                     <label style="display: flex; align-items: center; cursor: pointer; margin-bottom: 8px;">
                                         <input type="checkbox" name="routing[{{ $eventKey }}][{{ $channelKey }}][enabled]" value="1" {{ $isEnabled ? 'checked' : '' }} style="margin-right: 8px; width: 16px; height: 16px; cursor: pointer;">
                                         <span style="color: #fff; font-weight: 500; font-size: 0.9rem;">{{ $channelName }}</span>
@@ -137,7 +137,7 @@
 <div style="display: grid; grid-template-columns: 1fr; gap: 24px;">
 
     <!-- Telegram Settings -->
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px;">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fab fa-telegram" style="color: #38bdf8; font-size: 1.5rem;"></i> Telegram Configuration
         </h3>
@@ -176,7 +176,7 @@
     </div>
 
     <!-- WhatsApp Settings -->
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px;">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fab fa-whatsapp" style="color: #22c55e; font-size: 1.5rem;"></i> WhatsApp Configuration
         </h3>
@@ -221,7 +221,7 @@
     </div>
 
     <!-- SMS Settings -->
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px;">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-sms" style="color: #f59e0b; font-size: 1.5rem;"></i> SMS Configuration
         </h3>
@@ -260,7 +260,7 @@
     </div>
 
     <!-- Email Settings -->
-    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; backdrop-filter: blur(10px);">
+    <div class="glass-card" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px;">
         <h3 style="margin: 0 0 16px 0; font-size: 1.2rem; color: #fff; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-envelope" style="color: #ef4444; font-size: 1.5rem;"></i> Email Configuration
         </h3>
