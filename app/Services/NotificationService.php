@@ -100,6 +100,26 @@ class NotificationService
         }
     }
 
+    protected function applyEmailSmtpConfig(array $config): void
+    {
+        if (!empty($config['smtp_host'])) {
+            config([
+                'mail.default' => 'smtp',
+                'mail.mailers.smtp.transport' => 'smtp',
+                'mail.mailers.smtp.host' => trim($config['smtp_host']),
+                'mail.mailers.smtp.port' => (int) ($config['smtp_port'] ?? 587),
+                'mail.mailers.smtp.encryption' => !empty($config['smtp_encryption']) ? trim($config['smtp_encryption']) : 'tls',
+                'mail.mailers.smtp.username' => trim($config['smtp_username'] ?? ''),
+                'mail.mailers.smtp.password' => trim($config['smtp_password'] ?? ''),
+                'mail.from.address' => !empty($config['from_address']) ? trim($config['from_address']) : ($config['smtp_username'] ?? 'noreply@absnet.in'),
+                'mail.from.name' => config('app.name', 'ABS NET'),
+            ]);
+
+            app()->forgetInstance('mail.manager');
+            app()->forgetInstance('mailer');
+        }
+    }
+
     protected function sendEmail($config, $message)
     {
         $toEmail = $config['to_email'] ?? null;
@@ -108,25 +128,7 @@ class NotificationService
             return;
         }
 
-        // Apply custom SMTP configuration if provided
-        if (!empty($config['smtp_host'])) {
-            config([
-                'mail.default' => 'smtp',
-                'mail.mailers.smtp.transport' => 'smtp',
-                'mail.mailers.smtp.host' => trim($config['smtp_host']),
-                'mail.mailers.smtp.port' => (int)($config['smtp_port'] ?? 587),
-                'mail.mailers.smtp.encryption' => !empty($config['smtp_encryption']) ? trim($config['smtp_encryption']) : 'tls',
-                'mail.mailers.smtp.username' => trim($config['smtp_username'] ?? ''),
-                'mail.mailers.smtp.password' => trim($config['smtp_password'] ?? ''),
-                'mail.from.address' => !empty($config['from_address']) ? trim($config['from_address']) : ($config['smtp_username'] ?? 'noreply@absnet.in'),
-                'mail.from.name' => config('app.name', 'ABS NET'),
-            ]);
-            
-            // Force the mail manager to recreate the transport with new config
-            app()->forgetInstance('mail.manager');
-            app()->forgetInstance('mailer');
-        }
-
+        $this->applyEmailSmtpConfig((array) $config);
         \Illuminate\Support\Facades\Mail::to($toEmail)->send(new \App\Mail\DeviceStatusAlert($message));
     }
 
@@ -138,24 +140,33 @@ class NotificationService
             return;
         }
 
-        if (!empty($config['smtp_host'])) {
-            config([
-                'mail.default' => 'smtp',
-                'mail.mailers.smtp.transport' => 'smtp',
-                'mail.mailers.smtp.host' => trim($config['smtp_host']),
-                'mail.mailers.smtp.port' => (int)($config['smtp_port'] ?? 587),
-                'mail.mailers.smtp.encryption' => !empty($config['smtp_encryption']) ? trim($config['smtp_encryption']) : 'tls',
-                'mail.mailers.smtp.username' => trim($config['smtp_username'] ?? ''),
-                'mail.mailers.smtp.password' => trim($config['smtp_password'] ?? ''),
-                'mail.from.address' => !empty($config['from_address']) ? trim($config['from_address']) : ($config['smtp_username'] ?? 'noreply@absnet.in'),
-                'mail.from.name' => config('app.name', 'ABS NET'),
-            ]);
-            
-            app()->forgetInstance('mail.manager');
-            app()->forgetInstance('mailer');
-        }
-
+        $this->applyEmailSmtpConfig($config);
         \Illuminate\Support\Facades\Mail::to($toEmail)->send(new \App\Mail\PasswordResetOtpMail($otpCode, $subscriberName));
+    }
+
+    public function sendBookingEmailOtp(string $toEmail, string $otpCode, string $applicantName = 'Customer', string $companyName = 'ABSNET Broadband'): void
+    {
+        $notifSetting = NotificationSetting::where('provider', 'email')->first();
+        $config = ($notifSetting && is_array($notifSetting->config)) ? $notifSetting->config : [];
+        if ($notifSetting && !$notifSetting->is_active) {
+            $config = [];
+        }
+        $this->applyEmailSmtpConfig($config);
+        \Illuminate\Support\Facades\Mail::to($toEmail)->send(new \App\Mail\BookingOtpMail($otpCode, $applicantName, $companyName));
+    }
+
+    public function sendBookingConfirmation(\App\Models\ConnectionLead $lead, string $trackUrl, string $companyName = 'ABSNET Broadband'): void
+    {
+        if (empty($lead->email)) {
+            return;
+        }
+        $notifSetting = NotificationSetting::where('provider', 'email')->first();
+        $config = ($notifSetting && is_array($notifSetting->config)) ? $notifSetting->config : [];
+        if ($notifSetting && !$notifSetting->is_active) {
+            $config = [];
+        }
+        $this->applyEmailSmtpConfig($config);
+        \Illuminate\Support\Facades\Mail::to($lead->email)->send(new \App\Mail\BookingConfirmationMail($lead, $trackUrl, $companyName));
     }
 
     protected function sendTelegram($config, $message)

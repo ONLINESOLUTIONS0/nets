@@ -25,7 +25,7 @@ class PlanController extends Controller{
         ];
 
         $columns = [
-            'plan_name', 'category', 'download_mbps', 'upload_mbps', 'data_cap_gb',
+            'plan_name', 'category', 'customer_category', 'connection_type', 'download_mbps', 'upload_mbps', 'data_cap_gb',
             'monthly_price', 'gst_percentage', 'duration_months', 'is_active',
             'show_on_portal', 'address_pool', 'priority', 'burst_download', 'burst_upload'
         ];
@@ -39,6 +39,8 @@ class PlanController extends Controller{
                 fputcsv($file, [
                     $p->plan_name,
                     $p->category ?? 'Broadband',
+                    $p->customer_category ?? 'Domestic',
+                    $p->connection_type ?? 'All',
                     $p->download_mbps,
                     $p->upload_mbps,
                     $p->data_cap_gb ?? 0,
@@ -71,15 +73,16 @@ class PlanController extends Controller{
         ];
 
         $columns = [
-            'plan_name', 'category', 'download_mbps', 'upload_mbps', 'data_cap_gb',
+            'plan_name', 'category', 'customer_category', 'connection_type', 'download_mbps', 'upload_mbps', 'data_cap_gb',
             'monthly_price', 'gst_percentage', 'duration_months', 'is_active',
             'show_on_portal', 'address_pool', 'priority', 'burst_download', 'burst_upload'
         ];
 
         $sampleData = [
-            ['50 Mbps Home Broadband', 'Broadband', 50, 25, 0, 499.00, 18, 1, 1, 1, 'default', 8, 0, 0],
-            ['100 Mbps Enterprise Leased', 'Leased Line', 100, 100, 0, 1999.00, 18, 1, 1, 1, 'default', 1, 0, 0],
-            ['VoIP Standard Package', 'Voice', 10, 10, 0, 199.00, 18, 1, 1, 0, 'default', 8, 0, 0]
+            ['50 Mbps Home Fiber', 'Broadband', 'Domestic', 'Optical Fiber', 50, 50, 0, 499.00, 18, 1, 1, 1, 'default', 8, 0, 0],
+            ['50 Mbps Home AirFiber', 'Broadband', 'Domestic', 'Wireless', 50, 25, 0, 599.00, 18, 1, 1, 1, 'default', 8, 0, 0],
+            ['200 Mbps Commercial Fiber', 'Broadband', 'Commercial', 'Optical Fiber', 200, 200, 0, 1299.00, 18, 1, 1, 1, 'default', 6, 0, 0],
+            ['100 Mbps Enterprise Leased', 'Leased Line', 'Enterprise', 'Optical Fiber', 100, 100, 0, 2999.00, 18, 1, 1, 1, 'default', 1, 0, 0],
         ];
 
         $callback = function() use($columns, $sampleData) {
@@ -129,6 +132,8 @@ class PlanController extends Controller{
                     ['plan_name' => trim($data['plan_name'])],
                     [
                         'category'           => !empty($data['category']) ? trim($data['category']) : 'Broadband',
+                        'customer_category'  => !empty($data['customer_category']) ? trim($data['customer_category']) : 'Domestic',
+                        'connection_type'    => !empty($data['connection_type']) ? trim($data['connection_type']) : 'All',
                         'download_mbps'      => isset($data['download_mbps']) && $data['download_mbps'] !== '' ? intval($data['download_mbps']) : 10,
                         'upload_mbps'        => isset($data['upload_mbps']) && $data['upload_mbps'] !== '' ? intval($data['upload_mbps']) : 5,
                         'data_cap_gb'        => isset($data['data_cap_gb']) ? intval($data['data_cap_gb']) : 0,

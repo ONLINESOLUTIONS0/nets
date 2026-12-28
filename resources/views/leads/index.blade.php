@@ -90,7 +90,12 @@
                     </td>
                     <td>
                         <strong>{{ $lead->full_name }}</strong><br>
-                        <span style="font-size:12px;color:var(--text-secondary);">{{ $lead->phone }}{{ $lead->email ? ' • ' . $lead->email : '' }}</span>
+                        <span style="font-size:12px;color:var(--text-secondary);">
+                            {{ $lead->phone }}{{ $lead->email ? ' • ' . $lead->email : '' }}
+                            @if($lead->email_verified_at)
+                                <span class="badge bg-success ms-1" style="font-size:10px;">Verified</span>
+                            @endif
+                        </span>
                     </td>
                     <td style="max-width:260px;">
                         @if($lead->zone && $lead->zone->district_label !== $lead->zone->name)
@@ -100,6 +105,7 @@
                         <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">{{ $lead->address }}</div>
                     </td>
                     <td>
+                        <span class="badge bg-secondary me-1">{{ $lead->customer_category ?: 'Domestic' }}</span>
                         <strong>{{ $lead->connection_type }}</strong><br>
                         <span style="font-size:12px;color:var(--text-secondary);">{{ $lead->plan?->plan_name ?? 'Survey choice' }}</span>
                     </td>

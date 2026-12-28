@@ -196,13 +196,30 @@
           <input type="number" id="planDuration" value="1" min="1">
         </div>
         <div class="form-group">
-          <label>Category</label>
+          <label>Service Type</label>
           <select id="planCategory">
             <option value="Broadband">Broadband</option>
             <option value="Leased Line">Leased Line</option>
             <option value="Voice">Voice</option>
             <option value="IPTV">IPTV</option>
             <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Customer Segment *</label>
+          <select id="planCustomerCategory">
+            <option value="Domestic">Domestic (Residential)</option>
+            <option value="Commercial">Commercial</option>
+            <option value="Enterprise">Enterprise</option>
+            <option value="All">All Categories</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Connection Medium *</label>
+          <select id="planConnectionType">
+            <option value="Optical Fiber">Optical Fiber (FTTH)</option>
+            <option value="Wireless">Wireless (AirFiber)</option>
+            <option value="All">Both (Fiber &amp; Wireless)</option>
           </select>
         </div>
         <div class="form-group">
@@ -348,7 +365,8 @@ function renderPlans() {
           <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">Pool: ${esc(p.address_pool||'default')}</div>
         </td>
         <td>
-          <span style="background:var(--surface-subtle); color:var(--text-secondary); border:1px solid var(--border-color); padding:3px 8px; border-radius:999px; font-size:.73rem; font-weight:600; white-space:nowrap; display:inline-block;">${esc(p.category || 'Broadband')}</span>
+          <span style="background:var(--surface-subtle); color:var(--text-secondary); border:1px solid var(--border-color); padding:3px 8px; border-radius:999px; font-size:.73rem; font-weight:600; white-space:nowrap; display:inline-block;">${esc(p.customer_category || 'Domestic')} &bull; ${esc(p.connection_type || 'All')}</span>
+          <div style="font-size:.7rem; color:var(--text-muted); margin-top:3px;">${esc(p.category || 'Broadband')}</div>
         </td>
         <td>
           <div style="display: flex; gap: 6px; align-items: center; font-weight: 600; font-size: 0.82rem; white-space: nowrap;">
@@ -407,6 +425,8 @@ function openAddPlan() {
   document.getElementById('planGst').value = 0;
   document.getElementById('planDuration').value = 1;
   document.getElementById('planCategory').value = 'Broadband';
+  document.getElementById('planCustomerCategory').value = 'Domestic';
+  document.getElementById('planConnectionType').value = 'Optical Fiber';
   document.getElementById('planActive').value = '1';
   document.getElementById('planShowOnPortal').value = '1';
   document.getElementById('planBurstDl').value = 0;
@@ -438,6 +458,10 @@ async function openEditPlan(id) {
   document.getElementById('planGst').value = p.gst_percentage || 0;
   document.getElementById('planDuration').value = p.duration_months || 1;
   document.getElementById('planCategory').value = p.category || 'Broadband';
+  document.getElementById('planCustomerCategory').value = p.customer_category || 'Domestic';
+  document.getElementById('planConnectionType').value = p.connection_type || 'All';
+  document.getElementById('planCustomerCategory').value = p.customer_category || 'Domestic';
+  document.getElementById('planConnectionType').value = p.connection_type || 'All';
   document.getElementById('planActive').value = p.is_active ? '1' : '0';
   document.getElementById('planShowOnPortal').value = p.show_on_portal ? '1' : '0';
   document.getElementById('planBurstDl').value = p.burst_download || 0;
@@ -469,6 +493,10 @@ async function openViewPlan(id) {
   document.getElementById('planGst').value = p.gst_percentage || 0;
   document.getElementById('planDuration').value = p.duration_months || 1;
   document.getElementById('planCategory').value = p.category || 'Broadband';
+  document.getElementById('planCustomerCategory').value = p.customer_category || 'Domestic';
+  document.getElementById('planConnectionType').value = p.connection_type || 'All';
+  document.getElementById('planCustomerCategory').value = p.customer_category || 'Domestic';
+  document.getElementById('planConnectionType').value = p.connection_type || 'All';
   document.getElementById('planActive').value = p.is_active ? '1' : '0';
   document.getElementById('planShowOnPortal').value = p.show_on_portal ? '1' : '0';
   document.getElementById('planBurstDl').value = p.burst_download || 0;
@@ -494,6 +522,8 @@ async function savePlan(e) {
   const payload = {
     plan_name: document.getElementById('planName').value.trim(),
     category: document.getElementById('planCategory').value,
+    customer_category: document.getElementById('planCustomerCategory').value,
+    connection_type: document.getElementById('planConnectionType').value,
     download_mbps: document.getElementById('planDl').value || 0,
     upload_mbps: document.getElementById('planUl').value || 0,
     data_cap_gb: document.getElementById('planCap').value || 0,

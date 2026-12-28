@@ -81,6 +81,7 @@ class ConnectionLeadController extends Controller
             'plans' => $plans,
             'booking' => session('booking_lead'),
             'bookingReused' => (bool) session('booking_reused', false),
+            'verifiedEmail' => session('booking_verified_email'),
             'companyName' => $companyName,
             'logoPath' => $logoPath,
             'supportPhone' => $supportPhone,
@@ -90,6 +91,102 @@ class ConnectionLeadController extends Controller
             'trackPhone' => $trackPhone,
             'trackedPayload' => $trackedPayload,
             'trackError' => $trackError,
+        ]);
+    }
+
+    /** Send a 6-digit Email OTP to verify applicant email on public booking form. */
+    public function sendBookingEmailOtp(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => 'required|email|max:120',
+            'full_name' => 'nullable|string|max:120',
+        ]);
+
+        $email = strtolower(trim((string) $data['email']));
+        $name = trim((string) ($data['full_name'] ?? '')) ?: 'Customer';
+        $otp = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+
+        $companyName = 'ABSNET Broadband';
+        try {
+            $cn = trim((string) DB::table('settings')->where('key', 'company_name')->value('value'));
+            if ($cn !== '') {
+                $companyName = $cn;
+            }
+        } catch (\Throwable $e) {
+            // default company name
+        }
+
+        try {
+            app(NotificationService::class)->sendBookingEmailOtp($email, $otp, $name, $companyName);
+        } catch (\Throwable $e) {
+            Log::warning("Booking email OTP dispatch failed for {$email}: " . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Could not send OTP to that email address right now. Please verify your email spelling or try again.',
+            ], 422);
+        }
+
+        session([
+            'booking_email_otp' => [
+                'email' => $email,
+                'code' => $otp,
+                'expires_at' => time() + 600,
+            ],
+            'booking_verified_email' => null,
+            'booking_verified_at' => null,
+        ]);
+
+        return response()->json([
+            'status' => 'ok',
+            'email' => $email,
+            'message' => "6-digit verification OTP sent to {$email}. Valid for 10 minutes.",
+        ]);
+    }
+
+    /** Verify 6-digit Email OTP for the public booking form. */
+    public function verifyBookingEmailOtp(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => 'required|email|max:120',
+            'otp_code' => 'required|string|max:10',
+        ]);
+
+        $email = strtolower(trim((string) $data['email']));
+        $entered = preg_replace('/\D+/', '', trim((string) $data['otp_code']));
+        $stored = session('booking_email_otp');
+
+        if (!is_array($stored) || ($stored['email'] ?? '') !== $email) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please request an Email OTP for this email address first.',
+            ], 422);
+        }
+
+        if (time() > (int) ($stored['expires_at'] ?? 0)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This OTP has expired. Click Send OTP to receive a new code.',
+            ], 422);
+        }
+
+        if ($entered === '' || !hash_equals((string) ($stored['code'] ?? ''), $entered)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Incorrect OTP code. Please check your inbox and try again.',
+            ], 422);
+        }
+
+        session([
+            'booking_verified_email' => $email,
+            'booking_verified_at' => now()->toIso8601String(),
+        ]);
+        session()->forget('booking_email_otp');
+
+        return response()->json([
+            'status' => 'ok',
+            'verified' => true,
+            'email' => $email,
+            'message' => 'Email verified! You can now submit your connection booking.',
         ]);
     }
 
@@ -193,13 +290,15 @@ class ConnectionLeadController extends Controller
     /** Public JSON options (Areas & Active Plans) for external websites. */
     public function publicOptions(): JsonResponse
     {
-        $zones = OltZone::orderBy('name')->get(['id', 'name', 'code', 'city']);
+        $zones = OltZone::orderBy('name')->get(['id', 'name', 'code', 'city', 'district']);
         $plans = Plan::where('is_active', true)
             ->orderBy('monthly_price')
-            ->get(['id', 'plan_name', 'category', 'download_mbps', 'upload_mbps', 'monthly_price', 'gst_percentage', 'duration_months']);
+            ->get(['id', 'plan_name', 'category', 'customer_category', 'connection_type', 'download_mbps', 'upload_mbps', 'monthly_price', 'gst_percentage', 'duration_months']);
 
         return response()->json([
             'status' => 'ok',
+            'categories' => Plan::CUSTOMER_CATEGORIES,
+            'connection_types' => Plan::CONNECTION_TYPES,
             'areas' => $zones,
             'plans' => $plans,
         ]);
@@ -332,13 +431,14 @@ class ConnectionLeadController extends Controller
         $data = $request->validate([
             'full_name' => 'required|string|min:2|max:120',
             'phone' => 'required|string|max:30',
-            'email' => 'nullable|email|max:120',
+            'email' => $strictWeb ? 'required|email|max:120' : 'nullable|email|max:120',
             'zone_id' => 'nullable|exists:olt_zones,id',
             'district' => 'nullable|string|max:120',
             'area' => 'nullable|string|max:120',
             'area_text' => 'nullable|string|max:120',
             'address' => 'required|string|min:4|max:500',
             'pin_code' => 'nullable|string|max:20',
+            'customer_category' => 'nullable|in:Domestic,Commercial,Enterprise',
             'connection_type' => 'nullable|in:Optical Fiber,Wireless',
             'plan_id' => 'nullable|exists:plans,id',
             'preferred_timing' => 'nullable|string|max:120',
@@ -347,11 +447,21 @@ class ConnectionLeadController extends Controller
             'source' => 'nullable|string|max:40',
         ]);
 
-        $normPhone = ConnectionLead::normalizePhone($data['phone']);
-        if ($strictWeb && (strlen($normPhone) < 10 || strlen($normPhone) > 15)) {
-            throw ValidationException::withMessages([
-                'phone' => ['Please enter a valid 10-digit mobile number.'],
-            ]);
+        [$phoneValid, $normPhone, $phoneErr] = ConnectionLead::validateIndianMobile($data['phone']);
+        if ($strictWeb) {
+            if (!$phoneValid) {
+                throw ValidationException::withMessages([
+                    'phone' => [$phoneErr ?: 'Please enter a valid 10-digit mobile number.'],
+                ]);
+            }
+
+            $emailLower = strtolower(trim((string) ($data['email'] ?? '')));
+            $verifiedEmail = strtolower(trim((string) session('booking_verified_email', '')));
+            if ($emailLower === '' || $verifiedEmail === '' || !hash_equals($verifiedEmail, $emailLower)) {
+                throw ValidationException::withMessages([
+                    'email' => ['Please verify your email address using the 6-digit OTP before submitting your booking.'],
+                ]);
+            }
         }
 
         $areaText = trim((string) ($data['area_text'] ?? $data['area'] ?? ''));
@@ -368,11 +478,12 @@ class ConnectionLeadController extends Controller
             ]);
         }
 
-        $storedPhone = strlen($normPhone) === 10 ? $normPhone : trim((string) $data['phone']);
+        $storedPhone = $phoneValid ? $normPhone : (strlen($normPhone) === 10 ? $normPhone : trim((string) $data['phone']));
         $cleanAddress = trim((string) $data['address']);
+        $customerCategory = $data['customer_category'] ?? 'Domestic';
 
-        if ($strictWeb && strlen($normPhone) >= 10) {
-            $tail10 = substr($normPhone, -10);
+        if ($strictWeb && strlen($storedPhone) >= 10) {
+            $tail10 = substr($storedPhone, -10);
             $recentDup = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
                 ->whereIn('status', ['new', 'contacted', 'feasible'])
                 ->where('created_at', '>=', now()->subHours(2))
@@ -409,11 +520,13 @@ class ConnectionLeadController extends Controller
             'booking_code' => ConnectionLead::nextBookingCode(),
             'full_name' => trim($data['full_name']),
             'phone' => $storedPhone,
-            'email' => !empty($data['email']) ? trim($data['email']) : null,
+            'email' => !empty($data['email']) ? strtolower(trim((string) $data['email'])) : null,
+            'email_verified_at' => $strictWeb ? now() : null,
             'zone_id' => $zone?->id,
             'area_text' => $areaText !== '' ? $areaText : $zone?->name,
             'address' => $cleanAddress,
             'pin_code' => !empty($data['pin_code']) ? trim($data['pin_code']) : null,
+            'customer_category' => $customerCategory,
             'connection_type' => $data['connection_type'] ?? 'Optical Fiber',
             'plan_id' => $data['plan_id'] ?? null,
             'source' => $data['source'] ?? $defaultSource,
@@ -422,10 +535,14 @@ class ConnectionLeadController extends Controller
             'notes' => !empty($noteParts) ? implode(' | ', $noteParts) : null,
         ]);
 
+        if ($strictWeb) {
+            session()->forget(['booking_verified_email', 'booking_verified_at', 'booking_email_otp']);
+        }
+
         AuditLog::log(
             'Lead',
             'New Online Connection Lead',
-            "Lead {$lead->booking_code} ({$lead->full_name}, {$lead->phone}) routed to Area=" . ($zone?->name ?? 'Unmapped') . ', Engineer=' . ($engineer?->full_name ?? 'Area Queue')
+            "Lead {$lead->booking_code} ({$lead->full_name}, {$lead->phone}, {$lead->customer_category}/{$lead->connection_type}) routed to Area=" . ($zone?->name ?? 'Unmapped') . ', Engineer=' . ($engineer?->full_name ?? 'Area Queue')
         );
 
         try {
@@ -433,12 +550,24 @@ class ConnectionLeadController extends Controller
             $engLabel = $engineer?->full_name ?: ($engineer?->username ?: 'Area Team');
             $msg = "📶 *New Connection Booking {$lead->booking_code}*\n"
                 . "*Customer:* {$lead->full_name} ({$lead->phone})\n"
-                . "*Type / Plan:* {$lead->connection_type} • {$planLabel}\n"
+                . "*Category / Type:* {$lead->customer_category} • {$lead->connection_type}\n"
+                . "*Plan:* {$planLabel}\n"
                 . "*Area:* " . ($zone?->name ?: ($lead->area_text ?: 'Unspecified')) . "\n"
                 . "*Assigned Engineer:* {$engLabel}";
             app(NotificationService::class)->sendEvent('new_lead', $msg);
         } catch (\Throwable $e) {
             Log::warning('Booking lead notification skipped: ' . $e->getMessage());
+        }
+
+        if ($strictWeb && !empty($lead->email)) {
+            try {
+                $companyName = trim((string) DB::table('settings')->where('key', 'company_name')->value('value')) ?: 'ABSNET Broadband';
+                $lead->loadMissing(['zone', 'plan', 'assignedEngineer']);
+                $trackUrl = route('leads.track', ['code' => $lead->booking_code]);
+                app(NotificationService::class)->sendBookingConfirmation($lead, $trackUrl, $companyName);
+            } catch (\Throwable $e) {
+                Log::warning("Booking confirmation email skipped for {$lead->booking_code}: " . $e->getMessage());
+            }
         }
 
         return [$lead, false];

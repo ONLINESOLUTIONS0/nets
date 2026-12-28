@@ -11,17 +11,20 @@ use Illuminate\Support\Str;
 class ConnectionLead extends Model
 {
     public const STATUSES = ['new', 'contacted', 'feasible', 'converted', 'cancelled'];
+    public const CUSTOMER_CATEGORIES = ['Domestic', 'Commercial', 'Enterprise'];
 
     protected $fillable = [
         'booking_code',
         'full_name',
         'phone',
         'email',
+        'email_verified_at',
         'zone_id',
         'area_text',
         'address',
         'pin_code',
         'connection_type',
+        'customer_category',
         'plan_id',
         'source',
         'status',
@@ -33,6 +36,7 @@ class ConnectionLead extends Model
     ];
 
     protected $casts = [
+        'email_verified_at' => 'datetime',
         'contacted_at' => 'datetime',
         'converted_at' => 'datetime',
     ];
@@ -80,6 +84,19 @@ class ConnectionLead extends Model
             $digits = substr($digits, 1);
         }
         return $digits;
+    }
+
+    /** Strictly validate a mandatory 10-digit Indian mobile number. */
+    public static function validateIndianMobile(?string $raw): array
+    {
+        $digits = self::normalizePhone($raw);
+        if (!preg_match('/^[6-9]\d{9}$/', $digits)) {
+            return [false, $digits, 'Please enter a valid 10-digit mobile number starting with 6, 7, 8, or 9.'];
+        }
+        if (preg_match('/^(\d)\1{9}$/', $digits) || in_array($digits, ['0123456789', '1234567890', '9876543210', '6789012345'], true)) {
+            return [false, $digits, 'Please enter an authentic active 10-digit mobile number.'];
+        }
+        return [true, $digits, null];
     }
 
     /** Public status step metadata for customer booking tracker timeline. */
@@ -169,6 +186,8 @@ class ConnectionLead extends Model
             'booking_code' => (string) $this->booking_code,
             'full_name' => $displayName,
             'masked_phone' => $maskedPhone,
+            'email_verified' => (bool) $this->email_verified_at,
+            'customer_category' => $this->customer_category ?: 'Domestic',
             'connection_type' => $this->connection_type ?: 'Optical Fiber',
             'plan_name' => $this->plan?->plan_name,
             'plan_speed' => $this->plan ? ($this->plan->download_mbps . ' Mbps') : null,
@@ -267,7 +286,9 @@ class ConnectionLead extends Model
             'area_text' => $this->area_text,
             'address' => $this->address,
             'pin_code' => $this->pin_code,
+            'customer_category' => $this->customer_category ?: 'Domestic',
             'connection_type' => $this->connection_type ?: 'Optical Fiber',
+            'email_verified_at' => optional($this->email_verified_at)->toIso8601String(),
             'plan_id' => $this->plan_id ? (int) $this->plan_id : null,
             'plan_name' => $this->plan?->plan_name,
             'plan_price' => $this->plan ? (float) $this->plan->monthly_price : null,

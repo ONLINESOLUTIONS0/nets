@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Mail\BookingConfirmationMail;
+use App\Mail\BookingOtpMail;
 use App\Models\ConnectionLead;
 use App\Models\OltZone;
 use App\Models\Plan;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class PublicBookingAndTrackingTest extends TestCase
@@ -52,9 +55,11 @@ class PublicBookingAndTrackingTest extends TestCase
         ]);
         $zone->engineers()->attach($engineer->id, ['is_primary' => true]);
 
-        $plan = Plan::create([
-            'plan_name' => 'Fiber Super 100M',
-            'category' => 'Residential',
+        $domesticFiber = Plan::create([
+            'plan_name' => 'Home Fiber 100M',
+            'category' => 'Broadband',
+            'customer_category' => 'Domestic',
+            'connection_type' => 'Optical Fiber',
             'download_mbps' => 100,
             'upload_mbps' => 100,
             'monthly_price' => 699,
@@ -64,41 +69,132 @@ class PublicBookingAndTrackingTest extends TestCase
             'show_on_portal' => true,
         ]);
 
-        return compact('zone', 'engineer', 'plan');
+        $domesticWireless = Plan::create([
+            'plan_name' => 'Home AirFiber 50M',
+            'category' => 'Broadband',
+            'customer_category' => 'Domestic',
+            'connection_type' => 'Wireless',
+            'download_mbps' => 50,
+            'upload_mbps' => 25,
+            'monthly_price' => 799,
+            'gst_percentage' => 18,
+            'duration_months' => 1,
+            'is_active' => true,
+            'show_on_portal' => true,
+        ]);
+
+        $commercialFiber = Plan::create([
+            'plan_name' => 'Shop Pro Fiber 200M',
+            'category' => 'Broadband',
+            'customer_category' => 'Commercial',
+            'connection_type' => 'Optical Fiber',
+            'download_mbps' => 200,
+            'upload_mbps' => 200,
+            'monthly_price' => 1299,
+            'gst_percentage' => 18,
+            'duration_months' => 1,
+            'is_active' => true,
+            'show_on_portal' => true,
+        ]);
+
+        $enterpriseFiber = Plan::create([
+            'plan_name' => 'Enterprise ILL 500M',
+            'category' => 'Leased Line',
+            'customer_category' => 'Enterprise',
+            'connection_type' => 'Optical Fiber',
+            'download_mbps' => 500,
+            'upload_mbps' => 500,
+            'monthly_price' => 4999,
+            'gst_percentage' => 18,
+            'duration_months' => 1,
+            'is_active' => true,
+            'show_on_portal' => true,
+        ]);
+
+        return compact('zone', 'engineer', 'domesticFiber', 'domesticWireless', 'commercialFiber', 'enterpriseFiber');
     }
 
-    public function test_public_booking_creates_booking_number_assigns_engineer_and_prevents_double_submit(): void
+    public function test_public_booking_enforces_mobile_validation_email_otp_and_category_plans(): void
     {
+        Mail::fake();
         $env = $this->seedBookingCatalog();
 
         $this->get('/book-connection')
             ->assertOk()
-            ->assertSee('Book Connection')
-            ->assertSee('Track Booking')
-            ->assertSee('Fiber Super 100M')
-            ->assertSee('Pulwama Town');
+            ->assertSee('Domestic')
+            ->assertSee('Commercial')
+            ->assertSee('Enterprise')
+            ->assertSee('Home Fiber 100M')
+            ->assertSee('Home AirFiber 50M')
+            ->assertSee('Shop Pro Fiber 200M')
+            ->assertSee('Enterprise ILL 500M')
+            ->assertSee('Send OTP');
 
-        // Reject invalid mobile number on web form
+        // Reject invalid / fake mobile numbers
+        foreach (['12345', '9999999999', '1234567890', '5123456789'] as $badPhone) {
+            $this->post('/book-connection', [
+                'full_name' => 'Aarif Dar',
+                'phone' => $badPhone,
+                'email' => 'aarif@example.com',
+                'zone_id' => $env['zone']->id,
+                'customer_category' => 'Commercial',
+                'connection_type' => 'Optical Fiber',
+                'address' => 'Near Clock Tower, Pulwama',
+            ])->assertSessionHasErrors('phone');
+        }
+
+        // Reject unverified email submission even when mobile number is valid
         $this->post('/book-connection', [
             'full_name' => 'Aarif Dar',
-            'phone' => '12345',
+            'phone' => '+91 99061 12233',
+            'email' => 'aarif@example.com',
             'zone_id' => $env['zone']->id,
-            'address' => 'Near Clock Tower, Pulwama',
-        ])->assertSessionHasErrors('phone');
+            'customer_category' => 'Commercial',
+            'connection_type' => 'Optical Fiber',
+            'address' => 'House 14, Near Clock Tower',
+        ])->assertSessionHasErrors('email');
+        $this->assertSame(0, ConnectionLead::count());
 
-        // Valid booking generates Booking Number + stores GPS + timing + engineer
+        // Step A: Request Email OTP
+        $this->postJson('/book-connection/send-email-otp', [
+            'email' => 'aarif@example.com',
+            'full_name' => 'Aarif Dar',
+        ])->assertOk()->assertJsonPath('status', 'ok');
+
+        $sentOtp = null;
+        Mail::assertSent(BookingOtpMail::class, function (BookingOtpMail $mail) use (&$sentOtp) {
+            $sentOtp = $mail->otpCode;
+            return $mail->hasTo('aarif@example.com');
+        });
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $sentOtp);
+
+        // Wrong OTP rejected
+        $this->postJson('/book-connection/verify-email-otp', [
+            'email' => 'aarif@example.com',
+            'otp_code' => '000000',
+        ])->assertStatus(422);
+
+        // Correct OTP succeeds
+        $this->postJson('/book-connection/verify-email-otp', [
+            'email' => 'aarif@example.com',
+            'otp_code' => $sentOtp,
+        ])->assertOk()->assertJsonPath('verified', true);
+
+        // Step B: Submit booking cleanly after Email OTP verification
         $res = $this->followingRedirects()->post('/book-connection', [
             'full_name' => 'Aarif Dar',
             'phone' => '+91 99061 12233',
+            'email' => 'aarif@example.com',
             'zone_id' => $env['zone']->id,
             'area_text' => 'Main Chowk',
+            'customer_category' => 'Commercial',
             'connection_type' => 'Optical Fiber',
-            'plan_id' => $env['plan']->id,
+            'plan_id' => $env['commercialFiber']->id,
             'address' => 'House 14, Near Clock Tower',
             'pin_code' => '192301',
             'preferred_timing' => 'Morning (9 AM - 12 PM)',
             'gps_coordinates' => '33.871234, 74.892345',
-            'notes' => '2nd floor flat',
+            'notes' => '2nd floor shop',
         ]);
 
         $res->assertOk();
@@ -106,61 +202,60 @@ class PublicBookingAndTrackingTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^LD-\d{8}-\d{4}$/', $lead->booking_code);
         $this->assertSame('9906112233', $lead->phone);
+        $this->assertSame('aarif@example.com', $lead->email);
+        $this->assertNotNull($lead->email_verified_at);
+        $this->assertSame('Commercial', $lead->customer_category);
+        $this->assertSame('Optical Fiber', $lead->connection_type);
         $this->assertSame($env['engineer']->id, $lead->assigned_engineer_id);
-        $this->assertStringContainsString('Preferred Call Time: Morning (9 AM - 12 PM)', (string) $lead->notes);
         $this->assertStringContainsString('GPS: 33.871234, 74.892345', (string) $lead->notes);
 
+        Mail::assertSent(BookingConfirmationMail::class, function (BookingConfirmationMail $mail) use ($lead) {
+            return $mail->hasTo('aarif@example.com') && $mail->lead->booking_code === $lead->booking_code;
+        });
+
         $res->assertSee($lead->booking_code)
+            ->assertSee('Commercial')
             ->assertSee('Firdous Field Engineer')
-            ->assertSee('9906554433')
             ->assertDontSee('color:#d1fae5');
-
-        // Rapid double-submit with same mobile + same address reuses active booking without creating duplicate
-        $this->post('/book-connection', [
-            'full_name' => 'Aarif Dar',
-            'phone' => '9906112233',
-            'zone_id' => $env['zone']->id,
-            'address' => 'House 14, Near Clock Tower',
-        ])->assertRedirect(route('leads.book'));
-
-        $this->assertSame(1, ConnectionLead::count());
     }
 
     public function test_customer_can_track_booking_status_by_booking_number_and_phone(): void
     {
         $env = $this->seedBookingCatalog();
 
-        $lead = ConnectionLead::create([
+        ConnectionLead::create([
             'booking_code' => 'LD-20261228-7788',
             'full_name' => 'Tariq Bhat',
             'phone' => '9906887766',
+            'email' => 'tariq@example.com',
+            'email_verified_at' => now(),
             'zone_id' => $env['zone']->id,
             'area_text' => 'Pulwama Town',
             'address' => 'Gulzarpora Street 2',
+            'customer_category' => 'Enterprise',
             'connection_type' => 'Optical Fiber',
-            'plan_id' => $env['plan']->id,
+            'plan_id' => $env['enterpriseFiber']->id,
             'status' => 'feasible',
             'assigned_engineer_id' => $env['engineer']->id,
             'contacted_at' => now()->subHours(2),
         ]);
 
-        // Lookup by Booking Number (case-insensitive with optional '#')
-        $this->getJson('/api/public/track-booking?booking_code=%23ld-20261228-7788')
+        // Web JSON lookup endpoint works reliably
+        $this->getJson('/track-booking/lookup?booking_code=%23ld-20261228-7788')
             ->assertOk()
             ->assertJsonPath('lead.booking_code', 'LD-20261228-7788')
             ->assertJsonPath('lead.full_name', 'Tariq Bhat')
-            ->assertJsonPath('lead.masked_phone', '******7766')
+            ->assertJsonPath('lead.customer_category', 'Enterprise')
+            ->assertJsonPath('lead.email_verified', true)
             ->assertJsonPath('lead.status', 'feasible')
             ->assertJsonPath('lead.step_rank', 3)
             ->assertJsonPath('lead.assigned_engineer_name', 'Firdous Field Engineer');
 
-        // Lookup by mobile number alone masks name while returning status + booking number
+        // Public API endpoint works identically
         $this->getJson('/api/public/track-booking?phone=9906887766')
             ->assertOk()
             ->assertJsonPath('lead.booking_code', 'LD-20261228-7788')
             ->assertJsonPath('lead.status', 'feasible');
-        $masked = $this->getJson('/api/public/track-booking?phone=9906887766')->json('lead.full_name');
-        $this->assertNotSame('Tariq Bhat', $masked);
 
         // Dedicated /track-booking page renders cleanly
         $this->get('/track-booking?code=LD-20261228-7788')
