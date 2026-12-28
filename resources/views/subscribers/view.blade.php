@@ -4,22 +4,63 @@
 @section('head')
 <style>
 /* Responsive Mobile View */
+.sub-profile-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+.sub-profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.sub-profile-actions .btn {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 13px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    border-radius: 8px;
+    white-space: nowrap;
+    box-sizing: border-box;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform .12s ease, filter .15s ease, box-shadow .15s ease;
+}
+.sub-profile-actions .btn:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
 @media (max-width: 768px) {
-    .glass-card > div:first-child {
+    .sub-profile-header {
         flex-direction: column;
-        align-items: flex-start !important;
+        align-items: flex-start;
         gap: 12px;
     }
-    .glass-card > div:first-child > div {
-        display: flex;
-        flex-wrap: wrap;
+    .sub-profile-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
         width: 100%;
         gap: 8px;
     }
-    .glass-card > div:first-child .btn {
-        flex: 1 1 calc(50% - 8px);
+    .sub-profile-actions .btn {
+        width: 100%;
+        height: 100%;
+        min-height: 38px;
+        padding: 8px 10px !important;
+        font-size: 0.82rem;
+        white-space: normal;
         text-align: center;
-        justify-content: center;
     }
     /* Main layout grid */
     .glass-card > div:nth-child(2) {
@@ -43,9 +84,9 @@
         box-sizing: border-box;
     }
 }
-@media (max-width: 480px) {
-    .glass-card > div:first-child .btn {
-        flex: 1 1 100%;
+@media (max-width: 360px) {
+    .sub-profile-actions {
+        grid-template-columns: 1fr;
     }
 }
 </style>
@@ -53,9 +94,9 @@
 
 @section('content')
 <div class="glass-card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <div class="sub-profile-header">
         <h2 style="margin:0;">Subscriber Profile</h2>
-        <div style="display:flex; gap:8px;">
+        <div class="sub-profile-actions">
             @if($sub->status !== 'Deactivated' && $sub->status !== 'Terminated' && $sub->status !== 'Suspended')
             <button data-name="{{ $sub->full_name }}" onclick="deactivateSubscriber({{ $sub->id }}, this.dataset.name)" class="btn" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">
                 <i class="fas fa-user-times"></i> Deactivate

@@ -20,7 +20,7 @@
 .sub-toolbar input[type="search"]:focus, .sub-toolbar select:focus { outline:none; border-color:var(--accent-blue); box-shadow:0 0 0 2px rgba(59,130,246,0.22); }
 .sub-toolbar select option { background:var(--card-bg); color:var(--text-primary); }
 
-.btn-export { background:var(--surface-subtle, rgba(255,255,255,0.06)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); padding:11px 18px; cursor:pointer; font-size:.9rem; font-weight:600; display:flex; align-items:center; gap:8px; transition:background-color var(--transition-fast), border-color var(--transition-fast); }
+.btn-export { background:var(--surface-subtle, rgba(255,255,255,0.06)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); padding:11px 18px; cursor:pointer; font-size:.9rem; font-weight:600; display:inline-flex; align-items:center; gap:8px; box-sizing:border-box; transition:background-color var(--transition-fast), border-color var(--transition-fast); }
 .btn-export:hover { background:var(--card-bg-hover); border-color:var(--border-strong, var(--accent-blue)); }
 .btn-add-sub { background:var(--accent-blue); color:#fff; border:1px solid var(--accent-blue); border-radius:var(--radius-sm); padding:11px 20px; cursor:pointer; font-size:.94rem; font-weight:600; display:flex; align-items:center; gap:8px; transition:background-color var(--transition-fast); }
 .btn-add-sub:hover { background:#2563eb; }
@@ -36,6 +36,19 @@
 .sub-table tr { transition:background-color var(--transition-fast); }
 .sub-table tr:hover { background:var(--card-bg-hover, rgba(255,255,255,.04)); }
 .sub-table .btn, .sub-table .tbl-btn { padding:4px 5px !important; font-size:.72rem !important; gap:2px; border-radius:6px; border:1px solid var(--border-color); background:var(--surface-subtle); }
+.sub-actions-wrap { display:grid; grid-template-columns:repeat(3, 28px); justify-content:end; align-items:center; gap:4px; width:max-content; margin-left:auto; }
+.sub-table .sub-act-btn { box-sizing:border-box; width:28px; height:28px; padding:0 !important; font-size:.76rem !important; border-radius:7px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-primary); display:inline-flex; align-items:center; justify-content:center; text-decoration:none; cursor:pointer; transition:transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease; }
+.sub-table .sub-act-btn:hover { transform:translateY(-1px); border-color:var(--accent-blue); background:var(--card-bg-hover); }
+.sub-table .sub-act-activate { background:rgba(34,197,94,.14); color:#16a34a; border-color:rgba(34,197,94,.35); }
+.sub-table .sub-act-activate:hover { background:rgba(34,197,94,.24); border-color:#16a34a; }
+.sub-table .sub-act-acs { color:#6366f1; background:rgba(99,102,241,.10); border-color:rgba(99,102,241,.28); }
+.sub-table .sub-act-sync { color:#0284c7; background:rgba(14,165,233,.10); border-color:rgba(14,165,233,.26); }
+.sub-table .sub-act-view { color:var(--accent-blue); background:rgba(79,70,229,.10); border-color:rgba(79,70,229,.26); }
+.sub-table .sub-act-recharge { color:#d97706; background:rgba(245,158,11,.10); border-color:rgba(245,158,11,.28); }
+.sub-table .sub-act-pay { color:#059669; background:rgba(16,185,129,.10); border-color:rgba(16,185,129,.28); }
+.sub-table .sub-act-edit { color:var(--text-primary); background:var(--surface-subtle); }
+.sub-table .sub-act-del { color:#dc2626; background:rgba(239,68,68,.10); border-color:rgba(239,68,68,.26); }
+.sub-table .sub-act-del:hover { background:rgba(239,68,68,.2); border-color:#dc2626; }
 .sub-table .badge, .sub-table .status-badge { padding:2px 6px; font-size:.66rem; gap:3px; white-space:nowrap; }
 
 /* Badges */
@@ -45,10 +58,15 @@
 .badge-terminated { background:rgba(244,63,94,.15); color:#f43f5e; }
 
 /* Avatar */
-.sub-avatar { width:26px; height:26px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.69rem; background:var(--accent-blue); color:#ffffff; flex-shrink:0; margin-right:6px; }
-.sub-name-cell { display:flex; align-items:center; max-width:140px; }
-.sub-name-cell > div:last-child { min-width:0; overflow:hidden; }
+.sub-avatar { width:28px; height:28px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.7rem; background:#dc2626; color:#ffffff; flex-shrink:0; margin-right:8px; text-decoration:none; transition:background-color .2s ease, box-shadow .2s ease, transform .12s ease; }
+.sub-avatar:hover { transform:scale(1.06); }
+.sub-avatar.online { background:#16a34a; box-shadow:0 0 0 2px rgba(34,197,94,.24); }
+.sub-avatar.offline { background:#dc2626; box-shadow:0 0 0 2px rgba(239,68,68,.22); }
+.sub-name-cell { display:flex; align-items:center; max-width:160px; min-width:115px; }
+.sub-name-cell > div:last-child { min-width:0; overflow:hidden; flex:1; }
 .sub-name-cell > div:last-child > div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sub-name-link { font-weight:600; color:var(--text-primary); text-decoration:none; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--transition-fast); }
+.sub-name-link:hover { color:var(--accent-blue); text-decoration:underline; }
 
 /* Action buttons */
 .tbl-btn { background:none; border:none; padding:5px 7px; border-radius:6px; cursor:pointer; font-size:.82rem; transition:.15s; }
@@ -58,12 +76,17 @@
     .sub-stats { grid-template-columns: 1fr 1fr; gap: 12px; }
     .sub-stat-card { flex-direction: column; text-align: center; padding: 16px 12px; }
     .sub-stat-icon { width: 40px; height: 40px; font-size: 1.2rem; }
+    .sub-header-actions { width: 100%; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .sub-header-actions .btn-export { width: 100%; justify-content: center; padding: 9px 10px; font-size: 0.82rem; }
     
     .sub-toolbar { flex-direction: column; align-items: stretch; }
     .sub-toolbar .search-wrap, .sub-toolbar select, .btn-export, .btn-add-sub { width: 100%; justify-content: center; }
     
     /* Make table responsive by shrinking fonts/padding */
-    .sub-table th, .sub-table td { padding: 12px 10px; font-size: 0.85rem; }
+    .sub-table th, .sub-table td { padding: 10px 6px; font-size: 0.82rem; }
+    .sub-name-cell { max-width: 145px; min-width: 0; }
+    .sub-actions-wrap { grid-template-columns: repeat(3, 32px); gap: 5px; }
+    .sub-table .sub-act-btn { width: 32px; height: 32px; font-size: .82rem !important; }
     
     /* Hide some less critical columns on very small screens */
     .hide-on-mobile { display: none; }
@@ -369,9 +392,9 @@
     <h1 style="font-size:1.65rem; font-weight:800; letter-spacing:-0.025em; color:var(--text-primary); margin:0;">Subscribers Management</h1>
     <p style="color:var(--text-muted); margin:4px 0 0; font-size:.88rem;">Manage active broadband subscribers, PPPoE/static bindings, billing & live sessions</p>
   </div>
-  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+  <div class="sub-header-actions" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
     <button class="btn-export" onclick="syncMikrotik()" id="syncMkBtn"><i class="fas fa-sync"></i> Sync MikroTik</button>
-    <button class="btn-export" onclick="window.location.href='{{ url('/api/subscribers/import/template') }}'"><i class="fas fa-download"></i> Sample CSV</button>
+    <a class="btn-export" href="{{ url('/api/subscribers/import/template') }}" style="text-decoration:none;"><i class="fas fa-download"></i> Sample CSV</a>
     <input type="file" id="csvFileInput" accept=".csv" style="display:none;" onchange="importCSV(event)">
     <button class="btn-export" onclick="document.getElementById('csvFileInput').click()"><i class="fas fa-file-import"></i> Import CSV</button>
     <button class="btn-export" onclick="exportCSV()"><i class="fas fa-file-csv"></i> Export CSV</button>
@@ -876,7 +899,7 @@ function renderTable() {
       : '<span style="color:var(--text-secondary); font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Offline</span>';
     
     const acsBtn = s.acs_device 
-      ? `<a href="/acs-devices/${s.acs_device.id}" class="btn" style="text-decoration:none; color:var(--accent-blue); background:rgba(79,70,229,0.08); border-color:rgba(79,70,229,0.25);" title="View ACS Device"><i class="fas fa-satellite-dish"></i></a>` 
+      ? `<a href="/acs-devices/${s.acs_device.id}" class="sub-act-btn sub-act-acs" title="View ACS Device"><i class="fas fa-satellite-dish"></i></a>` 
       : '';
 
     const isNotActivated = s.status === 'Not Activated';
@@ -886,9 +909,9 @@ function renderTable() {
       <td style="text-align:center;"><input type="checkbox" class="sub-checkbox" value="${s.id}" onclick="updateBulkActions()"></td>
       <td>
         <div class="sub-name-cell">
-          <div class="sub-avatar">${initials}</div>
+          <a href="/subscribers/${s.id}/view" id="sub-avatar-${s.id}" class="sub-avatar ${isOnline ? 'online' : 'offline'}" title="${isOnline ? 'Online' : 'Offline'} — View ${esc(s.full_name)}">${initials}</a>
           <div>
-            <div style="font-weight:600;">${esc(s.full_name)}</div>
+            <a href="/subscribers/${s.id}/view" class="sub-name-link" title="${esc(s.full_name)}">${esc(s.full_name)}</a>
             <div style="font-size:.75rem; color:var(--text-secondary);"><i class="fas fa-user-circle" style="margin-right:3px;"></i>${esc(s.pppoe_username||'—')}</div>
           </div>
         </div>
@@ -921,15 +944,15 @@ function renderTable() {
       <td id="netstatus-${s.id}">${netStatusBadge}</td>
       <td class="hide-on-mobile"><span style="background:rgba(139,92,246,.12); color:var(--accent-purple); padding:2px 6px; border-radius:12px; font-size:.68rem; font-weight:600; display:inline-block; max-width:95px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${planText}">${planText}</span>${planSpeeds}</td>
       <td style="text-align:right;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:3px; width:108px; margin-left:auto;">
-        ${s.status === 'Not Activated' ? `<button class="btn" style="background:rgba(34,197,94,.15); color:var(--accent-green); border:1px solid var(--accent-green); font-weight:600; padding:3px 7px; border-radius:4px;" title="Activate Now" onclick="activateSubscriber(${s.id})"><i class="fas fa-play"></i></button>` : ''}
+        <div class="sub-actions-wrap">
+        ${s.status === 'Not Activated' ? `<button class="sub-act-btn sub-act-activate" title="Activate Now" onclick="activateSubscriber(${s.id})"><i class="fas fa-play"></i></button>` : ''}
         ${acsBtn}
-        <button class="btn" title="Sync to MikroTik" onclick="syncSingleSubscriber(${s.id})"><i class="fas fa-sync" style="color:var(--accent-blue);"></i></button>
-        <a class="btn" title="View" href="/subscribers/${s.id}/view" style="display:inline-flex;align-items:center;justify-content:center;color:inherit;text-decoration:none;"><i class="fas fa-eye"></i></a>
-        <button class="btn" title="Recharge" onclick="openRechargeModal(${s.id}, '${esc(s.username)}')"><i class="fas fa-bolt" style="color:var(--accent-blue);"></i></button>
-        <button class="btn" title="Payment" onclick="openPayModal(${s.id}, '${esc(s.username)}')"><i class="fas fa-money-bill"></i></button>
-        <button class="btn" title="Edit" onclick="openEditModal(${s.id})"><i class="fas fa-edit"></i></button>
-        <button class="btn danger" title="Delete" onclick="openDeleteModal(${s.id}, '${esc(s.username)}')"><i class="fas fa-trash"></i></button>
+        <button class="sub-act-btn sub-act-sync" title="Sync to MikroTik" onclick="syncSingleSubscriber(${s.id})"><i class="fas fa-sync"></i></button>
+        <a class="sub-act-btn sub-act-view" title="View" href="/subscribers/${s.id}/view"><i class="fas fa-eye"></i></a>
+        <button class="sub-act-btn sub-act-recharge" title="Recharge" data-username="${esc(s.username)}" onclick="openRechargeModal(${s.id}, this.dataset.username)"><i class="fas fa-bolt"></i></button>
+        <button class="sub-act-btn sub-act-pay" title="Payment" data-username="${esc(s.username)}" onclick="openPayModal(${s.id}, this.dataset.username)"><i class="fas fa-money-bill"></i></button>
+        <button class="sub-act-btn sub-act-edit" title="Edit" onclick="openEditModal(${s.id})"><i class="fas fa-edit"></i></button>
+        <button class="sub-act-btn sub-act-del" title="Delete" data-username="${esc(s.username)}" onclick="openDeleteModal(${s.id}, this.dataset.username)"><i class="fas fa-trash"></i></button>
         </div>
       </td>
     </tr>`;
@@ -1783,6 +1806,12 @@ function applyRouterTrafficUpdate(targetSubs, data) {
       netEl.innerHTML = isOnline
         ? '<span style="color:#22c55e; font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Online</span>'
         : '<span style="color:var(--text-secondary); font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Offline</span>';
+    }
+    const avatarEl = document.getElementById('sub-avatar-' + s.id);
+    if (avatarEl) {
+      avatarEl.classList.toggle('online', isOnline);
+      avatarEl.classList.toggle('offline', !isOnline);
+      avatarEl.title = `${isOnline ? 'Online' : 'Offline'} — View ${s.full_name || s.username || ''}`;
     }
   });
 }
