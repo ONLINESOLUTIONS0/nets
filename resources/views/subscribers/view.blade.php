@@ -9,8 +9,8 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 .sub-profile-actions {
     display: flex;
@@ -21,14 +21,14 @@
     max-width: 100%;
 }
 .sub-profile-actions .btn {
-    height: 30px;
-    min-height: 30px;
-    padding: 0 10px !important;
+    height: 26px;
+    min-height: 26px;
+    padding: 0 9px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    font-size: 0.78rem;
+    gap: 4px;
+    font-size: 0.74rem;
     font-weight: 600;
     border-radius: 7px;
     white-space: nowrap;
@@ -42,58 +42,167 @@
     filter: brightness(1.06);
     transform: translateY(-1px);
 }
+.sub-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.sub-info-tile {
+    padding: 8px 10px;
+    border-radius: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.sub-info-lbl {
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    margin-bottom: 2px;
+    font-weight: 600;
+}
+.sub-info-val {
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+.sub-sec-card {
+    background: var(--card-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-top: 8px;
+}
+.sub-sec-title {
+    margin: 0 0 8px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+}
+.sub-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    font-size: 0.84rem;
+}
+.sub-details-grid > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.sub-table-scroll {
+    max-height: 210px;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.sub-table-scroll table th,
+.sub-table-scroll table td {
+    padding: 5px 6px !important;
+    font-size: 0.78rem !important;
+    white-space: nowrap;
+}
+.sub-speed-wrap {
+    height: 175px;
+    width: 100%;
+    position: relative;
+}
+.subview-modal-backdrop {
+    display: none;
+    position: fixed;
+    z-index: 10000;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+}
+.subview-modal-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 16px;
+    max-width: 100%;
+    max-height: 92dvh;
+    overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    box-sizing: border-box;
+}
 @media (max-width: 768px) {
     .sub-profile-header {
         flex-direction: column;
         align-items: flex-start;
-        gap: 8px;
-        margin-bottom: 12px;
+        gap: 6px;
+        margin-bottom: 8px;
     }
     .sub-profile-header h2 {
-        font-size: 1.05rem !important;
+        font-size: 1.04rem !important;
     }
     .sub-profile-actions {
         display: flex;
         flex-wrap: wrap;
         justify-content: flex-start;
         width: 100%;
-        gap: 5px;
-        overflow-x: visible;
+        gap: 4px;
     }
     .sub-profile-actions .btn {
         flex: 0 1 auto;
-        height: 28px;
-        min-height: 28px;
-        padding: 0 9px !important;
-        font-size: 0.73rem;
+        height: 26px;
+        min-height: 26px;
+        padding: 0 8px !important;
+        font-size: 0.71rem;
         white-space: nowrap;
         text-align: center;
     }
-    /* Main layout grid */
-    .glass-card > div:nth-child(2) {
-        grid-template-columns: 1fr !important;
-        gap: 16px !important;
+    .sub-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        margin-bottom: 8px !important;
     }
-    .glass-card [style*="grid-template-columns: 1fr 1fr"],
-    .glass-card [style*="grid-template-columns:1fr 1fr"],
+    .sub-info-tile {
+        padding: 6px 8px;
+    }
+    .sub-info-lbl {
+        font-size: 0.62rem;
+    }
+    .sub-info-val {
+        font-size: 0.82rem;
+    }
+    .sub-sec-card {
+        padding: 8px 10px;
+        margin-top: 8px;
+    }
+    .sub-details-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px 8px !important;
+        font-size: 0.76rem;
+    }
+    .sub-speed-wrap {
+        height: 155px;
+    }
+    #sessionDetails {
+        gap: 8px !important;
+        margin-top: 8px !important;
+        padding-top: 8px !important;
+        font-size: 0.76rem !important;
+        flex-wrap: wrap;
+    }
     #paymentModal [style*="grid-template-columns"],
     #renewModal [style*="grid-template-columns"],
     #changePlanModal [style*="grid-template-columns"] {
         grid-template-columns: 1fr !important;
+        gap: 8px !important;
     }
-    #dataUsageModal > div,
-    #renewModal > div,
-    #paymentModal > div,
-    #changePlanModal > div {
-        width: calc(100vw - 24px) !important;
-        max-width: calc(100vw - 24px) !important;
-        padding: 16px !important;
-        box-sizing: border-box;
-    }
-}
-@media (max-width: 360px) {
-    .sub-profile-actions {
-        grid-template-columns: 1fr;
+    #dataUsageModal .subview-modal-card,
+    #renewModal .subview-modal-card,
+    #paymentModal .subview-modal-card,
+    #changePlanModal .subview-modal-card {
+        width: calc(100vw - 20px) !important;
+        max-width: calc(100vw - 20px) !important;
+        padding: 12px 14px !important;
     }
 }
 </style>
@@ -161,22 +270,22 @@
         </div>
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px;">
-        <div style="background:rgba(56,189,248,.1); padding:12px; border-radius:8px; border-left:3px solid var(--accent-blue);">
-            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-user" style="margin-right:4px;"></i>Full Name</div>
-            <div style="font-size:1rem; font-weight:600;">{{ $sub->full_name }}</div>
+    <div class="sub-info-grid">
+        <div class="sub-info-tile" style="background:rgba(56,189,248,.1); border-left:3px solid var(--accent-blue);">
+            <div class="sub-info-lbl"><i class="fas fa-user" style="margin-right:4px;"></i>Full Name</div>
+            <div class="sub-info-val">{{ $sub->full_name }}</div>
         </div>
-        <div style="background:rgba(34,197,94,.1); padding:12px; border-radius:8px; border-left:3px solid #22c55e;">
-            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-phone" style="margin-right:4px;"></i>Phone</div>
-            <div style="font-size:1rem; font-weight:600;">{{ $sub->phone ?? '—' }}</div>
+        <div class="sub-info-tile" style="background:rgba(34,197,94,.1); border-left:3px solid #22c55e;">
+            <div class="sub-info-lbl"><i class="fas fa-phone" style="margin-right:4px;"></i>Phone</div>
+            <div class="sub-info-val">{{ $sub->phone ?? '—' }}</div>
         </div>
-        <div style="background:rgba(139,92,246,.1); padding:12px; border-radius:8px; border-left:3px solid #8b5cf6;">
-            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-envelope" style="margin-right:4px;"></i>Email</div>
-            <div style="font-size:1rem; font-weight:600;">{{ $sub->email ?? '—' }}</div>
+        <div class="sub-info-tile" style="background:rgba(139,92,246,.1); border-left:3px solid #8b5cf6;">
+            <div class="sub-info-lbl"><i class="fas fa-envelope" style="margin-right:4px;"></i>Email</div>
+            <div class="sub-info-val">{{ $sub->email ?? '—' }}</div>
         </div>
-        <div style="background:rgba(245,158,11,.1); padding:12px; border-radius:8px; border-left:3px solid #f59e0b;">
-            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-toggle-on" style="margin-right:4px;"></i>Status</div>
-            <div style="font-size:1rem; font-weight:600;">
+        <div class="sub-info-tile" style="background:rgba(245,158,11,.1); border-left:3px solid #f59e0b;">
+            <div class="sub-info-lbl"><i class="fas fa-toggle-on" style="margin-right:4px;"></i>Status</div>
+            <div class="sub-info-val">
                 @if($sub->status === 'Active')
                     <span style="color:#22c55e;">{{ $sub->status }}</span>
                 @elseif($sub->status === 'Suspended')
@@ -186,30 +295,30 @@
                 @endif
             </div>
         </div>
-        <div style="background:rgba(20,184,166,.1); padding:12px; border-radius:8px; border-left:3px solid #14b8a6;">
-            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-key" style="margin-right:4px;"></i>PPPoE User</div>
-            <div style="font-size:1rem; font-weight:600; font-family:monospace;">{{ $sub->pppoe_username ?? '—' }}</div>
+        <div class="sub-info-tile" style="background:rgba(20,184,166,.1); border-left:3px solid #14b8a6;">
+            <div class="sub-info-lbl"><i class="fas fa-key" style="margin-right:4px;"></i>PPPoE User</div>
+            <div class="sub-info-val" style="font-family:monospace;">{{ $sub->pppoe_username ?? '—' }}</div>
         </div>
-        <div style="background:rgba(56,189,248,.1); padding:12px; border-radius:8px; border-left:3px solid #38bdf8;">
-            <div style="font-size:.78rem; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-network-wired" style="margin-right:4px;"></i>Static IP</div>
-            <div style="font-size:1rem; font-weight:600; font-family:monospace;">{{ $sub->static_ip ?? '—' }}</div>
+        <div class="sub-info-tile" style="background:rgba(56,189,248,.1); border-left:3px solid #38bdf8;">
+            <div class="sub-info-lbl"><i class="fas fa-network-wired" style="margin-right:4px;"></i>Static IP</div>
+            <div class="sub-info-val" style="font-family:monospace;">{{ $sub->static_ip ?? '—' }}</div>
         </div>
     </div>
 
-    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-map-pin" style="margin-right:4px;"></i>Address</h3>
-        <div style="color:var(--text-primary);">{{ $sub->address ?? '—' }}</div>
-        <div style="color:var(--text-secondary); font-size:.85rem; margin-top:8px;">
-            <span style="margin-right:16px;"><i class="fas fa-city" style="margin-right:4px;"></i>{{ $sub->area ?? '—' }}</span>
-            <span style="margin-right:16px;"><i class="fas fa-map" style="margin-right:4px;"></i>{{ $sub->district ?? '—' }}</span>
+    <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-map-pin" style="margin-right:4px;"></i>Address</h3>
+        <div style="color:var(--text-primary); font-size:0.86rem;">{{ $sub->address ?? '—' }}</div>
+        <div style="color:var(--text-secondary); font-size:.78rem; margin-top:4px; display:flex; flex-wrap:wrap; gap:10px;">
+            <span><i class="fas fa-city" style="margin-right:4px;"></i>{{ $sub->area ?? '—' }}</span>
+            <span><i class="fas fa-map" style="margin-right:4px;"></i>{{ $sub->district ?? '—' }}</span>
             <span><i class="fas fa-flag" style="margin-right:4px;"></i>{{ $sub->state ?? '—' }}</span>
         </div>
     </div>
 
-    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-info-circle" style="margin-right:4px;"></i>Details</h3>
-        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px; font-size:.9rem;">
-            <div><strong>Plan Name:</strong><div>{{ $sub->plan_name ?? ($sub->package ?? '—') }} <button onclick="openChangePlanModal()" style="margin-left:8px; font-size:.7rem; padding:3px 8px; border-radius:12px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-secondary); cursor:pointer; transition: 0.2s;"><i class="fas fa-exchange-alt"></i> Change</button></div></div>
+    <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-info-circle" style="margin-right:4px;"></i>Details</h3>
+        <div class="sub-details-grid">
+            <div><strong>Plan Name:</strong><div>{{ $sub->plan_name ?? ($sub->package ?? '—') }} <button onclick="openChangePlanModal()" style="margin-left:4px; font-size:.68rem; padding:2px 7px; border-radius:10px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-secondary); cursor:pointer;"><i class="fas fa-exchange-alt"></i> Change</button></div></div>
             <div><strong>Plan Price:</strong><div>₹{{ number_format($sub->monthly_price ?? 0, 2) }}</div></div>
             <div><strong>Connection Type:</strong><div>{{ $sub->connection_type ?? '—' }}</div></div>
             <div><strong>Router:</strong><div>{{ $sub->mikrotikRouter ? ($sub->mikrotikRouter->name . ' (' . $sub->mikrotikRouter->ip_address . ')') : ($sub->mikrotik_id ?? '—') }}</div></div>
@@ -220,15 +329,15 @@
                 $subGps = $sub->kyc?->gps_coordinates ?: (($sub->latitude && $sub->longitude) ? (number_format((float)$sub->latitude, 6) . ', ' . number_format((float)$sub->longitude, 6)) : null);
                 $subMapQ = ($sub->latitude && $sub->longitude) ? ($sub->latitude . ',' . $sub->longitude) : ($subGps ? preg_replace('/\s+/', '', $subGps) : null);
             @endphp
-            <div><strong>Google GPS Location:</strong><div>@if($subMapQ)<a href="https://maps.google.com/?q={{ $subMapQ }}" target="_blank" style="color:var(--accent-blue);font-family:monospace;text-decoration:none;"><i class="fas fa-location-crosshairs"></i> {{ $subGps }}</a>@if($sub->gps_accuracy_m) <span style="font-size:.75rem;color:var(--accent-green);">(&plusmn;{{ number_format((float)$sub->gps_accuracy_m, 1) }}m)</span>@endif@else — @endif</div></div>
+            <div><strong>Google GPS Location:</strong><div>@if($subMapQ)<a href="https://maps.google.com/?q={{ $subMapQ }}" target="_blank" style="color:var(--accent-blue);font-family:monospace;text-decoration:none;"><i class="fas fa-location-crosshairs"></i> {{ $subGps }}</a>@if($sub->gps_accuracy_m) <span style="font-size:.72rem;color:var(--accent-green);">(&plusmn;{{ number_format((float)$sub->gps_accuracy_m, 1) }}m)</span>@endif@else — @endif</div></div>
         </div>
     </div>
 
     @if($sub->futurePlans && count($sub->futurePlans) > 0)
-    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-calendar-alt" style="margin-right:4px;"></i>Future Plans (Scheduled Renewals)</h3>
-        
-        <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.9rem;">
+    <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-calendar-alt" style="margin-right:4px;"></i>Future Plans (Scheduled Renewals)</h3>
+        <div class="sub-table-scroll">
+        <table style="width:100%; border-collapse:collapse; text-align:left;">
             <thead>
                 <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                     <th style="padding:8px 0;">Plan Name</th>
@@ -256,13 +365,14 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
     </div>
     @endif
 
-    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-receipt" style="margin-right:4px;"></i>Recharge History</h3>
-        <div style="max-height: 250px; overflow-y: auto;">
-            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+    <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-receipt" style="margin-right:4px;"></i>Recharge History</h3>
+        <div class="sub-table-scroll">
+            <table style="width:100%; border-collapse:collapse; text-align:left;">
                 <thead>
                     <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
@@ -291,10 +401,10 @@
         </div>
     </div>
 
-    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-file-invoice" style="margin-right:4px;"></i>Invoices</h3>
-        <div style="max-height: 250px; overflow-y: auto;">
-            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+    <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-file-invoice" style="margin-right:4px;"></i>Invoices</h3>
+        <div class="sub-table-scroll">
+            <table style="width:100%; border-collapse:collapse; text-align:left;">
                 <thead>
                     <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Invoice #</th>
@@ -338,10 +448,10 @@
         </div>
     </div>
 
-    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>Payment History</h3>
-        <div style="max-height: 250px; overflow-y: auto;">
-            <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+    <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>Payment History</h3>
+        <div class="sub-table-scroll">
+            <table style="width:100%; border-collapse:collapse; text-align:left;">
                 <thead>
                     <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
@@ -370,30 +480,30 @@
         </div>
     </div>
 
-    <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-              <h3 style="margin:0; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-chart-line" style="margin-right:4px;"></i>Speed Graphs</h3>
-              <div style="display:flex; flex-wrap:wrap; gap:8px; max-width:100%;">
-                  <button id="tabSpeedLive" onclick="switchSpeedGraph('live')" style="background:var(--accent-purple); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Live</button>
-                  <button id="tabSpeedDaily" onclick="switchSpeedGraph('daily')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Daily</button>
-                  <button id="tabSpeedWeekly" onclick="switchSpeedGraph('weekly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Weekly</button>
-                  <button id="tabSpeedMonthly" onclick="switchSpeedGraph('monthly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Monthly</button>
-                  <button id="tabSpeedYearly" onclick="switchSpeedGraph('yearly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Yearly</button>
+    <div class="sub-sec-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <h3 class="sub-sec-title" style="margin:0;"><i class="fas fa-chart-line" style="margin-right:4px;"></i>Speed Graphs</h3>
+              <div style="display:flex; flex-wrap:wrap; gap:5px; max-width:100%;">
+                  <button id="tabSpeedLive" onclick="switchSpeedGraph('live')" style="background:var(--accent-purple); color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:.74rem; cursor:pointer;">Live</button>
+                  <button id="tabSpeedDaily" onclick="switchSpeedGraph('daily')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 9px; font-size:.74rem; cursor:pointer;">Daily</button>
+                  <button id="tabSpeedWeekly" onclick="switchSpeedGraph('weekly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 9px; font-size:.74rem; cursor:pointer;">Weekly</button>
+                  <button id="tabSpeedMonthly" onclick="switchSpeedGraph('monthly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 9px; font-size:.74rem; cursor:pointer;">Monthly</button>
+                  <button id="tabSpeedYearly" onclick="switchSpeedGraph('yearly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 9px; font-size:.74rem; cursor:pointer;">Yearly</button>
               </div>
           </div>
           
           <div id="containerSpeedLive">
               <div style="display:flex; justify-content:flex-end; margin-bottom:4px;">
-                  <span id="trafficStatus" style="font-size:0.8rem; padding:4px 8px; border-radius:12px; background:var(--surface-subtle); color:var(--text-muted);">Connecting...</span>
+                  <span id="trafficStatus" style="font-size:0.74rem; padding:2px 8px; border-radius:12px; background:var(--surface-subtle); color:var(--text-muted);">Connecting...</span>
               </div>
-              <div style="height:200px; width:100%; position:relative;">
+              <div class="sub-speed-wrap">
                   <canvas id="trafficChart"></canvas>
               </div>
-              <div style="display:flex; justify-content:center; gap:24px; margin-top:12px; font-size:0.85rem;">
+              <div style="display:flex; justify-content:center; gap:18px; margin-top:8px; font-size:0.8rem;">
                   <div style="color:var(--accent-blue);"><i class="fas fa-arrow-down"></i> Download: <span id="lblDownload" style="font-weight:bold;">0 Mbps</span></div>
                   <div style="color:var(--accent-purple);"><i class="fas fa-arrow-up"></i> Upload: <span id="lblUpload" style="font-weight:bold;">0 Mbps</span></div>
               </div>
-              <div id="sessionDetails" style="display:none; justify-content:space-between; gap:24px; margin-top:12px; font-size:0.85rem; border-top:1px solid var(--border-color); padding-top:12px; text-align:center;">
+              <div id="sessionDetails" style="display:none; justify-content:space-between; gap:14px; margin-top:8px; font-size:0.8rem; border-top:1px solid var(--border-color); padding-top:8px; text-align:center;">
                   <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-clock"></i> Start Time<br><span id="lblSessionStart" style="color:var(--text-primary); font-weight:600;">—</span></div>
                   <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-stopwatch"></i> Uptime<br><span id="lblSessionUptime" style="color:var(--text-primary); font-weight:600;">—</span></div>
                   <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-power-off"></i> End Time<br><span style="color:#22c55e; font-weight:600;">Active Now</span></div>
@@ -406,10 +516,10 @@
           </div>
       </div>
       
-      <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:16px; margin-top:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-history" style="margin-right:4px;"></i>Session History</h3>
-        <div style="max-height: 260px; overflow: auto;">
-          <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+      <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-history" style="margin-right:4px;"></i>Session History</h3>
+        <div class="sub-table-scroll">
+          <table style="width:100%; border-collapse:collapse; text-align:left;">
             <thead>
               <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                 <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Start Time</th>
@@ -450,10 +560,10 @@
         </div>
       </div>
 
-      <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:16px; margin-top:16px;">
-        <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-database" style="margin-right:4px;"></i>Data Usage History (Daily)</h3>
-        <div style="max-height: 260px; overflow: auto;">
-          <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
+      <div class="sub-sec-card">
+        <h3 class="sub-sec-title"><i class="fas fa-database" style="margin-right:4px;"></i>Data Usage History (Daily)</h3>
+        <div class="sub-table-scroll">
+          <table style="width:100%; border-collapse:collapse; text-align:left;">
             <thead>
               <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                 <th style="padding:8px 6px; position:sticky; top:0; background:var(--card-bg);">Date</th>
@@ -492,38 +602,38 @@
 </div>
 
 <!-- Renew Modal -->
-<div id="renewModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.2rem;"><i class="fas fa-sync" style="color:var(--accent-blue); margin-right:8px;"></i>Renew Subscriber</h3>
-    <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:20px;">Has the payment been received for this renewal?</p>
+<div id="renewModal" class="subview-modal-backdrop">
+  <div class="subview-modal-card" style="width:400px;">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.1rem;"><i class="fas fa-sync" style="color:var(--accent-blue); margin-right:8px;"></i>Renew Subscriber</h3>
+    <p style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:14px;">Has the payment been received for this renewal?</p>
     
-    <div style="display:flex; flex-direction:column; gap:12px;">
-        <button onclick="submitRenew('received')" style="width:100%; padding:12px; border-radius:8px; border:none; background:var(--accent-green); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-check-circle"></i> Yes, Payment Received (Generate Receipt)</button>
-        <button onclick="submitRenew('unpaid')" style="width:100%; padding:12px; border-radius:8px; border:none; background:var(--accent-red); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-clock"></i> No, Add to Balance</button>
-        <button onclick="closeRenewModal()" style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s; margin-top:8px;">Cancel</button>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+        <button onclick="submitRenew('received')" style="width:100%; padding:10px; border-radius:8px; border:none; background:var(--accent-green); color:#fff; cursor:pointer; font-weight:600; font-size:0.85rem;"><i class="fas fa-check-circle"></i> Yes, Payment Received (Generate Receipt)</button>
+        <button onclick="submitRenew('unpaid')" style="width:100%; padding:10px; border-radius:8px; border:none; background:var(--accent-red); color:#fff; cursor:pointer; font-weight:600; font-size:0.85rem;"><i class="fas fa-clock"></i> No, Add to Balance</button>
+        <button onclick="closeRenewModal()" style="width:100%; padding:9px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; font-size:0.85rem;">Cancel</button>
     </div>
   </div>
 </div>
 
 <!-- Payment Modal -->
-<div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.3rem;"><i class="fas fa-file-invoice-dollar" style="color:#10b981; margin-right:8px;"></i>Record Payment — {{ $sub->full_name }}</h3>
+<div id="paymentModal" class="subview-modal-backdrop">
+  <div class="subview-modal-card" style="width:450px;">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.12rem;"><i class="fas fa-file-invoice-dollar" style="color:#10b981; margin-right:8px;"></i>Record Payment — {{ $sub->full_name }}</h3>
     
-    <div style="display:flex; flex-direction:column; gap:16px; margin-top:20px;">
-        <div style="display:flex; flex-direction:column; gap:6px;">
-            <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Amount (₹) *</label>
-            <input type="number" id="payAmount" min="0" step="0.01" value="" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;" required>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <label style="color:var(--text-secondary); font-size:0.8rem; font-weight:600;">Amount (₹) *</label>
+            <input type="number" id="payAmount" min="0" step="0.01" value="" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:8px 10px; color:var(--text-primary); font-size:0.9rem; width:100%; box-sizing:border-box;" required>
         </div>
         
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-            <div style="display:flex; flex-direction:column; gap:6px;">
-                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Payment Date *</label>
-                <input type="date" id="payDate" value="{{ date('Y-m-d') }}" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+                <label style="color:var(--text-secondary); font-size:0.8rem; font-weight:600;">Payment Date *</label>
+                <input type="date" id="payDate" value="{{ date('Y-m-d') }}" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:8px 10px; color:var(--text-primary); font-size:0.9rem; width:100%; box-sizing:border-box;">
             </div>
-            <div style="display:flex; flex-direction:column; gap:6px;">
-                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Payment Method *</label>
-                <select id="payMethod" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem; outline:none;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+                <label style="color:var(--text-secondary); font-size:0.8rem; font-weight:600;">Payment Method *</label>
+                <select id="payMethod" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:8px; padding:8px 10px; color:var(--text-primary); font-size:0.9rem; outline:none; width:100%; box-sizing:border-box;">
                     <option>Cash</option>
                     <option>Bank Transfer</option>
                     <option>UPI</option>
@@ -534,64 +644,64 @@
             </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-            <div style="display:flex; flex-direction:column; gap:6px;">
-                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Receipt Number</label>
-                <input type="text" id="payReceipt" placeholder="Optional" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+                <label style="color:var(--text-secondary); font-size:0.8rem; font-weight:600;">Receipt Number</label>
+                <input type="text" id="payReceipt" placeholder="Optional" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:8px 10px; color:var(--text-primary); font-size:0.9rem; width:100%; box-sizing:border-box;">
             </div>
-            <div style="display:flex; flex-direction:column; gap:6px;">
-                <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Notes</label>
-                <input type="text" id="payNotes" placeholder="Optional" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;">
+            <div style="display:flex; flex-direction:column; gap:4px;">
+                <label style="color:var(--text-secondary); font-size:0.8rem; font-weight:600;">Notes</label>
+                <input type="text" id="payNotes" placeholder="Optional" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:8px 10px; color:var(--text-primary); font-size:0.9rem; width:100%; box-sizing:border-box;">
             </div>
         </div>
 
-        <div style="display:flex; gap:12px; margin-top:16px;">
-            <button onclick="closePaymentModal()" style="flex:1; padding:12px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
-            <button id="submitPayBtn" onclick="submitPayment()" style="flex:2; padding:12px; border-radius:8px; border:none; background:linear-gradient(135deg, #10b981, #059669); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-check"></i> Save Payment</button>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+            <button onclick="closePaymentModal()" style="flex:1; padding:9px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
+            <button id="submitPayBtn" onclick="submitPayment()" style="flex:2; padding:9px; border-radius:8px; border:none; background:linear-gradient(135deg, #10b981, #059669); color:#fff; cursor:pointer; font-weight:600;"><i class="fas fa-check"></i> Save Payment</button>
         </div>
     </div>
   </div>
 </div>
 
 <!-- Change Plan Modal -->
-<div id="changePlanModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.2rem;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Change Plan</h3>
-    <div style="margin-bottom:16px;">
-        <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Select New Plan</label>
-        <select id="newPlanSelect" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;" onchange="updateNewPrice()">
+<div id="changePlanModal" class="subview-modal-backdrop">
+  <div class="subview-modal-card" style="width:400px;">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.1rem;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Change Plan</h3>
+    <div style="margin-bottom:10px;">
+        <label style="display:block; font-size:.8rem; color:var(--text-secondary); margin-bottom:4px;">Select New Plan</label>
+        <select id="newPlanSelect" style="width:100%; padding:8px 10px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:.86rem; outline:none; box-sizing:border-box;" onchange="updateNewPrice()">
             <option value="">- Select Plan -</option>
             @foreach($plans as $p)
                 <option value="{{ $p->id }}" data-price="{{ $p->monthly_price }}" data-name="{{ $p->plan_name }}">{{ $p->plan_name }} (₹{{ $p->monthly_price }})</option>
             @endforeach
         </select>
     </div>
-    <div style="margin-bottom:24px;">
-        <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">New Plan Price (₹)</label>
-        <input type="number" id="newPlanPrice" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;" step="0.01" />
+    <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:.8rem; color:var(--text-secondary); margin-bottom:4px;">New Plan Price (₹)</label>
+        <input type="number" id="newPlanPrice" style="width:100%; padding:8px 10px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:.86rem; outline:none; box-sizing:border-box;" step="0.01" />
     </div>
-    <div style="display:flex; gap:12px;">
-        <button onclick="closeChangePlanModal()" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
-        <button id="savePlanBtn" onclick="saveNewPlan()" style="flex:1; padding:10px; border-radius:8px; border:none; background:var(--accent-blue); color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3); transition:0.2s;">Save Changes</button>
+    <div style="display:flex; gap:8px;">
+        <button onclick="closeChangePlanModal()" style="flex:1; padding:8px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
+        <button id="savePlanBtn" onclick="saveNewPlan()" style="flex:1; padding:8px; border-radius:8px; border:none; background:var(--accent-blue); color:#fff; cursor:pointer; font-weight:600;">Save Changes</button>
     </div>
   </div>
 </div>
 
 <!-- Data Usage Modal -->
-<div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px 12px; box-sizing:border-box;">
-  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:min(800px, calc(100vw - 24px)); max-width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3); box-sizing:border-box;">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
-        <h3 style="margin:0; color:var(--text-primary); font-size:1.4rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:8px;"></i>Data Usage Analytics</h3>
-        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; max-width:100%;">
-            <button onclick="fetchDataUsage('day')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Daily</button>
-            <button onclick="fetchDataUsage('week')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Weekly</button>
-            <button onclick="fetchDataUsage('month')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Monthly</button>
-            <button onclick="fetchDataUsage('year')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Yearly</button>
-            <button onclick="closeDataUsageModal()" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.2rem; margin-left:12px;"><i class="fas fa-times"></i></button>
+<div id="dataUsageModal" class="subview-modal-backdrop">
+  <div class="subview-modal-card" style="width:min(800px, calc(100vw - 24px));">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <h3 style="margin:0; color:var(--text-primary); font-size:1.12rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:6px;"></i>Data Usage Analytics</h3>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:5px; max-width:100%;">
+            <button onclick="fetchDataUsage('day')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:5px 10px; font-size:0.78rem; color:var(--text-primary); cursor:pointer;">Daily</button>
+            <button onclick="fetchDataUsage('week')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:5px 10px; font-size:0.78rem; color:var(--text-primary); cursor:pointer;">Weekly</button>
+            <button onclick="fetchDataUsage('month')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:5px 10px; font-size:0.78rem; color:var(--text-primary); cursor:pointer;">Monthly</button>
+            <button onclick="fetchDataUsage('year')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:5px 10px; font-size:0.78rem; color:var(--text-primary); cursor:pointer;">Yearly</button>
+            <button onclick="closeDataUsageModal()" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.15rem; margin-left:6px;"><i class="fas fa-times"></i></button>
         </div>
     </div>
     
-    <div style="height:300px; width:100%; margin-bottom:20px; position:relative;">
+    <div style="height:220px; width:100%; margin-bottom:12px; position:relative;">
         <canvas id="dailyUsageChart"></canvas>
     </div>
     
@@ -707,6 +817,17 @@ function openDataUsageModal() {
 function closeDataUsageModal() {
     document.getElementById('dataUsageModal').style.display = 'none';
 }
+if (!window.__subViewEscBound) {
+    window.__subViewEscBound = true;
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            ['renewModal', 'paymentModal', 'changePlanModal', 'dataUsageModal'].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el && el.style.display === 'flex') el.style.display = 'none';
+            });
+        }
+    });
+}
 
 var dailyChartInstance = null;
 
@@ -714,6 +835,9 @@ async function fetchDataUsage(filter = 'day') {
     try {
         const res = await fetch(`{{ route('subscribers.data-usage', $sub->id) }}?filter=${filter}`);
         const data = await res.json();
+        const tableBody = document.getElementById('dataUsageTableBody');
+        const canvas = document.getElementById('dailyUsageChart');
+        if (!tableBody || !canvas) return;
         
         const labels = [];
         const dlData = [];
@@ -721,9 +845,9 @@ async function fetchDataUsage(filter = 'day') {
         let html = '';
         
         if (data.length === 0) {
-            document.getElementById('dataUsageTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-secondary);">No data usage recorded yet.</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:20px; color:var(--text-secondary);">No data usage recorded yet.</td></tr>';
             
-            const ctx = document.getElementById('dailyUsageChart').getContext('2d');
+            const ctx = canvas.getContext('2d');
             if (dailyChartInstance) dailyChartInstance.destroy();
             dailyChartInstance = new Chart(ctx, {
                 type: 'bar',
@@ -766,9 +890,10 @@ async function fetchDataUsage(filter = 'day') {
             </tr>`;
         });
         
-        document.getElementById('dataUsageTableBody').innerHTML = html;
+        if (!document.getElementById('dataUsageTableBody') || !document.getElementById('dailyUsageChart')) return;
+        tableBody.innerHTML = html;
         
-        const ctx = document.getElementById('dailyUsageChart').getContext('2d');
+        const ctx = canvas.getContext('2d');
         if (dailyChartInstance) dailyChartInstance.destroy();
 
         const modalStyles = getComputedStyle(document.documentElement);

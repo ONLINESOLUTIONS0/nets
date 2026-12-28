@@ -27,17 +27,93 @@
     .tab-pane.active {
         display: block;
     }
+    .acs-show-layout {
+        display: flex;
+        gap: 14px;
+        align-items: start;
+    }
+    .acs-show-sidebar {
+        width: 225px;
+        flex-shrink: 0;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: var(--shadow-sm);
+    }
+    .acs-show-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .acs-show-2col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    #pane-overview table {
+        display: block;
+        overflow-x: auto;
+    }
+    .tab-pane .glass-card {
+        padding: 12px 14px !important;
+    }
+    .tab-pane .glass-card[style*="overflow: hidden"] {
+        padding: 0 !important;
+    }
+    @media (max-width: 900px) {
+        .acs-show-layout {
+            flex-direction: column;
+            gap: 8px;
+        }
+        .acs-show-sidebar {
+            width: 100%;
+            border-radius: 10px;
+        }
+        #tr069-menu {
+            flex-direction: row !important;
+            flex-wrap: wrap !important;
+            gap: 4px;
+            padding: 6px !important;
+        }
+        .sidebar-link {
+            padding: 5px 9px !important;
+            font-size: 11.5px !important;
+            border-left: none !important;
+            border: 1px solid var(--border-color);
+            border-radius: 7px;
+            white-space: nowrap;
+        }
+        .sidebar-link.active {
+            border-left: none !important;
+            border-color: #38bdf8;
+        }
+        .acs-show-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 6px !important;
+        }
+        .acs-show-2col,
+        .tab-pane [style*="grid-template-columns: 1fr 1fr"] {
+            grid-template-columns: 1fr !important;
+            gap: 8px !important;
+        }
+        .tab-pane table {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+        }
+    }
     @keyframes fadeIn {
         from { opacity: 0; transform: translateY(5px); }
         to { opacity: 1; transform: translateY(0); }
     }
 </style>
 
-<div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+<div class="header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
     <div>
-        <h1 style="font-size: 28px; font-weight: 700; color: var(--text-primary); margin: 0;">Device Dashboard</h1>
-        <div style="display: flex; align-items: center; gap: 12px; margin-top: 5px;">
-            <p style="color: var(--text-muted); margin: 0; font-size: 14px;">TR-069 CPE • {{ $acs_device->serial_number }}</p>
+        <h1 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin: 0;">Device Dashboard</h1>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 2px; flex-wrap: wrap;">
+            <p style="color: var(--text-muted); margin: 0; font-size: 0.78rem;">TR-069 CPE • {{ $acs_device->serial_number }}</p>
             @if(strtolower($acs_device->status) === 'online')
                 <span style="background: rgba(34, 197, 94, 0.15); color: var(--accent-green); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
                     <span style="width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80;"></span> ONLINE
@@ -53,11 +129,11 @@
             @endif
         </div>
     </div>
-    <div style="display: flex; gap: 12px;">
-        <a href="{{ route('acs-devices.edit', $acs_device->id) }}" class="btn btn-primary" style="background: rgba(99, 102, 241, 0.1); color: #818cf8; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
+    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <a href="{{ route('acs-devices.edit', $acs_device->id) }}" class="btn btn-primary" style="background: #4f46e5; color: #ffffff; padding: 5px 10px; border-radius: 7px; text-decoration: none; font-weight: 600;">
             <i class="fas fa-edit"></i> Edit Details
         </a>
-        <a href="{{ route('acs-devices.index') }}" class="btn btn-secondary" style="background: rgba(148, 163, 184, 0.1); color: var(--text-secondary); padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
+        <a href="{{ route('acs-devices.index') }}" class="btn btn-secondary" style="background: var(--surface-subtle, rgba(148, 163, 184, 0.14)); color: var(--text-primary); padding: 5px 10px; border-radius: 7px; text-decoration: none; font-weight: 600;">
             <i class="fas fa-arrow-left"></i> Back to List
         </a>
     </div>
@@ -144,16 +220,16 @@
 
 @endif
 
-<div style="display: flex; gap: 24px; align-items: start;">
+<div class="acs-show-layout">
     
     <!-- Sidebar -->
-    <div style="width: 260px; flex-shrink: 0; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-sm);">
-        <div style="padding: 16px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px; color: var(--text-primary); cursor: pointer;">
+    <div class="acs-show-sidebar">
+        <div style="padding: 10px 12px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 8px; color: var(--text-primary); cursor: pointer;">
             <i class="fas fa-network-wired" style="color: var(--accent-blue);"></i>
-            <span style="font-weight: 600; font-size: 14px;">TR-069</span>
-            <i class="fas fa-chevron-up" style="margin-left: auto; font-size: 12px; color: #64748b;"></i>
+            <span style="font-weight: 600; font-size: 13px;">TR-069</span>
+            <i class="fas fa-chevron-up" style="margin-left: auto; font-size: 11px; color: #64748b;"></i>
         </div>
-        <div style="display: flex; flex-direction: column; padding-bottom: 8px;" id="tr069-menu">
+        <div style="display: flex; flex-direction: column; padding-bottom: 6px;" id="tr069-menu">
             <a href="#" class="sidebar-link active" data-target="overview">Overview</a>
             <a href="#" class="sidebar-link" data-target="wifi">Wi-Fi</a>
             <a href="#" class="sidebar-link" data-target="lan">LAN</a>
@@ -177,45 +253,45 @@
     </div>
 
     <!-- Main Content Area -->
-    <div style="flex-grow: 1; min-width: 0;">
+    <div style="flex-grow: 1; min-width: 0; width: 100%;">
         
         <!-- PANE: OVERVIEW -->
         <div id="pane-overview" class="tab-pane active">
-            <div style="display: flex; flex-direction: column; gap: 24px;">
+            <div style="display: flex; flex-direction: column; gap: 10px;">
                 <!-- Health & Status -->
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
-                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-microchip"></i></div>
-                        <div>
-                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">CPU Usage</div>
-                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['cpu_usage'] }}</div>
+                <div class="acs-show-kpi-grid">
+                    <div class="glass-card" style="padding: 10px 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;"><i class="fas fa-microchip"></i></div>
+                        <div style="min-width:0;">
+                            <div style="color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase;">CPU Usage</div>
+                            <div style="color: var(--text-primary); font-size: 15px; font-weight: 700; margin-top: 1px;">{{ $extracted['cpu_usage'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
-                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(168, 85, 247, 0.1); color: #a855f7; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-memory"></i></div>
-                        <div>
-                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">Memory Usage</div>
-                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['memory_usage'] }}</div>
+                    <div class="glass-card" style="padding: 10px 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(168, 85, 247, 0.1); color: #a855f7; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;"><i class="fas fa-memory"></i></div>
+                        <div style="min-width:0;">
+                            <div style="color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase;">Memory Usage</div>
+                            <div style="color: var(--text-primary); font-size: 15px; font-weight: 700; margin-top: 1px;">{{ $extracted['memory_usage'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
-                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(34, 197, 94, 0.1); color: var(--accent-green); display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-signal"></i></div>
-                        <div>
-                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">Optical Signal</div>
-                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['optical_signal'] }}</div>
+                    <div class="glass-card" style="padding: 10px 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(34, 197, 94, 0.1); color: var(--accent-green); display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;"><i class="fas fa-signal"></i></div>
+                        <div style="min-width:0;">
+                            <div style="color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase;">Optical Signal</div>
+                            <div style="color: var(--text-primary); font-size: 15px; font-weight: 700; margin-top: 1px;">{{ $extracted['optical_signal'] }}</div>
                         </div>
                     </div>
-                    <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
-                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(249, 115, 22, 0.1); color: #f97316; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-clock"></i></div>
-                        <div>
-                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">Uptime</div>
-                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['uptime'] }}</div>
+                    <div class="glass-card" style="padding: 10px 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(249, 115, 22, 0.1); color: #f97316; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;"><i class="fas fa-clock"></i></div>
+                        <div style="min-width:0;">
+                            <div style="color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase;">Uptime</div>
+                            <div style="color: var(--text-primary); font-size: 15px; font-weight: 700; margin-top: 1px;">{{ $extracted['uptime'] }}</div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Identity & Network Settings Grid -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                <div class="acs-show-2col">
                     
                     <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;">
                         <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px;">

@@ -17,10 +17,10 @@
 
 <div class="glass-card" style="padding: 0; overflow: hidden; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px;">
     
-    <div style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-        <form method="GET" action="{{ route('payments.index') }}" style="display:flex; gap:10px; width: 100%;">
-            <input type="text" name="search" placeholder="Search Receipt Number or Subscriber..." value="{{ request('search') }}" style="flex:1; padding: 10px 15px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--card-bg); color: var(--text-primary);">
-            <button type="submit" class="btn btn-primary" style="padding: 10px 20px; border-radius: 8px; border: none; background: var(--accent-blue); color: #fff; cursor: pointer;">Search</button>
+    <div style="padding: 10px 12px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+        <form method="GET" action="{{ route('payments.index') }}" style="display:flex; gap:6px; width: 100%; flex-wrap: wrap;">
+            <input type="text" name="search" placeholder="Search Receipt Number or Subscriber..." value="{{ request('search') }}" style="flex:1; min-width: 140px; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--glass-border); background: var(--card-bg); color: var(--text-primary); font-size: 0.82rem;">
+            <button type="submit" class="btn btn-primary" style="padding: 6px 12px; border-radius: 7px; border: none; background: var(--accent-blue); color: #fff; cursor: pointer;">Search</button>
         </form>
     </div>
 

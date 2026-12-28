@@ -68,11 +68,13 @@
 .sub-avatar:hover { transform:scale(1.06); }
 .sub-avatar.online { background:#16a34a; box-shadow:0 0 0 2px rgba(34,197,94,.24); }
 .sub-avatar.offline { background:#dc2626; box-shadow:0 0 0 2px rgba(239,68,68,.22); }
-.sub-name-cell { display:flex; align-items:center; max-width:130px; min-width:96px; }
+.sub-name-cell { display:flex; align-items:center; max-width:128px; min-width:92px; }
 .sub-name-cell > div:last-child { min-width:0; overflow:hidden; flex:1; }
 .sub-name-cell > div:last-child > div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sub-name-link { font-weight:600; font-size:.73rem; color:var(--text-primary); text-decoration:none; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color var(--transition-fast); }
 .sub-name-link:hover { color:var(--accent-blue); text-decoration:underline; }
+.sub-contact-cell { max-width:105px; }
+.sub-contact-addr { font-size:.67rem; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* Action buttons */
 .tbl-btn { background:none; border:none; padding:5px 7px; border-radius:6px; cursor:pointer; font-size:.82rem; transition:.15s; }
@@ -98,10 +100,16 @@
     .sub-toolbar .btn-add-sub { grid-column: 1 / -1; width: 100%; height: 32px; justify-content: center; }
     
     /* Compact table rows for max customer density */
-    .sub-table th, .sub-table td { padding: 5px 4px; font-size: 0.74rem; }
-    .sub-name-cell { max-width: 126px; min-width: 0; }
-    .sub-actions-wrap { flex-wrap: nowrap; gap: 3px; }
-    .sub-table .sub-act-btn { width: 26px; height: 26px; font-size: .74rem !important; }
+    .sub-table th { padding: 5px 2px; font-size: 0.56rem; }
+    .sub-table td { padding: 4px 2px; font-size: 0.7rem; }
+    .sub-avatar { width: 20px; height: 20px; font-size: 0.56rem; margin-right: 4px; }
+    .sub-name-cell { max-width: 108px; min-width: 0; }
+    .sub-contact-cell { max-width: 78px; overflow: hidden; }
+    .sub-contact-phone { font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sub-contact-addr { font-size: 0.62rem; }
+    [id^="netstatus-"] span { font-size: 0.66rem !important; white-space: nowrap; }
+    .sub-actions-wrap { flex-wrap: nowrap; gap: 2px; }
+    .sub-table .sub-act-btn { width: 24px; height: 24px; font-size: .68rem !important; }
     
     /* Hide some less critical columns on very small screens */
     .hide-on-mobile { display: none; }
@@ -124,13 +132,13 @@
 .empty-state i { font-size:3rem; margin-bottom:16px; opacity:.3; display:block; }
 
 /* Modal */
-#subModal { align-items: stretch; justify-content: flex-start; }
-#subModal .modal-content { position:fixed; left:0; top:0; width:100vw; height:100vh; max-width:none; max-height:none; border-radius:0; padding:28px; box-sizing:border-box; overflow-y:auto; z-index:100000; }
-.form-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+#subModal { align-items: stretch; justify-content: flex-start; padding: 0 !important; }
+#subModal .modal-content { position:fixed; inset:0; left:0; top:0; right:0; bottom:0; width:100%; height:100dvh; max-width:none; max-height:none; margin:0 !important; border-radius:0; padding:14px 16px; box-sizing:border-box; overflow-y:auto; z-index:100000; }
+.form-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
 .form-grid .full { grid-column:1/-1; }
 .form-grid .span2 { grid-column:span 2; }
-.form-group label { font-size:.78rem; color:var(--text-secondary); margin-bottom:4px; display:block; }
-.form-group input, .form-group select, .form-group textarea { width:100%; background:var(--input-bg, var(--bg-color)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; padding:9px 11px; font-size:.9rem; box-sizing:border-box; }
+.form-group label { font-size:.76rem; color:var(--text-secondary); margin-bottom:3px; display:block; }
+.form-group input, .form-group select, .form-group textarea { width:100%; background:var(--input-bg, var(--bg-color)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:7px; padding:7px 9px; font-size:.84rem; box-sizing:border-box; }
 .form-group select option { background:var(--card-bg); color:var(--text-primary); }
 .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline:none; border-color:var(--accent-blue); box-shadow:0 0 0 3px rgba(56,189,248,.15); }
 .section-divider { font-size:.7rem; text-transform:uppercase; letter-spacing:.1em; color:var(--accent-blue); font-weight:700; margin:8px 0 2px; grid-column:1/-1; border-bottom:1px solid rgba(56,189,248,.2); padding-bottom:4px; }
@@ -200,7 +208,13 @@
 [data-theme="light"] .pay-row:hover { background: #f8fafc; }
 
 @media (max-width:1100px) { .form-grid { grid-template-columns:1fr 1fr; } }
-@media (max-width:900px) { .form-grid { grid-template-columns:1fr; } .form-grid .full,.form-grid .span2 { grid-column:1; } }
+@media (max-width:900px) {
+    .form-grid { grid-template-columns:1fr !important; gap:7px; }
+    .form-grid .full,.form-grid .span2 { grid-column:1; }
+    .modal .modal-content { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; max-height: 92dvh; overflow-y: auto; margin: auto !important; padding: 14px !important; box-sizing: border-box; }
+    #subModal .modal-content { width: 100% !important; max-width: none !important; height: 100dvh !important; max-height: none !important; margin: 0 !important; padding: 12px 14px !important; }
+    #payModal .form-grid, #importStatusModal [style*="repeat(3"] { grid-template-columns: 1fr !important; gap: 7px !important; }
+}
 
 /* Single page Network Edit Modal styling */
 .modal-tabs { display: none !important; }
@@ -216,7 +230,7 @@
 <!-- Add/Edit Subscriber Modal -->
 <div id="subModal" class="modal">
   <div class="modal-content">
-    <h2 id="subModalTitle" style="margin-top:0; margin-bottom: 20px; font-size: 1.5rem;"><i class="fas fa-user-plus"></i> Add Subscriber</h2>
+    <h2 id="subModalTitle" style="margin-top:0; margin-bottom: 10px; font-size: 1.2rem;"><i class="fas fa-user-plus"></i> Add Subscriber</h2>
     <div class="modal-tabs">
       <button class="active" onclick="switchTab(event,'tab-personal')"><i class="fas fa-user"></i> User</button>
       <button onclick="switchTab(event,'tab-connection')"><i class="fas fa-plug"></i> Net</button>
@@ -348,7 +362,7 @@
               <option value="yes">Yes</option>
             </select>
           </div>
-          <div class="form-group" id="groupMacBind" style="display:none;"><label>MAC Address <button type="button" class="btn-gen" onclick="autoGenMac()"><i class="fas fa-search"></i> Fetch</button> <button type="button" class="btn-gen" style="color:var(--accent-red); border-color:rgba(239,68,68,0.3); background:rgba(239,68,68,0.1);" onclick="releaseMac()"><i class="fas fa-eraser"></i> Release</button></label><input type="text" id="subMac" placeholder="AA:BB:CC:DD:EE:FF"></div>
+          <div class="form-group" id="groupMacBind" style="display:none;"><label>MAC Address <button type="button" class="btn-gen" onclick="autoGenMac()"><i class="fas fa-search"></i> Fetch</button> <button type="button" class="btn-gen" style="color:var(--accent-red); border-color:rgba(239,68,68,0.3); background:rgba(239,68,68,0.1);" onclick="releaseMac(this)"><i class="fas fa-eraser"></i> Release</button></label><input type="text" id="subMac" placeholder="AA:BB:CC:DD:EE:FF"></div>
           <div class="form-group" style="display: none;"><label>Installation Date</label><input type="date" id="subInstallDate"></div>
           <div class="form-group"><label>Expiry Date</label><input type="date" id="subExpiryDate"></div>
         </div>
@@ -378,21 +392,22 @@
   </div>
 </div>
 
-<div style="padding:20px 20px 0;">
+@if(session('success') || session('error') || $errors->any())
+<div style="margin-bottom:10px;">
   @if(session('success'))
-    <div style="padding:15px; background:rgba(16, 185, 129, 0.1); border-left:4px solid var(--accent-green); color:var(--accent-green); margin-bottom:20px; border-radius:4px;">
+    <div style="padding:10px 12px; background:rgba(16, 185, 129, 0.1); border-left:4px solid var(--accent-green); color:var(--accent-green); margin-bottom:8px; border-radius:4px;">
       <i class="fas fa-check-circle" style="margin-right:8px;"></i> {{ session('success') }}
     </div>
   @endif
 
   @if(session('error'))
-    <div style="padding:15px; background:rgba(239, 68, 68, 0.1); border-left:4px solid var(--accent-red); color:var(--accent-red); margin-bottom:20px; border-radius:4px;">
+    <div style="padding:10px 12px; background:rgba(239, 68, 68, 0.1); border-left:4px solid var(--accent-red); color:var(--accent-red); margin-bottom:8px; border-radius:4px;">
       <i class="fas fa-exclamation-circle" style="margin-right:8px;"></i> {{ session('error') }}
     </div>
   @endif
   
   @if($errors->any())
-    <div style="padding:15px; background:rgba(239, 68, 68, 0.1); border-left:4px solid var(--accent-red); color:var(--accent-red); margin-bottom:20px; border-radius:4px;">
+    <div style="padding:10px 12px; background:rgba(239, 68, 68, 0.1); border-left:4px solid var(--accent-red); color:var(--accent-red); margin-bottom:8px; border-radius:4px;">
       <ul style="margin:0; padding-left:20px;">
         @foreach($errors->all() as $error)
           <li>{{ $error }}</li>
@@ -401,6 +416,7 @@
     </div>
   @endif
 </div>
+@endif
 
 <div class="sub-page-head" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
   <div>
@@ -931,9 +947,9 @@ function renderTable() {
           </div>
         </div>
       </td>
-      <td>
-        <div style="font-weight:500; white-space:nowrap;">${esc(s.phone||'—')}</div>
-        <div style="font-size:.69rem; color:var(--text-secondary); max-width:88px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(s.address||'')}">${esc(s.address||'—')}</div>
+      <td class="sub-contact-cell">
+        <div class="sub-contact-phone" style="font-weight:500;">${esc(s.phone||'—')}</div>
+        <div class="sub-contact-addr" title="${esc(s.address||'')}">${esc(s.address||'—')}</div>
       </td>
       <td class="hide-on-mobile">
         ${connBadge}
@@ -1031,83 +1047,6 @@ function clearForm() {
   document.getElementById('subBalance').value = 0;
   // Reset to first tab
   document.querySelectorAll('.modal-tabs button')[0].click();
-}
-
-async function fetchIpPools(targetStaticIp = '', targetPublicIp = '') {
-  const routerId = document.getElementById('subRouter').value;
-  const staticPoolSelect = document.getElementById('subStaticPool');
-  const publicPoolSelect = document.getElementById('subPublicPool');
-
-  if (!staticPoolSelect || !publicPoolSelect) return;
-
-  const currentStaticPool = staticPoolSelect.value;
-  const currentPublicPool = publicPoolSelect.value;
-
-  try {
-    const res = await fetch(`{{ url('/api') }}/tools/ip-pools?router_id=${encodeURIComponent(routerId)}`);
-    const data = await res.json();
-    const pools = data.pools || [];
-
-    let poolOptions = '<option value="">Select Pool...</option>';
-    pools.forEach(p => {
-      const pName = typeof p === 'string' ? p : (p.name || p);
-      poolOptions += `<option value="${esc(pName)}">${esc(pName)}</option>`;
-    });
-
-    staticPoolSelect.innerHTML = poolOptions;
-    publicPoolSelect.innerHTML = poolOptions;
-
-    if (currentStaticPool) staticPoolSelect.value = currentStaticPool;
-    if (currentPublicPool) publicPoolSelect.value = currentPublicPool;
-
-    if (staticPoolSelect.value) {
-      fetchAvailableIps('subStaticPool', 'dlStaticIps', 'subStaticIp', targetStaticIp);
-    }
-    if (publicPoolSelect.value) {
-      fetchAvailableIps('subPublicPool', 'dlPublicIps', 'subPublicIp', targetPublicIp);
-    }
-  } catch (e) {
-    console.error('Error fetching IP pools:', e);
-  }
-}
-
-async function fetchAvailableIps(poolSelectId, datalistId, inputId, defaultIp = '') {
-  const poolSelect = document.getElementById(poolSelectId);
-  const datalist = document.getElementById(datalistId);
-  const inputEl = document.getElementById(inputId);
-
-  if (!poolSelect || !datalist || !inputEl) return;
-
-  const poolName = poolSelect.value;
-  const routerId = document.getElementById('subRouter').value;
-  const currentIp = defaultIp || inputEl.value.trim();
-
-  datalist.innerHTML = '';
-
-  if (!poolName) return;
-
-  try {
-    const res = await fetch(`{{ url('/api') }}/tools/ip-pools/available?router_id=${encodeURIComponent(routerId)}&pool_name=${encodeURIComponent(poolName)}&current_ip=${encodeURIComponent(currentIp)}`);
-    const data = await res.json();
-
-    if (data.success && Array.isArray(data.ips)) {
-      let optionsHtml = '';
-      data.ips.forEach(ip => {
-        optionsHtml += `<option value="${esc(ip)}"></option>`;
-      });
-      datalist.innerHTML = optionsHtml;
-
-      if (!inputEl.value.trim() && data.ips.length > 0) {
-        inputEl.value = data.ips[0];
-      }
-
-      toast(`Loaded ${data.ips.length} available IP(s) for ${poolName}`, false);
-    } else {
-      toast(data.message || `No available IPs found for pool ${poolName}`, true);
-    }
-  } catch (e) {
-    console.error('Error fetching available IPs:', e);
-  }
 }
 
 function openAddModal() {
@@ -1227,6 +1166,8 @@ async function openEditModal(id) {
   const s = await res.json();
   document.getElementById('subModalTitle').innerHTML = '<i class="fas fa-user-edit"></i> Edit Subscriber';
   showModal('subModal');
+  const subModalCard = document.querySelector('#subModal .modal-content');
+  if (subModalCard) subModalCard.scrollTop = 0;
   document.getElementById('subId').value = s.id;
   document.getElementById('subName').value = s.full_name||'';
   document.getElementById('subPhone').value = s.phone||'';
@@ -1527,8 +1468,8 @@ async function loadPayments(subId) {
   } catch { hist.innerHTML = '<div class="text-secondary" style="padding:12px;">Error loading payments</div>'; }
 }
 
-async function releaseMac() {
-  const btn = event ? event.currentTarget : null;
+async function releaseMac(triggerEl) {
+  const btn = triggerEl || (typeof event !== 'undefined' && event ? event.currentTarget : null);
   const oldHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
@@ -1954,22 +1895,27 @@ function isIpInRanges(ipStr, rangesStr) {
 }
 
 async function fetchIpPools(targetStaticIp = null, targetPublicIp = null) {
-  const routerId = document.getElementById('subRouter').value || '';
+  const routerEl = document.getElementById('subRouter');
   const statSelect = document.getElementById('subStaticPool');
   const pubSelect = document.getElementById('subPublicPool');
-  
-  const staticIpToMatch = targetStaticIp !== null ? targetStaticIp : document.getElementById('subStaticIp').value;
-  const publicIpToMatch = targetPublicIp !== null ? targetPublicIp : document.getElementById('subPublicIp').value;
-  
+  if (!routerEl || !statSelect || !pubSelect) return;
+
+  const routerId = routerEl.value || '';
+  const staticIpEl = document.getElementById('subStaticIp');
+  const publicIpEl = document.getElementById('subPublicIp');
+  const staticIpToMatch = targetStaticIp !== null ? targetStaticIp : (staticIpEl ? staticIpEl.value : '');
+  const publicIpToMatch = targetPublicIp !== null ? targetPublicIp : (publicIpEl ? publicIpEl.value : '');
+
   statSelect.innerHTML = '<option value="">Loading pools...</option>';
   pubSelect.innerHTML = '<option value="">Loading pools...</option>';
-  
+
   try {
     const res = await fetch(`{{ url('/api') }}/tools/ip-pools?router_id=${encodeURIComponent(routerId)}`);
     const data = await res.json();
+    if (!document.getElementById('subStaticPool') || !document.getElementById('subPublicPool')) return;
     const pools = data.pools || [];
-    
-    const opts = '<option value="">Select Pool</option>' + pools.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
+
+    const opts = '<option value="">Select Pool</option>' + pools.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
     statSelect.innerHTML = opts;
     pubSelect.innerHTML = opts;
 
@@ -1987,23 +1933,26 @@ async function fetchIpPools(targetStaticIp = null, targetPublicIp = null) {
         fetchAvailableIps('subPublicPool', 'dlPublicIps', 'subPublicIp', true);
       }
     }
-  } catch(e) { 
+  } catch (e) {
     console.error(e);
-    statSelect.innerHTML = '<option value="">Error loading</option>';
-    pubSelect.innerHTML = '<option value="">Error loading</option>';
+    if (document.getElementById('subStaticPool')) statSelect.innerHTML = '<option value="">Error loading</option>';
+    if (document.getElementById('subPublicPool')) pubSelect.innerHTML = '<option value="">Error loading</option>';
   }
 }
 
 async function fetchAvailableIps(poolId, datalistId, inputId, keepCurrentIp = false) {
-  const routerId = document.getElementById('subRouter').value;
-  const poolName = document.getElementById(poolId).value;
+  const routerEl = document.getElementById('subRouter');
+  const poolEl = document.getElementById(poolId);
   const dl = document.getElementById(datalistId);
   const input = document.getElementById(inputId);
-  
+  if (!routerEl || !poolEl || !dl || !input) return;
+
+  const routerId = routerEl.value || '';
+  const poolName = poolEl.value;
   if (!poolName) return;
-  
+
   const currentIp = input.value.trim();
-  
+
   try {
     input.placeholder = 'Fetching IPs...';
     let fetchUrl = `{{ url('/api') }}/tools/ip-pools/available?router_id=${encodeURIComponent(routerId)}&pool_name=${encodeURIComponent(poolName)}`;
@@ -2012,50 +1961,61 @@ async function fetchAvailableIps(poolId, datalistId, inputId, keepCurrentIp = fa
     }
     const res = await fetch(fetchUrl);
     const data = await res.json();
-    
+    const curDl = document.getElementById(datalistId);
+    const curInput = document.getElementById(inputId);
+    if (!curDl || !curInput) return;
+
     if (data.success && data.ips && data.ips.length > 0) {
-      dl.innerHTML = data.ips.map(ip => `<option value="${ip}">`).join('');
+      curDl.innerHTML = data.ips.map(ip => `<option value="${esc(ip)}">`).join('');
       if (!keepCurrentIp && !data.ips.includes(currentIp)) {
-        input.value = '';
+        curInput.value = '';
       }
-      toast(`Found ${data.ips.length} available IPs in ${poolName}`, false);
+      if (!keepCurrentIp) {
+        toast(`Found ${data.ips.length} available IPs in ${poolName}`, false);
+      }
     } else {
-      dl.innerHTML = '';
-      if (!keepCurrentIp) input.value = '';
-      toast(`No available IPs found in ${poolName}`, true);
+      curDl.innerHTML = '';
+      if (!keepCurrentIp) curInput.value = '';
+      if (!keepCurrentIp) toast(`No available IPs found in ${poolName}`, true);
     }
-    input.placeholder = '';
-  } catch(e) { console.error(e); input.placeholder = ''; }
+    curInput.placeholder = '';
+  } catch (e) {
+    console.error(e);
+    if (document.getElementById(inputId)) document.getElementById(inputId).placeholder = '';
+  }
 }
 
 async function fetchIspRoutes(selectedIsp, selectedInterface) {
-  const routerId = document.getElementById('subRouter').value;
+  const routerEl = document.getElementById('subRouter');
   const outIfSelect = document.getElementById('subOutInterface');
   const ifLoading = document.getElementById('subOutInterfaceLoading');
-  
+  if (!routerEl || !outIfSelect || !ifLoading) return;
+
+  const routerId = routerEl.value || '';
   ifLoading.textContent = "Fetching interfaces...";
 
   try {
     const ires = await fetch(`{{ url('/api') }}/tools/interfaces?router_id=${encodeURIComponent(routerId)}`);
     const idata = await ires.json();
-    
+    if (!document.getElementById('subOutInterface') || !document.getElementById('subOutInterfaceLoading')) return;
+
     outIfSelect.innerHTML = '<option value="Auto">Auto (Default)</option>';
     if (idata.interfaces && idata.interfaces.length > 0) {
       idata.interfaces.forEach(i => {
-        outIfSelect.innerHTML += `<option value="${i}">${i}</option>`;
+        outIfSelect.innerHTML += `<option value="${esc(i)}">${esc(i)}</option>`;
       });
       ifLoading.textContent = `Found ${idata.interfaces.length} interfaces.`;
     } else {
       ifLoading.textContent = "No interfaces found.";
     }
   } catch (err) {
-    ifLoading.textContent = "Error fetching interfaces.";
+    if (document.getElementById('subOutInterfaceLoading')) ifLoading.textContent = "Error fetching interfaces.";
   }
-  
-  if (selectedInterface) {
+
+  if (selectedInterface && document.getElementById('subOutInterface')) {
     const optionExists = Array.from(outIfSelect.options).some(opt => opt.value === selectedInterface);
     if (!optionExists && selectedInterface !== '') {
-      outIfSelect.innerHTML += `<option value="${selectedInterface}">${selectedInterface}</option>`;
+      outIfSelect.innerHTML += `<option value="${esc(selectedInterface)}">${esc(selectedInterface)}</option>`;
     }
     outIfSelect.value = selectedInterface;
   }
