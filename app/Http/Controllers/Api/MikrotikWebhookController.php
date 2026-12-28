@@ -63,7 +63,7 @@ class MikrotikWebhookController extends Controller
                 if ($sub->status === 'Active') {
                     try {
                         $speed = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
-                        if (($speed['current_download_bps'] ?? 0) > 0 || ($speed['current_upload_bps'] ?? 0) > 0) {
+                        if (($speed['current_upload_bps'] ?? 0) > 0) {
                             return response()->json([
                                 'status' => 'ignored',
                                 'reason' => 'active_traffic_present',

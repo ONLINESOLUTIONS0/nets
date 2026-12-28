@@ -124,17 +124,17 @@ class PollMikrotikSessions extends Command
             elseif ($staticIp !== '' && isset($trafficData[$staticIp])) $tr = $trafficData[$staticIp];
             elseif ($publicIp !== '' && isset($trafficData[$publicIp])) $tr = $trafficData[$publicIp];
 
-            $rx = (int) ($tr['rx'] ?? 0);
-            $tx = (int) ($tr['tx'] ?? 0);
+            $rx = (int) ($tr['rx'] ?? 0); // Client -> Router upload bps
+            $tx = (int) ($tr['tx'] ?? 0); // Router -> Client download bps
             $curDlBytes = (int) ($tr['total_download_bytes'] ?? 0);
             $curUlBytes = (int) ($tr['total_upload_bytes'] ?? 0);
-            $curTotalBytes = $curDlBytes + $curUlBytes;
 
-            $byteCacheKey = "mk_poll_bytes:{$sub->id}";
-            $prevBytes = \Illuminate\Support\Facades\Cache::get($byteCacheKey);
-            $bytesIncreased = ($prevBytes !== null && $curTotalBytes > (int) $prevBytes);
-            \Illuminate\Support\Facades\Cache::put($byteCacheKey, $curTotalBytes, now()->addMinutes(15));
-            $trafficMoved = ($rx > 0 || $tx > 0 || $bytesIncreased);
+            $ulByteCacheKey = "mk_poll_ul_bytes:{$sub->id}";
+            $prevUlBytes = \Illuminate\Support\Facades\Cache::get($ulByteCacheKey);
+            // Ignore unsolicited downstream Netwatch ICMP / ARP / scan packets; real live CPEs transmit upload frames.
+            $ulMoved = ($prevUlBytes !== null && $curUlBytes > ((int) $prevUlBytes + 64));
+            \Illuminate\Support\Facades\Cache::put($ulByteCacheKey, $curUlBytes, now()->addMinutes(15));
+            $cpeUploadActive = ($rx > 0 || $ulMoved);
 
             $ppp = ($username !== '' && isset($pppSessions[$username])) ? $pppSessions[$username] : null;
             $hs = (!$ppp && $username !== '' && isset($hotspotSessions[$username])) ? $hotspotSessions[$username] : null;
@@ -171,9 +171,11 @@ class PollMikrotikSessions extends Command
             $isOnline = null;
             $startOverride = null;
 
-            if ($trafficMoved) {
+            if ($cpeUploadActive) {
                 $isOnline = true;
             } elseif ($targetIp !== '' && isset($onlineData[$targetIp])) {
+                $isOnline = true;
+            } elseif ($arp && !empty($arp['dynamic']) && in_array($arp['status'], ['reachable', 'delay'], true)) {
                 $isOnline = true;
             } elseif ($arp && !empty($arp['dynamic']) && in_array($arp['status'], ['failed', 'incomplete'], true)) {
                 $isOnline = false;
