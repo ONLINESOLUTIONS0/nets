@@ -897,7 +897,9 @@ class SubscriberApiController extends Controller
                 if ($lastEnded) {
                     $lastEndC = \Carbon\Carbon::parse($lastEnded);
                     if ($startAt->lte($lastEndC)) {
-                        $startAt = now()->gt($lastEndC) ? $lastEndC->copy()->addSecond() : now();
+                        $startAt = ($lastEndC->diffInSeconds($startAt, false) >= -5)
+                            ? (now()->gt($lastEndC) ? $lastEndC->copy()->addSecond() : now())
+                            : now();
                     }
                 }
 

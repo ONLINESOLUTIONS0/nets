@@ -511,4 +511,87 @@ class PollMikrotikSessionsTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_arp_failed_and_468_byte_queue_noise_while_netwatch_down_never_reopens_session(): void
+    {
+        Cache::flush();
+        $t0 = Carbon::parse('2026-12-28 22:29:27', 'UTC');
+        Carbon::setTestNow($t0);
+
+        try {
+            $router = MikrotikRouter::create([
+                'name' => 'Pulwama-ArpFailed',
+                'ip_address' => '10.10.10.2',
+                'port' => 8728,
+                'username' => 'admin',
+                'password' => 'pass',
+                'is_active' => true,
+            ]);
+            $sub = $this->createSubscriber([
+                'username' => 'sub_arp_fail',
+                'phone' => '9906112288',
+                'mikrotik_id' => $router->id,
+                'static_ip' => '192.168.66.10',
+            ]);
+
+            // Closed earlier session at 22:29:27
+            SubscriberSession::create([
+                'subscriber_id' => $sub->id,
+                'start_time' => $t0->copy()->subMinutes(5),
+                'end_time' => $t0->copy(),
+                'ip_address' => '192.168.66.10',
+            ]);
+
+            $bulk1 = [
+                'success' => true,
+                'fetched_at' => (float) $t0->copy()->addSeconds(30)->timestamp,
+                'online' => [],
+                'traffic' => [
+                    '192.168.66.10' => [
+                        'rx' => 936,
+                        'tx' => 744,
+                        'total_download_bytes' => 6705390160,
+                        'total_upload_bytes' => 832717599,
+                    ],
+                ],
+                'ppp_sessions' => [],
+                'hotspot_sessions' => [],
+                'arp_meta' => [
+                    '192.168.66.10' => [
+                        'dynamic' => true,
+                        'complete' => false,
+                        'status' => 'failed',
+                        'disabled' => false,
+                        'invalid' => false,
+                        'mac' => '34:F0:43:14:BB:36',
+                    ],
+                ],
+                'netwatch' => [
+                    '192.168.66.10' => [
+                        'status' => 'down',
+                        'since' => '2026-12-28 22:29:26',
+                        'since_ts' => $t0->timestamp - 1,
+                        'comment' => "ABSNET_SUB:{$sub->id}",
+                    ],
+                ],
+            ];
+            $bulk2 = $bulk1;
+            $bulk2['fetched_at'] = (float) $t0->copy()->addMinutes(2)->timestamp;
+            $bulk2['traffic']['192.168.66.10']['total_upload_bytes'] = 832718067; // +468B router ICMP-unreachable noise
+
+            $mock = $this->createMock(MikrotikService::class);
+            $mock->method('getTrafficBulk')->willReturnOnConsecutiveCalls($bulk1, $bulk2);
+            $this->app->instance(MikrotikService::class, $mock);
+
+            Carbon::setTestNow($t0->copy()->addSeconds(30));
+            Artisan::call('mikrotik:poll-sessions');
+            Carbon::setTestNow($t0->copy()->addMinutes(2));
+            Artisan::call('mikrotik:poll-sessions');
+
+            $this->assertFalse(MikrotikService::isSubscriberOnlineFromBulk($sub, $bulk2, null, true));
+            $this->assertSame(1, SubscriberSession::where('subscriber_id', $sub->id)->count());
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

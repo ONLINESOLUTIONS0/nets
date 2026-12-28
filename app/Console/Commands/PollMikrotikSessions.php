@@ -129,10 +129,7 @@ class PollMikrotikSessions extends Command
 
             $ulByteCacheKey = "mk_poll_ul_bytes:{$sub->id}";
             $prevUlBytes = \Illuminate\Support\Facades\Cache::get($ulByteCacheKey);
-            // Ignore unsolicited downstream Netwatch ICMP / ARP / scan packets; real live CPEs transmit upload frames.
-            $ulMoved = ($prevUlBytes !== null && $curUlBytes > ((int) $prevUlBytes + 64));
             \Illuminate\Support\Facades\Cache::put($ulByteCacheKey, $curUlBytes, now()->addMinutes(15));
-            $cpeUploadActive = ($rx > 0 || $ulMoved);
 
             $ppp = ($username !== '' && isset($pppSessions[$username])) ? $pppSessions[$username] : null;
             $hs = (!$ppp && $username !== '' && isset($hotspotSessions[$username])) ? $hotspotSessions[$username] : null;
@@ -161,6 +158,13 @@ class PollMikrotikSessions extends Command
             $nwStatus = $nw['status'] ?? null;
             $nwSinceRaw = (string) ($nw['since'] ?? '');
             $nwSinceTs = $nw['since_ts'] ?? null;
+            $cpeUploadActive = MikrotikService::hasGenuineStaticCpeUpload(
+                $arp,
+                $nwStatus,
+                $rx,
+                $prevUlBytes !== null ? (int) $prevUlBytes : null,
+                $curUlBytes
+            );
             $nwCacheKey = "mk_nw_since:{$sub->id}";
             $prevNwSinceRaw = \Illuminate\Support\Facades\Cache::get($nwCacheKey);
             $nwBounced = ($nwStatus === 'up' && $nwSinceRaw !== '' && $prevNwSinceRaw !== null && $prevNwSinceRaw !== $nwSinceRaw);

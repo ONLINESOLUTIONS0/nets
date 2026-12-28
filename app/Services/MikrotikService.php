@@ -1853,6 +1853,31 @@ class MikrotikService
         return null;
     }
 
+    /**
+     * Determine whether upstream simple-queue counters represent real CPE traffic rather than
+     * router-side ICMP-unreachable / ARP-failed noise (~234-936 B) on disconnected Static IPs.
+     */
+    public static function hasGenuineStaticCpeUpload(?array $arp, ?string $nwStatus, int $uploadBps, ?int $prevUploadBytes, int $curUploadBytes): bool
+    {
+        $arpL2Dead = is_array($arp)
+            && !empty($arp['dynamic'])
+            && (empty($arp['complete']) || in_array(strtolower((string) ($arp['status'] ?? '')), ['failed', 'incomplete'], true));
+
+        if ($arpL2Dead && $nwStatus !== 'up') {
+            return false;
+        }
+
+        $ulDelta = ($prevUploadBytes !== null && $curUploadBytes > $prevUploadBytes)
+            ? ($curUploadBytes - $prevUploadBytes)
+            : 0;
+
+        if ($nwStatus === 'down' || $nwStatus === null) {
+            return $uploadBps >= 2048 || $ulDelta >= 1536;
+        }
+
+        return $uploadBps > 0 || $ulDelta > 64;
+    }
+
     public static function isSubscriberOnlineFromBulk(Subscriber $sub, ?array $bulk, $openSession = null, bool $trackUploadBytes = false): bool
     {
         if (strtolower((string) $sub->status) !== 'active') {
@@ -1884,27 +1909,27 @@ class MikrotikService
         }
 
         $tr = self::resolveSubscriberTrafficEntry($sub, $bulk['traffic'] ?? []);
-        if ($tr && (int) ($tr['rx'] ?? 0) > 0) {
+        $arp = $targetIp !== '' ? ($bulk['arp_meta'][$targetIp] ?? null) : null;
+        $nw = $targetIp !== '' ? ($bulk['netwatch'][$targetIp] ?? null) : null;
+        $nwStatus = $nw['status'] ?? null;
+        $nwSinceTs = isset($nw['since_ts']) ? (int) $nw['since_ts'] : null;
+
+        $uploadBps = $tr ? (int) ($tr['rx'] ?? 0) : 0;
+        $curUlBytes = ($tr && isset($tr['total_upload_bytes'])) ? (int) $tr['total_upload_bytes'] : 0;
+        $prevUlBytes = null;
+        if ($trackUploadBytes && $tr && isset($tr['total_upload_bytes'])) {
+            $liveUlKey = "mk_live_ul_bytes:{$sub->id}";
+            $cachedPrev = Cache::get($liveUlKey);
+            $prevUlBytes = $cachedPrev !== null ? (int) $cachedPrev : null;
+            Cache::put($liveUlKey, $curUlBytes, now()->addMinutes(15));
+        }
+
+        if ($tr && self::hasGenuineStaticCpeUpload($arp, $nwStatus, $uploadBps, $prevUlBytes, $curUlBytes)) {
             if ($trackUploadBytes) {
                 Cache::put("mk_ul_active:{$sub->id}", 1, now()->addSeconds(90));
             }
             return true;
         }
-
-        if ($trackUploadBytes && $tr && isset($tr['total_upload_bytes'])) {
-            $curUlBytes = (int) $tr['total_upload_bytes'];
-            $liveUlKey = "mk_live_ul_bytes:{$sub->id}";
-            $prevUlBytes = Cache::get($liveUlKey);
-            Cache::put($liveUlKey, $curUlBytes, now()->addMinutes(15));
-            if ($prevUlBytes !== null && $curUlBytes > ((int) $prevUlBytes + 64)) {
-                Cache::put("mk_ul_active:{$sub->id}", 1, now()->addSeconds(90));
-                return true;
-            }
-        }
-
-        $nw = $targetIp !== '' ? ($bulk['netwatch'][$targetIp] ?? null) : null;
-        $nwStatus = $nw['status'] ?? null;
-        $nwSinceTs = isset($nw['since_ts']) ? (int) $nw['since_ts'] : null;
 
         // When zero CPE upload is observed, explicit offline webhook or post-session/closed-session Netwatch 'down'
         // must override aging RouterOS dynamic ARP entries left in $onlineMap.
@@ -2225,14 +2250,11 @@ class MikrotikService
 
                             $netwatchUp = null;
                             $netwatchSinceTs = null;
-                            $cpeUploadActive = $clientUpload > 0;
+                            $arpSingle = null;
                             if ($connType !== 'hotspot') {
                                 $trUlKey = "mk_tr_ul:{$subscriber->id}";
                                 $prevTrUl = Cache::get($trUlKey);
                                 Cache::put($trUlKey, $totalUploadBytes, now()->addMinutes(15));
-                                if ($prevTrUl !== null && $totalUploadBytes > ((int) $prevTrUl + 64)) {
-                                    $cpeUploadActive = true;
-                                }
 
                                 $ipTarget = trim((string) (!empty($subscriber->static_ip) ? $subscriber->static_ip : ($subscriber->public_ip ?? '')));
                                 if ($ipTarget !== '') {
@@ -2270,7 +2292,34 @@ class MikrotikService
                                     } catch (\Throwable $e) {
                                         // Ignore if netwatch unavailable
                                     }
+
+                                    try {
+                                        $arpRows = $this->client->query(
+                                            (new Query('/ip/arp/print'))
+                                                ->where('address', $ipTarget)
+                                                ->equal('.proplist', 'address,complete,status,dynamic,invalid,disabled')
+                                        )->read();
+                                        if (!empty($arpRows[0])) {
+                                            $ar = $arpRows[0];
+                                            $arpSingle = [
+                                                'dynamic' => ($ar['dynamic'] ?? 'true') === 'true' || ($ar['dynamic'] ?? true) === true,
+                                                'complete' => ($ar['complete'] ?? 'false') === 'true' || ($ar['complete'] ?? false) === true,
+                                                'status' => strtolower((string) ($ar['status'] ?? '')),
+                                            ];
+                                        }
+                                    } catch (\Throwable $e) {
+                                        // Non-fatal if ARP lookup fails
+                                    }
                                 }
+
+                                $nwStatusStr = $netwatchUp === true ? 'up' : ($netwatchUp === false ? 'down' : null);
+                                $cpeUploadActive = self::hasGenuineStaticCpeUpload(
+                                    $arpSingle,
+                                    $nwStatusStr,
+                                    $clientUpload,
+                                    $prevTrUl !== null ? (int) $prevTrUl : null,
+                                    $totalUploadBytes
+                                );
 
                                 $hookState = Cache::get("mk_hook_state:{$subscriber->id}");
                                 $hookOffline = is_array($hookState)
