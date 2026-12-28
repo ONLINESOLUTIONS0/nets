@@ -20,7 +20,7 @@
 .sub-toolbar input[type="search"]:focus, .sub-toolbar select:focus { outline:none; border-color:var(--accent-blue); box-shadow:0 0 0 2px rgba(59,130,246,0.22); }
 .sub-toolbar select option { background:var(--card-bg); color:var(--text-primary); }
 
-.btn-export { background:var(--surface-subtle, rgba(255,255,255,0.06)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); padding:11px 18px; cursor:pointer; font-size:.9rem; font-weight:600; display:inline-flex; align-items:center; gap:8px; box-sizing:border-box; transition:background-color var(--transition-fast), border-color var(--transition-fast); }
+.btn-export { background:var(--surface-subtle, rgba(255,255,255,0.06)); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); height:40px; padding:0 16px; cursor:pointer; font-family:inherit; font-size:.88rem; font-weight:600; line-height:1.2; display:inline-flex; align-items:center; justify-content:center; gap:8px; box-sizing:border-box; white-space:nowrap; transition:background-color var(--transition-fast), border-color var(--transition-fast); }
 .btn-export:hover { background:var(--card-bg-hover); border-color:var(--border-strong, var(--accent-blue)); }
 .btn-add-sub { background:var(--accent-blue); color:#fff; border:1px solid var(--accent-blue); border-radius:var(--radius-sm); padding:11px 20px; cursor:pointer; font-size:.94rem; font-weight:600; display:flex; align-items:center; gap:8px; transition:background-color var(--transition-fast); }
 .btn-add-sub:hover { background:#2563eb; }
@@ -76,8 +76,8 @@
     .sub-stats { grid-template-columns: 1fr 1fr; gap: 12px; }
     .sub-stat-card { flex-direction: column; text-align: center; padding: 16px 12px; }
     .sub-stat-icon { width: 40px; height: 40px; font-size: 1.2rem; }
-    .sub-header-actions { width: 100%; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .sub-header-actions .btn-export { width: 100%; justify-content: center; padding: 9px 10px; font-size: 0.82rem; }
+    .sub-header-actions { width: 100%; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
+    .sub-header-actions .btn-export { width: 100%; height: 38px; justify-content: center; padding: 0 10px; font-size: 0.82rem; }
     
     .sub-toolbar { flex-direction: column; align-items: stretch; }
     .sub-toolbar .search-wrap, .sub-toolbar select, .btn-export, .btn-add-sub { width: 100%; justify-content: center; }
