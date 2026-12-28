@@ -358,7 +358,30 @@ class CustomerApiClient {
     }
 
     onPhase?.call('Download ${dlMbps.toStringAsFixed(1)} Mbps • Testing Upload...');
-    final payloadBytes = _buildRandomChunk(1536 * 1024);
+    // Calibrate server POST turnaround overhead (auth DB lookup + framework boot + RTT)
+    var postOverheadMs = 0.0;
+    try {
+      final calSw = Stopwatch()..start();
+      final calResp = await _http
+          .post(
+            _uri('/api/customer/speed/upload'),
+            headers: {
+              ..._headers(jsonBody: false),
+              'Content-Type': 'application/octet-stream',
+            },
+            body: Uint8List(0),
+          )
+          .timeout(const Duration(seconds: 10));
+      calSw.stop();
+      if (calResp.statusCode >= 200 && calResp.statusCode < 300) {
+        final measured = calSw.elapsedMicroseconds / 1000.0;
+        if (measured >= 20.0) {
+          postOverheadMs = measured;
+        }
+      }
+    } catch (_) {}
+
+    final payloadBytes = _buildRandomChunk(3 * 1024 * 1024);
     const uploadWorkers = 2;
     const uploadWindowMs = 3500;
     final ulSw = Stopwatch()..start();
@@ -368,7 +391,7 @@ class CustomerApiClient {
 
     Future<void> runUlWorker() async {
       var chunks = 0;
-      while (chunks < 6) {
+      while (chunks < 5) {
         if (chunks > 0 && ulSw.elapsedMilliseconds >= uploadWindowMs) break;
         final chunkSw = Stopwatch()..start();
         final ulResp = await _http
@@ -380,7 +403,7 @@ class CustomerApiClient {
               },
               body: payloadBytes,
             )
-            .timeout(const Duration(seconds: 20));
+            .timeout(const Duration(seconds: 25));
         chunkSw.stop();
         if (ulResp.statusCode < 200 || ulResp.statusCode >= 300) {
           failedUploads++;
@@ -388,15 +411,16 @@ class CustomerApiClient {
         }
         chunks++;
         totalUlBytes += payloadBytes.length;
-        final rawMs = chunkSw.elapsedMilliseconds.toDouble();
+        final rawMs = chunkSw.elapsedMicroseconds / 1000.0;
         // Immediate in-memory mock / loopback finishes in <20ms: 1 chunk per worker keeps unit tests fast
-        if (chunks == 1 && rawMs < 20) {
+        if (chunks == 1 && rawMs < 20.0) {
           totalUlNetMs += rawMs.clamp(5.0, 60000.0);
           break;
         }
-        // Compensate each chunk's turnaround ACK RTT so response latency doesn't deflate upload Mbps
-        final ackComp = (pingMs * 0.7).clamp(0.0, rawMs * 0.45);
-        totalUlNetMs += (rawMs - ackComp).clamp(10.0, 60000.0);
+        // Subtract calibrated server-POST turnaround overhead (or fallback ping compensation)
+        final baseComp = postOverheadMs > 0 ? postOverheadMs : (pingMs * 1.0);
+        final ackComp = baseComp.clamp(0.0, rawMs * 0.72);
+        totalUlNetMs += (rawMs - ackComp).clamp(15.0, 60000.0);
       }
     }
 
