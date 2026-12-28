@@ -1208,94 +1208,211 @@ class MikrotikService
         // Defaults — will be overwritten by real Mikrotik data
         $lineDl    = $maxDl;   // provisioned line speed
         $lineUl    = $maxUl;
-        $currentDl = 0.0;      // current traffic rate
+        $currentDl = 0.0;      // current traffic rate (Mbps)
         $currentUl = 0.0;
-        $pingMs    = 8;
+        $currentDlBps = 0;     // current traffic rate (bps)
+        $currentUlBps = 0;
+        $sessionDlBytes = 0;
+        $sessionUlBytes = 0;
+        $pingMs    = 0;
         $isOnline  = false;
         $foundQueue = false;
+        $resolvedIp = '';
 
         if ($this->setupConnectionForSubscriber($subscriber)) {
             try {
-                $queueName = strtolower(trim($subscriber->mikrotik_queue ?? $subscriber->pppoe_username ?? $subscriber->username));
-                $username  = strtolower(trim($subscriber->pppoe_username ?? $subscriber->username));
+                $username  = strtolower(trim((string) ($subscriber->pppoe_username ?: $subscriber->username)));
+                $rawLogin  = strtolower(trim((string) ($subscriber->username ?? '')));
                 $staticIp  = trim((string) ($subscriber->static_ip ?? ''));
                 $publicIp  = trim((string) ($subscriber->public_ip ?? ''));
+                $resolvedIp = $staticIp !== '' ? $staticIp : $publicIp;
+
                 $candidateNames = array_values(array_unique(array_filter([
-                    trim((string) ($subscriber->mikrotik_queue ?? '')),
-                    trim((string) ($subscriber->pppoe_username ?? '')),
-                    trim((string) ($subscriber->username ?? '')),
+                    strtolower(trim((string) ($subscriber->mikrotik_queue ?? ''))),
+                    $username,
+                    $rawLogin,
                     $username !== '' ? 'queue_' . $username : '',
                     $username !== '' ? '<pppoe-' . $username . '>' : '',
                 ])));
+                $candidateIps = array_values(array_unique(array_filter([$staticIp, $publicIp])));
 
-                // --- 1. Fast targeted lookup by exact queue name, then lightweight .proplist scan ---
-                $queues = [];
-                foreach ($candidateNames as $cName) {
-                    $qRes = $this->client->query(
-                        (new Query('/queue/simple/print'))
-                            ->where('name', $cName)
-                            ->equal('.proplist', 'name,max-limit,rate,target')
-                    )->read();
-                    if (!empty($qRes)) {
-                        $queues = $qRes;
-                        break;
-                    }
-                }
-                if (empty($queues)) {
-                    $queues = $this->client->query(
-                        (new Query('/queue/simple/print'))
-                            ->equal('.proplist', 'name,max-limit,rate,target')
-                    )->read();
-                }
+                // --- 1. Fetch enabled Simple Queues and pick the best active match (avoids stale 0/0 shadows & IP prefix false matches) ---
+                $queues = $this->client->query(
+                    (new Query('/queue/simple/print'))
+                        ->equal('.proplist', 'name,target,max-limit,rate,bytes,disabled,invalid')
+                )->read();
 
+                $bestScore = -1;
                 foreach ($queues as $q) {
-                    $qName = strtolower(trim($q['name'] ?? ''));
-                    $qTarget = (string) ($q['target'] ?? '');
-                    $ipMatch = ($staticIp !== '' && str_contains($qTarget, $staticIp))
-                        || ($publicIp !== '' && str_contains($qTarget, $publicIp));
-                    if ($qName === $queueName || $qName === $username || ($username !== '' && str_contains($qName, $username)) || $ipMatch) {
+                    if (($q['disabled'] ?? 'false') === 'true' || ($q['invalid'] ?? 'false') === 'true') {
+                        continue;
+                    }
+                    $qName = strtolower(trim((string) ($q['name'] ?? '')));
+                    $nameMatch = in_array($qName, $candidateNames, true)
+                        || ($username !== '' && str_starts_with($qName, '<pppoe-' . $username));
+
+                    $ipMatch = false;
+                    $targetIpFound = '';
+                    if (!empty($candidateIps) && !empty($q['target'])) {
+                        foreach (explode(',', (string) $q['target']) as $tip) {
+                            $cleanTip = trim(explode('/', trim($tip))[0]);
+                            if ($cleanTip !== '' && in_array($cleanTip, $candidateIps, true)) {
+                                $ipMatch = true;
+                                $targetIpFound = $cleanTip;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!$nameMatch && !$ipMatch) {
+                        continue;
+                    }
+
+                    $qUlBps = 0;
+                    $qDlBps = 0;
+                    if (!empty($q['rate'])) {
+                        $rate = explode('/', (string) $q['rate']);
+                        if (count($rate) === 2) {
+                            $qUlBps = max(0, (int) $rate[0]);
+                            $qDlBps = max(0, (int) $rate[1]);
+                        }
+                    }
+
+                    $qUlBytes = 0;
+                    $qDlBytes = 0;
+                    if (!empty($q['bytes'])) {
+                        $bp = explode('/', (string) $q['bytes']);
+                        if (count($bp) === 2) {
+                            $qUlBytes = max(0, (int) $bp[0]);
+                            $qDlBytes = max(0, (int) $bp[1]);
+                        }
+                    }
+
+                    // Score prefers live non-zero throughput, then active byte counters, then exact name match
+                    $score = (($qDlBps + $qUlBps) > 0 ? 1000000000000 : 0)
+                        + ($qDlBps + $qUlBps) * 10
+                        + ($qDlBytes + $qUlBytes > 0 ? 100000 : 0)
+                        + ($nameMatch ? 10 : 1);
+
+                    if (!$foundQueue || $score > $bestScore) {
                         $foundQueue = true;
+                        $bestScore = $score;
 
-                        // max-limit = provisioned line speed  (upload/download in bps)
                         if (!empty($q['max-limit'])) {
-                            $lim = explode('/', $q['max-limit']);
+                            $lim = explode('/', (string) $q['max-limit']);
                             if (count($lim) === 2) {
-                                $lineUl = round(((float)$lim[0]) / 1000000, 1);
-                                $lineDl = round(((float)$lim[1]) / 1000000, 1);
+                                $limUl = round(((float) $lim[0]) / 1000000, 1);
+                                $limDl = round(((float) $lim[1]) / 1000000, 1);
+                                if ($limDl > 0) $lineDl = $limDl;
+                                if ($limUl > 0) $lineUl = $limUl;
                             }
                         }
 
-                        // rate = current instantaneous traffic (upload/download in bps)
-                        if (!empty($q['rate'])) {
-                            $rate = explode('/', $q['rate']);
-                            if (count($rate) === 2) {
-                                $currentUl = round(((float)$rate[0]) / 1000000, 2);
-                                $currentDl = round(((float)$rate[1]) / 1000000, 2);
-                            }
+                        $currentUlBps = $qUlBps;
+                        $currentDlBps = $qDlBps;
+                        $currentUl = round($currentUlBps / 1000000, 3);
+                        $currentDl = round($currentDlBps / 1000000, 3);
+                        $sessionUlBytes = $qUlBytes;
+                        $sessionDlBytes = $qDlBytes;
+                        if ($targetIpFound !== '') {
+                            $resolvedIp = $targetIpFound;
                         }
-
-                        if ($currentDl > 0 || $currentUl > 0) {
+                        if ($currentDlBps > 0 || $currentUlBps > 0) {
                             $isOnline = true;
                         }
-                        break;
                     }
                 }
 
-                // --- 2. If queue has zero instantaneous traffic, check live session/reachability ---
-                if (!$isOnline) {
-                    $connType = strtolower($subscriber->connection_type ?? 'pppoe');
-                    if ($connType === 'pppoe' && !empty($username)) {
-                        $active = $this->client->query((new Query('/ppp/active/print'))->where('name', $username))->read();
-                        if (!empty($active)) {
-                            $isOnline = true;
+                // --- 2. Monitor PPPoE interface traffic directly when queue rate is 0 or PPPoE has no Simple Queue ---
+                $connType = strtolower((string) ($subscriber->connection_type ?? 'pppoe'));
+                $pppUserRaw = trim((string) ($subscriber->pppoe_username ?: $subscriber->username));
+                $arpReachable = false;
+
+                if ($pppUserRaw !== '' && ($connType === 'pppoe' || !$foundQueue || ($currentDlBps === 0 && $currentUlBps === 0))) {
+                    $active = $this->client->query((new Query('/ppp/active/print'))->where('name', $pppUserRaw))->read();
+                    if (empty($active) && $resolvedIp !== '') {
+                        $active = $this->client->query((new Query('/ppp/active/print'))->where('address', $resolvedIp))->read();
+                    }
+                    if (!empty($active)) {
+                        $isOnline = true;
+                        if (!empty($active[0]['address'])) {
+                            $resolvedIp = (string) $active[0]['address'];
                         }
-                    } elseif ($connType === 'hotspot' && !empty($username)) {
-                        $hs = $this->client->query((new Query('/ip/hotspot/active/print'))->where('user', $username))->read();
+                        if ($currentDlBps === 0 && $currentUlBps === 0) {
+                            $pppName = (string) ($active[0]['name'] ?? $pppUserRaw);
+                            foreach (["<pppoe-{$pppName}>", $pppName] as $ifaceCandidate) {
+                                try {
+                                    $mon = $this->client->query(
+                                        (new Query('/interface/monitor-traffic'))
+                                            ->equal('interface', $ifaceCandidate)
+                                            ->equal('once', '')
+                                    )->read();
+                                    if (!empty($mon)) {
+                                        // Router RX = Client Upload, Router TX = Client Download
+                                        $currentUlBps = max(0, (int) ($mon[0]['rx-bits-per-second'] ?? 0));
+                                        $currentDlBps = max(0, (int) ($mon[0]['tx-bits-per-second'] ?? 0));
+                                        $currentUl = round($currentUlBps / 1000000, 3);
+                                        $currentDl = round($currentDlBps / 1000000, 3);
+                                        break;
+                                    }
+                                } catch (\Throwable $e) {}
+                            }
+                        }
+                    }
+                }
+
+                // --- 3. Hotspot / Static ARP reachability verification ---
+                if (!$isOnline) {
+                    if ($connType === 'hotspot' && $pppUserRaw !== '') {
+                        $hs = $this->client->query((new Query('/ip/hotspot/active/print'))->where('user', $pppUserRaw))->read();
                         if (!empty($hs)) {
                             $isOnline = true;
+                            $resolvedIp = (string) ($hs[0]['address'] ?? $resolvedIp);
                         }
+                    } elseif ($resolvedIp !== '') {
+                        $arps = $this->client->query((new Query('/ip/arp/print'))->where('address', $resolvedIp))->read();
+                        foreach ($arps as $arp) {
+                            $arpStatus = strtolower((string) ($arp['status'] ?? ''));
+                            if (
+                                ($arp['disabled'] ?? 'false') !== 'true'
+                                && ($arp['invalid'] ?? 'false') !== 'true'
+                                && ($arp['complete'] ?? 'false') === 'true'
+                                && $arpStatus !== 'failed'
+                            ) {
+                                $arpReachable = true;
+                                $isOnline = true;
+                                break;
+                            }
+                        }
+                    }
+                } elseif ($resolvedIp !== '' && $connType !== 'pppoe') {
+                    $arpReachable = true;
+                }
+
+                // --- 4. Real Router-to-CPE ICMP RTT (only when confirmed online to avoid stalling dead IPs) ---
+                if ($isOnline && $resolvedIp !== '' && ($arpReachable || $connType === 'pppoe')) {
+                    $pingCacheKey = "mk_sub_ping:{$subscriber->id}";
+                    $cachedPing = \Illuminate\Support\Facades\Cache::get($pingCacheKey);
+                    if (is_int($cachedPing)) {
+                        $pingMs = $cachedPing;
                     } else {
-                        $isOnline = $this->isStaticIpOnline($staticIp !== '' ? $staticIp : $publicIp);
+                        try {
+                            $pingRes = $this->client->query(
+                                (new Query('/ping'))
+                                    ->equal('address', $resolvedIp)
+                                    ->equal('count', '1')
+                                    ->equal('interval', '200ms')
+                            )->read();
+                            $rttRaw = (string) ($pingRes[0]['avg-rtt'] ?? $pingRes[0]['time'] ?? '');
+                            if (preg_match('/(\d+)\s*ms/i', $rttRaw, $m)) {
+                                $pingMs = max(1, (int) $m[1]);
+                            } elseif (preg_match('/(\d+)\s*us/i', $rttRaw, $m)) {
+                                $pingMs = 1;
+                            }
+                            \Illuminate\Support\Facades\Cache::put($pingCacheKey, $pingMs, now()->addSeconds(15));
+                        } catch (\Throwable $e) {
+                            $pingMs = 0;
+                        }
                     }
                 }
 
@@ -1312,13 +1429,17 @@ class MikrotikService
             // Current real-time traffic
             'current_download' => $currentDl,
             'current_upload'   => $currentUl,
+            'current_download_bps' => $currentDlBps,
+            'current_upload_bps'   => $currentUlBps,
+            'session_download_bytes' => $sessionDlBytes,
+            'session_upload_bytes'   => $sessionUlBytes,
             'ping_ms'         => $pingMs,
             'max_download'    => $maxDl,
             'max_upload'      => $maxUl,
             'subscriber_name' => $subscriber->full_name ?? $subscriber->username,
-            'static_ip'       => $subscriber->static_ip ?: 'Dynamic',
+            'static_ip'       => $resolvedIp ?: ($subscriber->static_ip ?: 'Dynamic'),
             'mikrotik_queue'  => $subscriber->mikrotik_queue ?: 'Auto',
-            'utilization_percent' => min(100, round(($currentDl / max(1, $lineDl)) * 100, 1)),
+            'utilization_percent' => min(100, round(($currentDlBps / max(1, $lineDl * 1000000)) * 100, 1)),
         ];
     }
 
@@ -1444,9 +1565,12 @@ class MikrotikService
             
             // Fetch Simple Queue traffic
             $queueQuery = (new Query('/queue/simple/print'))
-                ->equal('.proplist', 'name,rate,bytes,target');
+                ->equal('.proplist', 'name,rate,bytes,target,disabled,invalid');
             $queues = $client->query($queueQuery)->read();
             foreach ($queues as $q) {
+                if (($q['disabled'] ?? 'false') === 'true' || ($q['invalid'] ?? 'false') === 'true') {
+                    continue;
+                }
                 if (isset($q['name']) && isset($q['rate']) && isset($q['bytes'])) {
                     $rateParts = explode('/', $q['rate']);
                     $byteParts = explode('/', $q['bytes']);
@@ -1465,14 +1589,23 @@ class MikrotikService
                             'total_download_bytes' => $clientDownloadBytes
                         ];
                         
-                        $traffic[$q['name']] = $queueData;
+                        if (!isset($traffic[$q['name']]) || ($clientUpload + $clientDownload) > ($traffic[$q['name']]['rx'] + $traffic[$q['name']]['tx'])) {
+                            $traffic[$q['name']] = $queueData;
+                        }
                         
-                        // Also associate with target IP if possible
+                        // Also associate with target IP if possible (never clobber an active non-zero queue with a 0/0 queue)
                         if (isset($q['target'])) {
                             $targetIps = explode(',', $q['target']);
                             foreach($targetIps as $tip) {
-                                $ip = explode('/', trim($tip))[0];
-                                $traffic[$ip] = $queueData;
+                                $ip = trim(explode('/', trim($tip))[0]);
+                                if ($ip === '') {
+                                    continue;
+                                }
+                                if (!isset($traffic[$ip]) || ($clientUpload + $clientDownload) > ($traffic[$ip]['rx'] + $traffic[$ip]['tx'])) {
+                                    $traffic[$ip] = $queueData;
+                                } elseif (($clientUpload + $clientDownload) === 0 && ($traffic[$ip]['rx'] + $traffic[$ip]['tx']) === 0 && ($clientUploadBytes + $clientDownloadBytes) > ($traffic[$ip]['total_upload_bytes'] + $traffic[$ip]['total_download_bytes'])) {
+                                    $traffic[$ip] = $queueData;
+                                }
                             }
                         }
                     }

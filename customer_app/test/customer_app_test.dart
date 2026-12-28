@@ -21,6 +21,7 @@ import 'package:absnet_customer/services/app_update_service.dart';
 import 'package:absnet_customer/services/biometric_service.dart';
 import 'package:absnet_customer/services/customer_api_client.dart';
 import 'package:absnet_customer/state/customer_app_state.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 class _CapturedApiCalls {
   String? lastLoginUser;
@@ -815,5 +816,117 @@ void main() {
 
     await state.logout();
     expect(cancelledCount, 1);
+  });
+
+  testWidgets('Live speed formatter, Share Wi-Fi QR Code, and masked password guard render properly', (tester) async {
+    expect(CustomerSpeedData.formatRate(0.45, 450000), '450 Kbps');
+    expect(CustomerSpeedData.formatRate(42.6, 42600000), '42.6 Mbps');
+    expect(CustomerSpeedData.formatRate(0, 0), '0 Kbps');
+
+    SharedPreferences.setMockInitialValues({
+      'absnet_customer_api_token': 'cust_token_wifi',
+      'absnet_customer_dark_theme': true,
+    });
+    BiometricService.availableOverride = () async => false;
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(
+        baseUrl: 'https://user.absnet.in',
+        httpClient: MockClient((http.Request req) async {
+          if (req.url.path == '/api/customer/wifi') {
+            return http.Response(
+              jsonEncode({
+                'status': 'ok',
+                'has_router': true,
+                'device': {
+                  'id': 77,
+                  'serial_number': 'HWTC93220D2E',
+                  'model': 'FS-HGR2001VW-D',
+                  'manufacturer': 'HWTC',
+                  'status': 'online',
+                  'ip_address': '192.168.66.5',
+                },
+                'wifi_2g': {
+                  'idx': 6,
+                  'enable': '1',
+                  'ssid': 'ABSNET 6',
+                  'password': '',
+                  'is_open': false,
+                  'password_hidden_by_router': true,
+                  'standard': 'b,g,n',
+                  'hidden': '0',
+                  'channel': '11',
+                  'power': '100',
+                  'beacon_type': 'WPAand11i',
+                  'wpa_cipher': 'AESEncryption',
+                },
+                'wifi_5g': {
+                  'idx': 1,
+                  'enable': '1',
+                  'ssid': 'ABSNET 5G',
+                  'password': 'SuperSecret5G',
+                  'is_open': false,
+                  'password_hidden_by_router': false,
+                  'standard': 'ac',
+                  'hidden': '0',
+                  'channel': '0',
+                  'power': '100',
+                  'beacon_type': 'WPAand11i',
+                  'wpa_cipher': 'AESEncryption',
+                },
+                'hosts': const [],
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode({'status': 'ok'}), 200);
+        }),
+      ),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_token_wifi';
+    state.customer = CustomerProfile.fromJson({
+      'id': 650,
+      'username': '8803433877',
+      'full_name': 'FIRDOUS',
+      'phone': '8803433877',
+    });
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: WifiScreen(state: state))));
+    await tester.pumpAndSettle();
+
+    // 2.4G band with router-masked empty password must NEVER show 'Open'
+    expect(find.byKey(const ValueKey('band_pass_text_6')), findsOneWidget);
+    expect(find.text('Protected (Hidden)'), findsOneWidget);
+    expect(find.text('Open'), findsNothing);
+
+    // 5G band with known password defaults masked ('••••••••')
+    expect(find.text('SuperSecret5G'), findsNothing);
+    expect(find.text('••••••••'), findsOneWidget);
+
+    // Share 5G band renders real QrImageView AND keeps password masked until eye toggle clicked
+    await tester.tap(find.text('Share').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('wifi_qr_image_1')), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('••••••••••••'), findsOneWidget);
+    expect(find.text('SuperSecret5G'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('share_pass_toggle_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('SuperSecret5G'), findsOneWidget);
+
+    Navigator.of(tester.element(find.text('Share 5 GHz Wi-Fi'))).pop();
+    await tester.pumpAndSettle();
+
+    // Share 2.4G band (router-masked) prompts for password instead of showing '(Open Network)',
+    // and generates QrImageView live once password is entered
+    await tester.tap(find.text('Share').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Open Network'), findsNothing);
+    expect(find.byKey(const ValueKey('share_qr_pass_input_6')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('share_qr_pass_input_6')), 'MyRouterPass99');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('wifi_qr_image_6')), findsOneWidget);
   });
 }

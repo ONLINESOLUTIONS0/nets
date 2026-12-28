@@ -104,9 +104,14 @@ class _UsageScreenState extends State<UsageScreen> {
   @override
   Widget build(BuildContext context) {
     final report = _report;
-    final live = _liveRouterSpeed ?? widget.state.dashboard?.speed;
+    final live = widget.state.dashboard?.speed ?? _liveRouterSpeed;
     return RefreshIndicator(
-      onRefresh: _loadReport,
+      onRefresh: () async {
+        await Future.wait([
+          _loadReport(),
+          widget.state.refreshLiveSpeedSilently(),
+        ]);
+      },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
@@ -150,7 +155,47 @@ class _UsageScreenState extends State<UsageScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                if (live != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    key: const ValueKey('live_router_traffic_bar'),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.sensors_rounded,
+                          size: 16,
+                          color: live.isOnline ? AppTheme.emerald : AppTheme.amber,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Live Router Traffic: ↓ ${live.formattedDownload}  •  ↑ ${live.formattedUpload}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${live.utilizationPercent.toStringAsFixed(0)}%',
+                          style: const TextStyle(
+                            color: AppTheme.cyan,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
@@ -158,7 +203,7 @@ class _UsageScreenState extends State<UsageScreen> {
                         label: 'Download',
                         value: _speedResult != null
                             ? '${_speedResult!.downloadMbps.toStringAsFixed(1)} Mbps'
-                            : (live != null ? '${live.currentDownload.toStringAsFixed(1)} Mbps' : '--'),
+                            : (live != null ? live.formattedDownload : '--'),
                         color: AppTheme.cyan,
                         icon: Icons.arrow_downward_rounded,
                       ),
@@ -169,7 +214,7 @@ class _UsageScreenState extends State<UsageScreen> {
                         label: 'Upload',
                         value: _speedResult != null
                             ? '${_speedResult!.uploadMbps.toStringAsFixed(1)} Mbps'
-                            : (live != null ? '${live.currentUpload.toStringAsFixed(1)} Mbps' : '--'),
+                            : (live != null ? live.formattedUpload : '--'),
                         color: AppTheme.indigo,
                         icon: Icons.arrow_upward_rounded,
                       ),
@@ -187,6 +232,14 @@ class _UsageScreenState extends State<UsageScreen> {
                     ),
                   ],
                 ),
+                if (_speedResult != null && _speedResult!.jitterMs > 0) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Jitter: ${_speedResult!.jitterMs} ms • Multi-stream TCP test over ABSNET Edge',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white60, fontSize: 11),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 ElevatedButton.icon(
                   key: const ValueKey('run_speed_test_btn'),

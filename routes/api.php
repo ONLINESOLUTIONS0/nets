@@ -161,9 +161,14 @@ Route::prefix('customer')->group(function () {
 
     Route::get('/dashboard', [\App\Http\Controllers\Api\CustomerApiController::class, 'dashboard']);
     Route::get('/usage', [\App\Http\Controllers\Api\CustomerApiController::class, 'usage']);
-    Route::get('/speed/live', [\App\Http\Controllers\Api\CustomerApiController::class, 'liveSpeed']);
-    Route::get('/speed/download', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestDownload']);
-    Route::post('/speed/upload', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestUpload']);
+    Route::get('/speed/live', [\App\Http\Controllers\Api\CustomerApiController::class, 'liveSpeed'])
+        ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
+    Route::get('/speed/ping', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedPing'])
+        ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
+    Route::get('/speed/download', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestDownload'])
+        ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
+    Route::post('/speed/upload', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestUpload'])
+        ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
 
     Route::get('/plans', [\App\Http\Controllers\Api\CustomerApiController::class, 'plans']);
     Route::post('/plans/request-change', [\App\Http\Controllers\Api\CustomerApiController::class, 'requestPlanChange']);

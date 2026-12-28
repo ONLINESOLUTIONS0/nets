@@ -35,6 +35,7 @@ class CustomerShellScreen extends StatefulWidget {
 class _CustomerShellScreenState extends State<CustomerShellScreen> {
   late int _tabIndex;
   Timer? _liveTimer;
+  bool _livePollInFlight = false;
 
   @override
   void initState() {
@@ -44,11 +45,21 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
       widget.state.refreshDashboard().catchError((_) {});
     }
     if (widget.enableLivePolling) {
-      _liveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (mounted && _tabIndex == 0 && widget.state.isLoggedIn) {
-          widget.state.refreshLiveSpeedSilently();
+      _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+        if (mounted && (_tabIndex == 0 || _tabIndex == 1) && widget.state.isLoggedIn) {
+          _pollLiveSpeed();
         }
       });
+    }
+  }
+
+  Future<void> _pollLiveSpeed() async {
+    if (_livePollInFlight) return;
+    _livePollInFlight = true;
+    try {
+      await widget.state.refreshLiveSpeedSilently();
+    } finally {
+      _livePollInFlight = false;
     }
   }
 
@@ -61,6 +72,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   void _selectTab(int idx) {
     if (idx < 0 || idx > 4) return;
     setState(() => _tabIndex = idx);
+    if ((idx == 0 || idx == 1) && widget.enableLivePolling && widget.state.isLoggedIn) {
+      unawaited(_pollLiveSpeed());
+    }
   }
 
   void _showNotificationsSheet() {
@@ -426,10 +440,10 @@ class _HomeDashboardBody extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SectionEyebrow(title: 'Live Speed'),
+                      const SectionEyebrow(title: 'Live Router Speed'),
                       const SizedBox(height: 10),
                       Text(
-                        '${(speed?.currentDownload ?? 0).toStringAsFixed(1)} Mbps',
+                        speed?.formattedDownload ?? '0 Kbps',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
@@ -438,7 +452,7 @@ class _HomeDashboardBody extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '↑ ${(speed?.currentUpload ?? 0).toStringAsFixed(1)} Mbps • ${speed?.pingMs ?? 0} ms',
+                        '↑ ${speed?.formattedUpload ?? '0 Kbps'} • ${(speed?.pingMs ?? 0) > 0 ? '${speed!.pingMs} ms' : ((dash?.isOnline ?? false) ? 'Online' : 'Standby')}',
                         style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
                       ),
                       const SizedBox(height: 10),

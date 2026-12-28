@@ -175,6 +175,10 @@ class CustomerSpeedData {
   final double uploadMbps;
   final double currentDownload;
   final double currentUpload;
+  final int currentDownloadBps;
+  final int currentUploadBps;
+  final int sessionDownloadBytes;
+  final int sessionUploadBytes;
   final int pingMs;
   final double maxDownload;
   final double maxUpload;
@@ -186,6 +190,10 @@ class CustomerSpeedData {
     required this.uploadMbps,
     required this.currentDownload,
     required this.currentUpload,
+    this.currentDownloadBps = 0,
+    this.currentUploadBps = 0,
+    this.sessionDownloadBytes = 0,
+    this.sessionUploadBytes = 0,
     required this.pingMs,
     required this.maxDownload,
     required this.maxUpload,
@@ -194,17 +202,46 @@ class CustomerSpeedData {
 
   bool get isOnline => status.toLowerCase() == 'online';
 
-  factory CustomerSpeedData.fromJson(Map<String, dynamic> j) => CustomerSpeedData(
-        status: _asString(j['status'], 'offline'),
-        downloadMbps: _asDouble(j['download_mbps'], 100),
-        uploadMbps: _asDouble(j['upload_mbps'], 100),
-        currentDownload: _asDouble(j['current_download']),
-        currentUpload: _asDouble(j['current_upload']),
-        pingMs: _asInt(j['ping_ms']),
-        maxDownload: _asDouble(j['max_download'], _asDouble(j['download_mbps'], 100)),
-        maxUpload: _asDouble(j['max_upload'], _asDouble(j['upload_mbps'], 100)),
-        utilizationPercent: _asDouble(j['utilization_percent']),
-      );
+  static String formatRate(double mbps, [int bps = 0]) {
+    final effectiveBps = bps > 0 ? bps : (mbps * 1000000).round();
+    if (effectiveBps <= 0) return '0 Kbps';
+    if (effectiveBps < 1000) return '$effectiveBps bps';
+    if (effectiveBps < 1000000) {
+      final kbps = effectiveBps / 1000.0;
+      return '${kbps >= 100 ? kbps.toStringAsFixed(0) : kbps.toStringAsFixed(1)} Kbps';
+    }
+    final m = effectiveBps / 1000000.0;
+    return '${m.toStringAsFixed(1)} Mbps';
+  }
+
+  String get formattedDownload => formatRate(currentDownload, currentDownloadBps);
+  String get formattedUpload => formatRate(currentUpload, currentUploadBps);
+
+  factory CustomerSpeedData.fromJson(Map<String, dynamic> j) {
+    final curDl = _asDouble(j['current_download']);
+    final curUl = _asDouble(j['current_upload']);
+    final dlBps = j.containsKey('current_download_bps')
+        ? _asInt(j['current_download_bps'])
+        : (curDl * 1000000).round();
+    final ulBps = j.containsKey('current_upload_bps')
+        ? _asInt(j['current_upload_bps'])
+        : (curUl * 1000000).round();
+    return CustomerSpeedData(
+      status: _asString(j['status'], 'offline'),
+      downloadMbps: _asDouble(j['download_mbps'], 100),
+      uploadMbps: _asDouble(j['upload_mbps'], 100),
+      currentDownload: curDl,
+      currentUpload: curUl,
+      currentDownloadBps: dlBps,
+      currentUploadBps: ulBps,
+      sessionDownloadBytes: _asInt(j['session_download_bytes']),
+      sessionUploadBytes: _asInt(j['session_upload_bytes']),
+      pingMs: _asInt(j['ping_ms']),
+      maxDownload: _asDouble(j['max_download'], _asDouble(j['download_mbps'], 100)),
+      maxUpload: _asDouble(j['max_upload'], _asDouble(j['upload_mbps'], 100)),
+      utilizationPercent: _asDouble(j['utilization_percent']),
+    );
+  }
 }
 
 class UsageMonth {
@@ -614,6 +651,8 @@ class WifiBandConfig {
   final String enable;
   final String ssid;
   final String password;
+  final bool isOpen;
+  final bool passwordHiddenByRouter;
   final String standard;
   final String hidden;
   final String channel;
@@ -626,6 +665,8 @@ class WifiBandConfig {
     required this.enable,
     required this.ssid,
     required this.password,
+    this.isOpen = false,
+    this.passwordHiddenByRouter = false,
     required this.standard,
     required this.hidden,
     required this.channel,
@@ -636,20 +677,34 @@ class WifiBandConfig {
 
   bool get isEnabled => enable == '1' || enable.toLowerCase() == 'true';
   bool get isHidden => hidden == '1' || hidden.toLowerCase() == 'true';
+  bool get isOpenNetwork => isOpen || beaconType.trim().toLowerCase() == 'none';
+  bool get isPasswordHiddenByRouter =>
+      passwordHiddenByRouter || (!isOpenNetwork && password.trim().isEmpty);
 
   factory WifiBandConfig.fromJson(Map<String, dynamic> j, {int defaultIdx = 1}) {
     final rawCh = _asString(j['channel'], '0').trim();
     final normCh = rawCh.toLowerCase() == 'auto' || rawCh.isEmpty ? '0' : rawCh;
+    final beacon = _asString(j['beacon_type'], '11i');
+    final pw = _asString(j['password']);
+    final open = j.containsKey('is_open')
+        ? _asBool(j['is_open'])
+        : beacon.trim().toLowerCase() == 'none';
+    final hiddenByRouter = j.containsKey('password_hidden_by_router')
+        ? _asBool(j['password_hidden_by_router'])
+        : (!open && pw.trim().isEmpty);
+
     return WifiBandConfig(
       idx: _asInt(j['idx'], defaultIdx),
       enable: _asBool(j['enable'], true) ? '1' : '0',
       ssid: _asString(j['ssid']),
-      password: _asString(j['password']),
+      password: pw,
+      isOpen: open,
+      passwordHiddenByRouter: hiddenByRouter,
       standard: _asString(j['standard'], defaultIdx == 1 ? 'b,g,n' : 'a,n,ac'),
       hidden: _asBool(j['hidden'], false) ? '1' : '0',
       channel: normCh,
       power: _asString(j['power'], '100'),
-      beaconType: _asString(j['beacon_type'], '11i'),
+      beaconType: beacon,
       wpaCipher: _asString(j['wpa_cipher'], 'AESEncryption'),
     );
   }

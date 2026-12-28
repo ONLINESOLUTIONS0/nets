@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../core/app_theme.dart';
 import '../models/customer_models.dart';
 import '../state/customer_app_state.dart';
@@ -89,68 +90,215 @@ class _WifiScreenState extends State<WifiScreen> {
     }
   }
 
+  String _escapeWifiQr(String raw) => raw
+      .replaceAll('\\', '\\\\')
+      .replaceAll(';', '\\;')
+      .replaceAll(',', '\\,')
+      .replaceAll(':', '\\:')
+      .replaceAll('"', '\\"');
+
   void _shareBand(String bandLabel, WifiBandConfig band) {
-    final authType = band.beaconType == 'None' ? 'nopass' : 'WPA';
-    final wifiQrPayload = 'WIFI:T:$authType;S:${band.ssid};P:${band.password};;';
+    final isOpen = band.isOpenNetwork;
+    final authType = isOpen ? 'nopass' : 'WPA';
+    var showSecretInModal = false;
+    final manualPassCtrl = TextEditingController(text: band.password);
+
     showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Share $bandLabel Wi-Fi',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final effectivePass = isOpen ? '' : manualPassCtrl.text.trim();
+          final canRenderQr = band.ssid.trim().isNotEmpty && (isOpen || effectivePass.isNotEmpty);
+          final escapedSsid = _escapeWifiQr(band.ssid.trim());
+          final escapedPass = _escapeWifiQr(effectivePass);
+          final hiddenFlag = band.isHidden ? 'H:true;' : '';
+          final wifiQrPayload = isOpen
+              ? 'WIFI:T:nopass;S:$escapedSsid;$hiddenFlag;'
+              : 'WIFI:T:$authType;S:$escapedSsid;P:$escapedPass;$hiddenFlag;';
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.viewInsetsOf(ctx).bottom + 24,
               ),
-              const SizedBox(height: 12),
-              TactileCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Network SSID', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(ctx))),
-                    const SizedBox(height: 2),
-                    Text(band.ssid, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                    const SizedBox(height: 12),
-                    Text('Wi-Fi Password', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(ctx))),
-                    const SizedBox(height: 2),
-                    Text(
-                      band.password.isEmpty ? '(Open Network)' : band.password,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: AppTheme.cyan,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Share $bandLabel Wi-Fi',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 12),
+                  if (canRenderQr)
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.16),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            QrImageView(
+                              key: ValueKey('wifi_qr_image_${band.idx}'),
+                              data: wifiQrPayload,
+                              version: QrVersions.auto,
+                              size: 188,
+                              backgroundColor: Colors.white,
+                              eyeStyle: const QrEyeStyle(
+                                eyeShape: QrEyeShape.square,
+                                color: Color(0xFF0B1220),
+                              ),
+                              dataModuleStyle: const QrDataModuleStyle(
+                                dataModuleShape: QrDataModuleShape.square,
+                                color: Color(0xFF0B1220),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Scan with phone camera to join Wi-Fi',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF475569),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    TactileCard(
+                      borderColor: AppTheme.amber.withValues(alpha: 0.5),
+                      backgroundColor: AppTheme.amber.withValues(alpha: 0.08),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.lock_outline_rounded, color: AppTheme.amber, size: 18),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Password Masked by Router',
+                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Your router hides the existing WPA2 password for security. Enter it below to generate a scannable QR code:',
+                            style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(ctx)),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            key: ValueKey('share_qr_pass_input_${band.idx}'),
+                            controller: manualPassCtrl,
+                            obscureText: !showSecretInModal,
+                            onChanged: (_) => setModalState(() {}),
+                            decoration: InputDecoration(
+                              labelText: 'Enter current Wi-Fi password',
+                              isDense: true,
+                              suffixIcon: IconButton(
+                                onPressed: () => setModalState(() => showSecretInModal = !showSecretInModal),
+                                icon: Icon(
+                                  showSecretInModal
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 19,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Text('Quick-Connect URI', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(ctx))),
-                    const SizedBox(height: 2),
-                    Text(wifiQrPayload, style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace')),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: 'SSID: ${band.ssid}\nPassword: ${band.password}'));
-                  Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Wi-Fi SSID & password copied!'),
-                      backgroundColor: AppTheme.emerald,
+                  const SizedBox(height: 12),
+                  TactileCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Network SSID', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(ctx))),
+                        const SizedBox(height: 2),
+                        Text(band.ssid, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        const SizedBox(height: 12),
+                        Text('Wi-Fi Security', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(ctx))),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                isOpen
+                                    ? 'Open Network (No Password)'
+                                    : (effectivePass.isEmpty
+                                        ? 'WPA2 Protected (Hidden on Router)'
+                                        : (showSecretInModal ? effectivePass : '••••••••••••')),
+                                key: ValueKey('share_pass_value_${band.idx}'),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                  color: isOpen ? AppTheme.amber : AppTheme.cyan,
+                                ),
+                              ),
+                            ),
+                            if (!isOpen && effectivePass.isNotEmpty)
+                              IconButton(
+                                key: ValueKey('share_pass_toggle_${band.idx}'),
+                                tooltip: showSecretInModal ? 'Hide password' : 'Show password',
+                                onPressed: () => setModalState(() => showSecretInModal = !showSecretInModal),
+                                icon: Icon(
+                                  showSecretInModal
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 19,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
-                  );
-                },
-                icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copy Wi-Fi Details'),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: (isOpen || effectivePass.isNotEmpty)
+                        ? () {
+                            final text = isOpen
+                                ? 'SSID: ${band.ssid}\nSecurity: Open'
+                                : 'SSID: ${band.ssid}\nPassword: $effectivePass';
+                            Clipboard.setData(ClipboardData(text: text));
+                            Navigator.of(ctx).pop();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Wi-Fi credentials copied!'),
+                                backgroundColor: AppTheme.emerald,
+                              ),
+                            );
+                          }
+                        : null,
+                    icon: const Icon(Icons.copy_rounded),
+                    label: const Text('Copy Wi-Fi Details'),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
-    );
+    ).whenComplete(manualPassCtrl.dispose);
   }
 
   @override
@@ -438,21 +586,38 @@ class _BandSummaryCard extends StatelessWidget {
                           Text('Password', style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context))),
                           const SizedBox(height: 2),
                           Text(
-                            band.password.isEmpty
+                            band.isOpenNetwork
                                 ? 'Open'
-                                : (showPassword ? band.password : '••••••••'),
+                                : (band.isPasswordHiddenByRouter
+                                    ? 'Protected (Hidden)'
+                                    : (showPassword ? band.password : '••••••••')),
+                            key: ValueKey('band_pass_text_${band.idx}'),
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: onTogglePassword,
-                      icon: Icon(
-                        showPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                        size: 19,
+                    if (!band.isOpenNetwork)
+                      IconButton(
+                        key: ValueKey('band_pass_toggle_${band.idx}'),
+                        onPressed: band.isPasswordHiddenByRouter
+                            ? () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Router hides existing password for security. Tap Configure to set a new password.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            : onTogglePassword,
+                        icon: Icon(
+                          band.isPasswordHiddenByRouter
+                              ? Icons.lock_outline_rounded
+                              : (showPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          size: 19,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -624,10 +789,18 @@ class _EditWifiBandSheetState extends State<_EditWifiBandSheet> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _passCtrl,
-                decoration: const InputDecoration(labelText: 'Wi-Fi Password (min 8 chars)'),
+                decoration: InputDecoration(
+                  labelText: widget.band.isPasswordHiddenByRouter
+                      ? 'New Wi-Fi Password (leave blank to keep current)'
+                      : 'Wi-Fi Password (min 8 chars)',
+                ),
                 validator: (v) {
                   if (_beaconType == 'None') return null;
-                  if (v == null || v.trim().length < 8) {
+                  final trimmed = (v ?? '').trim();
+                  if (trimmed.isEmpty && widget.band.isPasswordHiddenByRouter) {
+                    return null;
+                  }
+                  if (trimmed.length < 8) {
                     return 'WPA2 password must be at least 8 characters';
                   }
                   return null;

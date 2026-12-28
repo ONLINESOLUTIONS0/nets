@@ -545,6 +545,10 @@ class CustomerApiController extends Controller
                 'upload_mbps' => $maxUl,
                 'current_download' => 0.0,
                 'current_upload' => 0.0,
+                'current_download_bps' => 0,
+                'current_upload_bps' => 0,
+                'session_download_bytes' => 0,
+                'session_upload_bytes' => 0,
                 'ping_ms' => 0,
                 'max_download' => $maxDl,
                 'max_upload' => $maxUl,
@@ -641,6 +645,10 @@ class CustomerApiController extends Controller
                 'upload_mbps' => $maxUl,
                 'current_download' => 0.0,
                 'current_upload' => 0.0,
+                'current_download_bps' => 0,
+                'current_upload_bps' => 0,
+                'session_download_bytes' => 0,
+                'session_upload_bytes' => 0,
                 'ping_ms' => 0,
                 'max_download' => $maxDl,
                 'max_upload' => $maxUl,
@@ -650,16 +658,50 @@ class CustomerApiController extends Controller
         return response()->json(['status' => 'ok', 'speed' => $speedData]);
     }
 
+    public function speedPing(Request $request): JsonResponse
+    {
+        return response()->json([
+            'status' => 'ok',
+            'ts' => microtime(true),
+        ], 200, [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate, no-transform',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
     public function speedTestDownload(Request $request)
     {
         if (!$this->authenticate($request)) {
             return $this->unauthorized();
         }
-        $size = 1024 * 1024;
-        $data = str_repeat('ABSNET-SPEEDTEST-DATA-CHUNK-1234567890!', (int) ceil($size / 38));
-        return response($data, 200)
-            ->header('Content-Type', 'application/octet-stream')
-            ->header('Cache-Control', 'no-cache, no-store, must-revalidate');
+
+        $bytes = max(65536, min(16 * 1024 * 1024, (int) $request->query('bytes', 1024 * 1024)));
+        $headers = [
+            'Content-Type' => 'application/octet-stream',
+            'Content-Length' => (string) $bytes,
+            'Content-Encoding' => 'identity',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate, no-transform',
+            'X-Accel-Buffering' => 'no',
+        ];
+
+        if ($request->boolean('stream')) {
+            return response()->stream(function () use ($bytes): void {
+                @set_time_limit(60);
+                while (ob_get_level() > 0) {
+                    @ob_end_clean();
+                }
+                $remaining = $bytes;
+                while ($remaining > 0) {
+                    $chunkSize = min(65536, $remaining);
+                    echo random_bytes($chunkSize);
+                    flush();
+                    $remaining -= $chunkSize;
+                }
+            }, 200, $headers);
+        }
+
+        $data = random_bytes($bytes);
+        return response($data, 200, $headers);
     }
 
     public function speedTestUpload(Request $request): JsonResponse
@@ -667,7 +709,14 @@ class CustomerApiController extends Controller
         if (!$this->authenticate($request)) {
             return $this->unauthorized();
         }
-        return response()->json(['status' => 'ok', 'timestamp' => microtime(true)]);
+        $receivedBytes = (int) ($request->header('Content-Length') ?: strlen((string) $request->getContent()));
+        return response()->json([
+            'status' => 'ok',
+            'bytes' => $receivedBytes,
+            'timestamp' => microtime(true),
+        ], 200, [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate, no-transform',
+        ]);
     }
 
     public function plans(Request $request): JsonResponse

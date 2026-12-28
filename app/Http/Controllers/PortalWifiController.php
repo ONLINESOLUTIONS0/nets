@@ -87,7 +87,15 @@ class PortalWifiController extends Controller
                                 || $standard === 'a'
                                 || $channel >= 36;
                             
-                            $pass = data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.KeyPassphrase._value");
+                            $pass = (string) (data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.KeyPassphrase._value") ?? '');
+                            if (trim($pass) === '') {
+                                $pass = (string) (data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.PreSharedKey.1.KeyPassphrase._value") ?? '');
+                            }
+                            if (trim($pass) === '') {
+                                $pass = (string) (data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.PreSharedKey.1.PreSharedKey._value") ?? '');
+                            }
+                            $beaconType = (string) data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.BeaconType._value", '11i');
+                            $isOpenNetwork = strcasecmp(trim($beaconType), 'None') === 0;
 
                             $data = [
                                 'idx' => $i,
@@ -95,10 +103,12 @@ class PortalWifiController extends Controller
                                 'ssid' => $ssid,
                                 'hidden' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.SSIDAdvertisementEnabled._value", '1') === '0' ? '1' : '0',
                                 'password' => $pass,
+                                'is_open' => $isOpenNetwork,
+                                'password_hidden_by_router' => !$isOpenNetwork && trim($pass) === '',
                                 'standard' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.Standard._value", ''),
                                 'channel' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.Channel._value", 'Auto'),
                                 'power' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.TransmitPower._value", '100'),
-                                'beacon_type' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.BeaconType._value", '11i'),
+                                'beacon_type' => $beaconType,
                                 'wpa_cipher' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.IEEE11iEncryptionModes._value", 'AESEncryption'),
                             ];
     
