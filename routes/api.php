@@ -195,3 +195,7 @@ Route::prefix('customer')->group(function () {
 // Signed Server-to-Server Payment Gateway Webhooks
 Route::post('/webhooks/razorpay', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleRazorpay']);
 Route::post('/webhooks/cashfree', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleCashfree']);
+
+// Instant MikroTik Netwatch / PPP session connect-disconnect webhook
+Route::match(['get', 'post'], '/mikrotik/session-hook', [\App\Http\Controllers\Api\MikrotikWebhookController::class, 'sessionHook'])
+    ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);

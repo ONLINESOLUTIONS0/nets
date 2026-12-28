@@ -6,6 +6,7 @@ use App\Models\Subscriber;
 use App\Models\MikrotikRouter;
 use RouterOS\Client;
 use RouterOS\Query;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class MikrotikService
@@ -1361,7 +1362,8 @@ class MikrotikService
                     }
                 }
 
-                // --- 3. Hotspot / Static ARP reachability verification ---
+                // --- 3. Hotspot / ARP reachability verification ---
+                $needsPingVerify = false;
                 if (!$isOnline) {
                     if ($connType === 'hotspot' && $pppUserRaw !== '') {
                         $hs = $this->client->query((new Query('/ip/hotspot/active/print'))->where('user', $pppUserRaw))->read();
@@ -1373,15 +1375,21 @@ class MikrotikService
                         $arps = $this->client->query((new Query('/ip/arp/print'))->where('address', $resolvedIp))->read();
                         foreach ($arps as $arp) {
                             $arpStatus = strtolower((string) ($arp['status'] ?? ''));
+                            $isDynamic = ($arp['dynamic'] ?? 'true') === 'true' || ($arp['dynamic'] ?? true) === true;
+                            $isComplete = ($arp['complete'] ?? 'false') === 'true';
                             if (
                                 ($arp['disabled'] ?? 'false') !== 'true'
                                 && ($arp['invalid'] ?? 'false') !== 'true'
-                                && ($arp['complete'] ?? 'false') === 'true'
-                                && $arpStatus !== 'failed'
+                                && $isComplete
                             ) {
-                                $arpReachable = true;
-                                $isOnline = true;
-                                break;
+                                if ($isDynamic && $arpStatus !== 'failed' && $arpStatus !== 'incomplete') {
+                                    $arpReachable = true;
+                                    $isOnline = true;
+                                    break;
+                                } elseif (!$isDynamic) {
+                                    // Permanent/Static ARP entries NEVER expire when router powers off: verify via fast ICMP ping
+                                    $needsPingVerify = true;
+                                }
                             }
                         }
                     }
@@ -1389,12 +1397,16 @@ class MikrotikService
                     $arpReachable = true;
                 }
 
-                // --- 4. Real Router-to-CPE ICMP RTT (only when confirmed online to avoid stalling dead IPs) ---
-                if ($isOnline && $resolvedIp !== '' && ($arpReachable || $connType === 'pppoe')) {
+                // --- 4. Real Router-to-CPE ICMP RTT (both probes permanent-ARP routers and measures latency) ---
+                if ($resolvedIp !== '' && (($isOnline && ($arpReachable || $connType === 'pppoe')) || $needsPingVerify)) {
                     $pingCacheKey = "mk_sub_ping:{$subscriber->id}";
                     $cachedPing = \Illuminate\Support\Facades\Cache::get($pingCacheKey);
-                    if (is_int($cachedPing)) {
-                        $pingMs = $cachedPing;
+                    if (is_array($cachedPing)) {
+                        $pingMs = (int) ($cachedPing['ms'] ?? 0);
+                        if ($needsPingVerify && !empty($cachedPing['ok'])) {
+                            $isOnline = true;
+                            $arpReachable = true;
+                        }
                     } else {
                         try {
                             $pingRes = $this->client->query(
@@ -1403,13 +1415,26 @@ class MikrotikService
                                     ->equal('count', '1')
                                     ->equal('interval', '200ms')
                             )->read();
-                            $rttRaw = (string) ($pingRes[0]['avg-rtt'] ?? $pingRes[0]['time'] ?? '');
-                            if (preg_match('/(\d+)\s*ms/i', $rttRaw, $m)) {
-                                $pingMs = max(1, (int) $m[1]);
-                            } elseif (preg_match('/(\d+)\s*us/i', $rttRaw, $m)) {
-                                $pingMs = 1;
+                            $loss = (int) ($pingRes[0]['packet-loss'] ?? 100);
+                            if ($loss === 0) {
+                                $rttRaw = (string) ($pingRes[0]['avg-rtt'] ?? $pingRes[0]['time'] ?? '');
+                                if (preg_match('/(\d+)\s*ms/i', $rttRaw, $m)) {
+                                    $pingMs = max(1, (int) $m[1]);
+                                } elseif (preg_match('/(\d+)\s*us/i', $rttRaw, $m)) {
+                                    $pingMs = 1;
+                                } else {
+                                    $pingMs = 1;
+                                }
+                                if ($needsPingVerify) {
+                                    $isOnline = true;
+                                    $arpReachable = true;
+                                }
                             }
-                            \Illuminate\Support\Facades\Cache::put($pingCacheKey, $pingMs, now()->addSeconds(15));
+                            \Illuminate\Support\Facades\Cache::put(
+                                $pingCacheKey,
+                                ['ok' => $loss === 0, 'ms' => $pingMs],
+                                now()->addSeconds(15)
+                            );
                         } catch (\Throwable $e) {
                             $pingMs = 0;
                         }
@@ -1509,13 +1534,18 @@ class MikrotikService
      */
     public function getTrafficBulk($ip, $user, $pass, int $port = 8728, int $timeout = 5)
     {
+        $downKey = 'mk_router_down:' . md5($ip . ':' . $port);
+        if (!app()->runningUnitTests() && Cache::has($downKey)) {
+            return ['success' => false, 'circuit_open' => true, 'message' => "Router {$ip}:{$port} temporarily backed off after recent timeout."];
+        }
+
         try {
             $client = new Client([
                 'host' => $ip,
                 'user' => $user,
                 'pass' => $pass,
                 'port' => $port,
-                'timeout' => $timeout,
+                'timeout' => min(max(2, $timeout), 4),
             ]);
 
             $query = (new Query('/interface/print'))
@@ -1613,42 +1643,316 @@ class MikrotikService
             }
             
             $online = [];
+            $pppSessions = [];
             $activePppoeQuery = (new Query('/ppp/active/print'))
-                ->equal('.proplist', 'name,address');
+                ->equal('.proplist', 'name,address,caller-id,uptime');
             $activePppoe = $client->query($activePppoeQuery)->read();
             foreach ($activePppoe as $session) {
                 if (isset($session['name'])) {
-                    $online[$session['name']] = true;
-                    if (isset($session['address'])) {
-                        $online[$session['address']] = true;
+                    $name = (string) $session['name'];
+                    $online[$name] = true;
+                    $addr = (string) ($session['address'] ?? '');
+                    if ($addr !== '') {
+                        $online[$addr] = true;
                     }
+                    $uptimeStr = (string) ($session['uptime'] ?? '');
+                    $pppSessions[$name] = [
+                        'address' => $addr,
+                        'caller_id' => (string) ($session['caller-id'] ?? ''),
+                        'uptime' => $uptimeStr,
+                        'uptime_sec' => self::parseRouterOsUptimeSec($uptimeStr),
+                    ];
                 }
             }
-            
+
+            $hotspotSessions = [];
+            try {
+                $hsQuery = (new Query('/ip/hotspot/active/print'))
+                    ->equal('.proplist', 'user,address,mac-address,uptime');
+                foreach ($client->query($hsQuery)->read() as $hs) {
+                    $u = (string) ($hs['user'] ?? '');
+                    if ($u !== '') {
+                        $online[$u] = true;
+                        $addr = (string) ($hs['address'] ?? '');
+                        if ($addr !== '') {
+                            $online[$addr] = true;
+                        }
+                        $uptimeStr = (string) ($hs['uptime'] ?? '');
+                        $hotspotSessions[$u] = [
+                            'address' => $addr,
+                            'mac' => (string) ($hs['mac-address'] ?? ''),
+                            'uptime' => $uptimeStr,
+                            'uptime_sec' => self::parseRouterOsUptimeSec($uptimeStr),
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Hotspot server may not be configured
+            }
+
+            $arpMeta = [];
             try {
                 $arpQuery = (new Query('/ip/arp/print'))
-                    ->where('complete', 'true')
-                    ->equal('.proplist', 'address,mac-address,status,invalid,disabled');
+                    ->equal('.proplist', 'address,mac-address,complete,status,dynamic,invalid,disabled');
                 $arps = $client->query($arpQuery)->read();
                 foreach ($arps as $arp) {
+                    $addr = trim((string) ($arp['address'] ?? ''));
+                    if ($addr === '') {
+                        continue;
+                    }
                     $arpStatus = strtolower((string) ($arp['status'] ?? ''));
-                    if (
-                        isset($arp['address'], $arp['mac-address'])
-                        && ($arp['disabled'] ?? 'false') !== 'true'
-                        && ($arp['invalid'] ?? 'false') !== 'true'
-                        && $arpStatus !== 'failed'
-                    ) {
-                        $online[$arp['address']] = true;
+                    $isDynamic = ($arp['dynamic'] ?? 'true') === 'true' || ($arp['dynamic'] ?? true) === true;
+                    $isComplete = ($arp['complete'] ?? 'false') === 'true' || ($arp['complete'] ?? false) === true;
+                    $isDisabled = ($arp['disabled'] ?? 'false') === 'true';
+                    $isInvalid = ($arp['invalid'] ?? 'false') === 'true';
+
+                    $arpMeta[$addr] = [
+                        'dynamic' => $isDynamic,
+                        'complete' => $isComplete,
+                        'status' => $arpStatus,
+                        'disabled' => $isDisabled,
+                        'invalid' => $isInvalid,
+                        'mac' => strtoupper(trim((string) ($arp['mac-address'] ?? ''))),
+                    ];
+
+                    // Only dynamic reachable/delay ARPs prove live L2 reachability; static/permanent ARPs NEVER expire on power-off
+                    if (!$isDisabled && !$isInvalid && $isComplete && $isDynamic && $arpStatus !== 'failed' && $arpStatus !== 'incomplete') {
+                        $online[$addr] = true;
                     }
                 }
             } catch (\Exception $e) {
                 // Non-fatal: large ARP tables can time out; PPPoE active & queue traffic still succeed
             }
-            
-            return ['success' => true, 'traffic' => $traffic, 'online' => $online];
+
+            $routerClockOffsetSec = 0;
+            try {
+                $clk = $client->query((new Query('/system/clock/print'))->equal('.proplist', 'date,time'))->read();
+                if (!empty($clk[0]['date']) && !empty($clk[0]['time'])) {
+                    $rTs = self::parseRouterOsSince(trim($clk[0]['date'] . ' ' . $clk[0]['time']));
+                    if ($rTs !== null) {
+                        $routerClockOffsetSec = time() - $rTs;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Assume 0 offset if clock unavailable
+            }
+
+            $netwatch = [];
+            try {
+                $nwRows = $client->query(
+                    (new Query('/tool/netwatch/print'))
+                        ->equal('.proplist', 'host,status,since,comment,disabled')
+                )->read();
+                foreach ($nwRows as $nw) {
+                    if (($nw['disabled'] ?? 'false') === 'true') {
+                        continue;
+                    }
+                    $host = trim((string) ($nw['host'] ?? ''));
+                    if ($host === '') {
+                        continue;
+                    }
+                    $sinceRaw = (string) ($nw['since'] ?? '');
+                    $rawTs = self::parseRouterOsSince($sinceRaw);
+                    $adjustedTs = $rawTs !== null ? ($rawTs + $routerClockOffsetSec) : null;
+                    $netwatch[$host] = [
+                        'status' => strtolower(trim((string) ($nw['status'] ?? 'unknown'))),
+                        'since' => $sinceRaw,
+                        'since_ts' => $adjustedTs,
+                        'comment' => (string) ($nw['comment'] ?? ''),
+                    ];
+                }
+            } catch (\Throwable $e) {
+                // Non-fatal if user permissions omit /tool/netwatch read
+            }
+
+            return [
+                'success' => true,
+                'traffic' => $traffic,
+                'online' => $online,
+                'ppp_sessions' => $pppSessions,
+                'hotspot_sessions' => $hotspotSessions,
+                'arp_meta' => $arpMeta,
+                'netwatch' => $netwatch,
+            ];
         } catch (\Exception $e) {
+            if (!app()->runningUnitTests()) {
+                Cache::put($downKey, 1, now()->addSeconds(55));
+            }
             return ['success' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    public static function parseRouterOsUptimeSec(?string $uptime): int
+    {
+        $raw = strtolower(trim((string) $uptime));
+        if ($raw === '') {
+            return 0;
+        }
+        $secs = 0;
+        if (preg_match('/(\d+)w/', $raw, $m)) {
+            $secs += (int) $m[1] * 7 * 86400;
+        }
+        if (preg_match('/(\d+)d/', $raw, $m)) {
+            $secs += (int) $m[1] * 86400;
+        }
+        if (preg_match('/(\d+)h/', $raw, $m)) {
+            $secs += (int) $m[1] * 3600;
+        }
+        if (preg_match('/(\d+)m/', $raw, $m)) {
+            $secs += (int) $m[1] * 60;
+        }
+        if (preg_match('/(\d+)s/', $raw, $m)) {
+            $secs += (int) $m[1];
+        }
+        if (preg_match('/(\d{1,2}):(\d{2}):(\d{2})/', $raw, $m)) {
+            $secs += ((int) $m[1] * 3600) + ((int) $m[2] * 60) + (int) $m[3];
+        }
+        return max(0, $secs);
+    }
+
+    public static function parseRouterOsSince(?string $since): ?int
+    {
+        $raw = trim((string) $since);
+        if ($raw === '') {
+            return null;
+        }
+        try {
+            if (preg_match('/^([a-z]{3})\/(\d{1,2})\/(\d{4})\s+(\d{2}:\d{2}:\d{2})$/i', $raw, $m)) {
+                return \Carbon\Carbon::createFromFormat('M/d/Y H:i:s', ucfirst(strtolower($m[1])) . "/{$m[2]}/{$m[3]} {$m[4]}")->timestamp;
+            }
+            if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $raw)) {
+                return \Carbon\Carbon::parse(today()->toDateString() . ' ' . $raw)->timestamp;
+            }
+            return \Carbon\Carbon::parse($raw)->timestamp;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    public function probeBatchHostReachability(string $ip, string $user, string $pass, int $port, array $targetIps): array
+    {
+        $results = [];
+        $uniqueIps = array_values(array_unique(array_filter(array_map('trim', $targetIps))));
+        if (empty($uniqueIps)) {
+            return $results;
+        }
+
+        try {
+            $client = new Client([
+                'host' => $ip,
+                'user' => $user,
+                'pass' => $pass,
+                'port' => $port,
+                'timeout' => 4,
+            ]);
+            foreach ($uniqueIps as $targetIp) {
+                try {
+                    $pingRes = $client->query(
+                        (new Query('/ping'))
+                            ->equal('address', $targetIp)
+                            ->equal('count', '1')
+                            ->equal('interval', '150ms')
+                    )->read();
+                    $loss = (int) ($pingRes[0]['packet-loss'] ?? 100);
+                    $results[$targetIp] = ($loss === 0);
+                } catch (\Throwable $e) {
+                    $results[$targetIp] = false;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Leave unprobed
+        }
+
+        return $results;
+    }
+
+    public function syncSubscriberNetwatch($router, iterable $activeStaticSubs, string $hookBaseUrl, string $hookSecret): int
+    {
+        if (!$router || empty($router->ip_address) || empty($hookBaseUrl) || empty($hookSecret)) {
+            return 0;
+        }
+
+        $wantedBySub = [];
+        foreach ($activeStaticSubs as $sub) {
+            $hostIp = trim((string) ($sub->static_ip ?: ($sub->public_ip ?: '')));
+            if ($hostIp === '' || !filter_var($hostIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                continue;
+            }
+            $wantedBySub[(int) $sub->id] = $hostIp;
+        }
+
+        $changes = 0;
+        try {
+            $client = new Client([
+                'host' => $router->ip_address,
+                'user' => $router->username,
+                'pass' => $router->password,
+                'port' => (int) ($router->port ?: 8728),
+                'timeout' => 4,
+            ]);
+            $existingRows = $client->query(
+                (new Query('/tool/netwatch/print'))
+                    ->equal('.proplist', '.id,host,comment,up-script,down-script,interval,timeout')
+            )->read();
+
+            $bySub = [];
+            foreach ($existingRows as $row) {
+                $cmt = (string) ($row['comment'] ?? '');
+                if (preg_match('/^ABSNET_SUB:(\d+)$/', $cmt, $m)) {
+                    $sid = (int) $m[1];
+                    $bySub[$sid] = $row;
+                }
+            }
+
+            foreach ($bySub as $sid => $row) {
+                if (!isset($wantedBySub[$sid]) && !empty($row['.id'])) {
+                    $client->query((new Query('/tool/netwatch/remove'))->equal('.id', $row['.id']))->read();
+                    $changes++;
+                }
+            }
+
+            $base = rtrim($hookBaseUrl, '/');
+            foreach ($wantedBySub as $sid => $hostIp) {
+                $comment = "ABSNET_SUB:{$sid}";
+                $upUrl = "{$base}/api/mikrotik/session-hook?token={$hookSecret}&sub={$sid}&state=up&ip={$hostIp}";
+                $downUrl = "{$base}/api/mikrotik/session-hook?token={$hookSecret}&sub={$sid}&state=down&ip={$hostIp}";
+                $upScript = '/tool/fetch check-certificate=no http-method=get url="' . $upUrl . '" keep-result=no';
+                $downScript = '/tool/fetch check-certificate=no http-method=get url="' . $downUrl . '" keep-result=no';
+
+                $cur = $bySub[$sid] ?? null;
+                if (!$cur) {
+                    $client->query(
+                        (new Query('/tool/netwatch/add'))
+                            ->equal('host', $hostIp)
+                            ->equal('interval', '00:00:15')
+                            ->equal('timeout', '00:00:01')
+                            ->equal('comment', $comment)
+                            ->equal('up-script', $upScript)
+                            ->equal('down-script', $downScript)
+                    )->read();
+                    $changes++;
+                } elseif (
+                    trim((string) ($cur['host'] ?? '')) !== $hostIp
+                    || trim((string) ($cur['up-script'] ?? '')) !== $upScript
+                    || trim((string) ($cur['down-script'] ?? '')) !== $downScript
+                ) {
+                    $client->query(
+                        (new Query('/tool/netwatch/set'))
+                            ->equal('.id', $cur['.id'])
+                            ->equal('host', $hostIp)
+                            ->equal('interval', '00:00:15')
+                            ->equal('timeout', '00:00:01')
+                            ->equal('up-script', $upScript)
+                            ->equal('down-script', $downScript)
+                    )->read();
+                    $changes++;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Non-fatal: poll fallback still handles all routers cleanly
+        }
+
+        return $changes;
     }
 
     /**
