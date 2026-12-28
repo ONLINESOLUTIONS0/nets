@@ -27,7 +27,7 @@ Route::post('/book-connection', [\App\Http\Controllers\ConnectionLeadController:
 Route::post('/book-connection/send-email-otp', [\App\Http\Controllers\ConnectionLeadController::class, 'sendBookingEmailOtp'])->name('leads.book.send_otp')->middleware('throttle:15,1');
 Route::post('/book-connection/verify-email-otp', [\App\Http\Controllers\ConnectionLeadController::class, 'verifyBookingEmailOtp'])->name('leads.book.verify_otp')->middleware('throttle:25,1');
 Route::get('/track-booking', [\App\Http\Controllers\ConnectionLeadController::class, 'publicTrack'])->name('leads.track');
-Route::get('/track-booking/lookup', [\App\Http\Controllers\ConnectionLeadController::class, 'publicTrackApi'])->name('leads.track.lookup')->middleware('throttle:40,1');
+Route::match(['get', 'post'], '/track-booking/lookup/{booking_code?}', [\App\Http\Controllers\ConnectionLeadController::class, 'publicTrackApi'])->name('leads.track.lookup')->middleware('throttle:40,1');
 
 use App\Http\Controllers\SubscriberController;
 use App\Http\Controllers\UserController;

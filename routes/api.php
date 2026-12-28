@@ -100,7 +100,7 @@ Route::post('/installer/install', [InstallerApiController::class, 'install']);
 // Public Website Connection Booking API (auto-routed by Service Area to Field App)
 Route::get('/public/booking-options', [\App\Http\Controllers\ConnectionLeadController::class, 'publicOptions']);
 Route::post('/public/book-connection', [\App\Http\Controllers\ConnectionLeadController::class, 'publicApiBook'])->middleware('throttle:30,1');
-Route::get('/public/track-booking', [\App\Http\Controllers\ConnectionLeadController::class, 'publicTrackApi'])->middleware('throttle:40,1');
+Route::match(['get', 'post'], '/public/track-booking/{booking_code?}', [\App\Http\Controllers\ConnectionLeadController::class, 'publicTrackApi'])->middleware('throttle:40,1');
 
 // Mobile Field Engineer & Worker App API (Flutter App — Airtel Work / HomeApp style)
 Route::prefix('engineer')->group(function () {

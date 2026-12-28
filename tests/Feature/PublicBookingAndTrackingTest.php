@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\BookingConfirmationMail;
 use App\Mail\BookingOtpMail;
 use App\Models\ConnectionLead;
+use App\Models\Device;
 use App\Models\OltZone;
 use App\Models\Plan;
 use App\Models\User;
@@ -121,6 +122,12 @@ class PublicBookingAndTrackingTest extends TestCase
 
         $this->get('/book-connection')
             ->assertOk()
+            ->assertSee('Optical Fiber (FTTH)')
+            ->assertSee('Wireless (AirFiber)')
+            ->assertSee('Kashmir Division')
+            ->assertSee('Srinagar')
+            ->assertSee('Anantnag')
+            ->assertSee('Baramulla')
             ->assertSee('Domestic')
             ->assertSee('Commercial')
             ->assertSee('Enterprise')
@@ -261,5 +268,109 @@ class PublicBookingAndTrackingTest extends TestCase
         $this->get('/track-booking?code=LD-20261228-7788')
             ->assertOk()
             ->assertSee('LD-20261228-7788');
+    }
+
+    public function test_wireless_booking_shows_district_aps_without_fiber_area_and_supports_all_jk_districts(): void
+    {
+        Mail::fake();
+        $env = $this->seedBookingCatalog();
+
+        $pulwamaAp = Device::create([
+            'zone_id' => $env['zone']->id,
+            'connection_type' => 'Wireless',
+            'device_type' => 'Wireless AP',
+            'name' => 'Pulwama Town Tower AP',
+            'location' => 'Pulwama Main Chowk',
+            'ssid' => 'ABSNET-PUL-AP1',
+            'ip_address' => '10.10.20.11',
+            'status' => 'Online',
+        ]);
+        Device::create([
+            'zone_id' => $env['zone']->id,
+            'connection_type' => 'Wireless',
+            'device_type' => 'Wireless PTP',
+            'name' => 'Hidden Backhaul PTP',
+            'location' => 'Pulwama Relay',
+            'ip_address' => '10.10.20.12',
+            'status' => 'Online',
+        ]);
+
+        // Options endpoint returns all J&K divisions + Wireless APs excluding Wireless PTP
+        $opts = $this->getJson('/api/public/booking-options')->assertOk();
+        $opts->assertJsonPath('jk_district_groups.Kashmir Division.0', 'Anantnag');
+        $opts->assertJsonPath('jk_district_groups.Jammu Division.1', 'Jammu');
+        $apNames = collect($opts->json('wireless_aps'))->pluck('name')->all();
+        $this->assertContains('Pulwama Town Tower AP', $apNames);
+        $this->assertNotContains('Hidden Backhaul PTP', $apNames);
+
+        // Verify Email OTP then submit Wireless booking WITHOUT Fiber zone_id
+        $this->postJson('/book-connection/send-email-otp', ['email' => 'wireless@example.com'])->assertOk();
+        $otp = null;
+        Mail::assertSent(BookingOtpMail::class, function (BookingOtpMail $mail) use (&$otp) {
+            $otp = $mail->otpCode;
+            return true;
+        });
+        $this->postJson('/book-connection/verify-email-otp', [
+            'email' => 'wireless@example.com',
+            'otp_code' => $otp,
+        ])->assertOk();
+
+        $this->followingRedirects()->post('/book-connection', [
+            'full_name' => 'Bilal Ahmad',
+            'phone' => '9906778899',
+            'email' => 'wireless@example.com',
+            'district' => 'Pulwama',
+            'wireless_ap_id' => $pulwamaAp->id,
+            'area_text' => 'Rajpora Road',
+            'customer_category' => 'Domestic',
+            'connection_type' => 'Wireless',
+            'plan_id' => $env['domesticWireless']->id,
+            'address' => 'Ward 4, Rajpora Road, Pulwama',
+        ])->assertOk()
+            ->assertSee('Pulwama Town Tower AP');
+
+        $wirelessLead = ConnectionLead::latest('id')->firstOrFail();
+        $this->assertSame('Wireless', $wirelessLead->connection_type);
+        $this->assertSame('Pulwama', $wirelessLead->district);
+        $this->assertNull($wirelessLead->zone_id);
+        $this->assertSame($pulwamaAp->id, $wirelessLead->wireless_ap_id);
+        $this->assertSame($env['engineer']->id, $wirelessLead->assigned_engineer_id);
+
+        // Tracking lookup works via query string AND path param AND exposes Wireless AP info
+        $this->getJson("/track-booking/lookup/{$wirelessLead->booking_code}")
+            ->assertOk()
+            ->assertJsonPath('lead.district', 'Pulwama')
+            ->assertJsonPath('lead.wireless_ap_name', 'Pulwama Town Tower AP');
+
+        // Also test Fiber booking in a Kashmir district without preconfigured OLT zones (Anantnag)
+        $this->postJson('/book-connection/send-email-otp', ['email' => 'anantnag@example.com'])->assertOk();
+        Mail::assertSent(BookingOtpMail::class, function (BookingOtpMail $mail) use (&$otp) {
+            if ($mail->hasTo('anantnag@example.com')) {
+                $otp = $mail->otpCode;
+                return true;
+            }
+            return false;
+        });
+        $this->postJson('/book-connection/verify-email-otp', [
+            'email' => 'anantnag@example.com',
+            'otp_code' => $otp,
+        ])->assertOk();
+
+        $this->followingRedirects()->post('/book-connection', [
+            'full_name' => 'Rouf Mir',
+            'phone' => '9906223344',
+            'email' => 'anantnag@example.com',
+            'district' => 'Anantnag',
+            'area_text' => 'Bijbehara Main',
+            'customer_category' => 'Domestic',
+            'connection_type' => 'Optical Fiber',
+            'address' => 'Main Market, Bijbehara, Anantnag',
+        ])->assertOk()
+            ->assertSee('Anantnag');
+
+        $anantnagLead = ConnectionLead::latest('id')->firstOrFail();
+        $this->assertSame('Anantnag', $anantnagLead->district);
+        $this->assertNull($anantnagLead->zone_id);
+        $this->assertSame('Bijbehara Main', $anantnagLead->area_text);
     }
 }

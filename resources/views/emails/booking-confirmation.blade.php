@@ -28,8 +28,14 @@
                 <td style="padding:8px 0; color:#0f172a; font-weight:700; text-align:right; border-bottom:1px solid #e2e8f0;">{{ $lead->customer_category ?: 'Domestic' }} &bull; {{ $lead->connection_type }}</td>
             </tr>
             <tr>
-                <td style="padding:8px 0; color:#64748b; border-bottom:1px solid #e2e8f0;">Service Area</td>
-                <td style="padding:8px 0; color:#0f172a; font-weight:700; text-align:right; border-bottom:1px solid #e2e8f0;">{{ $lead->zone?->name ?: ($lead->area_text ?: 'Local Area') }}</td>
+                <td style="padding:8px 0; color:#64748b; border-bottom:1px solid #e2e8f0;">{{ $lead->connection_type === 'Wireless' ? 'District & Wireless AP' : 'District & Service Area' }}</td>
+                <td style="padding:8px 0; color:#0f172a; font-weight:700; text-align:right; border-bottom:1px solid #e2e8f0;">
+                    {{ $lead->district ?: ($lead->zone?->district ?: 'J&K') }}
+                    &bull;
+                    {{ $lead->connection_type === 'Wireless'
+                        ? ($lead->wirelessAp?->name ?: ($lead->area_text ?: 'Nearest Wireless Tower'))
+                        : ($lead->zone?->name ?: ($lead->area_text ?: 'Local Area')) }}
+                </td>
             </tr>
             <tr>
                 <td style="padding:8px 0; color:#64748b; border-bottom:1px solid #e2e8f0;">Selected Plan</td>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\ConnectionLead;
+use App\Models\Device;
 use App\Models\OltZone;
 use App\Models\Plan;
 use App\Models\User;
@@ -35,12 +36,20 @@ class ConnectionLeadController extends Controller
             ->orderByDesc('show_on_portal')
             ->orderBy('monthly_price')
             ->get();
+        $wirelessAps = self::queryCustomerWirelessAps();
 
-        $districts = $zones
-            ->map(fn ($z) => trim((string) ($z->district ?: $z->city ?: $z->name)))
-            ->filter()
+        $jkDistrictGroups = ConnectionLead::JK_DISTRICT_GROUPS;
+        $knownJk = collect(ConnectionLead::allJkDistricts())->map(fn ($d) => mb_strtolower($d))->all();
+        $extraDistricts = $zones
+            ->map(fn ($z) => trim((string) ($z->district ?: $z->city ?: '')))
+            ->filter(fn ($d) => $d !== '' && !in_array(mb_strtolower($d), $knownJk, true))
             ->unique()
-            ->values();
+            ->values()
+            ->all();
+        if (!empty($extraDistricts)) {
+            $jkDistrictGroups['Other Districts'] = $extraDistricts;
+        }
+        $districts = collect($jkDistrictGroups)->flatten(1)->values();
 
         $settingsMap = [];
         try {
@@ -78,6 +87,8 @@ class ConnectionLeadController extends Controller
         return view('leads.book-public', [
             'zones' => $zones,
             'districts' => $districts,
+            'jkDistrictGroups' => $jkDistrictGroups,
+            'wirelessAps' => $wirelessAps,
             'plans' => $plans,
             'booking' => session('booking_lead'),
             'bookingReused' => (bool) session('booking_reused', false),
@@ -197,7 +208,7 @@ class ConnectionLeadController extends Controller
 
         return redirect()
             ->route('leads.book')
-            ->with('booking_lead', $lead->load(['zone', 'plan', 'assignedEngineer']))
+            ->with('booking_lead', $lead->load(['zone', 'wirelessAp.zone', 'plan', 'assignedEngineer']))
             ->with('booking_reused', $reused)
             ->with(
                 'success',
@@ -210,8 +221,8 @@ class ConnectionLeadController extends Controller
     /** Public JSON booking status tracker for customer self-lookup. */
     public function publicTrackApi(Request $request): JsonResponse
     {
-        $code = trim((string) ($request->query('booking_code') ?? $request->query('code') ?? ''));
-        $phone = trim((string) ($request->query('phone') ?? ''));
+        $code = trim((string) ($request->route('booking_code') ?? $request->input('booking_code') ?? $request->input('code') ?? ''));
+        $phone = trim((string) ($request->input('phone') ?? ''));
 
         if ($code === '' && $phone === '') {
             return response()->json([
@@ -240,7 +251,7 @@ class ConnectionLeadController extends Controller
         $normPhone = ConnectionLead::normalizePhone($rawPhone);
 
         if ($code !== '') {
-            $lead = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+            $lead = ConnectionLead::with(['zone', 'wirelessAp.zone', 'plan', 'assignedEngineer'])
                 ->whereRaw('UPPER(booking_code) = ?', [$code])
                 ->first();
 
@@ -263,7 +274,7 @@ class ConnectionLeadController extends Controller
         }
 
         $tail10 = strlen($normPhone) >= 10 ? substr($normPhone, -10) : $normPhone;
-        $candidates = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+        $candidates = ConnectionLead::with(['zone', 'wirelessAp.zone', 'plan', 'assignedEngineer'])
             ->where(function ($q) use ($normPhone, $tail10, $rawPhone) {
                 $q->where('phone', $rawPhone)
                     ->orWhere('phone', 'like', "%{$tail10}");
@@ -287,10 +298,11 @@ class ConnectionLeadController extends Controller
         return [$matched, true, null];
     }
 
-    /** Public JSON options (Areas & Active Plans) for external websites. */
+    /** Public JSON options (Districts, Areas, Wireless APs & Active Plans) for external websites. */
     public function publicOptions(): JsonResponse
     {
         $zones = OltZone::orderBy('name')->get(['id', 'name', 'code', 'city', 'district']);
+        $wirelessAps = self::queryCustomerWirelessAps();
         $plans = Plan::where('is_active', true)
             ->orderBy('monthly_price')
             ->get(['id', 'plan_name', 'category', 'customer_category', 'connection_type', 'download_mbps', 'upload_mbps', 'monthly_price', 'gst_percentage', 'duration_months']);
@@ -299,16 +311,56 @@ class ConnectionLeadController extends Controller
             'status' => 'ok',
             'categories' => Plan::CUSTOMER_CATEGORIES,
             'connection_types' => Plan::CONNECTION_TYPES,
+            'jk_district_groups' => ConnectionLead::JK_DISTRICT_GROUPS,
             'areas' => $zones,
+            'wireless_aps' => $wirelessAps,
             'plans' => $plans,
         ]);
+    }
+
+    /** Return customer-facing Wireless Access Points mapped to J&K districts cleanly. */
+    private static function queryCustomerWirelessAps(): array
+    {
+        return Device::with('zone:id,name,district,city')
+            ->where(function ($q) {
+                $q->where('connection_type', 'Wireless')
+                    ->orWhere('device_type', 'like', '%Wireless%');
+            })
+            ->where(function ($q) {
+                $q->whereNull('device_type')
+                    ->orWhere('device_type', '!=', 'Wireless PTP');
+            })
+            ->orderBy('name')
+            ->get(['id', 'zone_id', 'name', 'location', 'ssid', 'connection_type', 'device_type'])
+            ->map(function (Device $ap) {
+                $dist = trim((string) ($ap->zone?->district ?: ($ap->zone?->city ?: '')));
+                if ($dist === '') {
+                    foreach (ConnectionLead::allJkDistricts() as $jkd) {
+                        if ((!empty($ap->location) && stripos($ap->location, $jkd) !== false)
+                            || stripos($ap->name, $jkd) !== false) {
+                            $dist = $jkd;
+                            break;
+                        }
+                    }
+                }
+                return [
+                    'id' => $ap->id,
+                    'name' => $ap->name,
+                    'location' => $ap->location,
+                    'ssid' => $ap->ssid,
+                    'zone_id' => $ap->zone_id,
+                    'district' => $dist,
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /** Public CORS-friendly API endpoint for website booking widgets/forms. */
     public function publicApiBook(Request $request): JsonResponse
     {
         $lead = $this->createLeadFromRequest($request, 'website_api');
-        $lead->load(['zone', 'plan', 'assignedEngineer']);
+        $lead->load(['zone', 'wirelessAp.zone', 'plan', 'assignedEngineer']);
 
         return response()->json([
             'status' => 'ok',
@@ -325,15 +377,23 @@ class ConnectionLeadController extends Controller
         $status = $request->input('status');
         $search = trim((string) $request->input('q', ''));
 
-        $leads = ConnectionLead::with(['zone', 'plan', 'assignedEngineer', 'subscriber'])
+        $leads = ConnectionLead::with(['zone', 'wirelessAp.zone', 'plan', 'assignedEngineer', 'subscriber'])
             ->when($zoneId, fn ($q) => $q->where('zone_id', $zoneId))
-            ->when($district !== '', fn ($q) => $q->whereHas('zone', fn ($zq) => $zq->where('district', $district)->orWhere('city', $district)))
+            ->when($district !== '', function ($q) use ($district) {
+                $q->where(function ($dq) use ($district) {
+                    $dq->where('district', $district)
+                        ->orWhereHas('zone', fn ($zq) => $zq->where('district', $district)->orWhere('city', $district))
+                        ->orWhereHas('wirelessAp', fn ($aq) => $aq->where('location', 'like', "%{$district}%")
+                            ->orWhereHas('zone', fn ($az) => $az->where('district', $district)->orWhere('city', $district)));
+                });
+            })
             ->when($status && in_array($status, ConnectionLead::STATUSES, true), fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($x) use ($search) {
                     $x->where('full_name', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%")
                         ->orWhere('booking_code', 'like', "%{$search}%")
+                        ->orWhere('district', 'like', "%{$search}%")
                         ->orWhere('address', 'like', "%{$search}%")
                         ->orWhere('area_text', 'like', "%{$search}%");
                 });
@@ -344,7 +404,10 @@ class ConnectionLeadController extends Controller
 
         $zones = OltZone::with(['engineers' => fn ($q) => $q->where('is_active', true)])
             ->orderBy('district')->orderBy('name')->get();
-        $districts = $zones->map(fn ($z) => trim((string) ($z->district ?: $z->city)))->filter()->unique()->values();
+        $districts = collect(ConnectionLead::allJkDistricts())
+            ->merge($zones->map(fn ($z) => trim((string) ($z->district ?: $z->city))))
+            ->merge(ConnectionLead::whereNotNull('district')->distinct()->pluck('district'))
+            ->filter()->unique()->values();
         $plans = Plan::where('is_active', true)->orderBy('monthly_price')->get();
         $engineers = User::where('is_active', true)->orderBy('full_name')->orderBy('username')->get();
 
@@ -433,7 +496,8 @@ class ConnectionLeadController extends Controller
             'phone' => 'required|string|max:30',
             'email' => $strictWeb ? 'required|email|max:120' : 'nullable|email|max:120',
             'zone_id' => 'nullable|exists:olt_zones,id',
-            'district' => 'nullable|string|max:120',
+            'wireless_ap_id' => 'nullable|exists:devices,id',
+            'district' => 'nullable|string|max:80',
             'area' => 'nullable|string|max:120',
             'area_text' => 'nullable|string|max:120',
             'address' => 'required|string|min:4|max:500',
@@ -464,11 +528,32 @@ class ConnectionLeadController extends Controller
             }
         }
 
+        $connectionType = $data['connection_type'] ?? 'Optical Fiber';
+        $isWireless = $connectionType === 'Wireless';
         $areaText = trim((string) ($data['area_text'] ?? $data['area'] ?? ''));
         $districtText = trim((string) ($data['district'] ?? ''));
-        if ($strictWeb && empty($data['zone_id']) && $areaText === '' && OltZone::exists()) {
+        $wirelessAp = ($isWireless && !empty($data['wireless_ap_id']))
+            ? Device::with('zone')->find((int) $data['wireless_ap_id'])
+            : null;
+
+        if ($strictWeb && $districtText === '' && empty($data['zone_id']) && !$wirelessAp) {
             throw ValidationException::withMessages([
-                'zone_id' => ['Please select your District / Service Area so we can assign a local engineer.'],
+                'district' => ['Please select your District in Jammu & Kashmir.'],
+            ]);
+        }
+
+        if ($strictWeb && !$isWireless && empty($data['zone_id']) && $areaText === '' && OltZone::exists()) {
+            $districtHasZones = $districtText !== '' && OltZone::where(function ($q) use ($districtText) {
+                $q->whereRaw('LOWER(COALESCE(district, "")) = ?', [mb_strtolower($districtText)])
+                    ->orWhereRaw('LOWER(COALESCE(city, "")) = ?', [mb_strtolower($districtText)]);
+            })->exists();
+
+            throw ValidationException::withMessages([
+                $districtHasZones ? 'zone_id' : 'area_text' => [
+                    $districtHasZones
+                        ? "Please choose a Fiber Service Area in {$districtText} or enter your Village / Locality."
+                        : 'Please enter your Village / Locality name so we can assign a local engineer.',
+                ],
             ]);
         }
 
@@ -484,7 +569,7 @@ class ConnectionLeadController extends Controller
 
         if ($strictWeb && strlen($storedPhone) >= 10) {
             $tail10 = substr($storedPhone, -10);
-            $recentDup = ConnectionLead::with(['zone', 'plan', 'assignedEngineer'])
+            $recentDup = ConnectionLead::with(['zone', 'wirelessAp.zone', 'plan', 'assignedEngineer'])
                 ->whereIn('status', ['new', 'contacted', 'feasible'])
                 ->where('created_at', '>=', now()->subHours(2))
                 ->where(function ($q) use ($storedPhone, $tail10) {
@@ -498,16 +583,33 @@ class ConnectionLeadController extends Controller
             }
         }
 
-        [$zone, $engineer] = ConnectionLead::resolveZoneAndEngineer(
-            !empty($data['zone_id']) ? (int) $data['zone_id'] : null,
-            $areaText !== '' ? $areaText : null,
-            $cleanAddress,
-            $districtText !== '' ? $districtText : null
-        );
+        if ($isWireless) {
+            $zone = null;
+            [, $engineer] = ConnectionLead::resolveZoneAndEngineer(
+                $wirelessAp?->zone_id,
+                $areaText !== '' ? $areaText : ($wirelessAp?->location ?: null),
+                $cleanAddress,
+                $districtText !== '' ? $districtText : ($wirelessAp?->zone?->district ?: ($wirelessAp?->zone?->city ?: null))
+            );
+        } else {
+            [$zone, $engineer] = ConnectionLead::resolveZoneAndEngineer(
+                !empty($data['zone_id']) ? (int) $data['zone_id'] : null,
+                $areaText !== '' ? $areaText : null,
+                $cleanAddress,
+                $districtText !== '' ? $districtText : null
+            );
+        }
+
+        $resolvedDistrict = $districtText !== ''
+            ? $districtText
+            : ($zone?->district ?: ($zone?->city ?: ($wirelessAp?->zone?->district ?: ($wirelessAp?->zone?->city ?: null))));
 
         $noteParts = [];
         if (!empty($data['preferred_timing'])) {
             $noteParts[] = 'Preferred Call Time: ' . trim((string) $data['preferred_timing']);
+        }
+        if ($wirelessAp) {
+            $noteParts[] = 'Wireless AP: ' . $wirelessAp->name . ($wirelessAp->location ? " ({$wirelessAp->location})" : '');
         }
         if (!empty($data['gps_coordinates'])) {
             $noteParts[] = 'GPS: ' . trim((string) $data['gps_coordinates']);
@@ -522,12 +624,14 @@ class ConnectionLeadController extends Controller
             'phone' => $storedPhone,
             'email' => !empty($data['email']) ? strtolower(trim((string) $data['email'])) : null,
             'email_verified_at' => $strictWeb ? now() : null,
+            'district' => $resolvedDistrict,
             'zone_id' => $zone?->id,
-            'area_text' => $areaText !== '' ? $areaText : $zone?->name,
+            'wireless_ap_id' => $wirelessAp?->id,
+            'area_text' => $areaText !== '' ? $areaText : ($zone?->name ?: ($wirelessAp?->location ?: null)),
             'address' => $cleanAddress,
             'pin_code' => !empty($data['pin_code']) ? trim($data['pin_code']) : null,
             'customer_category' => $customerCategory,
-            'connection_type' => $data['connection_type'] ?? 'Optical Fiber',
+            'connection_type' => $connectionType,
             'plan_id' => $data['plan_id'] ?? null,
             'source' => $data['source'] ?? $defaultSource,
             'status' => 'new',
@@ -562,7 +666,7 @@ class ConnectionLeadController extends Controller
         if ($strictWeb && !empty($lead->email)) {
             try {
                 $companyName = trim((string) DB::table('settings')->where('key', 'company_name')->value('value')) ?: 'ABSNET Broadband';
-                $lead->loadMissing(['zone', 'plan', 'assignedEngineer']);
+                $lead->loadMissing(['zone', 'wirelessAp.zone', 'plan', 'assignedEngineer']);
                 $trackUrl = route('leads.track', ['code' => $lead->booking_code]);
                 app(NotificationService::class)->sendBookingConfirmation($lead, $trackUrl, $companyName);
             } catch (\Throwable $e) {

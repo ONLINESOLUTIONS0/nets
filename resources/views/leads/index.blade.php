@@ -98,10 +98,15 @@
                         </span>
                     </td>
                     <td style="max-width:260px;">
-                        @if($lead->zone && $lead->zone->district_label !== $lead->zone->name)
-                            <span class="badge bg-primary me-1">{{ $lead->zone->district_label }}</span>
+                        @php $leadDist = $lead->district ?: ($lead->zone?->district_label !== $lead->zone?->name ? $lead->zone?->district_label : ''); @endphp
+                        @if($leadDist !== '')
+                            <span class="badge bg-primary me-1">{{ $leadDist }}</span>
                         @endif
-                        <span class="badge bg-info text-dark">{{ $lead->zone?->name ?: ($lead->area_text ?: 'Unmapped Area') }}</span>
+                        @if($lead->connection_type === 'Wireless')
+                            <span class="badge bg-info text-dark">{{ $lead->wirelessAp ? ('AP: ' . $lead->wirelessAp->name) : ($lead->area_text ?: 'Wireless Tower Survey') }}</span>
+                        @else
+                            <span class="badge bg-info text-dark">{{ $lead->zone?->name ?: ($lead->area_text ?: 'Unmapped Area') }}</span>
+                        @endif
                         <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">{{ $lead->address }}</div>
                     </td>
                     <td>

@@ -13,13 +13,42 @@ class ConnectionLead extends Model
     public const STATUSES = ['new', 'contacted', 'feasible', 'converted', 'cancelled'];
     public const CUSTOMER_CATEGORIES = ['Domestic', 'Commercial', 'Enterprise'];
 
+    public const JK_DISTRICT_GROUPS = [
+        'Kashmir Division' => [
+            'Anantnag',
+            'Bandipora',
+            'Baramulla',
+            'Budgam',
+            'Ganderbal',
+            'Kulgam',
+            'Kupwara',
+            'Pulwama',
+            'Shopian',
+            'Srinagar',
+        ],
+        'Jammu Division' => [
+            'Doda',
+            'Jammu',
+            'Kathua',
+            'Kishtwar',
+            'Poonch',
+            'Rajouri',
+            'Ramban',
+            'Reasi',
+            'Samba',
+            'Udhampur',
+        ],
+    ];
+
     protected $fillable = [
         'booking_code',
         'full_name',
         'phone',
         'email',
         'email_verified_at',
+        'district',
         'zone_id',
+        'wireless_ap_id',
         'area_text',
         'address',
         'pin_code',
@@ -41,9 +70,22 @@ class ConnectionLead extends Model
         'converted_at' => 'datetime',
     ];
 
+    public static function allJkDistricts(): array
+    {
+        return array_merge(
+            self::JK_DISTRICT_GROUPS['Kashmir Division'],
+            self::JK_DISTRICT_GROUPS['Jammu Division']
+        );
+    }
+
     public function zone()
     {
         return $this->belongsTo(OltZone::class, 'zone_id');
+    }
+
+    public function wirelessAp()
+    {
+        return $this->belongsTo(Device::class, 'wireless_ap_id');
     }
 
     public function plan()
@@ -192,8 +234,11 @@ class ConnectionLead extends Model
             'plan_name' => $this->plan?->plan_name,
             'plan_speed' => $this->plan ? ($this->plan->download_mbps . ' Mbps') : null,
             'plan_price' => $this->plan ? (float) $this->plan->monthly_price : null,
-            'zone_name' => $this->zone?->name ?: $this->area_text,
-            'district' => $this->zone?->district ?: $this->zone?->city,
+            'zone_name' => $this->zone?->name ?: ($this->area_text ?: ($this->wirelessAp?->name ?: ($this->district ?: 'Local Area'))),
+            'district' => $this->district ?: ($this->zone?->district ?: ($this->zone?->city ?: ($this->wirelessAp?->zone?->district ?: $this->wirelessAp?->zone?->city))),
+            'wireless_ap_id' => $this->wireless_ap_id ? (int) $this->wireless_ap_id : null,
+            'wireless_ap_name' => $this->wirelessAp?->name,
+            'wireless_ap_location' => $this->wirelessAp?->location,
             'area_text' => $this->area_text,
             'pin_code' => $this->pin_code,
             'status' => $status,
@@ -282,7 +327,10 @@ class ConnectionLead extends Model
             'email' => $this->email,
             'zone_id' => $this->zone_id ? (int) $this->zone_id : null,
             'zone_name' => $this->zone?->name ?: $this->area_text,
-            'district' => $this->zone?->district ?: $this->zone?->city,
+            'district' => $this->district ?: ($this->zone?->district ?: ($this->zone?->city ?: ($this->wirelessAp?->zone?->district ?: $this->wirelessAp?->zone?->city))),
+            'wireless_ap_id' => $this->wireless_ap_id ? (int) $this->wireless_ap_id : null,
+            'wireless_ap_name' => $this->wirelessAp?->name,
+            'wireless_ap_location' => $this->wirelessAp?->location,
             'area_text' => $this->area_text,
             'address' => $this->address,
             'pin_code' => $this->pin_code,

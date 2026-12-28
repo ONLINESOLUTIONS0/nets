@@ -464,7 +464,7 @@
         /* Plans Grid */
         .plan-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
             gap: 10px;
             margin-bottom: 10px;
         }
@@ -480,6 +480,8 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            min-width: 0;
+            overflow: hidden;
         }
         .plan-card:hover { border-color: var(--cyan); }
         .plan-card.active {
@@ -513,41 +515,16 @@
             padding: 1px 6px;
             border-radius: 999px;
         }
-        .plan-name { font-size: 13.5px; font-weight: 800; color: var(--text); }
+        .plan-name {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--text);
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            line-height: 1.3;
+        }
         .plan-price { font-size: 14px; font-weight: 800; color: var(--indigo); margin-top: 4px; }
         .plan-price span { font-size: 11px; font-weight: 600; color: var(--subtle); }
-
-        .district-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-        .d-chip {
-            border: 1px solid var(--border);
-            background: var(--surface-2);
-            color: var(--muted);
-            border-radius: 999px;
-            padding: 4px 10px;
-            font-size: 11.5px;
-            font-weight: 700;
-            cursor: pointer;
-            font-family: inherit;
-        }
-        .d-chip.active { background: var(--indigo-soft); color: var(--indigo); border-color: #a5b4fc; }
-
-        .gps-btn {
-            border: 1px solid #bae6fd;
-            background: var(--cyan-soft);
-            color: #0369a1;
-            border-radius: 8px;
-            padding: 4px 10px;
-            font-size: 11px;
-            font-weight: 800;
-            cursor: pointer;
-            font-family: inherit;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            text-transform: none;
-            letter-spacing: 0;
-        }
-        .gps-btn.pinned { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
 
         .btn-submit {
             width: 100%;
@@ -660,7 +637,7 @@
         <div>
             <div class="hero-pill"><i class="fas fa-bolt"></i> Smart Area Booking &bull; Email OTP Secured</div>
             <h1>Book Your New Fiber or AirFiber Connection</h1>
-            <p>Choose <strong>Domestic</strong>, <strong>Commercial</strong>, or <strong>Enterprise</strong> plans tailored for Optical Fiber &amp; Wireless, verify your Email OTP, and receive your live <strong>Booking Number</strong>.</p>
+            <p>Start by choosing <strong>Optical Fiber</strong> or <strong>Wireless</strong>, pick your <strong>Domestic / Commercial / Enterprise</strong> plan, select your J&amp;K district &amp; coverage area or AP, and verify your Email OTP.</p>
         </div>
         <div class="trust-strip">
             <span class="trust-chip"><i class="fas fa-check-circle"></i> Instant Booking Number</span>
@@ -699,12 +676,19 @@
                     <div class="v">{{ $booking->booking_code }}</div>
                 </div>
                 <div class="ok-meta-item">
-                    <div class="k">Segment &amp; Technology</div>
-                    <div class="v">{{ $booking->customer_category ?: 'Domestic' }} &bull; {{ $booking->connection_type }}</div>
+                    <div class="k">Technology &amp; Category</div>
+                    <div class="v">{{ $booking->connection_type }} &bull; {{ $booking->customer_category ?: 'Domestic' }}</div>
                 </div>
                 <div class="ok-meta-item">
-                    <div class="k">Service Area</div>
-                    <div class="v">{{ $booking->zone?->name ?: ($booking->area_text ?: 'Local Area') }}</div>
+                    <div class="k">{{ $booking->connection_type === 'Wireless' ? 'District & Wireless AP' : 'District & Service Area' }}</div>
+                    <div class="v">
+                        {{ $booking->district ?: ($booking->zone?->district ?: 'J&K') }}
+                        @if($booking->connection_type === 'Wireless')
+                            &bull; {{ $booking->wirelessAp?->name ?: ($booking->area_text ?: 'Wireless Survey') }}
+                        @else
+                            &bull; {{ $booking->zone?->name ?: ($booking->area_text ?: 'Local Area') }}
+                        @endif
+                    </div>
                 </div>
                 <div class="ok-meta-item">
                     <div class="k">Selected Plan</div>
@@ -737,56 +721,26 @@
             <div class="card {{ $activeMode === 'track' ? 'hidden' : '' }}" id="panelBook">
                 <form action="{{ route('leads.book.store') }}" method="POST" id="bookingForm" style="display:flex;flex-direction:column;gap:20px;">
                     @csrf
-                    <input type="hidden" name="gps_coordinates" id="bk-gps" value="{{ old('gps_coordinates') }}">
 
-                    <!-- SECTION 1: CATEGORY & CONNECTION MEDIUM -->
+                    <!-- SECTION 1: NETWORK TECHNOLOGY FIRST, THEN CUSTOMER CATEGORY -->
                     <div>
                         <div class="section-head">
-                            <span class="section-head-left"><i class="fas fa-layer-group"></i> 1. Choose Connection Category &amp; Network Type</span>
-                            <span style="font-size:11.5px;color:var(--indigo);font-weight:700;">Filters matching plans automatically</span>
+                            <span class="section-head-left"><i class="fas fa-layer-group"></i> 1. Choose Optical Fiber or Wireless &amp; Category</span>
+                            <span style="font-size:11.5px;color:var(--indigo);font-weight:700;">Controls coverage options &amp; plans below</span>
                         </div>
 
                         @php
-                            $selectedCategory = old('customer_category', 'Domestic');
                             $selectedType = old('connection_type', 'Optical Fiber');
+                            $selectedCategory = old('customer_category', 'Domestic');
                         @endphp
-                        <input type="hidden" name="customer_category" id="bk-category" value="{{ $selectedCategory }}">
-                        <label class="field-label">Customer Category *</label>
-                        <div class="cat-row">
-                            <button type="button" class="cat-opt {{ $selectedCategory === 'Domestic' ? 'active' : '' }}" data-cat="Domestic" onclick="pickCategory(this)">
-                                <span class="cat-icon"><i class="fas fa-home" style="color:#0284c7;"></i></span>
-                                <div>
-                                    <div style="font-weight:800;font-size:14px;">Domestic</div>
-                                    <div style="font-size:11px;color:var(--muted);">Residential / Home broadband</div>
-                                </div>
-                                <span class="tech-check"><i class="fas fa-check"></i></span>
-                            </button>
-                            <button type="button" class="cat-opt {{ $selectedCategory === 'Commercial' ? 'active' : '' }}" data-cat="Commercial" onclick="pickCategory(this)">
-                                <span class="cat-icon"><i class="fas fa-store" style="color:#4f46e5;"></i></span>
-                                <div>
-                                    <div style="font-weight:800;font-size:14px;">Commercial</div>
-                                    <div style="font-size:11px;color:var(--muted);">Offices, shops &amp; clinics</div>
-                                </div>
-                                <span class="tech-check"><i class="fas fa-check"></i></span>
-                            </button>
-                            <button type="button" class="cat-opt {{ $selectedCategory === 'Enterprise' ? 'active' : '' }}" data-cat="Enterprise" onclick="pickCategory(this)">
-                                <span class="cat-icon"><i class="fas fa-building" style="color:#7c3aed;"></i></span>
-                                <div>
-                                    <div style="font-weight:800;font-size:14px;">Enterprise</div>
-                                    <div style="font-size:11px;color:var(--muted);">Leased line, ILL &amp; SLA</div>
-                                </div>
-                                <span class="tech-check"><i class="fas fa-check"></i></span>
-                            </button>
-                        </div>
-
                         <input type="hidden" name="connection_type" id="bk-type" value="{{ $selectedType }}">
-                        <label class="field-label">Connection Medium *</label>
-                        <div class="tech-row">
+                        <label class="field-label">Step 1A: Network Technology *</label>
+                        <div class="tech-row" style="margin-bottom:14px;">
                             <button type="button" class="tech-opt {{ $selectedType !== 'Wireless' ? 'active' : '' }}" data-t="Optical Fiber" onclick="pickTech(this)">
                                 <i class="fas fa-network-wired" style="color:#0284c7;font-size:19px;"></i>
                                 <div>
                                     <div style="font-weight:800;font-size:14px;">Optical Fiber (FTTH)</div>
-                                    <div style="font-size:11.5px;color:var(--muted);">Dedicated fiber plans for <span class="cat-sync-label">{{ $selectedCategory }}</span></div>
+                                    <div style="font-size:11.5px;color:var(--muted);">Village / area fiber rollouts across Kashmir &amp; J&amp;K</div>
                                 </div>
                                 <span class="tech-check"><i class="fas fa-check"></i></span>
                             </button>
@@ -794,7 +748,36 @@
                                 <i class="fas fa-broadcast-tower" style="color:#4f46e5;font-size:19px;"></i>
                                 <div>
                                     <div style="font-weight:800;font-size:14px;">Wireless (AirFiber)</div>
-                                    <div style="font-size:11.5px;color:var(--muted);">Dedicated wireless plans for <span class="cat-sync-label">{{ $selectedCategory }}</span></div>
+                                    <div style="font-size:11.5px;color:var(--muted);">Shows local Wireless AP towers by district (no fiber area needed)</div>
+                                </div>
+                                <span class="tech-check"><i class="fas fa-check"></i></span>
+                            </button>
+                        </div>
+
+                        <input type="hidden" name="customer_category" id="bk-category" value="{{ $selectedCategory }}">
+                        <label class="field-label">Step 1B: Customer Category *</label>
+                        <div class="cat-row" style="margin-bottom:0;">
+                            <button type="button" class="cat-opt {{ $selectedCategory === 'Domestic' ? 'active' : '' }}" data-cat="Domestic" onclick="pickCategory(this)">
+                                <span class="cat-icon"><i class="fas fa-home" style="color:#0284c7;"></i></span>
+                                <div>
+                                    <div style="font-weight:800;font-size:14px;">Domestic</div>
+                                    <div style="font-size:11px;color:var(--muted);">Residential / Home <span class="tech-sync-label">{{ $selectedType }}</span></div>
+                                </div>
+                                <span class="tech-check"><i class="fas fa-check"></i></span>
+                            </button>
+                            <button type="button" class="cat-opt {{ $selectedCategory === 'Commercial' ? 'active' : '' }}" data-cat="Commercial" onclick="pickCategory(this)">
+                                <span class="cat-icon"><i class="fas fa-store" style="color:#4f46e5;"></i></span>
+                                <div>
+                                    <div style="font-weight:800;font-size:14px;">Commercial</div>
+                                    <div style="font-size:11px;color:var(--muted);">Offices &amp; shops <span class="tech-sync-label">{{ $selectedType }}</span></div>
+                                </div>
+                                <span class="tech-check"><i class="fas fa-check"></i></span>
+                            </button>
+                            <button type="button" class="cat-opt {{ $selectedCategory === 'Enterprise' ? 'active' : '' }}" data-cat="Enterprise" onclick="pickCategory(this)">
+                                <span class="cat-icon"><i class="fas fa-building" style="color:#7c3aed;"></i></span>
+                                <div>
+                                    <div style="font-weight:800;font-size:14px;">Enterprise</div>
+                                    <div style="font-size:11px;color:var(--muted);">Leased line / SLA <span class="tech-sync-label">{{ $selectedType }}</span></div>
                                 </div>
                                 <span class="tech-check"><i class="fas fa-check"></i></span>
                             </button>
@@ -804,7 +787,7 @@
                     <!-- SECTION 2: FILTERED PLANS -->
                     <div>
                         <div class="section-head">
-                            <span class="section-head-left"><i class="fas fa-tags"></i> 2. Select Plan for <span id="planHeadingFilter" style="color:var(--cyan);">{{ $selectedCategory }} &bull; {{ $selectedType }}</span></span>
+                            <span class="section-head-left"><i class="fas fa-tags"></i> 2. Select Plan for <span id="planHeadingFilter" style="color:var(--cyan);">{{ $selectedType }} &bull; {{ $selectedCategory }}</span></span>
                             <span id="planMatchCountPill" style="font-size:11.5px;font-weight:700;color:var(--muted);"></span>
                         </div>
 
@@ -870,12 +853,22 @@
                         </div>
                     </div>
 
-                    <!-- SECTION 3: APPLICANT, COMPULSORY VALIDATED MOBILE & EMAIL OTP -->
+                    <!-- SECTION 3: APPLICANT, COMPULSORY VALIDATED MOBILE, EMAIL OTP & J&K DISTRICT / COVERAGE -->
                     <div>
                         <div class="section-head">
-                            <span class="section-head-left"><i class="fas fa-user-shield"></i> 3. Applicant Details, Mobile Validation &amp; Email OTP</span>
+                            <span class="section-head-left"><i class="fas fa-user-shield"></i> 3. Applicant Details, District &amp; Coverage Verification</span>
                             <span style="font-size:11.5px;color:var(--subtle);font-weight:700;">All * fields are mandatory</span>
                         </div>
+
+                        @php
+                            $oldEmail = strtolower(trim((string) old('email', $verifiedEmail ?? '')));
+                            $isInitiallyVerified = $verifiedEmail && $oldEmail !== '' && strtolower($verifiedEmail) === $oldEmail;
+                            $selectedDistrict = old('district', '');
+                            if ($selectedDistrict === '' && old('zone_id')) {
+                                $matchedZ = $zones->firstWhere('id', (int) old('zone_id'));
+                                $selectedDistrict = $matchedZ ? trim((string) ($matchedZ->district ?: ($matchedZ->city ?: ''))) : '';
+                            }
+                        @endphp
 
                         <div class="grid-3" style="margin-bottom:13px;">
                             <div>
@@ -889,44 +882,6 @@
                                     <input type="tel" name="phone" id="bk-phone" value="{{ old('phone') }}" placeholder="98XXXXXXXX" maxlength="14" inputmode="numeric" required oninput="validatePhoneLive()" onblur="validatePhoneLive()">
                                 </div>
                                 <div class="field-hint muted" id="phoneHint">Compulsory 10-digit active mobile (6–9 start)</div>
-                            </div>
-                            <div>
-                                <label class="field-label">Locality / Village / Mohalla</label>
-                                <input type="text" name="area_text" id="bk-locality" value="{{ old('area_text') }}" placeholder="Colony, market, or village">
-                            </div>
-                        </div>
-
-                        @if($districts->count() > 1)
-                            <div style="margin-bottom:8px;">
-                                <label class="field-label" style="margin-bottom:4px;">Filter Service Areas by District</label>
-                                <div class="district-chips" id="districtChips">
-                                    <button type="button" class="d-chip active" data-dist="" onclick="filterDistrict(this, '')">All Districts</button>
-                                    @foreach($districts as $dist)
-                                        <button type="button" class="d-chip" data-dist="{{ $dist }}" onclick="filterDistrict(this, @js($dist))">{{ $dist }}</button>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endif
-
-                        @php
-                            $oldEmail = strtolower(trim((string) old('email', $verifiedEmail ?? '')));
-                            $isInitiallyVerified = $verifiedEmail && $oldEmail !== '' && strtolower($verifiedEmail) === $oldEmail;
-                        @endphp
-                        <div class="grid-2">
-                            <div>
-                                <label class="field-label">District / Service Area *</label>
-                                <select name="zone_id" id="bk-zone" @if($zones->isNotEmpty()) required @endif>
-                                    <option value="">-- Select Nearest District / Area --</option>
-                                    @foreach($zones as $z)
-                                        @php $distLabel = trim((string) ($z->district_label ?: $z->name)); @endphp
-                                        <option value="{{ $z->id }}"
-                                            data-district="{{ $distLabel }}"
-                                            data-label="{{ $distLabel !== $z->name ? $distLabel . ' — ' . $z->name : $z->name }}"
-                                            {{ (string) old('zone_id') === (string) $z->id ? 'selected' : '' }}>
-                                            {{ $distLabel !== $z->name ? $distLabel . ' — ' . $z->name : $z->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
                             </div>
                             <div>
                                 <label class="field-label">
@@ -957,6 +912,47 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div class="grid-3">
+                            <div>
+                                <label class="field-label" for="bk-district">District (Jammu &amp; Kashmir) *</label>
+                                <select name="district" id="bk-district" required onchange="onDistrictOrTechChange()">
+                                    <option value="">-- Select J&amp;K District --</option>
+                                    @foreach($jkDistrictGroups as $groupLabel => $groupList)
+                                        <optgroup label="{{ $groupLabel }}">
+                                            @foreach($groupList as $distName)
+                                                <option value="{{ $distName }}" {{ strcasecmp($selectedDistrict, $distName) === 0 ? 'selected' : '' }}>{{ $distName }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endforeach
+                                </select>
+                                <div class="field-hint muted">All 10 Kashmir &amp; 10 Jammu division districts</div>
+                            </div>
+
+                            <!-- OPTICAL FIBER: District-filtered Service Areas / Villages -->
+                            <div id="fiberAreaWrap" class="{{ $selectedType === 'Wireless' ? 'hidden' : '' }}">
+                                <label class="field-label" for="bk-zone">Service Area / Village</label>
+                                <select name="zone_id" id="bk-zone" onchange="updateSummary()">
+                                    <option value="">-- Select District first --</option>
+                                </select>
+                                <div class="field-hint muted" id="fiberAreaHint">Filtered by selected district</div>
+                            </div>
+
+                            <!-- WIRELESS: District-filtered Wireless Access Points (No Fiber Area needed) -->
+                            <div id="wirelessApWrap" class="{{ $selectedType === 'Wireless' ? '' : 'hidden' }}">
+                                <label class="field-label" for="bk-ap">Wireless Access Point (AP)</label>
+                                <select name="wireless_ap_id" id="bk-ap" onchange="updateSummary()">
+                                    <option value="">-- Select District first --</option>
+                                </select>
+                                <div class="field-hint muted" id="wirelessApHint">APs matching your district (no fiber area needed)</div>
+                            </div>
+
+                            <div>
+                                <label class="field-label" for="bk-locality">Village / Locality / Mohalla <span id="localityReqMark" style="font-weight:700;color:var(--subtle);"></span></label>
+                                <input type="text" name="area_text" id="bk-locality" value="{{ old('area_text') }}" placeholder="Enter your village, town, or mohalla">
+                                <div class="field-hint muted" id="localityHint">Exact village/colony helps engineer reach faster</div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- SECTION 4: INSTALLATION ADDRESS & SCHEDULE -->
@@ -965,12 +961,7 @@
                             <span class="section-head-left"><i class="fas fa-map-marker-alt"></i> 4. Installation Address &amp; Visit Schedule</span>
                         </div>
                         <div style="margin-bottom:13px;">
-                            <label class="field-label">
-                                <span>Complete Installation Address *</span>
-                                <button type="button" class="gps-btn" id="gpsPinBtn" onclick="captureGps()">
-                                    <i class="fas fa-crosshairs"></i> Pin Current GPS Location
-                                </button>
-                            </label>
+                            <label class="field-label" for="bk-address">Complete Installation Address *</label>
                             <textarea name="address" id="bk-address" rows="2" placeholder="House no, floor, street, prominent landmark..." required>{{ old('address') }}</textarea>
                         </div>
 
@@ -1040,16 +1031,20 @@
                 </div>
                 <div style="font-size:19px;font-weight:800;margin-bottom:12px;" id="sumPlanTitle">Best Plan on Survey</div>
                 <div class="summary-row">
-                    <span class="summary-k">Category</span>
-                    <span class="summary-v" id="sumCat">{{ $selectedCategory }}</span>
-                </div>
-                <div class="summary-row">
                     <span class="summary-k">Connection Type</span>
                     <span class="summary-v" id="sumTech">{{ $selectedType }}</span>
                 </div>
                 <div class="summary-row">
-                    <span class="summary-k">Service Area</span>
-                    <span class="summary-v" id="sumZone">Select Area</span>
+                    <span class="summary-k">Category</span>
+                    <span class="summary-v" id="sumCat">{{ $selectedCategory }}</span>
+                </div>
+                <div class="summary-row">
+                    <span class="summary-k">District</span>
+                    <span class="summary-v" id="sumDistrict">{{ $selectedDistrict ?: 'Select District' }}</span>
+                </div>
+                <div class="summary-row">
+                    <span class="summary-k" id="sumCoverageLabel">{{ $selectedType === 'Wireless' ? 'Wireless AP' : 'Service Area' }}</span>
+                    <span class="summary-v" id="sumZone">{{ $selectedType === 'Wireless' ? 'Select District / AP' : 'Select Area' }}</span>
                 </div>
                 <div class="summary-row">
                     <span class="summary-k">Plan Speed</span>
@@ -1106,6 +1101,13 @@
     </div>
 </main>
 
+@php
+$zoneJsList = $zones->map(fn ($z) => [
+    'id' => (string) $z->id,
+    'name' => (string) $z->name,
+    'district' => trim((string) ($z->district ?: ($z->city ?: ''))),
+])->values();
+@endphp
 <script>
 const INITIAL_TRACKED = @json($trackedPayload);
 const TRACK_LOOKUP_URL = @json(route('leads.track.lookup'));
@@ -1113,6 +1115,10 @@ const SEND_OTP_URL = @json(route('leads.book.send_otp'));
 const VERIFY_OTP_URL = @json(route('leads.book.verify_otp'));
 const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
+const ALL_ZONES = @json($zoneJsList);
+const ALL_WIRELESS_APS = @json($wirelessAps);
+let persistedZoneId = @json((string) old('zone_id', ''));
+let persistedApId = @json((string) old('wireless_ap_id', ''));
 let verifiedEmailLower = @json($isInitiallyVerified ? $oldEmail : '');
 
 function switchMode(mode) {
@@ -1129,9 +1135,6 @@ function pickCategory(el) {
     document.querySelectorAll('.cat-opt').forEach(function (x) {
         x.classList.toggle('active', x === el);
     });
-    document.querySelectorAll('.cat-sync-label').forEach(function (sp) {
-        sp.textContent = cat;
-    });
     document.getElementById('sumCat').textContent = cat;
     document.getElementById('sumCatPill').textContent = cat;
     filterPlansByCategoryAndTech();
@@ -1143,7 +1146,11 @@ function pickTech(el) {
     document.querySelectorAll('.tech-opt').forEach(function (x) {
         x.classList.toggle('active', x === el);
     });
+    document.querySelectorAll('.tech-sync-label').forEach(function (sp) {
+        sp.textContent = typeVal === 'Wireless' ? 'Wireless' : 'Fiber';
+    });
     document.getElementById('sumTech').textContent = typeVal;
+    onDistrictOrTechChange();
     filterPlansByCategoryAndTech();
 }
 
@@ -1156,7 +1163,7 @@ function planMatchesFilter(pCat, pTech, selCat, selTech) {
 function filterPlansByCategoryAndTech() {
     const selCat = document.getElementById('bk-category').value || 'Domestic';
     const selTech = document.getElementById('bk-type').value || 'Optical Fiber';
-    document.getElementById('planHeadingFilter').textContent = selCat + ' • ' + selTech;
+    document.getElementById('planHeadingFilter').textContent = selTech + ' • ' + selCat;
 
     let visibleCount = 0;
     document.querySelectorAll('.plan-item-card').forEach(function (card) {
@@ -1209,18 +1216,110 @@ function syncPlanFromSelect() {
     updateSummary();
 }
 
-function filterDistrict(btn, dist) {
-    document.querySelectorAll('.d-chip').forEach(function (c) { c.classList.toggle('active', c === btn); });
-    const sel = document.getElementById('bk-zone');
-    if (!sel) return;
-    Array.from(sel.options).forEach(function (opt) {
-        if (!opt.value) { opt.hidden = false; return; }
-        opt.hidden = !(!dist || (opt.dataset.district || '') === dist);
-    });
-    if (sel.value) {
-        const cur = sel.options[sel.selectedIndex];
-        if (cur && cur.hidden) sel.value = '';
+function onDistrictOrTechChange() {
+    const selTech = document.getElementById('bk-type').value || 'Optical Fiber';
+    const isWireless = selTech === 'Wireless';
+    const dist = (document.getElementById('bk-district').value || '').trim();
+
+    const fiberWrap = document.getElementById('fiberAreaWrap');
+    const apWrap = document.getElementById('wirelessApWrap');
+    const zoneSel = document.getElementById('bk-zone');
+    const apSel = document.getElementById('bk-ap');
+    const fiberHint = document.getElementById('fiberAreaHint');
+    const apHint = document.getElementById('wirelessApHint');
+    const localityInp = document.getElementById('bk-locality');
+    const localityMark = document.getElementById('localityReqMark');
+
+    if (fiberWrap) fiberWrap.classList.toggle('hidden', isWireless);
+    if (apWrap) apWrap.classList.toggle('hidden', !isWireless);
+
+    if (zoneSel && zoneSel.value) persistedZoneId = zoneSel.value;
+    if (apSel && apSel.value) persistedApId = apSel.value;
+
+    if (isWireless) {
+        if (zoneSel) {
+            zoneSel.value = '';
+            zoneSel.required = false;
+        }
+        if (localityInp) localityInp.required = false;
+        if (localityMark) localityMark.textContent = '';
+
+        if (apSel) {
+            const matchedAps = dist
+                ? ALL_WIRELESS_APS.filter(function (ap) {
+                    return ap.district && ap.district.toLowerCase() === dist.toLowerCase();
+                })
+                : [];
+            apSel.innerHTML = '';
+            const firstOpt = document.createElement('option');
+            firstOpt.value = '';
+            if (!dist) {
+                firstOpt.textContent = '-- Select J&K District first --';
+                apSel.appendChild(firstOpt);
+                if (apHint) apHint.textContent = 'Wireless APs filter automatically by selected district';
+            } else if (matchedAps.length > 0) {
+                firstOpt.textContent = '-- Select Nearest AP in ' + dist + ' (' + matchedAps.length + ' available) --';
+                apSel.appendChild(firstOpt);
+                matchedAps.forEach(function (ap) {
+                    const o = document.createElement('option');
+                    o.value = String(ap.id);
+                    const detail = [ap.location, ap.ssid ? ('SSID: ' + ap.ssid) : ''].filter(Boolean).join(' • ');
+                    o.textContent = detail ? (ap.name + ' — ' + detail) : ap.name;
+                    if (String(ap.id) === String(persistedApId)) o.selected = true;
+                    apSel.appendChild(o);
+                });
+                if (apHint) apHint.textContent = matchedAps.length + ' Wireless AP(s) in ' + dist + ' (no Fiber Area needed)';
+            } else {
+                firstOpt.textContent = '-- Auto-assign nearest AP / Tower in ' + dist + ' --';
+                apSel.appendChild(firstOpt);
+                if (apHint) apHint.textContent = 'No fixed AP listed in ' + dist + ' yet — wireless team surveys nearest tower';
+            }
+        }
+    } else {
+        if (apSel) apSel.value = '';
+        if (zoneSel) {
+            const matchedZones = dist
+                ? ALL_ZONES.filter(function (z) {
+                    return z.district && z.district.toLowerCase() === dist.toLowerCase();
+                })
+                : ALL_ZONES;
+
+            zoneSel.innerHTML = '';
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+
+            if (!dist) {
+                placeholder.textContent = '-- Select J&K District first --';
+                zoneSel.appendChild(placeholder);
+                zoneSel.required = false;
+                if (fiberHint) fiberHint.textContent = 'Pick a Kashmir/Jammu district to see Fiber villages';
+                if (localityInp) localityInp.required = false;
+                if (localityMark) localityMark.textContent = '';
+            } else if (matchedZones.length > 0) {
+                placeholder.textContent = '-- Select Service Area / Village in ' + dist + ' --';
+                zoneSel.appendChild(placeholder);
+                matchedZones.forEach(function (z) {
+                    const o = document.createElement('option');
+                    o.value = String(z.id);
+                    o.textContent = z.name;
+                    if (String(z.id) === String(persistedZoneId)) o.selected = true;
+                    zoneSel.appendChild(o);
+                });
+                zoneSel.required = false;
+                if (fiberHint) fiberHint.textContent = matchedZones.length + ' FTTH area(s) in ' + dist + ' (or type village on right)';
+                if (localityInp) localityInp.required = false;
+                if (localityMark) localityMark.textContent = '';
+            } else {
+                placeholder.textContent = '-- New FTTH Rollout / Village Survey in ' + dist + ' --';
+                zoneSel.appendChild(placeholder);
+                zoneSel.required = false;
+                if (fiberHint) fiberHint.textContent = 'FTTH rollout request in ' + dist + ' — enter your village on the right';
+                if (localityInp) localityInp.required = true;
+                if (localityMark) localityMark.textContent = '*';
+            }
+        }
     }
+
     updateSummary();
 }
 
@@ -1395,11 +1494,38 @@ async function verifyBookingEmailOtp() {
 }
 
 function updateSummary() {
-    const zoneSel = document.getElementById('bk-zone');
-    if (zoneSel) {
-        const opt = zoneSel.options[zoneSel.selectedIndex];
-        document.getElementById('sumZone').textContent = (opt && opt.value) ? (opt.dataset.label || opt.text) : 'Select Area';
+    const selTech = document.getElementById('bk-type').value || 'Optical Fiber';
+    const isWireless = selTech === 'Wireless';
+    const dist = (document.getElementById('bk-district')?.value || '').trim();
+    const locality = (document.getElementById('bk-locality')?.value || '').trim();
+
+    document.getElementById('sumDistrict').textContent = dist || 'Select District';
+    document.getElementById('sumCoverageLabel').textContent = isWireless ? 'Wireless AP' : 'Service Area';
+
+    if (isWireless) {
+        const apSel = document.getElementById('bk-ap');
+        const apOpt = apSel ? apSel.options[apSel.selectedIndex] : null;
+        if (apOpt && apOpt.value) {
+            document.getElementById('sumZone').textContent = apOpt.text;
+        } else if (dist) {
+            document.getElementById('sumZone').textContent = locality ? (locality + ' (Tower Survey)') : ('Nearest AP in ' + dist);
+        } else {
+            document.getElementById('sumZone').textContent = 'Select District / AP';
+        }
+    } else {
+        const zoneSel = document.getElementById('bk-zone');
+        const zOpt = zoneSel ? zoneSel.options[zoneSel.selectedIndex] : null;
+        if (zOpt && zOpt.value) {
+            document.getElementById('sumZone').textContent = zOpt.text;
+        } else if (locality) {
+            document.getElementById('sumZone').textContent = locality;
+        } else if (dist) {
+            document.getElementById('sumZone').textContent = 'Survey in ' + dist;
+        } else {
+            document.getElementById('sumZone').textContent = 'Select Area';
+        }
     }
+
     const planSel = document.getElementById('bk-plan');
     if (planSel) {
         const pOpt = planSel.options[planSel.selectedIndex];
@@ -1424,27 +1550,6 @@ function updateSummary() {
             document.getElementById('sumPrice').textContent = 'On Survey';
         }
     }
-}
-
-function captureGps() {
-    const btn = document.getElementById('gpsPinBtn');
-    if (!navigator.geolocation) {
-        btn.textContent = 'GPS unavailable on browser';
-        return;
-    }
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Detecting...';
-    navigator.geolocation.getCurrentPosition(
-        function (pos) {
-            const coords = pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6);
-            document.getElementById('bk-gps').value = coords;
-            btn.classList.add('pinned');
-            btn.innerHTML = '<i class="fas fa-check-circle"></i> GPS Pinned (' + coords + ')';
-        },
-        function () {
-            btn.innerHTML = '<i class="fas fa-crosshairs"></i> Retry GPS Pin';
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-    );
 }
 
 function copyCode(code, btn) {
@@ -1565,8 +1670,8 @@ function renderTrackedLead(lead) {
         +     '<div style="font-weight:800;color:var(--text);margin-top:2px;">' + escHtml(lead.full_name) + ' (' + escHtml(lead.masked_phone) + ')</div>'
         +   '</div>'
         +   '<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:10px 12px;">'
-        +     '<div style="color:var(--subtle);font-size:11px;font-weight:700;text-transform:uppercase;">Category &amp; Area</div>'
-        +     '<div style="font-weight:800;color:var(--text);margin-top:2px;">' + escHtml(lead.customer_category || 'Domestic') + ' &bull; ' + escHtml(lead.connection_type) + ' &bull; ' + escHtml(lead.zone_name || '-') + '</div>'
+        +     '<div style="color:var(--subtle);font-size:11px;font-weight:700;text-transform:uppercase;">Technology, District &amp; Coverage</div>'
+        +     '<div style="font-weight:800;color:var(--text);margin-top:2px;">' + escHtml(lead.connection_type) + ' &bull; ' + escHtml(lead.customer_category || 'Domestic') + ' &bull; ' + escHtml(lead.district || '-') + (lead.wireless_ap_name ? ' (' + escHtml(lead.wireless_ap_name) + ')' : (lead.zone_name ? ' (' + escHtml(lead.zone_name) + ')' : '')) + '</div>'
         +   '</div>'
         +   '<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:10px 12px;">'
         +     '<div style="color:var(--subtle);font-size:11px;font-weight:700;text-transform:uppercase;">Requested Plan</div>'
@@ -1584,7 +1689,10 @@ function renderTrackedLead(lead) {
 document.addEventListener('DOMContentLoaded', function () {
     const zoneSel = document.getElementById('bk-zone');
     if (zoneSel) zoneSel.addEventListener('change', updateSummary);
+    const localityInp = document.getElementById('bk-locality');
+    if (localityInp) localityInp.addEventListener('input', updateSummary);
 
+    onDistrictOrTechChange();
     filterPlansByCategoryAndTech();
     if (document.getElementById('bk-phone').value) {
         validatePhoneLive();
@@ -1593,6 +1701,23 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('bookingForm');
     if (form) {
         form.addEventListener('submit', function (e) {
+            const isWireless = (document.getElementById('bk-type').value || '') === 'Wireless';
+            const dist = (document.getElementById('bk-district')?.value || '').trim();
+            if (!dist) {
+                e.preventDefault();
+                document.getElementById('bk-district')?.focus();
+                return false;
+            }
+            if (!isWireless && !(document.getElementById('bk-zone')?.value || '') && !(document.getElementById('bk-locality')?.value || '').trim()) {
+                e.preventDefault();
+                const lh = document.getElementById('localityHint');
+                if (lh) {
+                    lh.className = 'field-hint err';
+                    lh.textContent = 'Select a Fiber Service Area or enter your Village / Locality name.';
+                }
+                document.getElementById('bk-locality')?.focus();
+                return false;
+            }
             if (!validatePhoneLive()) {
                 e.preventDefault();
                 document.getElementById('bk-phone').focus();
