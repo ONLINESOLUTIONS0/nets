@@ -20,13 +20,13 @@
     // Top slim progress bar
     const bar = document.createElement('div');
     bar.id = 'spa-progress-bar';
-    bar.style.cssText = 'position:fixed;top:0;left:0;height:2px;width:0;background:var(--accent-blue,#38bdf8);z-index:99999;transition:width 0.16s ease,opacity 0.16s ease;opacity:0;pointer-events:none;';
+    bar.style.cssText = 'position:fixed;top:0;left:0;height:2.5px;width:0;background:var(--accent-blue,#4f46e5);z-index:99999;transition:width 0.16s ease,opacity 0.16s ease;opacity:0;pointer-events:none;';
 
     // Pull-to-Refresh indicator
     const ptr = document.createElement('div');
     ptr.id = 'ptr-indicator';
     ptr.innerHTML = '<i class="fas fa-sync-alt"></i><span>Pull to refresh</span>';
-    ptr.style.cssText = 'position:fixed;top:12px;left:50%;transform:translate(-50%,-70px);z-index:99998;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--card-bg,#141b28);border:1px solid var(--border-strong,var(--border-color,#273349));color:var(--accent-blue,#38bdf8);font-size:0.78rem;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,0.35);transition:transform 0.16s ease-out,opacity 0.16s ease;opacity:0;pointer-events:none;';
+    ptr.style.cssText = 'position:fixed;top:12px;left:50%;transform:translate(-50%,-70px);z-index:99998;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:var(--card-bg,#ffffff);border:1px solid var(--border-strong,var(--border-color,#e2e8f0));color:var(--accent-blue,#4f46e5);font-size:0.78rem;font-weight:700;box-shadow:0 4px 14px rgba(9,9,11,0.12);transition:transform 0.16s ease-out,opacity 0.16s ease;opacity:0;pointer-events:none;';
 
     document.addEventListener('DOMContentLoaded', () => {
         document.body.appendChild(bar);

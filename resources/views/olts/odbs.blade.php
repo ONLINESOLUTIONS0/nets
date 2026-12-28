@@ -72,7 +72,7 @@
                     {{ $o->name }} <span style="opacity:.8;font-family:monospace;font-size:11px;">({{ $o->ports_count }}/{{ $oCap }})</span>
                 </a>
             @empty
-                <span style="color:var(--text-secondary);font-size:13px;">No OLTs found. <a href="{{ route('olts.create') }}" style="color:#38bdf8;font-weight:700;">Add an OLT &rarr;</a></span>
+                <span style="color:var(--text-secondary);font-size:13px;">No OLTs found. <a href="{{ route('olts.create') }}" style="color:var(--accent-blue);font-weight:700;">Add an OLT &rarr;</a></span>
             @endforelse
             @if($olts->count() > 1)
                 <a href="{{ route('olts.odbs', ['olt_id' => 'all']) }}" class="solt-btn {{ $showAllOlts ? 'primary' : 'gr' }}" style="padding:6px 12px;font-size:12.5px;">All OLTs</a>
@@ -126,7 +126,7 @@
                     <form action="{{ route('olts.pon-ports.store', $selectedOlt->id) }}" method="POST" style="padding:12px;border-radius:10px;border:1px solid var(--border-color);background:rgba(0,0,0,.15);display:flex;flex-direction:column;gap:9px;">
                         @csrf
                         <input type="hidden" name="mode" value="batch">
-                        <div style="font-size:12.5px;font-weight:700;color:#38bdf8;">Add Multiple PON Ports ({{ $selRemaining }} slots open)</div>
+                        <div style="font-size:12.5px;font-weight:700;color:var(--accent-blue);">Add Multiple PON Ports ({{ $selRemaining }} slots open)</div>
                         <div style="display:grid;grid-template-columns:100px 1fr 95px;gap:8px;">
                             <div><label class="solt-label">Count</label><input type="number" name="count" value="{{ $selRemaining }}" min="1" max="{{ $selRemaining }}" class="solt-input" required></div>
                             <div><label class="solt-label">Area / Prefix (opt)</label><input type="text" name="description_prefix" class="solt-input" placeholder="e.g. Feeder"></div>
@@ -138,7 +138,7 @@
                     <form action="{{ route('olts.pon-ports.store', $selectedOlt->id) }}" method="POST" style="padding:12px;border-radius:10px;border:1px solid var(--border-color);background:rgba(0,0,0,.15);display:flex;flex-direction:column;gap:9px;">
                         @csrf
                         <input type="hidden" name="mode" value="single">
-                        <div style="font-size:12.5px;font-weight:700;color:#4ade80;">Add Single PON Port Manually</div>
+                        <div style="font-size:12.5px;font-weight:700;color:var(--accent-green);">Add Single PON Port Manually</div>
                         <div style="display:grid;grid-template-columns:80px 1.2fr 95px;gap:8px;">
                             <div><label class="solt-label">Port #</label><input type="number" name="port_number" value="{{ $nextFreePortNum }}" min="1" max="{{ $selCap }}" class="solt-input" required></div>
                             <div><label class="solt-label">Line / Area Name</label><input type="text" name="description" class="solt-input" placeholder="e.g. Main Market"></div>
@@ -157,7 +157,7 @@
                             @if($spCount === 0)
                                 <form action="{{ route('olts.pon-ports.destroy', [$selectedOlt->id, $sp->id]) }}" method="POST" style="display:inline;" onsubmit="return confirm('Delete empty PON {{ $sp->port_number }}?');">
                                     @csrf @method('DELETE')
-                                    <button type="submit" title="Delete empty PON port" style="background:none;border:none;color:#f87171;cursor:pointer;padding:0 2px;"><i class="fas fa-times"></i></button>
+                                    <button type="submit" title="Delete empty PON port" style="background:none;border:none;color:var(--accent-red);cursor:pointer;padding:0 2px;"><i class="fas fa-times"></i></button>
                                 </form>
                             @endif
                         </div>
@@ -224,8 +224,8 @@
 
             <div>
                 <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;gap:8px;">
-                    <span style="color:var(--text-secondary);">FATs Connected: <strong style="color:#c084fc;">{{ $fats->count() }} / {{ $totalLegs }}</strong></span>
-                    <span style="font-family:monospace;color:#4ade80;font-weight:700;">{{ $usedDrops }} / {{ $totalFatPorts }} Customers</span>
+                    <span style="color:var(--text-secondary);">FATs Connected: <strong style="color:var(--accent-purple);">{{ $fats->count() }} / {{ $totalLegs }}</strong></span>
+                    <span style="font-family:monospace;color:var(--accent-green);font-weight:700;">{{ $usedDrops }} / {{ $totalFatPorts }} Customers</span>
                 </div>
                 <div style="height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;">
                     <div style="height:100%;width:{{ $pct }}%;background:#a855f7;"></div>
@@ -301,7 +301,7 @@
 @if($unlinkedFats->isNotEmpty())
 <div class="solt-card-pad" style="margin-bottom:20px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <span style="font-size:14px;font-weight:700;color:#fbbf24;"><i class="fas fa-unlink" style="margin-right:6px;"></i>Unassigned FAT Boxes ({{ $unlinkedFats->count() }})</span>
+        <span style="font-size:14px;font-weight:700;color:var(--accent-amber);"><i class="fas fa-unlink" style="margin-right:6px;"></i>Unassigned FAT Boxes ({{ $unlinkedFats->count() }})</span>
         <span style="font-size:12px;color:var(--text-secondary);">Not linked to a Primary splitter yet — click Edit to attach one.</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;">
@@ -332,7 +332,7 @@
 <div id="addPrimaryModal" class="solt-modal-bg">
     <div class="solt-modal" style="width:500px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3 style="margin:0;"><i class="fas fa-code-branch" style="color:#c084fc;margin-right:7px;"></i>Add Primary Splitter</h3>
+            <h3 style="margin:0;"><i class="fas fa-code-branch" style="color:var(--accent-purple);margin-right:7px;"></i>Add Primary Splitter</h3>
             <button type="button" onclick="document.getElementById('addPrimaryModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
         <form action="{{ route('olts.odbs.store') }}" method="POST" style="display:flex;flex-direction:column;gap:12px;">
@@ -355,7 +355,7 @@
             <div>
                 <label class="solt-label">3. Primary Splitter Name / Code</label>
                 <input type="text" name="name" id="apm-name" class="solt-input" placeholder="e.g. ABS0101 or ABSNET01" oninput="window.__apmNameEdited=true;apmUpdateChildHint();" required>
-                <div id="apm-fat-preview" style="font-size:11.5px;color:#38bdf8;margin-top:4px;"></div>
+                <div id="apm-fat-preview" style="font-size:11.5px;color:var(--accent-blue);margin-top:4px;"></div>
             </div>
             <div>
                 <label class="solt-label">4. Primary Split Ratio</label>
@@ -379,7 +379,7 @@
                 </div>
             </div>
             <div style="padding:10px 11px;border-radius:9px;border:1px dashed var(--border-color);background:rgba(56,189,248,.04);">
-                <label class="solt-label" style="color:#38bdf8;">5. Also Auto-Add FAT Splitters Now? (Optional)</label>
+                <label class="solt-label" style="color:var(--accent-blue);">5. Also Auto-Add FAT Splitters Now? (Optional)</label>
                 <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:10px;">
                     <div>
                         <input type="number" name="auto_fat_count" id="apm-autofat-cnt" min="0" max="64" value="0" class="solt-input" placeholder="0 = add later" oninput="apmUpdateChildHint()">
@@ -411,7 +411,7 @@
 <div id="editOdbModal" class="solt-modal-bg">
     <div class="solt-modal" style="width:520px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;"><i class="fas fa-sliders-h" style="color:#fbbf24;margin-right:7px;"></i>Edit Splitter</h3>
+            <h3 style="margin:0;"><i class="fas fa-sliders-h" style="color:var(--accent-amber);margin-right:7px;"></i>Edit Splitter</h3>
             <button type="button" onclick="document.getElementById('editOdbModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
         <form id="editOdbForm" method="POST" style="display:flex;flex-direction:column;gap:11px;">

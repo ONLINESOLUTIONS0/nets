@@ -43,7 +43,7 @@
             <a href="{{ route('olts.odbs', ['olt_id' => $olt->id]) }}" class="solt-btn bl" style="padding:4px 10px;font-size:11.5px;"><i class="fas fa-box-open"></i> ODN &amp; Splitters</a>
         </div>
         <div style="font-size:12.5px;color:var(--text-secondary);margin-top:5px;" id="live-info-bar">
-            <span style="font-family:monospace;color:#38bdf8;">{{ $olt->ip_address }}:{{ $olt->port ?? 22 }}</span>
+            <span style="font-family:monospace;color:var(--accent-blue);">{{ $olt->ip_address }}:{{ $olt->port ?? 22 }}</span>
             • User: <strong>{{ $olt->username ?? 'isadmin' }}</strong>
             • Hostname: <strong id="olt-hostname">{{ $olt->hostname ?? '—' }}</strong>
             • SW: <strong id="olt-sw">{{ $olt->sw_version ?? '—' }}</strong>
@@ -58,12 +58,12 @@
 
 <!-- KPI Row -->
 <div class="solt-kpi-grid">
-    <div class="solt-kpi"><div class="solt-kpi-lbl">CPU Load</div><div class="solt-kpi-val" id="stat-cpu" style="color:#38bdf8;">{{ $olt->cpu_usage ?? '—' }}</div></div>
-    <div class="solt-kpi"><div class="solt-kpi-lbl">Memory</div><div class="solt-kpi-val" id="stat-mem" style="color:#c084fc;">{{ $olt->memory_usage ?? '—' }}</div></div>
-    <div class="solt-kpi"><div class="solt-kpi-lbl">Chassis Temp</div><div class="solt-kpi-val" id="stat-temp" style="color:#fbbf24;">{{ $olt->temperature ?? '—' }}</div></div>
-    <div class="solt-kpi"><div class="solt-kpi-lbl">Online / Active ONUs</div><div class="solt-kpi-val" style="color:#4ade80;">{{ $onlineOnus }} <span style="font-size:14px;color:var(--text-secondary);">/ {{ $totalOnus }}</span></div></div>
-    <div class="solt-kpi"><div class="solt-kpi-lbl">LOS / Offline</div><div class="solt-kpi-val" style="color:#f87171;">{{ $losOnusCount }}</div></div>
-    <div class="solt-kpi" style="cursor:pointer;" onclick="switchOltTab('pending')"><div class="solt-kpi-lbl">Unconfigured</div><div class="solt-kpi-val" style="color:#fbbf24;">{{ $pendingCount }}</div></div>
+    <div class="solt-kpi"><div class="solt-kpi-lbl">CPU Load</div><div class="solt-kpi-val" id="stat-cpu" style="color:var(--accent-blue);">{{ $olt->cpu_usage ?? '—' }}</div></div>
+    <div class="solt-kpi"><div class="solt-kpi-lbl">Memory</div><div class="solt-kpi-val" id="stat-mem" style="color:var(--accent-purple);">{{ $olt->memory_usage ?? '—' }}</div></div>
+    <div class="solt-kpi"><div class="solt-kpi-lbl">Chassis Temp</div><div class="solt-kpi-val" id="stat-temp" style="color:var(--accent-amber);">{{ $olt->temperature ?? '—' }}</div></div>
+    <div class="solt-kpi"><div class="solt-kpi-lbl">Online / Active ONUs</div><div class="solt-kpi-val" style="color:var(--accent-green);">{{ $onlineOnus }} <span style="font-size:14px;color:var(--text-secondary);">/ {{ $totalOnus }}</span></div></div>
+    <div class="solt-kpi"><div class="solt-kpi-lbl">LOS / Offline</div><div class="solt-kpi-val" style="color:var(--accent-red);">{{ $losOnusCount }}</div></div>
+    <div class="solt-kpi" style="cursor:pointer;" onclick="switchOltTab('pending')"><div class="solt-kpi-lbl">Unconfigured</div><div class="solt-kpi-val" style="color:var(--accent-amber);">{{ $pendingCount }}</div></div>
 </div>
 
 <!-- Tabs -->
@@ -84,7 +84,7 @@
 <div id="tab-dashboard" class="olt-tab-content">
     <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;">
         <div class="solt-card">
-            <div style="padding:14px 16px;border-bottom:1px solid var(--border-color);font-weight:700;font-size:14px;"><i class="fas fa-project-diagram" style="color:#38bdf8;margin-right:7px;"></i>GPON Port Utilization</div>
+            <div style="padding:14px 16px;border-bottom:1px solid var(--border-color);font-weight:700;font-size:14px;"><i class="fas fa-project-diagram" style="color:var(--accent-blue);margin-right:7px;"></i>GPON Port Utilization</div>
             <div style="padding:16px;display:flex;flex-direction:column;gap:10px;">
                 @if($ports->isEmpty())
             <div class="solt-card-pad" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-color:rgba(56,189,248,.35);">
@@ -96,9 +96,9 @@
         @foreach($ports as $port)
                     @php $cnt = $port->authorized_onus; $pct = $port->max_onus > 0 ? round(($cnt / $port->max_onus) * 100) : 0; @endphp
                     <div style="display:flex;align-items:center;gap:10px;">
-                        <a href="{{ route('olts.ports.show', [$olt->id, $port->id]) }}" style="width:125px;font-family:monospace;font-size:12px;font-weight:700;color:#38bdf8;text-decoration:none;">{{ $port->name }}</a>
-                        <div style="flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden;">
-                            <div style="height:100%;width:{{ $pct }}%;background:{{ $pct > 80 ? '#ef4444' : ($pct > 55 ? '#fbbf24' : '#4ade80') }};"></div>
+                        <a href="{{ route('olts.ports.show', [$olt->id, $port->id]) }}" style="width:125px;font-family:monospace;font-size:12px;font-weight:700;color:var(--accent-blue);text-decoration:none;">{{ $port->name }}</a>
+                        <div style="flex:1;height:8px;border-radius:4px;background:var(--surface-subtle);overflow:hidden;">
+                            <div style="height:100%;width:{{ $pct }}%;background:{{ $pct > 80 ? '#dc2626' : ($pct > 55 ? '#d97706' : '#059669') }};"></div>
                         </div>
                         <span style="width:60px;text-align:right;font-family:monospace;font-size:12px;">{{ $cnt }}/{{ $port->max_onus }}</span>
                     </div>
@@ -152,7 +152,7 @@
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
                     <div>
                         <h3 style="margin:0;font-size:16px;font-weight:800;">{{ $port->display_name }}</h3>
-                        <div style="font-size:11px;color:var(--text-secondary);">{{ $port->description ? $port->name : ($port->pon_type . ' Interface') }} <a href="#" onclick="renamePort({{ $port->id }});return false;" style="color:#38bdf8;margin-left:6px;"><i class="fas fa-pen"></i> rename</a></div>
+                        <div style="font-size:11px;color:var(--text-secondary);">{{ $port->description ? $port->name : ($port->pon_type . ' Interface') }} <a href="#" onclick="renamePort({{ $port->id }});return false;" style="color:var(--accent-blue);margin-left:6px;"><i class="fas fa-pen"></i> rename</a></div>
                     </div>
                     <span class="solt-pill {{ ($port->admin_status ?? 'enabled') === 'enabled' ? 'g' : 'r' }}">{{ strtoupper($port->admin_status ?? 'enabled') }}</span>
                 </div>
@@ -187,10 +187,10 @@
     <div class="solt-card-pad" style="margin-bottom:14px;border-color:rgba(192,132,252,.35);background:linear-gradient(135deg,rgba(168,85,247,.07),rgba(56,189,248,.05));">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
             <div>
-                <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-sitemap" style="color:#c084fc;margin-right:7px;"></i>Airtel ODN Setup: PON Port &rarr; Dynamic Primary Splitter &rarr; FAT Boxes Inside</h3>
+                <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-sitemap" style="color:var(--accent-purple);margin-right:7px;"></i>Airtel ODN Setup: PON Port &rarr; Dynamic Primary Splitter &rarr; FAT Boxes Inside</h3>
                 <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
-                    <strong>1.</strong> Add Primary Splitter (<span style="color:#c084fc;font-family:monospace;">1:16</span>, <span style="color:#c084fc;font-family:monospace;">1:8</span>, <span style="color:#c084fc;font-family:monospace;">1:32</span>) on each PON &rarr;
-                    <strong>2.</strong> Inside that Primary's open ports (<span style="font-family:monospace;">Leg 1..N</span>), create named <strong>FAT Boxes</strong> choosing <span style="color:#4ade80;font-family:monospace;">1:8</span> / <span style="color:#4ade80;font-family:monospace;">1:16</span> / <span style="color:#4ade80;font-family:monospace;">1:32</span> &rarr;
+                    <strong>1.</strong> Add Primary Splitter (<span style="color:var(--accent-purple);font-family:monospace;">1:16</span>, <span style="color:var(--accent-purple);font-family:monospace;">1:8</span>, <span style="color:var(--accent-purple);font-family:monospace;">1:32</span>) on each PON &rarr;
+                    <strong>2.</strong> Inside that Primary's open ports (<span style="font-family:monospace;">Leg 1..N</span>), create named <strong>FAT Boxes</strong> choosing <span style="color:var(--accent-green);font-family:monospace;">1:8</span> / <span style="color:var(--accent-green);font-family:monospace;">1:16</span> / <span style="color:var(--accent-green);font-family:monospace;">1:32</span> &rarr;
                     <strong>3.</strong> Mobile installers select FAT Port <span style="font-family:monospace;">1..N</span> on site.
                 </div>
             </div>
@@ -233,7 +233,7 @@
                     <select name="install_status" class="solt-select"><option value="not_installed">Not installed</option><option value="installed">Installed</option></select>
                 </div>
             </div>
-            <div id="airPriHint" style="font-size:11.5px;color:#c084fc;margin-bottom:8px;">Recommended FAT inside 1:16 Primary: <strong>1:8 FAT</strong> (16×8 = 128 total PON capacity). Keep "Pre-create FATs" = 0 to add each named FAT box manually inside its Primary.</div>
+            <div id="airPriHint" style="font-size:11.5px;color:var(--accent-purple);margin-bottom:8px;">Recommended FAT inside 1:16 Primary: <strong>1:8 FAT</strong> (16×8 = 128 total PON capacity). Keep "Pre-create FATs" = 0 to add each named FAT box manually inside its Primary.</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;">
                 <span class="solt-label" style="margin:0 6px 0 0;">PON Ports:</span>
                 <label style="font-size:12px;margin-right:8px;"><input type="checkbox" checked onclick="document.querySelectorAll('.air-port').forEach(c=>c.checked=this.checked)"> <strong>All</strong></label>
@@ -253,7 +253,7 @@
     </div>
 
     <details class="solt-card-pad" style="margin-bottom:14px;">
-        <summary style="cursor:pointer;font-size:13.5px;font-weight:700;color:var(--text-secondary);"><i class="fas fa-magic" style="color:#38bdf8;margin-right:7px;"></i>Advanced: Custom Batch Splitter Generator</summary>
+        <summary style="cursor:pointer;font-size:13.5px;font-weight:700;color:var(--text-secondary);"><i class="fas fa-magic" style="color:var(--accent-blue);margin-right:7px;"></i>Advanced: Custom Batch Splitter Generator</summary>
         <div style="margin-top:12px;">
         <form action="{{ route('olts.layout.generate', $olt->id) }}" method="POST" onsubmit="if(window.__oltMarkLayoutRestore)window.__oltMarkLayoutRestore();">
             @csrf
@@ -265,7 +265,7 @@
                 <div><label class="solt-label">Role</label><select name="splitter_role" class="solt-select"><option value="fat" selected>FAT box</option><option value="primary">Primary</option></select></div>
                 <div><label class="solt-label">Zone (optional)</label><select name="zone_id" class="solt-select"><option value="">—</option>@foreach($zones as $z)<option value="{{ $z->id }}">{{ $z->name }}</option>@endforeach</select></div>
             </div>
-            <div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:8px;">Placeholders: <code>{olt}</code>, <code>{port}</code>, <code>{label}</code>, <code>{n}</code>. Example: <strong id="genExample" style="font-family:monospace;color:#4ade80;"></strong></div>
+            <div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:8px;">Placeholders: <code>{olt}</code>, <code>{port}</code>, <code>{label}</code>, <code>{n}</code>. Example: <strong id="genExample" style="font-family:monospace;color:var(--accent-green);"></strong></div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;">
                 <span class="solt-label" style="margin:0 6px 0 0;">Ports:</span>
                 <label style="font-size:12px;margin-right:8px;"><input type="checkbox" checked onclick="document.querySelectorAll('.gen-port').forEach(c=>c.checked=this.checked)"> <strong>All</strong></label>
@@ -328,7 +328,7 @@
                         data-default-ratio="1:16"
                         onclick="openAddSplitterModal(this)"><i class="fas fa-plus"></i> Add Primary</button>
                     <span style="margin-left:auto;font-size:12px;color:var(--text-secondary);">
-                        {{ $primaries->count() }} Primary • {{ $allFatsOnPort->count() }} FAT • <span style="color:#4ade80;">{{ $rows->where('install_status', 'installed')->count() }} installed</span>
+                        {{ $primaries->count() }} Primary • {{ $allFatsOnPort->count() }} FAT • <span style="color:var(--accent-green);">{{ $rows->where('install_status', 'installed')->count() }} installed</span>
                     </span>
                 </div>
 
@@ -365,7 +365,7 @@
                                     <option value="installed" {{ $pri->install_status === 'installed' ? 'selected' : '' }}>✅ Installed</option>
                                     <option value="not_installed" {{ $pri->install_status !== 'installed' ? 'selected' : '' }}>⬜ Planned</option>
                                 </select>
-                                <span style="font-size:11.5px;color:#c084fc;font-weight:700;">{{ $priChildren->count() }}/{{ $pri->total_ports }} legs used</span>
+                                <span style="font-size:11.5px;color:var(--accent-purple);font-weight:700;">{{ $priChildren->count() }}/{{ $pri->total_ports }} legs used</span>
                                 <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
                                     <a href="{{ route('olts.odbs.primary', $pri->id) }}" class="solt-btn primary" style="padding:5px 10px;"><i class="fas fa-arrow-right"></i> Open FATs ({{ $priChildren->count() }})</a>
                                     <button type="button" class="solt-btn gn" style="padding:5px 10px;"
@@ -428,7 +428,7 @@
 
                     @if($unlinkedFats->isNotEmpty())
                         <div style="border:1px dashed rgba(251,191,36,.45);border-radius:10px;overflow:hidden;">
-                            <div style="padding:8px 14px;background:rgba(251,191,36,.07);font-size:12px;font-weight:700;color:#fbbf24;">
+                            <div style="padding:8px 14px;background:rgba(251,191,36,.07);font-size:12px;font-weight:700;color:var(--accent-amber);">
                                 Standalone / Unlinked FAT Boxes on PON {{ $port->port_number }} (attach to a Primary Splitter Leg if fed via a Primary)
                             </div>
                             <div style="overflow-x:auto;">
@@ -449,7 +449,7 @@
 
         @php $unassigned = $layoutOdbs->get('', collect()); @endphp
         @if($unassigned->isNotEmpty())
-            <div class="solt-card-pad" style="font-size:12.5px;color:#fbbf24;">{{ $unassigned->count() }} splitter(s) of this OLT are not attached to a PON port. Manage them on the <a href="{{ route('olts.odbs', ['olt_id' => $olt->id]) }}" style="color:#38bdf8;">ODB / Splitters page</a>.</div>
+            <div class="solt-card-pad" style="font-size:12.5px;color:var(--accent-amber);">{{ $unassigned->count() }} splitter(s) of this OLT are not attached to a PON port. Manage them on the <a href="{{ route('olts.odbs', ['olt_id' => $olt->id]) }}" style="color:var(--accent-blue);">ODB / Splitters page</a>.</div>
         @endif
 
         <div style="text-align:right;margin:6px 0 20px;"><button type="submit" class="solt-btn primary" style="padding:11px 22px;"><i class="fas fa-save"></i> Save all changes</button></div>
@@ -493,7 +493,7 @@
                         $portParam = $portRec ? $portRec->id : $onu->id;
                     @endphp
                     <tr data-serial="{{ strtolower($onu->serial_number) }}" data-name="{{ strtolower((string)$onu->name) }}" data-sub="{{ strtolower($onu->subscriber->full_name ?? '') }}" data-port="{{ strtolower($onu->pon_port) }}" data-op="{{ $op }}">
-                        <td style="font-family:monospace;color:#38bdf8;font-weight:700;">{{ $onu->pon_port }} : {{ $onu->ont_id ?? '—' }}</td>
+                        <td style="font-family:monospace;color:var(--accent-blue);font-weight:700;">{{ $onu->pon_port }} : {{ $onu->ont_id ?? '—' }}</td>
                         <td>
                             <a href="{{ route('olts.onus.show', [$olt->id, $onu->id]) }}" style="font-family:monospace;font-weight:800;color:var(--text-primary);text-decoration:none;">{{ $onu->serial_number }}</a>
                             <div style="font-size:11px;color:var(--text-secondary);">{{ $onu->name ?: ($onu->onu_model ?: $onu->vendor) }}</div>
@@ -523,7 +523,7 @@
 <div id="tab-pending" class="olt-tab-content" style="display:none;">
     <div class="solt-card">
         <div style="padding:14px 16px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-weight:700;font-size:14px;"><i class="fas fa-plug" style="color:#fbbf24;margin-right:7px;"></i>Unconfigured ONUs on {{ $olt->name }}</span>
+            <span style="font-weight:700;font-size:14px;"><i class="fas fa-plug" style="color:var(--accent-amber);margin-right:7px;"></i>Unconfigured ONUs on {{ $olt->name }}</span>
             <button onclick="syncOnus(this)" class="solt-btn bl"><i class="fas fa-sync-alt"></i> Rescan PON Ports</button>
         </div>
         <table class="solt-table">
@@ -535,10 +535,10 @@
                         $matchedSubId = $matchingAcs ? $matchingAcs->subscriber_id : null;
                     @endphp
                     <tr>
-                        <td style="font-family:monospace;color:#38bdf8;font-weight:700;">{{ $onu->pon_port }}</td>
+                        <td style="font-family:monospace;color:var(--accent-blue);font-weight:700;">{{ $onu->pon_port }}</td>
                         <td style="font-family:monospace;font-weight:800;">{{ $onu->serial_number }}</td>
                         <td>{{ $onu->onuType->name ?? $onu->onu_model ?? $onu->vendor }}</td>
-                        <td style="font-family:monospace;color:#fbbf24;">{{ $onu->signal_strength }}</td>
+                        <td style="font-family:monospace;color:var(--accent-amber);">{{ $onu->signal_strength }}</td>
                         <td>{{ $matchingAcs && $matchingAcs->subscriber ? $matchingAcs->subscriber->full_name : '—' }}</td>
                         <td style="text-align:right;">
                             <button type="button" class="solt-btn gn"
@@ -611,7 +611,7 @@
             </table>
         </div>
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:700;"><i class="fas fa-exchange-alt" style="color:#38bdf8;margin-right:7px;"></i>Bulk Change VLAN on PON Port</h3>
+            <h3 style="margin:0 0 8px;font-size:14.5px;font-weight:700;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue);margin-right:7px;"></i>Bulk Change VLAN on PON Port</h3>
             <p style="font-size:12px;color:var(--text-secondary);margin:0 0 14px;">Updates all authorized ONUs on the selected port in DB and pushes CLI bridge-port VLAN commands.</p>
             <form action="{{ route('olts.bulk-vlan', $olt->id) }}" method="POST" style="display:flex;flex-direction:column;gap:11px;" onsubmit="return confirm('Apply new VLAN to all ONUs on this PON port?');">
                 @csrf
@@ -710,8 +710,8 @@
         </div>
         <div id="cli-screen">Ready. Select a quick command above or enter any {{ $olt->vendor }} CLI command below.</div>
         <div style="border-top:1px solid var(--border-color);padding:10px 12px;display:flex;gap:8px;align-items:center;background:#090d18;">
-            <span style="font-family:monospace;color:#38bdf8;font-weight:700;">{{ $olt->username ?? 'isadmin' }}@olt#</span>
-            <input type="text" id="cli-input" placeholder="Enter CLI command…" style="flex:1;background:transparent;border:none;outline:none;color:#f1f5f9;font-family:monospace;font-size:13px;" onkeydown="if(event.key==='Enter')submitOltCli();">
+            <span style="font-family:monospace;color:var(--accent-blue);font-weight:700;">{{ $olt->username ?? 'isadmin' }}@olt#</span>
+            <input type="text" id="cli-input" placeholder="Enter CLI command…" style="flex:1;background:transparent;border:none;outline:none;color:var(--text-primary);font-family:monospace;font-size:13px;" onkeydown="if(event.key==='Enter')submitOltCli();">
             <button type="button" onclick="submitOltCli()" class="solt-btn gn">RUN</button>
         </div>
     </div>
@@ -725,7 +725,7 @@
             <button type="button" onclick="document.getElementById('cardModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
         <div id="cardProvSection">
-            <div style="padding:12px;border-radius:8px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);font-size:12.5px;color:#fbbf24;">
+            <div style="padding:12px;border-radius:8px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);font-size:12.5px;color:var(--accent-amber);">
                 <i class="fas fa-lock"></i> Empty slot. Line-card provisioning is deliberately not available from the panel — a wrong card type can take a whole PON card out of service. Provision it from the OLT CLI, then press <strong>Sync Slots</strong>.
             </div>
         </div>
@@ -735,7 +735,7 @@
                 <div>S/N: <span id="cm-serial"></span></div>
                 <div>Temp: <span id="cm-temp"></span></div>
             </div>
-            <div style="padding:10px;border-radius:8px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);font-size:12px;color:#fbbf24;"><i class="fas fa-lock"></i> Card reboot / de-provision are disabled in the panel (they drop every subscriber on the card). Use the OLT CLI.</div>
+            <div style="padding:10px;border-radius:8px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);font-size:12px;color:var(--accent-amber);"><i class="fas fa-lock"></i> Card reboot / de-provision are disabled in the panel (they drop every subscriber on the card). Use the OLT CLI.</div>
         </div>
     </div>
 </div>
@@ -747,7 +747,7 @@
             <h3 id="asm-title" style="margin:0;">Add Splitter</h3>
             <button type="button" onclick="document.getElementById('addSplitterModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
-        <div id="asm-subtitle" style="font-size:12px;color:#38bdf8;margin-bottom:12px;font-family:monospace;"></div>
+        <div id="asm-subtitle" style="font-size:12px;color:var(--accent-blue);margin-bottom:12px;font-family:monospace;"></div>
         <form action="{{ route('olts.odbs.store') }}" method="POST" onsubmit="if(window.__oltMarkLayoutRestore)window.__oltMarkLayoutRestore();" style="display:flex;flex-direction:column;gap:11px;">
             @csrf
             <input type="hidden" name="olt_id" id="asm-olt">
@@ -785,7 +785,7 @@
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;">
                 <div><label class="solt-label">Install Status</label><select name="install_status" class="solt-select"><option value="installed">Installed</option><option value="not_installed">Not installed (Planned)</option></select></div>
-                <div id="asm-cascade-badge" style="font-size:11.5px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.25);color:#38bdf8;"></div>
+                <div id="asm-cascade-badge" style="font-size:11.5px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.25);color:var(--accent-blue);"></div>
             </div>
             <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
                 <button type="button" class="solt-btn gr" onclick="document.getElementById('addSplitterModal').classList.remove('show')">Cancel</button>

@@ -11,11 +11,11 @@
     <form method="GET" action="{{ url('/financial/gst') }}" style="display: flex; gap: 15px; align-items: flex-end;">
         <div>
             <label class="form-label" style="display: block; margin-bottom: 5px; color: var(--text-secondary); font-size: 0.85rem;">Start Date</label>
-            <input type="date" name="start_date" value="{{ $startDate }}" class="form-control" style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
+            <input type="date" name="start_date" value="{{ $startDate }}" class="form-control" style="background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
         </div>
         <div>
             <label class="form-label" style="display: block; margin-bottom: 5px; color: var(--text-secondary); font-size: 0.85rem;">End Date</label>
-            <input type="date" name="end_date" value="{{ $endDate }}" class="form-control" style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
+            <input type="date" name="end_date" value="{{ $endDate }}" class="form-control" style="background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
         </div>
         <div>
             <button type="submit" class="btn btn-primary" style="padding: 9px 20px; background: var(--accent-blue); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;"><i class="fas fa-filter"></i> Filter</button>
@@ -34,7 +34,7 @@
         <div style="font-size: 2rem; font-weight: 700; color: var(--accent-green); margin-top: 10px;">- ₹{{ number_format($totalInputGst, 2) }}</div>
     </div>
 
-    <div class="stat-card glass-card" style="padding: 25px; border: 1px solid rgba(255,255,255,0.2);">
+    <div class="stat-card glass-card" style="padding: 25px; border: 1px solid var(--border-color);">
         <div style="font-size: 0.9rem; color: var(--text-primary); text-transform: uppercase; font-weight: 700;">Net GST Payable</div>
         <div style="font-size: 2.2rem; font-weight: 800; color: {{ $netGstPayable > 0 ? '#ef4444' : 'var(--accent-green)' }}; margin-top: 10px;">₹{{ number_format($netGstPayable, 2) }}</div>
     </div>

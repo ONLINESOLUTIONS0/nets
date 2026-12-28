@@ -26,7 +26,7 @@
     @endif
 
     @if($errors->any())
-        <div style="background: rgba(239, 68, 68, 0.12); border-left: 4px solid var(--danger); padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; color: #fca5a5;">
+        <div style="background: rgba(239, 68, 68, 0.12); border-left: 4px solid var(--danger); padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; color: var(--accent-red);">
             <i class="fas fa-exclamation-circle" style="margin-right: 8px;"></i>
             <span>{{ $errors->first() }}</span>
         </div>
@@ -49,7 +49,7 @@
                     @foreach($advertisements as $ad)
                     <tr style="border-bottom: 1px solid var(--glass-border);">
                         <td style="padding: 14px 12px;">
-                            <img src="{{ asset($ad->image_path) }}" alt="{{ $ad->title }}" style="max-height: 55px; max-width: 140px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                            <img src="{{ asset($ad->image_path) }}" alt="{{ $ad->title }}" style="max-height: 55px; max-width: 140px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border-color); box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
                         </td>
                         <td style="padding: 14px 12px;">
                             <div style="font-weight: 700; color: var(--text-primary); font-size: 0.98rem;">{{ $ad->title }}</div>
@@ -130,29 +130,29 @@
             @csrf
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Banner Title *</label>
-                <input type="text" name="title" placeholder="e.g. Special Upgrade Offer 50% Off" required style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                <input type="text" name="title" placeholder="e.g. Special Upgrade Offer 50% Off" required style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
             </div>
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Subtitle / Tagline</label>
-                <input type="text" name="subtitle" placeholder="e.g. Upgrade to Gigabit Fiber Today!" style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                <input type="text" name="subtitle" placeholder="e.g. Upgrade to Gigabit Fiber Today!" style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
             </div>
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Banner Image *</label>
-                <input type="file" name="image" accept="image/*" required style="width: 100%; padding: 10px; background: rgba(0,0,0,0.2); border: 1px dashed var(--accent-blue); border-radius: 8px; color: #fff; font-size: 0.85rem; cursor: pointer;">
+                <input type="file" name="image" accept="image/*" required style="width: 100%; padding: 10px; background: var(--input-bg, var(--card-bg)); border: 1px dashed var(--accent-blue); border-radius: 8px; color: var(--text-primary); font-size: 0.85rem; cursor: pointer;">
                 <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;">Recommended size: Small banner (e.g. 600x200px or compact aspect ratio).</div>
             </div>
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Target Link / Action URL</label>
-                <input type="text" name="target_url" placeholder="e.g. /portal/plans or https://absnet.in/offer" style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                <input type="text" name="target_url" placeholder="e.g. /portal/plans or https://absnet.in/offer" style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
             </div>
 
             <div style="margin-bottom: 20px; display: flex; gap: 16px; align-items: center;">
                 <div style="flex: 1;">
                     <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Display Position</label>
-                    <select name="position" style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                    <select name="position" style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
                         <option value="dashboard">Portal Dashboard</option>
                         <option value="popup">Popup Overlay &amp; App</option>
                         <option value="billing">Billing Page</option>
@@ -160,7 +160,7 @@
                     </select>
                 </div>
                 <div style="margin-top: 22px;">
-                    <label style="display: flex; align-items: center; gap: 8px; color: #fff; font-size: 0.9rem; cursor: pointer;">
+                    <label style="display: flex; align-items: center; gap: 8px; color: var(--text-primary); font-size: 0.9rem; cursor: pointer;">
                         <input type="checkbox" name="is_active" value="1" checked style="accent-color: var(--accent-blue);"> Active Immediately
                     </label>
                 </div>
@@ -185,35 +185,35 @@
             
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Banner Title *</label>
-                <input type="text" id="edit_title" name="title" required style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                <input type="text" id="edit_title" name="title" required style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
             </div>
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Subtitle / Tagline</label>
-                <input type="text" id="edit_subtitle" name="subtitle" style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                <input type="text" id="edit_subtitle" name="subtitle" style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
             </div>
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Replace Banner Image (Optional)</label>
-                <input type="file" name="image" accept="image/*" style="width: 100%; padding: 10px; background: rgba(0,0,0,0.2); border: 1px dashed var(--accent-blue); border-radius: 8px; color: #fff; font-size: 0.85rem; cursor: pointer;">
+                <input type="file" name="image" accept="image/*" style="width: 100%; padding: 10px; background: var(--input-bg, var(--card-bg)); border: 1px dashed var(--accent-blue); border-radius: 8px; color: var(--text-primary); font-size: 0.85rem; cursor: pointer;">
             </div>
 
             <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Target Link / Action URL</label>
-                <input type="text" id="edit_target_url" name="target_url" style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                <input type="text" id="edit_target_url" name="target_url" style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
             </div>
 
             <div style="margin-bottom: 20px; display: flex; gap: 16px; align-items: center;">
                 <div style="flex: 1;">
                     <label style="display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--text-secondary); font-weight: 600;">Display Position</label>
-                    <select id="edit_position" name="position" style="width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem; outline: none;">
+                    <select id="edit_position" name="position" style="width: 100%; padding: 10px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 0.9rem; outline: none;">
                         <option value="dashboard">Portal Dashboard</option>
                         <option value="billing">Billing Page</option>
                         <option value="all">All Pages</option>
                     </select>
                 </div>
                 <div style="margin-top: 22px;">
-                    <label style="display: flex; align-items: center; gap: 8px; color: #fff; font-size: 0.9rem; cursor: pointer;">
+                    <label style="display: flex; align-items: center; gap: 8px; color: var(--text-primary); font-size: 0.9rem; cursor: pointer;">
                         <input type="checkbox" id="edit_is_active" name="is_active" value="1" style="accent-color: var(--accent-blue);"> Active
                     </label>
                 </div>

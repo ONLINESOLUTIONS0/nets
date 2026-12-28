@@ -49,7 +49,7 @@
         width: 18px;
         height: 18px;
         border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.25);
+        border: 1px solid var(--border-color);
         flex-shrink: 0;
     }
     .filter-pill {
@@ -118,7 +118,7 @@
         ['id' => 'tokyo',     'name' => 'Tokyo Night',     'mode' => 'dark',  'bg' => '#1a1b26', 'card' => '#24283b', 'accent' => '#7aa2f7'],
         ['id' => 'amber',     'name' => 'Amber Terminal',  'mode' => 'dark',  'bg' => '#140c02', 'card' => '#241604', 'accent' => '#f59e0b'],
         ['id' => 'crimson',   'name' => 'Crimson Red',     'mode' => 'dark',  'bg' => '#160609', 'card' => '#260b10', 'accent' => '#ef4444'],
-        ['id' => 'light',     'name' => 'Flat Light',      'mode' => 'light', 'bg' => '#f1f5f9', 'card' => '#ffffff', 'accent' => '#3b82f6'],
+        ['id' => 'light',     'name' => 'Stripe Daylight', 'mode' => 'light', 'bg' => '#f6f8fb', 'card' => '#ffffff', 'accent' => '#4f46e5'],
         ['id' => 'material',  'name' => 'Material Light',  'mode' => 'light', 'bg' => '#fafafa', 'card' => '#ffffff', 'accent' => '#6366f1'],
         ['id' => 'neumorph',  'name' => 'Neumorphism 3D',  'mode' => 'light', 'bg' => '#e2e8f0', 'card' => '#edf2f7', 'accent' => '#3b82f6'],
     ];
@@ -141,7 +141,7 @@
 @endif
 
 @if(isset($errors) && $errors->any())
-    <div style="background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; color: #f87171; padding: 12px 20px; border-radius: 8px; margin-bottom: 20px;">
+    <div style="background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; color: var(--accent-red); padding: 12px 20px; border-radius: 8px; margin-bottom: 20px;">
         <ul style="margin: 0; padding-left: 18px;">
             @foreach($errors->all() as $err)
                 <li>{{ $err }}</li>
@@ -187,30 +187,30 @@
 
             <form action="{{ route('settings.ui-themes.update') }}" method="POST" id="uiThemeForm">
                 @csrf
-                <input type="hidden" name="default_theme" id="formDefaultTheme" value="{{ $settings['default_theme'] ?? 'dark' }}">
+                <input type="hidden" name="default_theme" id="formDefaultTheme" value="{{ $settings['default_theme'] ?? 'light' }}">
 
                 <label style="display: block; font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; margin-bottom: 6px;">Primary Accent Color</label>
                 <div class="color-row">
-                    <input type="color" id="pageAccentPicker" value="#3b82f6">
-                    <input type="text" id="pageAccentHex" name="custom_accent" value="{{ $settings['custom_accent'] ?? '' }}" placeholder="#3b82f6">
+                    <input type="color" id="pageAccentPicker" value="#4f46e5">
+                    <input type="text" id="pageAccentHex" name="custom_accent" value="{{ $settings['custom_accent'] ?? '' }}" placeholder="#4f46e5">
                 </div>
 
                 <label style="display: block; font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; margin-bottom: 6px;">Primary Text Color</label>
                 <div class="color-row">
-                    <input type="color" id="pageTextPicker" value="#ffffff">
-                    <input type="text" id="pageTextHex" name="custom_text_primary" value="{{ $settings['custom_text_primary'] ?? '' }}" placeholder="#ffffff">
+                    <input type="color" id="pageTextPicker" value="#09090b">
+                    <input type="text" id="pageTextHex" name="custom_text_primary" value="{{ $settings['custom_text_primary'] ?? '' }}" placeholder="#09090b">
                 </div>
 
                 <label style="display: block; font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; margin-bottom: 6px;">Secondary Text Color</label>
                 <div class="color-row">
-                    <input type="color" id="pageTextSecPicker" value="#a1a1aa">
-                    <input type="text" id="pageTextSecHex" name="custom_text_secondary" value="{{ $settings['custom_text_secondary'] ?? '' }}" placeholder="#a1a1aa">
+                    <input type="color" id="pageTextSecPicker" value="#334155">
+                    <input type="text" id="pageTextSecHex" name="custom_text_secondary" value="{{ $settings['custom_text_secondary'] ?? '' }}" placeholder="#334155">
                 </div>
 
                 <label style="display: block; font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; margin-bottom: 6px;">Background Color</label>
                 <div class="color-row">
-                    <input type="color" id="pageBgPicker" value="#050505">
-                    <input type="text" id="pageBgHex" name="custom_bg" value="{{ $settings['custom_bg'] ?? '' }}" placeholder="#050505">
+                    <input type="color" id="pageBgPicker" value="#f6f8fb">
+                    <input type="text" id="pageBgHex" name="custom_bg" value="{{ $settings['custom_bg'] ?? '' }}" placeholder="#f6f8fb">
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px;">

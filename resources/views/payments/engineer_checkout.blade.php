@@ -5,10 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Online Payment — {{ $companyName }}</title>
     <style>
+        :root {
+            --surface-subtle: #ffffff;
+            --text-primary: #09090b;
+            --text-muted: #475569;
+            --accent-blue: #4f46e5;
+            --accent-green: #059669;
+            --border-color: #e2e8f0;
+        }
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #0b1120;
-            color: #f8fafc;
+            background: #f6f8fb;
+            color: var(--text-primary);
             margin: 0;
             padding: 24px 16px;
             display: flex;
@@ -20,16 +28,16 @@
         .card {
             width: 100%;
             max-width: 420px;
-            background: #111827;
-            border: 1px solid rgba(56, 189, 248, 0.25);
+            background: #ffffff;
+            border: 1px solid var(--border-color);
             border-radius: 16px;
             padding: 24px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 12px 32px rgba(9, 9, 11, 0.08);
         }
         .badge {
             display: inline-block;
-            background: rgba(56, 189, 248, 0.14);
-            color: #38bdf8;
+            background: #eef2ff;
+            color: var(--accent-blue);
             font-size: 12px;
             font-weight: 700;
             padding: 4px 10px;
@@ -41,25 +49,25 @@
             font-size: 2.2rem;
             font-weight: 800;
             margin: 14px 0 4px;
-            color: #22c55e;
+            color: var(--accent-green);
         }
         .row {
             display: flex;
             justify-content: space-between;
             padding: 10px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
+            border-bottom: 1px solid var(--border-color);
             font-size: 14px;
         }
-        .label { color: #94a3b8; }
-        .val { font-weight: 600; color: #f1f5f9; }
+        .label { color: var(--text-muted); }
+        .val { font-weight: 600; color: var(--text-primary); }
         .btn {
             width: 100%;
             margin-top: 20px;
             padding: 14px;
             border-radius: 10px;
             border: none;
-            background: linear-gradient(135deg, #2563eb, #0284c7);
-            color: #fff;
+            background: #4f46e5;
+            color: #ffffff;
             font-size: 16px;
             font-weight: 700;
             cursor: pointer;
@@ -67,10 +75,10 @@
         .success-box {
             text-align: center;
             padding: 16px;
-            background: rgba(34, 197, 94, 0.12);
-            border: 1px solid rgba(34, 197, 94, 0.3);
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
             border-radius: 12px;
-            color: #4ade80;
+            color: #065f46;
             margin-top: 12px;
         }
     </style>
@@ -79,7 +87,7 @@
 <div class="card">
     <span class="badge">{{ strtoupper($order['gateway']) }} Online Checkout</span>
     <div class="amount">&#8377;{{ number_format((float) $order['amount'], 2) }}</div>
-    <div style="color:#94a3b8; font-size:13px; margin-bottom:16px;">{{ $companyName }} &bull; Ref {{ $order['receipt'] }}</div>
+    <div style="color:var(--text-muted); font-size:13px; margin-bottom:16px;">{{ $companyName }} &bull; Ref {{ $order['receipt'] }}</div>
 
     <div class="row"><span class="label">Customer</span><span class="val">{{ $order['customer_name'] }}</span></div>
     <div class="row"><span class="label">Mobile</span><span class="val">{{ $order['customer_phone'] ?? 'N/A' }}</span></div>

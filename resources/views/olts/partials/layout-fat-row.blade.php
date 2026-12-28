@@ -56,9 +56,9 @@
     <td><select name="odbs[{{ $odb->id }}][install_status]" class="solt-select" style="width:128px;"><option value="installed" {{ $odb->install_status === 'installed' ? 'selected' : '' }}>✅ Installed</option><option value="not_installed" {{ $odb->install_status !== 'installed' ? 'selected' : '' }}>⬜ Planned</option></select></td>
     <td style="font-family:monospace;white-space:nowrap;font-size:12px;">
         <strong>{{ $feas['used'] }}/{{ $odb->total_ports }}</strong>
-        <div style="font-size:10.5px;color:#4ade80;">{{ $feas['free'] }} free</div>
+        <div style="font-size:10.5px;color:var(--accent-green);">{{ $feas['free'] }} free</div>
         @if($feas['reserved'] || $feas['faulty'])
-            <div style="font-size:10px;color:#fbbf24;">{{ $feas['reserved'] ? $feas['reserved'].'R ' : '' }}{{ $feas['faulty'] ? $feas['faulty'].'F' : '' }}</div>
+            <div style="font-size:10px;color:var(--accent-amber);">{{ $feas['reserved'] ? $feas['reserved'].'R ' : '' }}{{ $feas['faulty'] ? $feas['faulty'].'F' : '' }}</div>
         @endif
     </td>
     <td style="text-align:right;white-space:nowrap;">

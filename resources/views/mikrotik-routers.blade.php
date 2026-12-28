@@ -89,15 +89,15 @@
 }
 
 .mk-btn-ghost {
-    background: rgba(255,255,255,0.04);
+    background: var(--surface-subtle);
     color: var(--text-secondary);
     border-color: var(--border-color);
 }
 
 .mk-btn-ghost:hover {
-    background: rgba(255,255,255,0.08);
-    color: #fff;
-    border-color: rgba(255,255,255,0.15);
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+    border-color: var(--border-color);
 }
 
 /* ── Connection Status Banner ── */
@@ -169,13 +169,13 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    background: rgba(255,255,255,0.03);
+    background: var(--surface-subtle);
     padding: 6px 14px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
 }
 
-.mk-ip-badge strong { color: #fff; }
+.mk-ip-badge strong { color: var(--text-primary); }
 
 /* ── Resource Gauges ── */
 .mk-resources-grid {
@@ -220,13 +220,13 @@
 .mk-res-card .mk-res-value {
     font-size: 1.35rem;
     font-weight: 700;
-    color: #fff;
+    color: var(--text-primary);
     letter-spacing: -0.02em;
 }
 
-.mk-res-card .mk-res-value.purple { color: #c084fc; }
-.mk-res-card .mk-res-value.green { color: #4ade80; }
-.mk-res-card .mk-res-value.blue { color: #38bdf8; }
+.mk-res-card .mk-res-value.purple { color: var(--accent-purple); }
+.mk-res-card .mk-res-value.green { color: var(--accent-green); }
+.mk-res-card .mk-res-value.blue { color: var(--accent-blue); }
 
 /* Circular gauge */
 .mk-gauge-wrap {
@@ -306,8 +306,8 @@
 }
 
 .mk-tab:hover {
-    color: #fff;
-    background: rgba(255,255,255,0.04);
+    color: var(--text-primary);
+    background: var(--surface-subtle);
 }
 
 .mk-tab.active {
@@ -349,7 +349,7 @@
 
 .mk-count-badge {
     background: rgba(34,197,94,0.12);
-    color: #4ade80;
+    color: var(--accent-green);
     padding: 4px 12px;
     border-radius: 20px;
     font-weight: 700;
@@ -378,18 +378,18 @@
     letter-spacing: 0.07em;
     color: var(--text-secondary);
     font-weight: 600;
-    background: rgba(255,255,255,0.015);
+    background: var(--surface-subtle);
 }
 
 .mk-table td {
     padding: 13px 20px;
     font-size: 0.88rem;
-    border-bottom: 1px solid rgba(255,255,255,0.03);
+    border-bottom: 1px solid var(--border-color);
     transition: background 0.2s;
 }
 
 .mk-table tbody tr:hover td {
-    background: rgba(255,255,255,0.02);
+    background: var(--surface-subtle);
 }
 
 .mk-table .mono {
@@ -427,19 +427,19 @@
 
 .mk-status-pill.disabled {
     background: rgba(239,68,68,0.12);
-    color: #f87171;
+    color: var(--accent-red);
     border: 1px solid rgba(239,68,68,0.2);
 }
 
 .mk-status-pill.running {
     background: rgba(34,197,94,0.12);
-    color: #4ade80;
+    color: var(--accent-green);
     border: 1px solid rgba(34,197,94,0.2);
 }
 
 .mk-status-pill.down {
     background: rgba(239,68,68,0.12);
-    color: #f87171;
+    color: var(--accent-red);
     border: 1px solid rgba(239,68,68,0.2);
 }
 
@@ -471,7 +471,7 @@
 }
 
 #manageRoutersModal h2 {
-    color: #fff;
+    color: var(--text-primary);
     font-size: 1.3rem;
     display: flex;
     align-items: center;
@@ -499,7 +499,7 @@
 .mk-router-form h3 {
     margin: 0 0 16px 0;
     font-size: 1rem;
-    color: #c084fc;
+    color: var(--accent-purple);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -521,7 +521,7 @@
     border-radius: 10px;
     border: 1px solid var(--border-color);
     background: var(--card-bg);
-    color: #fff;
+    color: var(--text-primary);
     font-family: 'Inter', sans-serif;
     font-size: 0.88rem;
     transition: border-color 0.25s, box-shadow 0.25s;
@@ -571,7 +571,7 @@
 .mk-router-list-table td {
     padding: 12px 16px;
     font-size: 0.88rem;
-    border-bottom: 1px solid rgba(255,255,255,0.03);
+    border-bottom: 1px solid var(--border-color);
 }
 
 .mk-router-list-table tbody tr:hover td {
@@ -589,7 +589,7 @@
     height: 32px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
-    background: rgba(255,255,255,0.03);
+    background: var(--surface-subtle);
     cursor: pointer;
     transition: all 0.2s;
     display: flex;
@@ -634,7 +634,7 @@
     height: 32px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
-    background: rgba(255,255,255,0.04);
+    background: var(--surface-subtle);
     color: var(--text-secondary);
     font-size: 1.1rem;
     cursor: pointer;
@@ -926,7 +926,7 @@
 <div id="sec-backups" class="mk-section" style="display: none;">
     <div class="mk-table-card">
         <div class="mk-table-header">
-            <h3><i class="fas fa-save" style="color: #4ade80;"></i> Router Backups</h3>
+            <h3><i class="fas fa-save" style="color: var(--accent-green);"></i> Router Backups</h3>
         </div>
         <div class="mk-table-wrap">
             <table class="mk-table">
@@ -1096,7 +1096,7 @@ async function fetchMikroTikStatus() {
                         <td><span class="user-cell"><i class="fas fa-user-circle" style="color: var(--accent-blue);"></i> ${s.name || '--'}</span></td>
                         <td class="mono">${s.address || '--'}</td>
                         <td class="mono">${s['caller-id'] || '--'}</td>
-                        <td style="color: #4ade80; font-weight: 500;">${s.uptime || '--'}</td>
+                        <td style="color: var(--accent-green); font-weight: 500;">${s.uptime || '--'}</td>
                         <td style="color: var(--text-secondary); font-size: 0.82rem;">${s.encoding || '--'} (${s.service || '--'})</td>
                     </tr>
                 `).join('');

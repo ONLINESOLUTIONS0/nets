@@ -18,7 +18,7 @@
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
             <thead>
-                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2);">
+                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); background: var(--surface-subtle);">
                     <th style="padding: 15px 10px;">Bank Name</th>
                     <th style="padding: 15px 10px;">Account Name</th>
                     <th style="padding: 15px 10px;">Account Number</th>
@@ -28,10 +28,10 @@
             </thead>
             <tbody>
                 @forelse($accounts as $acc)
-                <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <tr style="border-bottom: 1px solid var(--border-color);">
                     <td style="padding: 15px 10px; color: var(--text-primary); font-weight: 600;">
                         <div style="display: flex; align-items: center; gap: 10px;">
-                            <div style="width: 30px; height: 30px; background: rgba(255,255,255,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center;"><i class="fas fa-university" style="font-size: 0.8rem;"></i></div>
+                            <div style="width: 30px; height: 30px; background: var(--surface-subtle); border-radius: 50%; display: flex; align-items: center; justify-content: center;"><i class="fas fa-university" style="font-size: 0.8rem;"></i></div>
                             {{ $acc->bank_name }}
                         </div>
                     </td>

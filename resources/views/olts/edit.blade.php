@@ -15,7 +15,7 @@
 
 <div class="solt-card-pad" style="max-width:740px;margin:0 auto;">
     @if ($errors->any())
-        <div style="background:rgba(239,68,68,.12);border-left:4px solid #ef4444;padding:12px 16px;border-radius:8px;color:#f87171;margin-bottom:18px;font-size:13px;">
+        <div style="background:rgba(239,68,68,.12);border-left:4px solid #ef4444;padding:12px 16px;border-radius:8px;color:var(--accent-red);margin-bottom:18px;font-size:13px;">
             <ul style="margin:0;padding-left:18px;">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
@@ -36,7 +36,7 @@
                     @endforeach
                 </select>
                 <div style="margin-top:5px;">
-                    <a href="javascript:void(0)" onclick="var d=document.getElementById('edit-inline-zone-box');d.style.display=d.style.display==='none'?'grid':'none';" style="font-size:11.5px;color:#38bdf8;text-decoration:none;"><i class="fas fa-plus-circle"></i> Or create new District / Zone</a>
+                    <a href="javascript:void(0)" onclick="var d=document.getElementById('edit-inline-zone-box');d.style.display=d.style.display==='none'?'grid':'none';" style="font-size:11.5px;color:var(--accent-blue);text-decoration:none;"><i class="fas fa-plus-circle"></i> Or create new District / Zone</a>
                 </div>
                 <div id="edit-inline-zone-box" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
                     <input type="text" name="new_zone_district" class="solt-input" placeholder="District (e.g. Pulwama)">
@@ -51,7 +51,7 @@
 
         <div style="padding:12px 14px;border-radius:10px;border:1px solid rgba(192,132,252,.3);background:rgba(168,85,247,.06);">
             <input type="hidden" name="engineers_submitted" value="1">
-            <label class="solt-label" style="color:#c084fc;margin-bottom:8px;">Assigned Field Engineers (Multiple Supported)</label>
+            <label class="solt-label" style="color:var(--accent-purple);margin-bottom:8px;">Assigned Field Engineers (Multiple Supported)</label>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;max-height:130px;overflow-y:auto;">
                 @foreach(($engineers ?? []) as $eng)
                     @php $checked = in_array((int) $eng->id, $assignedEngineerIds ?? [], true); @endphp

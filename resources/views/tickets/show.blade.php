@@ -152,7 +152,7 @@
                 @if($ticket->happy_code || $ticket->opm_dbm || $ticket->closure_notes)
                 <div style="margin-bottom:16px; padding:12px; border-radius:8px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.2); font-size:0.85rem;">
                     @if($ticket->happy_code)
-                        <div><strong>Happy Code OTP:</strong> <span style="font-family:monospace; color:#38bdf8; font-weight:700;">{{ $ticket->happy_code }}</span></div>
+                        <div><strong>Happy Code OTP:</strong> <span style="font-family:monospace; color:var(--accent-blue); font-weight:700;">{{ $ticket->happy_code }}</span></div>
                     @endif
                     @if($ticket->opm_dbm)
                         <div style="margin-top:4px;"><strong>Field OPM Signal:</strong> {{ $ticket->opm_dbm }} dBm</div>

@@ -3,10 +3,10 @@
 @section('content')
 <div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
     <div>
-        <h1 style="margin: 0; font-size: 1.8rem; background: linear-gradient(135deg, #fff 0%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Edit Device: {{ $device->name }}</h1>
+        <h1 style="margin: 0; font-size: 1.8rem; color: var(--text-primary);">Edit Device: {{ $device->name }}</h1>
         <p style="color: var(--text-secondary); margin-top: 4px; font-size: 0.9rem;">Manage Wireless AP/PTP or Fiber device configuration and Zone assignment</p>
     </div>
-    <a href="{{ route('devices.index') }}" class="btn" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: white; border-radius: 8px; padding: 10px 18px; text-decoration: none;"><i class="fas fa-arrow-left"></i> Back to Device List</a>
+    <a href="{{ route('devices.index') }}" class="btn" style="background: var(--surface-subtle); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; padding: 10px 18px; text-decoration: none;"><i class="fas fa-arrow-left"></i> Back to Device List</a>
 </div>
 
 <div class="glass-card" style="max-width: 820px; margin: 0 auto; background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 14px; padding: 28px;">
@@ -32,21 +32,21 @@
 
         <!-- 1. Network Medium Option ABOVE Device Category -->
         <div style="margin-bottom: 20px;">
-            <label style="color: #fff; font-size: 0.9rem; font-weight: 700; display: block; margin-bottom: 10px;">
+            <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 700; display: block; margin-bottom: 10px;">
                 Network Connection Type * <span style="color: var(--text-secondary); font-weight: 400; font-size: 0.8rem;">(Wireless or Fiber)</span>
             </label>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-                <label id="card-wireless" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.03); cursor: pointer;">
+                <label id="card-wireless" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--surface-subtle); cursor: pointer;">
                     <input type="radio" name="connection_type" value="Wireless" {{ $initialMedium === 'Wireless' ? 'checked' : '' }} style="width: 18px; height: 18px; accent-color: #38bdf8;">
                     <div>
-                        <div style="color: #fff; font-weight: 700; font-size: 1rem;"><i class="fas fa-broadcast-tower" style="color: #38bdf8; margin-right: 6px;"></i> Wireless</div>
+                        <div style="color: var(--text-primary); font-weight: 700; font-size: 1rem;"><i class="fas fa-broadcast-tower" style="color: var(--accent-blue); margin-right: 6px;"></i> Wireless</div>
                         <div style="color: var(--text-secondary); font-size: 0.78rem;">Base Station AP / Wireless PTP Backhaul</div>
                     </div>
                 </label>
-                <label id="card-fiber" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.03); cursor: pointer;">
+                <label id="card-fiber" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--surface-subtle); cursor: pointer;">
                     <input type="radio" name="connection_type" value="Fiber" {{ $initialMedium === 'Fiber' ? 'checked' : '' }} style="width: 18px; height: 18px; accent-color: #10b981;">
                     <div>
-                        <div style="color: #fff; font-weight: 700; font-size: 1rem;"><i class="fas fa-network-wired" style="color: #10b981; margin-right: 6px;"></i> Fiber</div>
+                        <div style="color: var(--text-primary); font-weight: 700; font-size: 1rem;"><i class="fas fa-network-wired" style="color: #10b981; margin-right: 6px;"></i> Fiber</div>
                         <div style="color: var(--text-secondary); font-size: 0.78rem;">OLT / Core Router / Switch / Edge Gateway</div>
                     </div>
                 </label>
@@ -56,21 +56,21 @@
         <!-- 2. Filtered Device Category + Name -->
         <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
             <div class="form-group">
-                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">Device Category *</label>
-                <select id="device_type" name="device_type" required data-initial="{{ $initialCategory }}" style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">Device Category *</label>
+                <select id="device_type" name="device_type" required data-initial="{{ $initialCategory }}" style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
                 </select>
             </div>
             <div class="form-group">
-                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">Device Name *</label>
-                <input type="text" name="name" value="{{ old('name', $device->name) }}" required style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">Device Name *</label>
+                <input type="text" name="name" value="{{ old('name', $device->name) }}" required style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
             </div>
         </div>
 
         <!-- 3. Service Area & Location -->
         <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
             <div class="form-group">
-                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">Service Area / Zone</label>
-                <select name="zone_id" style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">Service Area / Zone</label>
+                <select name="zone_id" style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
                     <option value="">-- All Areas / Unassigned --</option>
                     @foreach(($zones ?? \App\Models\OltZone::orderBy('name')->get()) as $z)
                         <option value="{{ $z->id }}" {{ (int) old('zone_id', $device->zone_id) === (int) $z->id ? 'selected' : '' }}>{{ $z->name }} ({{ $z->code }})</option>
@@ -78,36 +78,36 @@
                 </select>
             </div>
             <div class="form-group">
-                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">POP / Tower Location</label>
-                <input type="text" name="location" value="{{ old('location', $device->location) }}" style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">POP / Tower Location</label>
+                <input type="text" name="location" value="{{ old('location', $device->location) }}" style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
             </div>
         </div>
 
         <!-- 4. Network IP, MAC & Vendor -->
         <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
             <div class="form-group">
-                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">IP Address *</label>
-                <input type="text" name="ip_address" value="{{ old('ip_address', $device->ip_address) }}" required style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">IP Address *</label>
+                <input type="text" name="ip_address" value="{{ old('ip_address', $device->ip_address) }}" required style="width: 100%; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
             </div>
             <div class="form-group">
-                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">MAC Address</label>
+                <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">MAC Address</label>
                 <div style="display: flex; gap: 8px;">
-                    <input type="text" id="mac_address" name="mac_address" value="{{ old('mac_address', $device->mac_address) }}" style="flex: 1; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
-                    <button type="button" id="fetch-mac-btn" class="btn" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); white-space: nowrap; border-radius: 8px; cursor: pointer;">Fetch MAC</button>
+                    <input type="text" id="mac_address" name="mac_address" value="{{ old('mac_address', $device->mac_address) }}" style="flex: 1; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
+                    <button type="button" id="fetch-mac-btn" class="btn" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.3); white-space: nowrap; border-radius: 8px; cursor: pointer;">Fetch MAC</button>
                 </div>
             </div>
         </div>
 
         <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">
             <div class="form-group">
-                <label style="color: #fff; font-size: 0.9rem; font-weight: 600;">Vendor / Make</label>
+                <label style="color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">Vendor / Make</label>
                 <div style="display: flex; gap: 8px;">
-                    <input type="text" id="vendor_input" name="vendor" value="{{ old('vendor', $device->vendor) }}" style="flex: 1; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
-                    <button type="button" id="detect-vendor-btn" class="btn" style="background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); white-space: nowrap; border-radius: 8px; cursor: pointer;"><i class="fas fa-magic"></i> Auto Detect</button>
+                    <input type="text" id="vendor_input" name="vendor" value="{{ old('vendor', $device->vendor) }}" style="flex: 1; padding: 11px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
+                    <button type="button" id="detect-vendor-btn" class="btn" style="background: rgba(168, 85, 247, 0.15); color: var(--accent-purple); border: 1px solid rgba(168, 85, 247, 0.3); white-space: nowrap; border-radius: 8px; cursor: pointer;"><i class="fas fa-magic"></i> Auto Detect</button>
                 </div>
             </div>
             <div class="form-group" style="display: flex; align-items: center; padding-top: 24px;">
-                <label style="display: flex; align-items: center; cursor: pointer; color: #fff; font-size: 0.9rem; font-weight: 600;">
+                <label style="display: flex; align-items: center; cursor: pointer; color: var(--text-primary); font-size: 0.9rem; font-weight: 600;">
                     <input type="checkbox" name="enable_alerts" value="1" {{ old('enable_alerts', $device->enable_alerts ?? true) ? 'checked' : '' }} style="width: 18px; height: 18px; margin-right: 10px; accent-color: var(--accent-blue);">
                     Enable Outage Notifications
                 </label>
@@ -116,17 +116,17 @@
 
         <!-- 5. Conditional Wireless Radio Section -->
         <div id="wireless-fields" style="padding: 16px; border-radius: 10px; background: rgba(56,189,248,0.06); border: 1px solid rgba(56,189,248,0.2); margin-bottom: 22px;">
-            <div style="color: #38bdf8; font-weight: 700; font-size: 0.9rem; margin-bottom: 12px;">
+            <div style="color: var(--accent-blue); font-weight: 700; font-size: 0.9rem; margin-bottom: 12px;">
                 <i class="fas fa-wifi"></i> Wireless Sector / AP Settings
             </div>
             <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 16px;">
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label style="color: #fff; font-size: 0.85rem; font-weight: 600;">Wireless SSID</label>
-                    <input type="text" name="ssid" value="{{ old('ssid', $device->ssid) }}" style="width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                    <label style="color: var(--text-primary); font-size: 0.85rem; font-weight: 600;">Wireless SSID</label>
+                    <input type="text" name="ssid" value="{{ old('ssid', $device->ssid) }}" style="width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label style="color: #fff; font-size: 0.85rem; font-weight: 600;">Frequency / Channel</label>
-                    <input type="text" name="frequency" value="{{ old('frequency', $device->frequency) }}" style="width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; border-radius: 8px;">
+                    <label style="color: var(--text-primary); font-size: 0.85rem; font-weight: 600;">Frequency / Channel</label>
+                    <input type="text" name="frequency" value="{{ old('frequency', $device->frequency) }}" style="width: 100%; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px;">
                 </div>
             </div>
         </div>
@@ -188,9 +188,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const isWireless = medium === 'Wireless';
         wirelessFields.style.display = isWireless ? 'block' : 'none';
         cardWireless.style.borderColor = isWireless ? 'rgba(56,189,248,0.65)' : 'var(--border-color)';
-        cardWireless.style.background = isWireless ? 'rgba(56,189,248,0.12)' : 'rgba(255,255,255,0.03)';
+        cardWireless.style.background = isWireless ? 'rgba(56,189,248,0.12)' : 'var(--card-bg-hover)';
         cardFiber.style.borderColor = !isWireless ? 'rgba(16,185,129,0.65)' : 'var(--border-color)';
-        cardFiber.style.background = !isWireless ? 'rgba(16,185,129,0.12)' : 'rgba(255,255,255,0.03)';
+        cardFiber.style.background = !isWireless ? 'rgba(16,185,129,0.12)' : 'var(--card-bg-hover)';
     }
 
     const checked = document.querySelector('input[name="connection_type"]:checked');

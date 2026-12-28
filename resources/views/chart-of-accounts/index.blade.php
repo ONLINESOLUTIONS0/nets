@@ -4,11 +4,11 @@
 @section('content')
 <div class="header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px;">
     <div>
-        <h1 style="margin: 0; font-size: 2rem; background: linear-gradient(135deg, #fff 0%, #c084fc 50%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Chart of Accounts</h1>
+        <h1 style="margin: 0; font-size: 2rem; color: var(--text-primary);">Chart of Accounts</h1>
         <p style="color: var(--text-secondary); margin-top: 5px;">Manage your General Ledger structure</p>
     </div>
     <div style="display:flex; gap: 12px;">
-        <a href="{{ route('vouchers.index') }}" class="btn" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 10px 20px; color: white; border-radius: 8px; font-weight: 600;"><i class="fas fa-book" style="margin-right: 8px;"></i> View Vouchers</a>
+        <a href="{{ route('vouchers.index') }}" class="btn" style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 10px 20px; color: var(--text-primary); border-radius: 8px; font-weight: 600;"><i class="fas fa-book" style="margin-right: 8px;"></i> View Vouchers</a>
         <button class="btn btn-primary" onclick="openAddModal()" style="background: linear-gradient(135deg, #8b5cf6, #6366f1); border: none; padding: 10px 20px; color: white; border-radius: 8px; font-weight: 600;"><i class="fas fa-plus" style="margin-right: 8px;"></i> Add Account</button>
     </div>
 </div>
@@ -51,9 +51,9 @@
             </thead>
             <tbody>
                 @forelse($accounts as $account)
-                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
+                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                     <td style="padding: 15px 20px; font-family: monospace; font-size: 1rem; color: var(--accent-blue);">{{ $account->code }}</td>
-                    <td style="padding: 15px 20px; font-weight: 600; color: #fff;">
+                    <td style="padding: 15px 20px; font-weight: 600; color: var(--text-primary);">
                         {{ $account->name }}
                         @if($account->parent)
                             <div style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 400;">Sub-account of: {{ $account->parent->name }}</div>
@@ -68,7 +68,7 @@
                                 'Income' => ['bg' => 'rgba(56,189,248,0.1)', 'color' => '#38bdf8'],
                                 'Expense' => ['bg' => 'rgba(168,85,247,0.1)', 'color' => '#a855f7'],
                             ];
-                            $c = $colors[$account->type] ?? ['bg'=>'rgba(255,255,255,0.1)','color'=>'#fff'];
+                            $c = $colors[$account->type] ?? ['bg'=>'var(--surface-subtle)','color'=>'var(--text-primary)'];
                         @endphp
                         <span style="background: {{ $c['bg'] }}; color: {{ $c['color'] }}; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">{{ $account->type }}</span>
                     </td>
@@ -102,23 +102,23 @@
 
 <!-- Add Modal -->
 <div id="addModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-book-open" style="color:var(--accent-blue); margin-right:8px;"></i>Add Account</h3>
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.3rem;"><i class="fas fa-book-open" style="color:var(--accent-blue); margin-right:8px;"></i>Add Account</h3>
     <form action="{{ route('chart-of-accounts.store') }}" method="POST">
         @csrf
         <div style="display:grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-bottom:16px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Code *</label>
-                <input type="text" name="code" required placeholder="e.g. 1001" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <input type="text" name="code" required placeholder="e.g. 1001" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
             </div>
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Account Name *</label>
-                <input type="text" name="name" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <input type="text" name="name" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
             </div>
         </div>
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Account Type *</label>
-            <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
                 <option value="Asset">Asset</option>
                 <option value="Liability">Liability</option>
                 <option value="Equity">Equity</option>
@@ -128,7 +128,7 @@
         </div>
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Parent Account (Optional)</label>
-            <select name="parent_id" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <select name="parent_id" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
                 <option value="">-- None (Top Level) --</option>
                 @foreach($parents as $p)
                     <option value="{{ $p->id }}">{{ $p->code }} - {{ $p->name }} ({{ $p->type }})</option>
@@ -136,7 +136,7 @@
             </select>
         </div>
         <div style="display:flex; gap:12px; margin-top: 24px;">
-            <button type="button" onclick="document.getElementById('addModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
+            <button type="button" onclick="document.getElementById('addModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
             <button type="submit" style="flex:1; padding:10px; border-radius:8px; border:none; background:linear-gradient(135deg, #8b5cf6, #6366f1); color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(139,92,246,0.3);">Save Account</button>
         </div>
     </form>

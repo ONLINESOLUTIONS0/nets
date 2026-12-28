@@ -3,7 +3,7 @@
 <style>
     .sidebar-link {
         padding: 12px 16px 12px 42px;
-        color: #94a3b8;
+        color: var(--text-muted);
         text-decoration: none;
         font-size: 13px;
         font-weight: 500;
@@ -12,8 +12,8 @@
         border-left: 3px solid transparent;
     }
     .sidebar-link:hover {
-        background: rgba(255, 255, 255, 0.03);
-        color: #f1f5f9;
+        background: var(--surface-subtle);
+        color: var(--text-primary);
     }
     .sidebar-link.active {
         background: rgba(56, 189, 248, 0.1);
@@ -35,11 +35,11 @@
 
 <div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
     <div>
-        <h1 style="font-size: 28px; font-weight: 700; color: var(--text-color, #f8fafc); margin: 0;">Device Dashboard</h1>
+        <h1 style="font-size: 28px; font-weight: 700; color: var(--text-primary); margin: 0;">Device Dashboard</h1>
         <div style="display: flex; align-items: center; gap: 12px; margin-top: 5px;">
-            <p style="color: var(--text-muted, #94a3b8); margin: 0; font-size: 14px;">TR-069 CPE • {{ $acs_device->serial_number }}</p>
+            <p style="color: var(--text-muted); margin: 0; font-size: 14px;">TR-069 CPE • {{ $acs_device->serial_number }}</p>
             @if(strtolower($acs_device->status) === 'online')
-                <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                <span style="background: rgba(34, 197, 94, 0.15); color: var(--accent-green); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
                     <span style="width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80;"></span> ONLINE
                 </span>
             @elseif(strtolower($acs_device->status) === 'rebooting')
@@ -47,7 +47,7 @@
                     <i class="fas fa-sync fa-spin"></i> REBOOTING
                 </span>
             @else
-                <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                <span style="background: rgba(239, 68, 68, 0.15); color: var(--accent-red); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
                     <span style="width: 6px; height: 6px; border-radius: 50%; background: #f87171;"></span> OFFLINE
                 </span>
             @endif
@@ -57,7 +57,7 @@
         <a href="{{ route('acs-devices.edit', $acs_device->id) }}" class="btn btn-primary" style="background: rgba(99, 102, 241, 0.1); color: #818cf8; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
             <i class="fas fa-edit"></i> Edit Details
         </a>
-        <a href="{{ route('acs-devices.index') }}" class="btn btn-secondary" style="background: rgba(148, 163, 184, 0.1); color: #cbd5e1; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
+        <a href="{{ route('acs-devices.index') }}" class="btn btn-secondary" style="background: rgba(148, 163, 184, 0.1); color: var(--text-secondary); padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
             <i class="fas fa-arrow-left"></i> Back to List
         </a>
     </div>
@@ -148,8 +148,8 @@
     
     <!-- Sidebar -->
     <div style="width: 260px; flex-shrink: 0; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-sm);">
-        <div style="padding: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; gap: 10px; color: #f1f5f9; cursor: pointer;">
-            <i class="fas fa-network-wired" style="color: #38bdf8;"></i>
+        <div style="padding: 16px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px; color: var(--text-primary); cursor: pointer;">
+            <i class="fas fa-network-wired" style="color: var(--accent-blue);"></i>
             <span style="font-weight: 600; font-size: 14px;">TR-069</span>
             <i class="fas fa-chevron-up" style="margin-left: auto; font-size: 12px; color: #64748b;"></i>
         </div>
@@ -169,8 +169,8 @@
             <a href="#" class="sidebar-link" data-target="actions">Actions</a>
         </div>
         
-        <div style="padding: 16px; border-top: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; gap: 10px; color: #f1f5f9; cursor: pointer; opacity: 0.7;">
-            <i class="fas fa-cogs" style="color: #cbd5e1;"></i>
+        <div style="padding: 16px; border-top: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px; color: var(--text-primary); cursor: pointer; opacity: 0.7;">
+            <i class="fas fa-cogs" style="color: var(--text-secondary);"></i>
             <span style="font-weight: 600; font-size: 14px;">Administration</span>
             <i class="fas fa-chevron-down" style="margin-left: auto; font-size: 12px; color: #64748b;"></i>
         </div>
@@ -185,31 +185,31 @@
                 <!-- Health & Status -->
                 <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
                     <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
-                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(56, 189, 248, 0.1); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-microchip"></i></div>
+                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-microchip"></i></div>
                         <div>
-                            <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">CPU Usage</div>
-                            <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['cpu_usage'] }}</div>
+                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">CPU Usage</div>
+                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['cpu_usage'] }}</div>
                         </div>
                     </div>
                     <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(168, 85, 247, 0.1); color: #a855f7; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-memory"></i></div>
                         <div>
-                            <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Memory Usage</div>
-                            <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['memory_usage'] }}</div>
+                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">Memory Usage</div>
+                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['memory_usage'] }}</div>
                         </div>
                     </div>
                     <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
-                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(34, 197, 94, 0.1); color: #4ade80; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-signal"></i></div>
+                        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(34, 197, 94, 0.1); color: var(--accent-green); display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-signal"></i></div>
                         <div>
-                            <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Optical Signal</div>
-                            <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['optical_signal'] }}</div>
+                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">Optical Signal</div>
+                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['optical_signal'] }}</div>
                         </div>
                     </div>
                     <div class="glass-card" style="padding: 16px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; display: flex; align-items: center; gap: 16px;">
                         <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(249, 115, 22, 0.1); color: #f97316; display: flex; align-items: center; justify-content: center; font-size: 20px;"><i class="fas fa-clock"></i></div>
                         <div>
-                            <div style="color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase;">Uptime</div>
-                            <div style="color: #f1f5f9; font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['uptime'] }}</div>
+                            <div style="color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase;">Uptime</div>
+                            <div style="color: var(--text-primary); font-size: 18px; font-weight: 600; margin-top: 2px;">{{ $extracted['uptime'] }}</div>
                         </div>
                     </div>
                 </div>
@@ -218,34 +218,34 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
                     
                     <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;">
-                        <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; gap: 10px;">
+                        <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px;">
                             <i class="fas fa-fingerprint" style="color: #818cf8;"></i>
-                            <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;">Hardware Identity</h3>
+                            <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary);">Hardware Identity</h3>
                         </div>
                         <div style="padding: 20px;">
                             <table style="width: 100%; border-collapse: collapse;">
-                                <tr><td style="padding: 8px 0; color:#94a3b8; font-size: 13px;">Manufacturer</td><td style="text-align: right; color:white; font-weight: 500;">{{ $acs_device->manufacturer ?? 'Unknown' }}</td></tr>
-                                <tr><td style="padding: 8px 0; color:#94a3b8; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.05);">Model</td><td style="text-align: right; color:white; font-weight: 500; border-top: 1px solid rgba(255,255,255,0.05);">{{ $acs_device->model_name ?? 'Unknown' }}</td></tr>
-                                <tr><td style="padding: 8px 0; color:#94a3b8; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.05);">Serial</td><td style="text-align: right; color:white; font-weight: 500; border-top: 1px solid rgba(255,255,255,0.05);">{{ $acs_device->serial_number }}</td></tr>
-                                <tr><td style="padding: 8px 0; color:#94a3b8; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.05);">MAC</td><td style="text-align: right; color:white; font-family: monospace; border-top: 1px solid rgba(255,255,255,0.05);">{{ $extracted['mac_address'] ?? $acs_device->mac_address ?? 'N/A' }}</td></tr>
-                                <tr><td style="padding: 8px 0; color:#94a3b8; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.05);">Firmware</td><td style="text-align: right; color:#4ade80; font-family: monospace; border-top: 1px solid rgba(255,255,255,0.05);">{{ $acs_device->software_version ?? 'V1.0.0' }}</td></tr>
+                                <tr><td style="padding: 8px 0; color:var(--text-muted); font-size: 13px;">Manufacturer</td><td style="text-align: right; color:var(--text-primary); font-weight: 500;">{{ $acs_device->manufacturer ?? 'Unknown' }}</td></tr>
+                                <tr><td style="padding: 8px 0; color:var(--text-muted); font-size: 13px; border-top: 1px solid var(--border-color);">Model</td><td style="text-align: right; color:var(--text-primary); font-weight: 500; border-top: 1px solid var(--border-color);">{{ $acs_device->model_name ?? 'Unknown' }}</td></tr>
+                                <tr><td style="padding: 8px 0; color:var(--text-muted); font-size: 13px; border-top: 1px solid var(--border-color);">Serial</td><td style="text-align: right; color:var(--text-primary); font-weight: 500; border-top: 1px solid var(--border-color);">{{ $acs_device->serial_number }}</td></tr>
+                                <tr><td style="padding: 8px 0; color:var(--text-muted); font-size: 13px; border-top: 1px solid var(--border-color);">MAC</td><td style="text-align: right; color:var(--text-primary); font-family: monospace; border-top: 1px solid var(--border-color);">{{ $extracted['mac_address'] ?? $acs_device->mac_address ?? 'N/A' }}</td></tr>
+                                <tr><td style="padding: 8px 0; color:var(--text-muted); font-size: 13px; border-top: 1px solid var(--border-color);">Firmware</td><td style="text-align: right; color:var(--accent-green); font-family: monospace; border-top: 1px solid var(--border-color);">{{ $acs_device->software_version ?? 'V1.0.0' }}</td></tr>
                             </table>
                         </div>
                     </div>
 
                     <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                        <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-                            <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;"><i class="fas fa-history" style="color: #94a3b8; margin-right: 6px;"></i> Connection Log</h3>
+                        <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color);">
+                            <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary);"><i class="fas fa-history" style="color: var(--text-muted); margin-right: 6px;"></i> Connection Log</h3>
                         </div>
                         <div style="padding: 20px;">
                             <div style="display: flex; flex-direction: column; gap: 16px;">
                                 <div style="display: flex; gap: 12px;">
                                     <div style="display: flex; flex-direction: column; align-items: center;">
                                         <div style="width: 10px; height: 10px; border-radius: 50%; background: #4ade80;"></div>
-                                        <div style="width: 2px; height: 30px; background: rgba(255,255,255,0.05); margin-top: 4px;"></div>
+                                        <div style="width: 2px; height: 30px; background: var(--surface-subtle); margin-top: 4px;"></div>
                                     </div>
                                     <div>
-                                        <div style="color: #cbd5e1; font-size: 12px; font-weight: 500;">Periodic Inform Received</div>
+                                        <div style="color: var(--text-secondary); font-size: 12px; font-weight: 500;">Periodic Inform Received</div>
                                         <div style="color: #64748b; font-size: 11px; margin-top: 2px;">{{ $acs_device->last_inform ? $acs_device->last_inform->diffForHumans() : 'Just now' }}</div>
                                     </div>
                                 </div>
@@ -254,7 +254,7 @@
                                         <div style="width: 10px; height: 10px; border-radius: 50%; background: #60a5fa;"></div>
                                     </div>
                                     <div>
-                                        <div style="color: #cbd5e1; font-size: 12px; font-weight: 500;">Device Provisioned</div>
+                                        <div style="color: var(--text-secondary); font-size: 12px; font-weight: 500;">Device Provisioned</div>
                                         <div style="color: #64748b; font-size: 11px; margin-top: 2px;">{{ $acs_device->created_at->format('M d, Y') }}</div>
                                     </div>
                                 </div>
@@ -269,42 +269,42 @@
         <!-- PANE: WIFI -->
         <div id="pane-wifi" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #60a5fa; margin-right: 8px;"></i> Wi-Fi Settings</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: var(--accent-blue); margin-right: 8px;"></i> Wi-Fi Settings</h3>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
                     <div>
-                                                                        <h4 style="color: #818cf8; font-size: 13px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">2.4 GHz Network</h4>
+                                                                        <h4 style="color: #818cf8; font-size: 13px; text-transform: uppercase; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">2.4 GHz Network</h4>
                         @php $w = $extracted['wifi_2g'] ?? null; $b = '2g'; @endphp
                         @if($w)
                         <input type="hidden" id="wifi_idx_{{$b}}" value="{{ $w['idx'] }}">
                         <div style="margin-top: 12px; margin-bottom: 12px;">
-                            <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Enable WLAN</label>
-                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                            <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Enable WLAN</label>
+                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                 <option value="1" {{ $w['enable'] == '1' ? 'selected' : '' }}>Enabled</option>
                                 <option value="0" {{ $w['enable'] == '0' ? 'selected' : '' }}>Disabled</option>
                             </select>
                         </div>
                         <div id="wifi_settings_{{$b}}" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; transition: opacity 0.3s; opacity: {{ $w['enable'] == '1' ? '1' : '0.4' }}; pointer-events: {{ $w['enable'] == '1' ? 'auto' : 'none' }};">
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Band Mode</label>
-                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Band Mode</label>
+                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="b,g,n" {{ str_contains($w['standard'], 'n') ? 'selected' : '' }}>802.11 b/g/n</option>
                                     <option value="b,g" {{ $w['standard'] == 'b,g' ? 'selected' : '' }}>802.11 b/g</option>
                                 </select>
                             </div>
                             <div style="grid-column: span 2;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">SSID Name</label>
-                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">SSID Name</label>
+                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Hidden SSID</label>
-                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Hidden SSID</label>
+                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="0" {{ $w['hidden'] == '0' ? 'selected' : '' }}>No</option>
                                     <option value="1" {{ $w['hidden'] == '1' ? 'selected' : '' }}>Yes</option>
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Channel</label>
-                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Channel</label>
+                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="0">Auto</option>
                                     @for($ch=1; $ch<=13; $ch++)
                                     <option value="{{$ch}}" {{ $w['channel'] == $ch ? 'selected' : '' }}>{{$ch}}</option>
@@ -312,8 +312,8 @@
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Radio Power</label>
-                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Radio Power</label>
+                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="100" {{ $w['power'] == '100' ? 'selected' : '' }}>100%</option>
                                     <option value="70" {{ $w['power'] == '70' ? 'selected' : '' }}>70%</option>
                                     <option value="50" {{ $w['power'] == '50' ? 'selected' : '' }}>50%</option>
@@ -322,65 +322,65 @@
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Authentication</label>
-                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Authentication</label>
+                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="None" {{ $w['beacon_type'] == 'None' ? 'selected' : '' }}>Open</option>
                                     <option value="11i" {{ $w['beacon_type'] == '11i' ? 'selected' : '' }}>WPA2 Personal</option>
                                     <option value="WPAand11i" {{ $w['beacon_type'] == 'WPAand11i' ? 'selected' : '' }}>WPA/WPA2 Mixed</option>
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Cipher Suite</label>
-                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Cipher Suite</label>
+                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="AESEncryption" {{ $w['wpa_cipher'] == 'AESEncryption' ? 'selected' : '' }}>AES</option>
                                     <option value="TKIPEncryption" {{ $w['wpa_cipher'] == 'TKIPEncryption' ? 'selected' : '' }}>TKIP</option>
                                     <option value="TKIPandAESEncryption" {{ $w['wpa_cipher'] == 'TKIPandAESEncryption' ? 'selected' : '' }}>TKIP+AES</option>
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Password</label>
-                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Password</label>
+                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                             </div>
                         </div>
                         @else
-                        <div style="color: #94a3b8; font-size: 13px; margin-top: 12px;">Not Available</div>
+                        <div style="color: var(--text-muted); font-size: 13px; margin-top: 12px;">Not Available</div>
                         @endif
-                        <button onclick="saveWiFi('2G')" class="btn" style="margin-top: 16px; width: 100%; padding: 10px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: #60a5fa; border-radius: 8px; cursor: pointer; font-weight: 500;">Save 2.4G Settings</button>
+                        <button onclick="saveWiFi('2G')" class="btn" style="margin-top: 16px; width: 100%; padding: 10px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: var(--accent-blue); border-radius: 8px; cursor: pointer; font-weight: 500;">Save 2.4G Settings</button>
                     </div>
                     <div>
-                        <h4 style="color: #818cf8; font-size: 13px; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;">5 GHz Network</h4>
+                        <h4 style="color: #818cf8; font-size: 13px; text-transform: uppercase; border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">5 GHz Network</h4>
                         @php $w = $extracted['wifi_5g'] ?? null; $b = '5g'; @endphp
                         @if($w)
                         <input type="hidden" id="wifi_idx_{{$b}}" value="{{ $w['idx'] }}">
                         <div style="margin-top: 12px; margin-bottom: 12px;">
-                            <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Enable WLAN</label>
-                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                            <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Enable WLAN</label>
+                            <select id="wifi_enable_{{$b}}" onchange="toggleWiFiSettings('{{$b}}')" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                 <option value="1" {{ $w['enable'] == '1' ? 'selected' : '' }}>Enabled</option>
                                 <option value="0" {{ $w['enable'] == '0' ? 'selected' : '' }}>Disabled</option>
                             </select>
                         </div>
                         <div id="wifi_settings_{{$b}}" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; transition: opacity 0.3s; opacity: {{ $w['enable'] == '1' ? '1' : '0.4' }}; pointer-events: {{ $w['enable'] == '1' ? 'auto' : 'none' }};">
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Band Mode</label>
-                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Band Mode</label>
+                                <select id="wifi_standard_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="a,n,ac" {{ str_contains($w['standard'], 'ac') ? 'selected' : '' }}>802.11 a/n/ac</option>
                                     <option value="a,n" {{ str_contains($w['standard'], 'a,n') && !str_contains($w['standard'], 'ac') ? 'selected' : '' }}>802.11 a/n</option>
                                 </select>
                             </div>
                             <div style="grid-column: span 2;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">SSID Name</label>
-                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">SSID Name</label>
+                                <input type="text" id="wifi_ssid_{{$b}}" value="{{ $w['ssid'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Hidden SSID</label>
-                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Hidden SSID</label>
+                                <select id="wifi_hidden_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="0" {{ $w['hidden'] == '0' ? 'selected' : '' }}>No</option>
                                     <option value="1" {{ $w['hidden'] == '1' ? 'selected' : '' }}>Yes</option>
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Channel</label>
-                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Channel</label>
+                                <select id="wifi_channel_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="0">Auto</option>
                                     @foreach([36,40,44,48,52,56,60,64,100,104,108,112,116,136,140,149,153,157,161] as $ch)
                                     <option value="{{$ch}}" {{ $w['channel'] == $ch ? 'selected' : '' }}>{{$ch}}</option>
@@ -388,8 +388,8 @@
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Radio Power</label>
-                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Radio Power</label>
+                                <select id="wifi_power_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="100" {{ $w['power'] == '100' ? 'selected' : '' }}>100%</option>
                                     <option value="70" {{ $w['power'] == '70' ? 'selected' : '' }}>70%</option>
                                     <option value="50" {{ $w['power'] == '50' ? 'selected' : '' }}>50%</option>
@@ -398,30 +398,30 @@
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Authentication</label>
-                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Authentication</label>
+                                <select id="wifi_beacon_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="None" {{ $w['beacon_type'] == 'None' ? 'selected' : '' }}>Open</option>
                                     <option value="11i" {{ $w['beacon_type'] == '11i' ? 'selected' : '' }}>WPA2 Personal</option>
                                     <option value="WPAand11i" {{ $w['beacon_type'] == 'WPAand11i' ? 'selected' : '' }}>WPA/WPA2 Mixed</option>
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Cipher Suite</label>
-                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Cipher Suite</label>
+                                <select id="wifi_cipher_{{$b}}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                                     <option value="AESEncryption" {{ $w['wpa_cipher'] == 'AESEncryption' ? 'selected' : '' }}>AES</option>
                                     <option value="TKIPEncryption" {{ $w['wpa_cipher'] == 'TKIPEncryption' ? 'selected' : '' }}>TKIP</option>
                                     <option value="TKIPandAESEncryption" {{ $w['wpa_cipher'] == 'TKIPandAESEncryption' ? 'selected' : '' }}>TKIP+AES</option>
                                 </select>
                             </div>
                             <div>
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Password</label>
-                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Password</label>
+                                <input type="text" id="wifi_pass_{{$b}}" value="{{ $w['password'] }}" style="width: 100%; padding: 8px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                             </div>
                         </div>
                         @else
-                        <div style="color: #94a3b8; font-size: 13px; margin-top: 12px;">Not Available</div>
+                        <div style="color: var(--text-muted); font-size: 13px; margin-top: 12px;">Not Available</div>
                         @endif
-                        <button onclick="saveWiFi('5G')" class="btn" style="margin-top: 16px; width: 100%; padding: 10px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: #60a5fa; border-radius: 8px; cursor: pointer; font-weight: 500;">Save 5G Settings</button>
+                        <button onclick="saveWiFi('5G')" class="btn" style="margin-top: 16px; width: 100%; padding: 10px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: var(--accent-blue); border-radius: 8px; cursor: pointer; font-weight: 500;">Save 5G Settings</button>
                     </div>
                 </div>
             </div>
@@ -430,23 +430,23 @@
         <!-- PANE: LAN -->
         <div id="pane-lan" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #38bdf8; margin-right: 8px;"></i> LAN Settings</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: var(--accent-blue); margin-right: 8px;"></i> LAN Settings</h3>
                 <div style="margin-top: 12px; max-width: 500px;">
                     <div style="margin-bottom: 16px;">
-                        <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">LAN IP Address</label>
-                        <input type="text" id="lan_ip_input" value="{{ $extracted['lan_ip'] !== 'N/A' ? $extracted['lan_ip'] : '' }}" placeholder="e.g., 192.168.1.1" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                        <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">LAN IP Address</label>
+                        <input type="text" id="lan_ip_input" value="{{ $extracted['lan_ip'] !== 'N/A' ? $extracted['lan_ip'] : '' }}" placeholder="e.g., 192.168.1.1" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; font-family: monospace;">
                     </div>
-                    <button onclick="saveLAN()" class="btn" style="width: 100%; padding: 10px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); color: #38bdf8; border-radius: 8px; cursor: pointer; font-weight: 500;">Update LAN IP</button>
+                    <button onclick="saveLAN()" class="btn" style="width: 100%; padding: 10px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); color: var(--accent-blue); border-radius: 8px; cursor: pointer; font-weight: 500;">Update LAN IP</button>
                 </div>
             </div>
         </div>
 
         <!-- PANE: WAN -->
         <div id="pane-wan" class="tab-pane">
-            <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-globe" style="color: #fb923c; margin-right: 8px;"></i> WAN Connections</h3>
+            <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-globe" style="color: var(--accent-amber); margin-right: 8px;"></i> WAN Connections</h3>
             
             @if(count($extracted['wan_connections']) === 0)
-                <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 24px; text-align: center; color: #94a3b8;">
+                <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 24px; text-align: center; color: var(--text-muted);">
                     No WAN connections found on this device.
                 </div>
             @else
@@ -455,8 +455,8 @@
                     @continue
                 @endif
                 <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px; margin-bottom: 20px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px;">
-                        <div style="font-weight: 600; color: #f1f5f9; font-size: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+                        <div style="font-weight: 600; color: var(--text-primary); font-size: 16px;">
                             {{ $conn['name'] }}
                         </div>
                         <div style="font-size: 12px; padding: 4px 8px; border-radius: 4px; background: {{ $conn['status'] === 'Connected' ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)' }}; color: {{ $conn['status'] === 'Connected' ? '#4ade80' : '#f87171' }}; border: 1px solid {{ $conn['status'] === 'Connected' ? 'rgba(74, 222, 128, 0.2)' : 'rgba(248, 113, 113, 0.2)' }};">
@@ -469,8 +469,8 @@
                         
                         <!-- Admin Status -->
                         <div style="margin-bottom: 16px;">
-                            <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Admin Status</label>
-                            <select id="wan_enable_{{ $index }}" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
+                            <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Admin Status</label>
+                            <select id="wan_enable_{{ $index }}" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none;">
                                 <option value="1" {{ $conn['enable'] ? 'selected' : '' }}>Enable</option>
                                 <option value="0" {{ !$conn['enable'] ? 'selected' : '' }}>Disable</option>
                             </select>
@@ -478,8 +478,8 @@
 
                         <!-- Channel Mode -->
                         <div style="margin-bottom: 16px;">
-                            <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Channel Mode</label>
-                            <select id="wan_channel_mode_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
+                            <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Channel Mode</label>
+                            <select id="wan_channel_mode_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none;">
                                 <option value="IP_Routed" {{ $conn['channel_mode'] === 'IP_Routed' ? 'selected' : '' }}>Routed</option>
                                 <option value="IP_Bridged" {{ $conn['channel_mode'] === 'IP_Bridged' ? 'selected' : '' }}>Bridged</option>
                             </select>
@@ -488,8 +488,8 @@
                         <div id="wan_ip_mode_{{ $index }}" style="display: {{ $conn['channel_mode'] === 'IP_Routed' ? 'block' : 'none' }}">
                             <!-- IP Connection Type (Static/DHCP/PPPoE) -->
                             <div style="margin-bottom: 16px;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">IP Connection Mode</label>
-                                <select id="wan_conn_type_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; appearance: auto;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">IP Connection Mode</label>
+                                <select id="wan_conn_type_{{ $index }}" onchange="toggleWanFields({{ $index }})" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; appearance: auto;">
                                     <option value="PPPoE" {{ $conn['type'] === 'PPPoE' ? 'selected' : '' }}>PPPoE</option>
                                     <option value="Static" {{ $conn['type'] === 'Static' ? 'selected' : '' }}>Static IP</option>
                                     <option value="DHCP" {{ $conn['type'] === 'DHCP' ? 'selected' : '' }}>Dynamic IP (DHCP)</option>
@@ -499,17 +499,17 @@
 
                         <!-- VLAN ID -->
                         <div style="margin-bottom: 16px;">
-                            <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">VLAN ID <span style="color: #64748b;">(Optional)</span></label>
-                            <input type="number" id="wan_vlan_{{ $index }}" value="{{ $conn['vlan'] }}" placeholder="e.g., 100" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                            <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">VLAN ID <span style="color: #64748b;">(Optional)</span></label>
+                            <input type="number" id="wan_vlan_{{ $index }}" value="{{ $conn['vlan'] }}" placeholder="e.g., 100" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                         </div>
 
                         <div id="wan_routed_extras_{{ $index }}" style="display: {{ $conn['channel_mode'] === 'IP_Routed' ? 'block' : 'none' }}">
                             <!-- Checkboxes: NAPT, IGMP -->
                             <div style="margin-bottom: 16px; display: flex; gap: 20px;">
-                                <label style="color: #94a3b8; font-size: 12px; display: flex; align-items: center; cursor: pointer;">
+                                <label style="color: var(--text-muted); font-size: 12px; display: flex; align-items: center; cursor: pointer;">
                                     <input type="checkbox" id="wan_napt_{{ $index }}" {{ $conn['nat_enabled'] ? 'checked' : '' }} style="margin-right: 8px;"> Enable NAPT
                                 </label>
-                                <label style="color: #94a3b8; font-size: 12px; display: flex; align-items: center; cursor: pointer;">
+                                <label style="color: var(--text-muted); font-size: 12px; display: flex; align-items: center; cursor: pointer;">
                                     <input type="checkbox" id="wan_igmp_{{ $index }}" {{ $conn['igmp_proxy'] ? 'checked' : '' }} style="margin-right: 8px;"> Enable IGMP-Proxy
                                 </label>
                             </div>
@@ -517,8 +517,8 @@
 
                         <!-- Service Type -->
                         <div style="margin-bottom: 16px;">
-                            <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Service Connection Type</label>
-                            <select id="wan_service_{{ $index }}" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none;">
+                            <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Service Connection Type</label>
+                            <select id="wan_service_{{ $index }}" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none;">
                                 <option value="1" {{ $conn['service_type'] == 1 ? 'selected' : '' }}>INTERNET</option>
                                 <option value="2" {{ $conn['service_type'] == 2 ? 'selected' : '' }}>TR069</option>
                                 <option value="3" {{ $conn['service_type'] == 3 ? 'selected' : '' }}>VOIP</option>
@@ -529,51 +529,51 @@
                         <!-- PPPoE Fields -->
                         <div id="wan_pppoe_fields_{{ $index }}" style="display: {{ $conn['type'] === 'PPPoE' ? 'block' : 'none' }}; border-left: 2px solid #6366f1; padding-left: 16px; margin-bottom: 16px;">
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">PPPoE Username</label>
-                                <input type="text" id="wan_pppoe_user_{{ $index }}" value="{{ $conn['user'] ?? '' }}" placeholder="Username" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">PPPoE Username</label>
+                                <input type="text" id="wan_pppoe_user_{{ $index }}" value="{{ $conn['user'] ?? '' }}" placeholder="Username" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                             </div>
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">PPPoE Password</label>
-                                <input type="text" id="wan_pppoe_pass_{{ $index }}" value="{{ $conn['pass'] ?? '' }}" placeholder="Leave empty to keep unchanged" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">PPPoE Password</label>
+                                <input type="text" id="wan_pppoe_pass_{{ $index }}" value="{{ $conn['pass'] ?? '' }}" placeholder="Leave empty to keep unchanged" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box;">
                             </div>
                         </div>
 
                         <!-- Static IP Fields -->
                         <div id="wan_static_fields_{{ $index }}" style="display: {{ $conn['type'] === 'Static' ? 'block' : 'none' }}; border-left: 2px solid #10b981; padding-left: 16px; margin-bottom: 16px;">
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">IP Address</label>
-                                <input type="text" id="wan_ip_{{ $index }}" value="{{ $conn['type'] === 'Static' ? $conn['ip'] : '' }}" placeholder="e.g., 192.168.100.2" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">IP Address</label>
+                                <input type="text" id="wan_ip_{{ $index }}" value="{{ $conn['type'] === 'Static' ? $conn['ip'] : '' }}" placeholder="e.g., 192.168.100.2" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Subnet Mask</label>
-                                <input type="text" id="wan_subnet_{{ $index }}" value="{{ $conn['subnet'] ?? '' }}" placeholder="e.g., 255.255.255.0" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Subnet Mask</label>
+                                <input type="text" id="wan_subnet_{{ $index }}" value="{{ $conn['subnet'] ?? '' }}" placeholder="e.g., 255.255.255.0" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Default Gateway</label>
-                                <input type="text" id="wan_gateway_{{ $index }}" value="{{ $conn['gateway'] ?? '' }}" placeholder="e.g., 192.168.100.1" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Default Gateway</label>
+                                <input type="text" id="wan_gateway_{{ $index }}" value="{{ $conn['gateway'] ?? '' }}" placeholder="e.g., 192.168.100.1" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">DNS Servers</label>
-                                <input type="text" id="wan_dns_{{ $index }}" value="{{ $conn['dns'] ?? '' }}" placeholder="e.g., 8.8.8.8, 8.8.4.4" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                                <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">DNS Servers</label>
+                                <input type="text" id="wan_dns_{{ $index }}" value="{{ $conn['dns'] ?? '' }}" placeholder="e.g., 8.8.8.8, 8.8.4.4" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; font-family: monospace;">
                             </div>
                         </div>
 
                         <!-- Read-Only Active IP Display -->
                         @if($conn['ip'] && $conn['ip'] !== '0.0.0.0' && $conn['type'] !== 'Static')
-                        <div style="margin-bottom: 16px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 6px; border: 1px solid var(--border-color);">
-                            <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Currently Assigned IP</div>
-                            <div style="color: white; font-family: monospace; font-size: 14px;">{{ $conn['ip'] }}</div>
+                        <div style="margin-bottom: 16px; padding: 12px; background: var(--surface-subtle); border-radius: 6px; border: 1px solid var(--border-color);">
+                            <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Currently Assigned IP</div>
+                            <div style="color: var(--text-primary); font-family: monospace; font-size: 14px;">{{ $conn['ip'] }}</div>
                         </div>
                         @endif
 
-                        <button onclick="saveWAN({{ $index }})" class="btn" style="width: 100%; padding: 12px; background: rgba(251, 146, 60, 0.1); border: 1px solid rgba(251, 146, 60, 0.2); color: #fb923c; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;">Save Configuration</button>
+                        <button onclick="saveWAN({{ $index }})" class="btn" style="width: 100%; padding: 12px; background: rgba(251, 146, 60, 0.1); border: 1px solid rgba(251, 146, 60, 0.2); color: var(--accent-amber); border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;">Save Configuration</button>
                     </div>
                 </div>
                 @endforeach
             @endif
 
             <div style="margin-top: 20px;">
-                <button onclick="addNewWAN()" class="btn" style="padding: 10px 20px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); color: #38bdf8; border-radius: 8px; cursor: pointer; font-weight: 500;">
+                <button onclick="addNewWAN()" class="btn" style="padding: 10px 20px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); color: var(--accent-blue); border-radius: 8px; cursor: pointer; font-weight: 500;">
                     <i class="fas fa-plus"></i> Add New WAN Connection
                 </button>
             </div>
@@ -582,10 +582,10 @@
         <!-- PANE: VOIP -->
         <div id="pane-voip" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-phone-alt" style="color: #a855f7; margin-right: 8px;"></i> VOIP Configuration</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-phone-alt" style="color: #a855f7; margin-right: 8px;"></i> VOIP Configuration</h3>
                 <table style="width: 100%; max-width: 500px; border-collapse: collapse;">
-                    <tr><td style="padding: 12px 0; color:#94a3b8; font-size: 14px;">SIP Username</td><td style="text-align: right; color:white; font-weight: 500;">{{ $extracted['voip_user'] }}</td></tr>
-                    <tr><td style="padding: 12px 0; color:#94a3b8; font-size: 14px; border-top: 1px solid rgba(255,255,255,0.05);">SIP Password</td><td style="text-align: right; color:white; font-family: monospace; border-top: 1px solid rgba(255,255,255,0.05);">{{ $extracted['voip_pass'] }}</td></tr>
+                    <tr><td style="padding: 12px 0; color:var(--text-muted); font-size: 14px;">SIP Username</td><td style="text-align: right; color:var(--text-primary); font-weight: 500;">{{ $extracted['voip_user'] }}</td></tr>
+                    <tr><td style="padding: 12px 0; color:var(--text-muted); font-size: 14px; border-top: 1px solid var(--border-color);">SIP Password</td><td style="text-align: right; color:var(--text-primary); font-family: monospace; border-top: 1px solid var(--border-color);">{{ $extracted['voip_pass'] }}</td></tr>
                 </table>
                 <button onclick="executeCommand('UpdateVOIP')" class="btn" style="margin-top: 20px; padding: 10px 20px; background: rgba(168, 85, 247, 0.1); border: 1px solid rgba(168, 85, 247, 0.2); color: #a855f7; border-radius: 8px; cursor: pointer; font-weight: 500;">Update VOIP Settings</button>
             </div>
@@ -594,28 +594,28 @@
         <!-- PANE: DHCP SETTINGS -->
         <div id="pane-dhcp" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-server" style="color: #34d399; margin-right: 8px;"></i> DHCP Settings</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-server" style="color: var(--accent-green); margin-right: 8px;"></i> DHCP Settings</h3>
                 
                 <div style="margin-top: 12px; max-width: 500px;">
                     <div style="margin-bottom: 16px;">
-                        <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">DHCP Server Status</label>
-                        <select id="dhcp_enable" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; appearance: auto;">
+                        <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">DHCP Server Status</label>
+                        <select id="dhcp_enable" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; appearance: auto;">
                             <option value="1" {{ ($extracted['dhcp_enabled'] === '1' || $extracted['dhcp_enabled'] === 'true') ? 'selected' : '' }}>Enabled</option>
                             <option value="0" {{ ($extracted['dhcp_enabled'] !== '1' && $extracted['dhcp_enabled'] !== 'true') ? 'selected' : '' }}>Disabled</option>
                         </select>
                     </div>
 
                     <div style="margin-bottom: 16px;">
-                        <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Min Address</label>
-                        <input type="text" id="dhcp_min" value="{{ $extracted['dhcp_min'] !== 'N/A' ? $extracted['dhcp_min'] : '' }}" placeholder="e.g., 192.168.1.100" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                        <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Min Address</label>
+                        <input type="text" id="dhcp_min" value="{{ $extracted['dhcp_min'] !== 'N/A' ? $extracted['dhcp_min'] : '' }}" placeholder="e.g., 192.168.1.100" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; font-family: monospace;">
                     </div>
 
                     <div style="margin-bottom: 16px;">
-                        <label style="display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Max Address</label>
-                        <input type="text" id="dhcp_max" value="{{ $extracted['dhcp_max'] !== 'N/A' ? $extracted['dhcp_max'] : '' }}" placeholder="e.g., 192.168.1.200" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: white; outline: none; box-sizing: border-box; font-family: monospace;">
+                        <label style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Max Address</label>
+                        <input type="text" id="dhcp_max" value="{{ $extracted['dhcp_max'] !== 'N/A' ? $extracted['dhcp_max'] : '' }}" placeholder="e.g., 192.168.1.200" style="width: 100%; padding: 10px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); outline: none; box-sizing: border-box; font-family: monospace;">
                     </div>
 
-                    <button onclick="saveDHCP()" class="btn" style="width: 100%; padding: 10px; background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.2); color: #34d399; border-radius: 8px; cursor: pointer; font-weight: 500;">Update DHCP Settings</button>
+                    <button onclick="saveDHCP()" class="btn" style="width: 100%; padding: 10px; background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.2); color: var(--accent-green); border-radius: 8px; cursor: pointer; font-weight: 500;">Update DHCP Settings</button>
                 </div>
             </div>
         </div>
@@ -623,25 +623,25 @@
         <!-- PANE: PING DIAGNOSTIC -->
         <div id="pane-ping" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #60a5fa; margin-right: 8px;"></i> Ping Diagnostic</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: var(--accent-blue); margin-right: 8px;"></i> Ping Diagnostic</h3>
                 <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
-                    <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Last Status</div>
+                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Last Status</div>
                     <div style="color: {{ $extracted['ping_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['ping_status'] }}</div>
                     
                     @if($extracted['ping_status'] === 'Complete')
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.05);">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
                         <div>
-                            <div style="color: #94a3b8; font-size: 12px;">Success Count</div>
-                            <div style="color: white; font-weight: 500;">{{ $extracted['ping_success'] }} / 4</div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Success Count</div>
+                            <div style="color: var(--text-primary); font-weight: 500;">{{ $extracted['ping_success'] }} / 4</div>
                         </div>
                         <div>
-                            <div style="color: #94a3b8; font-size: 12px;">Avg Response Time</div>
-                            <div style="color: white; font-weight: 500;">{{ $extracted['ping_avg'] }} ms</div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Avg Response Time</div>
+                            <div style="color: var(--text-primary); font-weight: 500;">{{ $extracted['ping_avg'] }} ms</div>
                         </div>
                     </div>
                     @endif
                 </div>
-                <button onclick="executeCommand('RunPing')" class="btn" style="padding: 10px 20px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: #60a5fa; border-radius: 8px; cursor: pointer; font-weight: 500;">Run New Ping</button>
+                <button onclick="executeCommand('RunPing')" class="btn" style="padding: 10px 20px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: var(--accent-blue); border-radius: 8px; cursor: pointer; font-weight: 500;">Run New Ping</button>
                 <p style="color: #64748b; font-size: 12px; margin-top: 12px;"><i class="fas fa-info-circle"></i> Diagnostics are asynchronous. Wait a few seconds and click 'Refresh Parameters' in Actions to see results.</p>
             </div>
         </div>
@@ -649,9 +649,9 @@
         <!-- PANE: TRACE ROUTE DIAGNOSTIC -->
         <div id="pane-traceroute" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-route" style="color: #f43f5e; margin-right: 8px;"></i> Trace Route Diagnostic</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-route" style="color: #f43f5e; margin-right: 8px;"></i> Trace Route Diagnostic</h3>
                 <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
-                    <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Last Status</div>
+                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Last Status</div>
                     <div style="color: {{ $extracted['traceroute_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['traceroute_status'] }}</div>
                 </div>
                 <button onclick="executeCommand('RunTraceRoute')" class="btn" style="padding: 10px 20px; background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.2); color: #f43f5e; border-radius: 8px; cursor: pointer; font-weight: 500;">Run Trace Route</button>
@@ -661,11 +661,11 @@
         <!-- PANE: ASSOCIATED HOSTS -->
         <div id="pane-hosts" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-desktop" style="color: #818cf8; margin-right: 8px;"></i> Associated Hosts</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-desktop" style="color: #818cf8; margin-right: 8px;"></i> Associated Hosts</h3>
                 @if(count($extracted['hosts']) > 0)
                 <table style="width: 100%; border-collapse: collapse; text-align: left;">
                     <thead>
-                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: #94a3b8; font-size: 13px;">
+                        <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
                             <th style="padding: 12px 8px;">Hostname</th>
                             <th style="padding: 12px 8px;">IP Address</th>
                             <th style="padding: 12px 8px;">MAC Address</th>
@@ -676,15 +676,15 @@
                     <tbody>
                         @foreach($extracted['hosts'] as $host)
                         @php $isBlocked = !empty($host['blocked']); @endphp
-                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                            <td style="padding: 12px 8px; color: white;">{{ $host['name'] }}</td>
-                            <td style="padding: 12px 8px; color: #cbd5e1; font-family: monospace;">{{ $host['ip'] }}</td>
-                            <td style="padding: 12px 8px; color: #cbd5e1; font-family: monospace;">{{ $host['mac'] }}</td>
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 12px 8px; color: var(--text-primary);">{{ $host['name'] }}</td>
+                            <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">{{ $host['ip'] }}</td>
+                            <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">{{ $host['mac'] }}</td>
                             <td style="padding: 12px 8px;" id="status_{{ str_replace(':', '', $host['mac']) }}" data-original-status="{{ ($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true) ? 'active' : 'inactive' }}">
                                 @if($isBlocked)
                                     <span style="color: #ef4444; font-size: 12px;"><i class="fas fa-ban" style="font-size: 10px; margin-right: 4px;"></i>Blocked</span>
                                 @elseif($host['active'] == 1 || $host['active'] === 'true' || $host['active'] === true)
-                                    <span style="color: #4ade80; font-size: 12px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 4px;"></i>Active</span>
+                                    <span style="color: var(--accent-green); font-size: 12px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 4px;"></i>Active</span>
                                 @else
                                     <span style="color: #64748b; font-size: 12px;"><i class="fas fa-circle" style="font-size: 8px; margin-right: 4px;"></i>Inactive</span>
                                 @endif
@@ -701,7 +701,7 @@
                     </tbody>
                 </table>
                 @else
-                <div style="padding: 30px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px dashed rgba(255,255,255,0.1); color: #94a3b8; text-align: center;">
+                <div style="padding: 30px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">
                     No associated hosts found on this device.
                 </div>
                 @endif
@@ -711,14 +711,14 @@
         <!-- PANE: SPEED TEST -->
         <div id="pane-speedtest" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-tachometer-alt" style="color: #f59e0b; margin-right: 8px;"></i> Speed Test (TR-143)</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-tachometer-alt" style="color: #f59e0b; margin-right: 8px;"></i> Speed Test (TR-143)</h3>
                 <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
-                    <div style="color: #94a3b8; font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
+                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
                     <div style="color: {{ $extracted['speedtest_status'] === 'Completed' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['speedtest_status'] }}</div>
                     
                     @if($extracted['speedtest_status'] === 'Completed')
-                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.05);">
-                        <div style="color: #94a3b8; font-size: 12px;">Download Speed</div>
+                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+                        <div style="color: var(--text-muted); font-size: 12px;">Download Speed</div>
                         <div style="color: #f59e0b; font-weight: 600; font-size: 24px;">{{ $extracted['speedtest_speed'] }}</div>
                     </div>
                     @endif
@@ -730,16 +730,16 @@
         <!-- PANE: NEIGHBORING WI-FI -->
         <div id="pane-neighboring" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #10b981; margin-right: 8px;"></i> Neighboring Wi-Fi Scan</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #10b981; margin-right: 8px;"></i> Neighboring Wi-Fi Scan</h3>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <div style="color: #94a3b8; font-size: 13px;">Last Scan Status: <strong style="color: white;">{{ $extracted['wifi_scan_status'] }}</strong></div>
+                    <div style="color: var(--text-muted); font-size: 13px;">Last Scan Status: <strong style="color: var(--text-primary);">{{ $extracted['wifi_scan_status'] }}</strong></div>
                     <button onclick="executeCommand('RunWifiScan')" class="btn" style="padding: 8px 16px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); color: #10b981; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 13px;">Start Scan</button>
                 </div>
                 
                 @if(count($extracted['wifi_neighbors']) > 0)
                 <table style="width: 100%; border-collapse: collapse; text-align: left;">
                     <thead>
-                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: #94a3b8; font-size: 13px;">
+                        <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
                             <th style="padding: 12px 8px;">SSID</th>
                             <th style="padding: 12px 8px;">BSSID</th>
                             <th style="padding: 12px 8px;">Channel</th>
@@ -748,17 +748,17 @@
                     </thead>
                     <tbody>
                         @foreach($extracted['wifi_neighbors'] as $net)
-                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                            <td style="padding: 12px 8px; color: white; font-weight: 500;">{{ $net['ssid'] }}</td>
-                            <td style="padding: 12px 8px; color: #cbd5e1; font-family: monospace;">{{ $net['bssid'] }}</td>
-                            <td style="padding: 12px 8px; color: #cbd5e1;">{{ $net['channel'] }}</td>
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 12px 8px; color: var(--text-primary); font-weight: 500;">{{ $net['ssid'] }}</td>
+                            <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">{{ $net['bssid'] }}</td>
+                            <td style="padding: 12px 8px; color: var(--text-secondary);">{{ $net['channel'] }}</td>
                             <td style="padding: 12px 8px; color: {{ $net['signal'] > -60 ? '#4ade80' : ($net['signal'] > -80 ? '#fbbf24' : '#f87171') }};">{{ $net['signal'] }} dBm</td>
                         </tr>
                         @endforeach
                     </tbody>
                 </table>
                 @else
-                <div style="padding: 30px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px dashed rgba(255,255,255,0.1); color: #94a3b8; text-align: center;">
+                <div style="padding: 30px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">
                     No neighboring networks found. Run a scan to populate.
                 </div>
                 @endif
@@ -768,12 +768,12 @@
         <!-- PANE: PORT MAPPING -->
         <div id="pane-portmapping" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: #f1f5f9; margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #ec4899; margin-right: 8px;"></i> Port Mapping (Forwarding)</h3>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: #ec4899; margin-right: 8px;"></i> Port Mapping (Forwarding)</h3>
                 
                 @if(count($extracted['port_mappings']) > 0)
                 <table style="width: 100%; border-collapse: collapse; text-align: left;">
                     <thead>
-                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: #94a3b8; font-size: 13px;">
+                        <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
                             <th style="padding: 12px 8px;">Description</th>
                             <th style="padding: 12px 8px;">External Port</th>
                             <th style="padding: 12px 8px;">Internal IP & Port</th>
@@ -783,11 +783,11 @@
                     </thead>
                     <tbody>
                         @foreach($extracted['port_mappings'] as $pm)
-                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                            <td style="padding: 12px 8px; color: white;">{{ $pm['description'] }}</td>
-                            <td style="padding: 12px 8px; color: #cbd5e1; font-family: monospace;">{{ $pm['external'] }}</td>
-                            <td style="padding: 12px 8px; color: #cbd5e1; font-family: monospace;">{{ $pm['ip'] }}:{{ $pm['internal'] }}</td>
-                            <td style="padding: 12px 8px; color: #cbd5e1;">{{ $pm['protocol'] }}</td>
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 12px 8px; color: var(--text-primary);">{{ $pm['description'] }}</td>
+                            <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">{{ $pm['external'] }}</td>
+                            <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">{{ $pm['ip'] }}:{{ $pm['internal'] }}</td>
+                            <td style="padding: 12px 8px; color: var(--text-secondary);">{{ $pm['protocol'] }}</td>
                             <td style="padding: 12px 8px;">
                                 <button onclick="executeCommand('DeletePortMapping', '{{ $pm['id'] }}')" style="background: transparent; border: none; color: #f43f5e; cursor: pointer; padding: 4px;" title="Delete Rule">
                                     <i class="fas fa-trash"></i>
@@ -798,7 +798,7 @@
                     </tbody>
                 </table>
                 @else
-                <div style="padding: 30px; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px dashed rgba(255,255,255,0.1); color: #94a3b8; text-align: center;">
+                <div style="padding: 30px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">
                     No port forwarding rules are configured.
                 </div>
                 @endif
@@ -809,12 +809,12 @@
         <!-- PANE: ACTIONS -->
         <div id="pane-actions" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                <div style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-                    <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: #f1f5f9;"><i class="fas fa-bolt" style="color: #fbbf24; margin-right: 6px;"></i> Remote Actions</h3>
+                <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color);">
+                    <h3 style="margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary);"><i class="fas fa-bolt" style="color: var(--accent-amber); margin-right: 6px;"></i> Remote Actions</h3>
                 </div>
                 
                 <!-- Quick Actions Grid -->
-                <div style="padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <div style="padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-bottom: 1px solid var(--border-color);">
                     <form action="{{ route('acs-devices.reboot', $acs_device->id) }}" method="POST">
                         @csrf
                         <button type="submit" class="btn" style="width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.2); color: #facc15; border-radius: 12px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(234, 179, 8, 0.15)'" onmouseout="this.style.background='rgba(234, 179, 8, 0.1)'">
@@ -825,7 +825,7 @@
 
                     <form action="{{ route('acs-devices.reset', $acs_device->id) }}" method="POST" onsubmit="return confirm('WARNING: This will factory reset the CPE. All configuration will be lost! Are you sure?');">
                         @csrf
-                        <button type="submit" class="btn" style="width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #f87171; border-radius: 12px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.15)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.1)'">
+                        <button type="submit" class="btn" style="width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: var(--accent-red); border-radius: 12px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.15)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.1)'">
                             <i class="fas fa-exclamation-triangle" style="font-size: 24px;"></i>
                             Factory Reset
                         </button>
@@ -849,7 +849,7 @@
                         @csrf
                         <input type="hidden" name="command" value="{{ $opts['cmd'] }}">
                         <input type="hidden" name="payload" id="payload-{{ $opts['cmd'] }}" value="">
-                        <button type="button" onclick="executeCommand('{{ $opts['cmd'] }}')" class="btn" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); color: #f1f5f9; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.08)'" onmouseout="this.style.background='rgba(255, 255, 255, 0.03)'">
+                        <button type="button" onclick="executeCommand('{{ $opts['cmd'] }}')" class="btn" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--surface-subtle); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='var(--surface-subtle)'">
                             <div style="width: 24px; text-align: center; color: {{ $opts['color'] }}; font-size: 16px;">
                                 <i class="fas fa-{{ $opts['icon'] }}"></i>
                             </div>

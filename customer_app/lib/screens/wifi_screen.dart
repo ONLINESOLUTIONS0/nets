@@ -854,7 +854,7 @@ class _WifiScreenState extends State<WifiScreen> {
                             backgroundColor: Colors.transparent,
                             shadowColor: Colors.transparent,
                             disabledBackgroundColor: Colors.transparent,
-                            disabledForegroundColor: Colors.white38,
+                            disabledForegroundColor: Colors.white70,
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(44),
                             shape: RoundedRectangleBorder(

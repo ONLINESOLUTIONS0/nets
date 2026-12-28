@@ -64,7 +64,7 @@
                 <tr>
                     <td>
                         @if($onu->olt)
-                            <a href="{{ route('olts.show', $onu->olt_id) }}" style="color:#38bdf8;font-weight:700;text-decoration:none;">{{ $onu->olt->name }}</a>
+                            <a href="{{ route('olts.show', $onu->olt_id) }}" style="color:var(--accent-blue);font-weight:700;text-decoration:none;">{{ $onu->olt->name }}</a>
                         @else
                             <span style="color:var(--text-secondary);">—</span>
                         @endif
@@ -79,7 +79,7 @@
                         <div style="font-weight:600;">{{ $onu->onuType->name ?? $onu->onu_model ?? ($onu->vendor . ' ONT') }}</div>
                         <div style="font-size:11px;color:var(--text-secondary);">{{ $onu->vendor }}</div>
                     </td>
-                    <td><span style="font-family:monospace;color:#fbbf24;">{{ $onu->signal_strength ?? 'N/A' }}</span></td>
+                    <td><span style="font-family:monospace;color:var(--accent-amber);">{{ $onu->signal_strength ?? 'N/A' }}</span></td>
                     <td>
                         @if($matchingAcs && $matchingAcs->subscriber)
                             <span class="solt-pill g"><i class="fas fa-link"></i> {{ $matchingAcs->subscriber->full_name }}</span>
@@ -107,7 +107,7 @@
                 @empty
                 <tr>
                     <td colspan="8" style="padding:48px;text-align:center;color:var(--text-secondary);">
-                        <i class="fas fa-check-circle" style="font-size:34px;color:#4ade80;margin-bottom:10px;display:block;"></i>
+                        <i class="fas fa-check-circle" style="font-size:34px;color:var(--accent-green);margin-bottom:10px;display:block;"></i>
                         <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px;">No Unconfigured ONUs Found</div>
                         <div style="font-size:12.5px;">All discovered ONTs are already authorized, or click <strong>Rescan</strong> above to query OLTs for newly connected devices.</div>
                     </td>

@@ -1,10 +1,10 @@
 <div id="odbPortsModal" class="solt-modal-bg">
     <div class="solt-modal" style="width:760px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <h3 style="margin:0;"><i class="fas fa-sitemap" style="color:#38bdf8;margin-right:7px;"></i>Splitter Output Ports, Drop Names &amp; Feasibility</h3>
+            <h3 style="margin:0;"><i class="fas fa-sitemap" style="color:var(--accent-blue);margin-right:7px;"></i>Splitter Output Ports, Drop Names &amp; Feasibility</h3>
             <button type="button" onclick="document.getElementById('odbPortsModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
-        <div id="odbPortsTitle" style="font-family:monospace;color:#38bdf8;font-size:13px;margin-bottom:10px;"></div>
+        <div id="odbPortsTitle" style="font-family:monospace;color:var(--accent-blue);font-size:13px;margin-bottom:10px;"></div>
         <form id="odbPortsForm" method="POST">
             @csrf
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:10px;border-radius:8px;background:rgba(0,0,0,.18);">

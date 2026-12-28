@@ -7,24 +7,24 @@
     
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 24px; flex-wrap: wrap; gap: 10px;">
         <div>
-            <h2 style="margin: 0; font-size: 1.5rem; color: #fff;"><i class="fas fa-clock" style="margin-right: 8px; color: var(--accent-blue);"></i> Cron Jobs & Task Scheduler</h2>
+            <h2 style="margin: 0; font-size: 1.5rem; color: var(--text-primary);"><i class="fas fa-clock" style="margin-right: 8px; color: var(--accent-blue);"></i> Cron Jobs & Task Scheduler</h2>
             <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px;">Manage background automated tasks, frequencies, and manual execution</div>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
-            <button type="button" class="btn secondary run-job-btn" data-job="all" style="padding: 8px 16px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); font-weight: 600; border-radius: 6px; cursor: pointer;">
+            <button type="button" class="btn secondary run-job-btn" data-job="all" style="padding: 8px 16px; background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.3); font-weight: 600; border-radius: 6px; cursor: pointer;">
                 <i class="fas fa-play-circle"></i> Run All Jobs Now
             </button>
         </div>
     </div>
 
     @if(session('success'))
-        <div class="toast success" style="margin-bottom: 20px; padding: 14px; border-radius: 8px; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); font-family: monospace; font-size: 0.85rem; white-space: pre-wrap;">
+        <div class="toast success" style="margin-bottom: 20px; padding: 14px; border-radius: 8px; background: rgba(34, 197, 94, 0.15); color: var(--accent-green); border: 1px solid rgba(34, 197, 94, 0.3); font-family: monospace; font-size: 0.85rem; white-space: pre-wrap;">
             {!! e(session('success')) !!}
         </div>
     @endif
     
     @if(session('error'))
-        <div class="toast error" style="margin-bottom: 20px; padding: 14px; border-radius: 8px; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); font-size: 0.9rem;">
+        <div class="toast error" style="margin-bottom: 20px; padding: 14px; border-radius: 8px; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.3); font-size: 0.9rem;">
             {{ session('error') }}
         </div>
     @endif
@@ -81,7 +81,7 @@
                             $currentFreq = $settings[$keySafe . '_frequency'] ?? $job['default_freq'];
                             $lastRun = $settings[$keySafe . '_last_run'] ?? null;
                         @endphp
-                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                        <tr style="border-bottom: 1px solid var(--border-color);">
                             <td style="padding: 16px 12px;">
                                 <label class="switch" style="position: relative; display: inline-block; width: 44px; height: 24px;">
                                     <input type="checkbox" name="{{ $keySafe }}_enabled" value="1" {{ $isEnabled ? 'checked' : '' }} style="opacity: 0; width: 0; height: 0;">
@@ -91,12 +91,12 @@
                                 </label>
                             </td>
                             <td style="padding: 16px 12px;">
-                                <div style="font-weight: 600; color: #fff; font-size: 0.95rem;">{{ $job['name'] }}</div>
+                                <div style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem;">{{ $job['name'] }}</div>
                                 <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 3px;">{{ $job['desc'] }}</div>
                                 <div style="font-size: 0.78rem; color: var(--accent-blue); margin-top: 3px; font-family: monospace;">php artisan {{ $job['id'] }}</div>
                             </td>
                             <td style="padding: 16px 12px;">
-                                <select name="{{ $keySafe }}_frequency" class="form-control" style="width: 100%; background: var(--card-bg); border: 1px solid var(--border-color); color: #fff; padding: 8px 12px; border-radius: 6px;">
+                                <select name="{{ $keySafe }}_frequency" class="form-control" style="width: 100%; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
                                     @foreach($frequencies as $key => $label)
                                         <option value="{{ $key }}" {{ $currentFreq == $key ? 'selected' : '' }}>{{ $label }}</option>
                                     @endforeach
@@ -104,13 +104,13 @@
                             </td>
                             <td style="padding: 16px 12px; font-size: 0.82rem; color: var(--text-muted);">
                                 @if($lastRun)
-                                    <span style="color: #4ade80;"><i class="fas fa-check-circle"></i> {{ $lastRun }}</span>
+                                    <span style="color: var(--accent-green);"><i class="fas fa-check-circle"></i> {{ $lastRun }}</span>
                                 @else
                                     <span style="color: var(--text-muted);"><i class="fas fa-clock"></i> Never</span>
                                 @endif
                             </td>
                             <td style="padding: 16px 12px; text-align: center;">
-                                <button type="button" class="btn secondary run-job-btn" data-job="{{ $job['id'] }}" style="padding: 6px 12px; font-size: 0.82rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; border-radius: 6px; cursor: pointer;">
+                                <button type="button" class="btn secondary run-job-btn" data-job="{{ $job['id'] }}" style="padding: 6px 12px; font-size: 0.82rem; background: var(--surface-subtle); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px; cursor: pointer;">
                                     <i class="fas fa-play"></i> Run
                                 </button>
                             </td>
@@ -140,17 +140,17 @@
     <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; margin-top: 10px;">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
             <div>
-                <h3 style="margin: 0; font-size: 1.1rem; color: #fff; display: flex; align-items: center; gap: 8px;">
+                <h3 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
                     <i class="fas fa-server" style="color: var(--accent-blue);"></i> Webserver & Hosting Crontab Entries
                 </h3>
                 <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: var(--text-secondary);">
                     Paths are auto-detected dynamically for Linux VPS, cPanel, Plesk, Docker & Shared Webservers.
                 </p>
             </div>
-            <div style="display: flex; gap: 12px; align-items: center; font-size: 0.78rem; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 6px 12px; border-radius: 6px;">
-                <span><i class="fas fa-microchip" style="color: var(--accent-blue);"></i> OS: <strong style="color: #fff;">{{ PHP_OS_FAMILY }}</strong></span>
+            <div style="display: flex; gap: 12px; align-items: center; font-size: 0.78rem; color: var(--text-muted); background: var(--surface-subtle); padding: 6px 12px; border-radius: 6px;">
+                <span><i class="fas fa-microchip" style="color: var(--accent-blue);"></i> OS: <strong style="color: var(--text-primary);">{{ PHP_OS_FAMILY }}</strong></span>
                 <span>•</span>
-                <span><i class="fas fa-folder-open" style="color: var(--accent-blue);"></i> Path: <code style="color: #38bdf8;">{{ $linuxPath }}</code></span>
+                <span><i class="fas fa-folder-open" style="color: var(--accent-blue);"></i> Path: <code style="color: var(--accent-blue);">{{ $linuxPath }}</code></span>
             </div>
         </div>
 
@@ -158,52 +158,52 @@
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px;">
             
             <!-- Option 1: Linux VPS / Standard Crontab -->
-            <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-weight: 600; color: #fff; font-size: 0.88rem;"><i class="fab fa-linux" style="color: #4ade80; margin-right: 6px;"></i> Linux VPS / SSH Crontab</span>
-                        <span style="font-size: 0.7rem; background: rgba(74, 222, 128, 0.15); color: #4ade80; padding: 2px 8px; border-radius: 10px;">Recommended</span>
+                        <span style="font-weight: 600; color: var(--text-primary); font-size: 0.88rem;"><i class="fab fa-linux" style="color: var(--accent-green); margin-right: 6px;"></i> Linux VPS / SSH Crontab</span>
+                        <span style="font-size: 0.7rem; background: rgba(74, 222, 128, 0.15); color: var(--accent-green); padding: 2px 8px; border-radius: 10px;">Recommended</span>
                     </div>
                     <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 10px;">For Linux servers with SSH access (<code>crontab -e</code>).</p>
-                    <div style="background: rgba(0,0,0,0.5); padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.76rem; color: #38bdf8; word-break: break-all; border: 1px solid rgba(56, 189, 248, 0.2);">
+                    <div style="background: var(--surface-subtle); padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.76rem; color: var(--accent-blue); word-break: break-all; border: 1px solid rgba(56, 189, 248, 0.2);">
                         {{ $vpsCronCmd }}
                     </div>
                 </div>
-                <button type="button" class="copy-cron-btn" data-clipboard="{{ $vpsCronCmd }}" style="margin-top: 12px; width: 100%; padding: 8px; background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; transition: all 0.2s;">
+                <button type="button" class="copy-cron-btn" data-clipboard="{{ $vpsCronCmd }}" style="margin-top: 12px; width: 100%; padding: 8px; background: rgba(56, 189, 248, 0.12); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; transition: all 0.2s;">
                     <i class="fas fa-copy" style="margin-right: 6px;"></i> Copy VPS Entry
                 </button>
             </div>
 
             <!-- Option 2: cPanel / Direct Command Cron -->
-            <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-weight: 600; color: #fff; font-size: 0.88rem;"><i class="fas fa-cog" style="color: #f97316; margin-right: 6px;"></i> cPanel / Direct Path Cron</span>
+                        <span style="font-weight: 600; color: var(--text-primary); font-size: 0.88rem;"><i class="fas fa-cog" style="color: #f97316; margin-right: 6px;"></i> cPanel / Direct Path Cron</span>
                         <span style="font-size: 0.7rem; background: rgba(249, 115, 22, 0.15); color: #f97316; padding: 2px 8px; border-radius: 10px;">cPanel GUI</span>
                     </div>
                     <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 10px;">Direct PHP artisan execution command for cPanel Cron Jobs UI.</p>
-                    <div style="background: rgba(0,0,0,0.5); padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.76rem; color: #fb923c; word-break: break-all; border: 1px solid rgba(249, 115, 22, 0.2);">
+                    <div style="background: var(--surface-subtle); padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.76rem; color: var(--accent-amber); word-break: break-all; border: 1px solid rgba(249, 115, 22, 0.2);">
                         {{ $cpanelCronCmd }}
                     </div>
                 </div>
-                <button type="button" class="copy-cron-btn" data-clipboard="{{ $cpanelCronCmd }}" style="margin-top: 12px; width: 100%; padding: 8px; background: rgba(249, 115, 22, 0.12); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.3); border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; transition: all 0.2s;">
+                <button type="button" class="copy-cron-btn" data-clipboard="{{ $cpanelCronCmd }}" style="margin-top: 12px; width: 100%; padding: 8px; background: rgba(249, 115, 22, 0.12); color: var(--accent-amber); border: 1px solid rgba(249, 115, 22, 0.3); border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; transition: all 0.2s;">
                     <i class="fas fa-copy" style="margin-right: 6px;"></i> Copy cPanel Command
                 </button>
             </div>
 
             <!-- Option 3: Web Cron / HTTP Trigger (Curl) -->
-            <div style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-weight: 600; color: #fff; font-size: 0.88rem;"><i class="fas fa-globe" style="color: #a855f7; margin-right: 6px;"></i> Web Cron / Curl Trigger</span>
-                        <span style="font-size: 0.7rem; background: rgba(168, 85, 247, 0.15); color: #c084fc; padding: 2px 8px; border-radius: 10px;">URL Cron</span>
+                        <span style="font-weight: 600; color: var(--text-primary); font-size: 0.88rem;"><i class="fas fa-globe" style="color: #a855f7; margin-right: 6px;"></i> Web Cron / Curl Trigger</span>
+                        <span style="font-size: 0.7rem; background: rgba(168, 85, 247, 0.15); color: var(--accent-purple); padding: 2px 8px; border-radius: 10px;">URL Cron</span>
                     </div>
                     <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 10px;">Trigger cron securely via web request (EasyCron or Wget).</p>
-                    <div style="background: rgba(0,0,0,0.5); padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.76rem; color: #c084fc; word-break: break-all; border: 1px solid rgba(168, 85, 247, 0.2);">
+                    <div style="background: var(--surface-subtle); padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.76rem; color: var(--accent-purple); word-break: break-all; border: 1px solid rgba(168, 85, 247, 0.2);">
                         {{ $curlCronCmd }}
                     </div>
                 </div>
-                <button type="button" class="copy-cron-btn" data-clipboard="{{ $curlCronCmd }}" style="margin-top: 12px; width: 100%; padding: 8px; background: rgba(168, 85, 247, 0.12); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; transition: all 0.2s;">
+                <button type="button" class="copy-cron-btn" data-clipboard="{{ $curlCronCmd }}" style="margin-top: 12px; width: 100%; padding: 8px; background: rgba(168, 85, 247, 0.12); color: var(--accent-purple); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.82rem; transition: all 0.2s;">
                     <i class="fas fa-copy" style="margin-right: 6px;"></i> Copy Web Cron Entry
                 </button>
             </div>
@@ -211,13 +211,13 @@
         </div>
 
         <!-- Web Cron Endpoint Box -->
-        <div style="background: rgba(0, 0, 0, 0.3); padding: 12px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+        <div style="background: var(--surface-subtle); padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
             <div style="font-size: 0.82rem; color: var(--text-secondary); flex: 1; min-width: 250px;">
-                <i class="fas fa-link" style="color: #38bdf8; margin-right: 6px;"></i>
-                <strong style="color: #fff;">Web Cron Direct URL:</strong>
-                <code style="background: rgba(0,0,0,0.5); color: #38bdf8; padding: 3px 8px; border-radius: 4px; font-size: 0.78rem; margin-left: 6px; word-break: break-all;">{{ $webCronUrl }}</code>
+                <i class="fas fa-link" style="color: var(--accent-blue); margin-right: 6px;"></i>
+                <strong style="color: var(--text-primary);">Web Cron Direct URL:</strong>
+                <code style="background: var(--surface-subtle); color: var(--accent-blue); padding: 3px 8px; border-radius: 4px; font-size: 0.78rem; margin-left: 6px; word-break: break-all;">{{ $webCronUrl }}</code>
             </div>
-            <button type="button" class="copy-cron-btn" data-clipboard="{{ $webCronUrl }}" style="padding: 6px 14px; background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; cursor: pointer; font-size: 0.8rem;">
+            <button type="button" class="copy-cron-btn" data-clipboard="{{ $webCronUrl }}" style="padding: 6px 14px; background: var(--surface-subtle); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; font-size: 0.8rem;">
                 <i class="fas fa-copy" style="margin-right: 4px;"></i> Copy URL
             </button>
         </div>
@@ -279,7 +279,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const textToCopy = this.getAttribute('data-clipboard');
             navigator.clipboard.writeText(textToCopy).then(() => {
                 const originalHtml = this.innerHTML;
-                this.innerHTML = '<i class="fas fa-check" style="color: #4ade80;"></i> Copied!';
+                this.innerHTML = '<i class="fas fa-check" style="color: var(--accent-green);"></i> Copied!';
                 this.style.borderColor = '#4ade80';
                 setTimeout(() => {
                     this.innerHTML = originalHtml;

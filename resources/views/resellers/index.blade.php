@@ -108,46 +108,46 @@
             
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Company Name</label>
-                <input type="text" name="company_name" id="company_name" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="text" name="company_name" id="company_name" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
             
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Phone Number</label>
-                <input type="text" name="phone" id="phone" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="text" name="phone" id="phone" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
 
             <hr style="border-color: var(--border-color); margin: 20px 0;">
 
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Login Username</label>
-                <input type="text" name="username" id="username" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="text" name="username" id="username" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
 
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Login Password <span id="pwdHint" style="font-size: 0.8rem; color: var(--text-muted);">(Leave blank to keep current password)</span></label>
-                <input type="text" name="password" id="password" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="text" name="password" id="password" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
 
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Commission (%)</label>
-                <input type="number" step="0.01" name="commission_percent" id="commission_percent" value="0" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="number" step="0.01" name="commission_percent" id="commission_percent" value="0" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
 
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Agreement File <span style="font-size: 0.8rem; color: var(--text-muted);">(PDF/Images, Max 5MB)</span></label>
-                <input type="file" name="agreement_file" id="agreement_file" accept=".pdf,.jpg,.jpeg,.png" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="file" name="agreement_file" id="agreement_file" accept=".pdf,.jpg,.jpeg,.png" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
 
             <div style="margin-bottom: 25px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Status</label>
-                <select name="status" id="status" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <select name="status" id="status" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                 </select>
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                <button type="button" onclick="closeModal()" class="btn btn-primary" style="background: rgba(255,255,255,0.1);">Cancel</button>
+                <button type="button" onclick="closeModal()" class="btn btn-primary" style="background: var(--surface-subtle);">Cancel</button>
                 <button type="submit" class="btn btn-primary" style="background: var(--accent-blue);">Save Reseller</button>
             </div>
         </form>

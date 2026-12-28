@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'NetMon Pro Dashboard')</title>
+    <title>@yield('title', 'ABSNET Console')</title>
     @php
         $faviconPath = 'branding/absnet-icon.png';
         try {
@@ -73,6 +73,11 @@
         }
 
         (function() {
+            // Reset pre-v4 custom/dark localStorage overrides once so returning browsers get the crisp Daylight UI cleanly
+            if (!localStorage.getItem('absnet_ui_v4')) {
+                ['theme', 'customAccent', 'customTextPrimary', 'customTextSecondary', 'customBg'].forEach(k => localStorage.removeItem(k));
+                localStorage.setItem('absnet_ui_v4', '1');
+            }
             const dbDefault = (SYSTEM_UI_DEFAULTS && SYSTEM_UI_DEFAULTS.default_theme) ? SYSTEM_UI_DEFAULTS.default_theme : 'light';
             const currentTheme = localStorage.getItem('theme') || dbDefault || 'light';
             document.documentElement.setAttribute('data-theme', currentTheme);
@@ -284,7 +289,7 @@
                         @endif
                     @endif
                 @endif
-                <a href="{{ route('apps.hub') }}" target="_blank" class="nav-link"><i class="fab fa-android" style="color: #34d399;"></i> Mobile Apps (APK)</a>
+                <a href="{{ route('apps.hub') }}" target="_blank" class="nav-link"><i class="fab fa-android" style="color: var(--accent-green);"></i> Mobile Apps (APK)</a>
             </div>
             
             <div style="margin-top: 10px;">
@@ -514,7 +519,9 @@
 
         function toggleTheme() {
             const root = document.documentElement;
-            const newTheme = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            const newTheme = (root.getAttribute('data-theme') || 'light') === 'light' ? 'dark' : 'light';
+            ['customTextPrimary', 'customTextSecondary', 'customBg'].forEach(k => localStorage.removeItem(k));
+            ['--text-primary', '--text-secondary', '--bg-color'].forEach(v => root.style.removeProperty(v));
             root.setAttribute('data-theme', newTheme);
             localStorage.setItem('theme', newTheme);
             updateThemeIcon();

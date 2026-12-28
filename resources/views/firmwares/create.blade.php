@@ -5,11 +5,11 @@
 @section('content')
 <div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
     <div>
-        <h1 style="font-size: 28px; font-weight: 700; color: #f8fafc; margin: 0;">Upload Firmware</h1>
-        <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 14px;">Add a new firmware binary for OTA deployment</p>
+        <h1 style="font-size: 28px; font-weight: 700; color: var(--text-primary); margin: 0;">Upload Firmware</h1>
+        <p style="color: var(--text-muted); margin: 5px 0 0 0; font-size: 14px;">Add a new firmware binary for OTA deployment</p>
     </div>
     <div>
-        <a href="{{ route('firmwares.index') }}" class="btn btn-secondary" style="background: rgba(148, 163, 184, 0.1); color: #cbd5e1; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
+        <a href="{{ route('firmwares.index') }}" class="btn btn-secondary" style="background: rgba(148, 163, 184, 0.1); color: var(--text-secondary); padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s;">
             <i class="fas fa-arrow-left"></i> Cancel
         </a>
     </div>
@@ -31,26 +31,26 @@
         @csrf
         
         <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Vendor</label>
-            <input type="text" name="vendor" placeholder="e.g. Huawei, ZTE, Nokia" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
+            <label style="color: var(--text-secondary); font-weight: 600; font-size: 14px;">Vendor</label>
+            <input type="text" name="vendor" placeholder="e.g. Huawei, ZTE, Nokia" required style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 16px; color: var(--text-primary); font-family: 'Inter', sans-serif;">
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Model</label>
-            <input type="text" name="model" placeholder="e.g. HG8145V5" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
+            <label style="color: var(--text-secondary); font-weight: 600; font-size: 14px;">Model</label>
+            <input type="text" name="model" placeholder="e.g. HG8145V5" required style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 16px; color: var(--text-primary); font-family: 'Inter', sans-serif;">
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Firmware Version</label>
-            <input type="text" name="version" placeholder="e.g. V5R019C00S105" required style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px; color: #f8fafc; font-family: 'Inter', sans-serif;">
+            <label style="color: var(--text-secondary); font-weight: 600; font-size: 14px;">Firmware Version</label>
+            <input type="text" name="version" placeholder="e.g. V5R019C00S105" required style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 16px; color: var(--text-primary); font-family: 'Inter', sans-serif;">
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label style="color: #cbd5e1; font-weight: 600; font-size: 14px;">Firmware Binary File</label>
-            <div style="position: relative; border: 2px dashed rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 30px; text-align: center; background: var(--card-bg);">
+            <label style="color: var(--text-secondary); font-weight: 600; font-size: 14px;">Firmware Binary File</label>
+            <div style="position: relative; border: 2px dashed var(--border-color); border-radius: 8px; padding: 30px; text-align: center; background: var(--card-bg);">
                 <input type="file" name="firmware_file" required style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;">
-                <i class="fas fa-cloud-upload-alt" style="font-size: 32px; color: #38bdf8; margin-bottom: 10px;"></i>
-                <div style="color: #94a3b8; font-size: 14px;">Drag & drop your firmware file here, or click to browse</div>
+                <i class="fas fa-cloud-upload-alt" style="font-size: 32px; color: var(--accent-blue); margin-bottom: 10px;"></i>
+                <div style="color: var(--text-muted); font-size: 14px;">Drag & drop your firmware file here, or click to browse</div>
                 <div style="color: #64748b; font-size: 12px; margin-top: 5px;">Accepted formats: .bin, .img, .tar</div>
             </div>
         </div>

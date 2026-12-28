@@ -7,23 +7,22 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            --bg: #09090b;
-            --card: #111115;
-            --card2: #18181b;
-            --border: #27272a;
-            --text: #fafafa;
-            --muted: #a1a1aa;
-            --cyan: #06b6d4;
-            --indigo: #6366f1;
-            --green: #10b981;
-            --red: #f43f5e;
+            --bg: #f6f8fb;
+            --card: #ffffff;
+            --card2: #f8fafc;
+            --border: #cbd5e1;
+            --text: #09090b;
+            --muted: #475569;
+            --accent-blue: #4f46e5;
+            --cyan: #0284c7;
+            --indigo: #4f46e5;
+            --green: #059669;
+            --red: #dc2626;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background: radial-gradient(circle at 20% 0%, rgba(6,182,212,.14), transparent 45%),
-                        radial-gradient(circle at 85% 20%, rgba(99,102,241,.14), transparent 45%),
-                        var(--bg);
+            font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
             color: var(--text);
             min-height: 100vh;
             padding: 28px 16px 48px;
@@ -36,17 +35,17 @@
         .badge {
             display: inline-flex; align-items: center; gap: 7px;
             padding: 6px 13px; border-radius: 999px;
-            background: rgba(6,182,212,.12); border: 1px solid rgba(6,182,212,.32);
-            color: #67e8f9; font-size: 12px; font-weight: 700; margin-bottom: 12px;
+            background: #eef2ff; border: 1px solid #c7d2fe;
+            color: #3730a3; font-size: 12px; font-weight: 700; margin-bottom: 12px;
         }
-        h1 { font-size: 28px; font-weight: 900; letter-spacing: -.03em; margin-bottom: 6px; }
+        h1 { font-size: 28px; font-weight: 800; color: #09090b; letter-spacing: -.03em; margin-bottom: 6px; }
         .sub { font-size: 14px; color: var(--muted); }
         .card {
             background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
             padding: 24px;
-            box-shadow: 0 20px 50px rgba(0,0,0,.45);
+            box-shadow: 0 12px 32px rgba(9, 9, 11, 0.08);
         }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
         @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
@@ -71,12 +70,12 @@
             margin-top: 8px;
         }
         .ok-box {
-            background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.35);
-            border-radius: 16px; padding: 20px; margin-bottom: 20px;
+            background: #ecfdf5; border: 1px solid #a7f3d0;
+            color: #065f46; border-radius: 14px; padding: 20px; margin-bottom: 20px;
         }
         .err-box {
-            background: rgba(244,63,94,.1); border: 1px solid rgba(244,63,94,.35);
-            color: #fda4af; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px;
+            background: #fef2f2; border: 1px solid #fecaca;
+            color: #991b1b; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px; font-weight: 600;
         }
     </style>
 </head>
@@ -91,8 +90,8 @@
     @if($booking)
         <div class="ok-box">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                <i class="fas fa-check-circle" style="color:#34d399;font-size:22px;"></i>
-                <h2 style="font-size:18px;font-weight:800;color:#fff;">Request Submitted: {{ $booking->booking_code }}</h2>
+                <i class="fas fa-check-circle" style="color:var(--accent-green);font-size:22px;"></i>
+                <h2 style="font-size:18px;font-weight:800;color:var(--text-primary);">Request Submitted: {{ $booking->booking_code }}</h2>
             </div>
             <p style="font-size:13.5px;color:#d1fae5;margin-bottom:10px;">
                 Thank you <strong>{{ $booking->full_name }}</strong>! Your {{ $booking->connection_type }} booking has been routed to
@@ -202,7 +201,7 @@
     </div>
 
     <div style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--muted);">
-        Already a customer? <a href="{{ route('portal.login') }}" style="color:#38bdf8;text-decoration:none;font-weight:700;">Customer Portal Login</a>
+        Already a customer? <a href="{{ route('portal.login') }}" style="color:var(--accent-blue);text-decoration:none;font-weight:700;">Customer Portal Login</a>
         &bull; <a href="{{ route('login') }}" style="color:var(--muted);text-decoration:none;">Staff Login</a>
     </div>
 </div>

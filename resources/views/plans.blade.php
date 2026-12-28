@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Internet Plans – NetMon Pro')
+@section('title', 'Internet Plans – ABSNET Console')
 
 @section('head')
 <style>
@@ -20,12 +20,12 @@
 .plan-card .plan-price small { font-size: .75rem; font-weight: 500; color: var(--text-secondary); display: block; margin-top: 2px; }
 .plan-speed {
   display: flex; gap: 10px; margin: 16px 0;
-  padding: 16px 14px; background: rgba(56,189,248,.06);
-  border-radius: var(--radius-md); border: 1px solid rgba(56,189,248,.12);
+  padding: 16px 14px; background: var(--surface-subtle);
+  border-radius: var(--radius-md); border: 1px solid var(--border-color);
   flex-wrap: wrap;
 }
 .plan-speed .sp { flex: 1; text-align: center; min-width: 45%; }
-.plan-speed .sp .val { font-size: 1.25rem; font-weight: 700; color: #fff; word-break: break-word; }
+.plan-speed .sp .val { font-size: 1.25rem; font-weight: 700; color: var(--text-primary); word-break: break-word; }
 .plan-speed .sp .lbl { font-size: .7rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
 .plan-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: .82rem; }
 .plan-meta .item { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
@@ -34,10 +34,10 @@
 .plan-actions { display: flex; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-color); }
 .plan-actions button {
   flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--border-color);
-  background: transparent; color: var(--text-secondary); cursor: pointer;
+  background: var(--surface-subtle); color: var(--text-primary); cursor: pointer;
   font-size: .82rem; transition: .15s;
 }
-.plan-actions button:hover { background: rgba(255,255,255,.05); color: #fff; }
+.plan-actions button:hover { background: var(--card-bg-hover); color: var(--accent-blue); }
 .plan-actions button.del:hover { color: var(--accent-red); border-color: rgba(239,68,68,.3); }
 .plan-badge {
   position: absolute; top: 14px; right: 14px;
@@ -64,11 +64,11 @@
 .form-grid .full { grid-column: 1 / -1; }
 .form-group label { font-size: .8rem; color: var(--text-secondary); margin-bottom: 5px; display: block; }
 .form-group input, .form-group select {
-  width: 100%; background: rgba(255,255,255,.05); border: 1px solid var(--border-color);
+  width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color);
   color: var(--text-primary); border-radius: 8px; padding: 9px 12px; font-size: .9rem;
   box-sizing: border-box;
 }
-.form-group select option { background: #0b0f1a; color: #f8fafc; }
+.form-group select option { background: var(--card-bg); color: var(--text-primary); }
 .form-group input:focus, .form-group select:focus {
   outline: none; border-color: var(--accent-blue);
   box-shadow: 0 0 0 3px rgba(56,189,248,.15);
@@ -89,27 +89,30 @@
 .empty-state i { font-size: 3rem; margin-bottom: 16px; opacity: .3; display: block; }
 
 /* Stats bar */
-.plans-stats { display: flex; gap: 20px; margin-bottom: 6px; flex-wrap: wrap; }
-.plans-stats .stat { font-size: .85rem; color: var(--text-secondary); }
+.plans-stats { display: flex; gap: 12px; margin: 16px 0 4px; flex-wrap: wrap; }
+.plans-stats .stat { font-size: .84rem; color: var(--text-muted); background: var(--card-bg); border: 1px solid var(--border-color); padding: 7px 14px; border-radius: 999px; }
 .plans-stats .stat strong { color: var(--text-primary); font-weight: 700; }
+#plansGrid table th, #plansGrid table td { padding: 9px 7px; font-size: 0.81rem; }
+#plansGrid .status-badge { padding: 3px 7px; font-size: 0.67rem; white-space: nowrap; }
+#plansGrid .action-btn { width: 27px; height: 27px; font-size: 0.75rem; }
 </style>
 @endsection
 
 @section('content')
 <div class="plans-header">
   <div>
-    <h1 style="font-size:1.6rem; margin:0; font-weight:700;">Internet Plans</h1>
-    <p style="color:var(--text-secondary); margin:4px 0 0; font-size:.9rem;">Define bandwidth packages, pricing, and MikroTik queue settings</p>
+    <h1 style="font-size:1.6rem; margin:0; font-weight:800; color:var(--text-primary); letter-spacing:-0.02em;">Internet Plans</h1>
+    <p style="color:var(--text-muted); margin:4px 0 0; font-size:.9rem;">Define bandwidth packages, pricing, GST rules, and MikroTik queue profiles</p>
   </div>
   <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-    <a href="{{ route('plans.export') }}" style="background:rgba(255,255,255,0.08); color:var(--text-primary); border:1px solid var(--border-color); border-radius:8px; padding:9px 15px; text-decoration:none; font-size:0.88rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
+    <a href="{{ route('plans.export') }}" class="btn secondary" style="padding:9px 14px; font-size:0.86rem;">
       <i class="fas fa-file-export" style="color:var(--accent-blue);"></i> Export CSV
     </a>
-    <a href="{{ route('plans.sample') }}" style="background:rgba(255,255,255,0.08); color:var(--text-primary); border:1px solid var(--border-color); border-radius:8px; padding:9px 15px; text-decoration:none; font-size:0.88rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; transition:0.2s;">
-      <i class="fas fa-file-csv" style="color:#eab308;"></i> Sample Template
+    <a href="{{ route('plans.sample') }}" class="btn secondary" style="padding:9px 14px; font-size:0.86rem;">
+      <i class="fas fa-file-csv" style="color:var(--accent-amber);"></i> Sample Template
     </a>
-    <button onclick="openImportModal()" style="background:rgba(255,255,255,0.08); color:var(--text-primary); border:1px solid var(--border-color); border-radius:8px; padding:9px 15px; font-size:0.88rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; cursor:pointer; transition:0.2s;">
-      <i class="fas fa-file-import" style="color:#10b981;"></i> Import CSV
+    <button onclick="openImportModal()" class="btn secondary" style="padding:9px 14px; font-size:0.86rem;">
+      <i class="fas fa-file-import" style="color:var(--accent-green);"></i> Import CSV
     </button>
     <button class="btn-add-plan" onclick="openAddPlan()">
       <i class="fas fa-plus-circle"></i> New Plan
@@ -120,19 +123,19 @@
 <!-- Import Modal -->
 <div id="importModal" class="modal">
   <div class="modal-content" style="max-width:480px;">
-    <h2><i class="fas fa-file-import" style="color:#10b981;"></i> Import Plans from CSV</h2>
+    <h2><i class="fas fa-file-import" style="color:var(--accent-green);"></i> Import Plans from CSV</h2>
     <form action="{{ route('plans.import') }}" method="POST" enctype="multipart/form-data">
       @csrf
       <div class="form-group" style="margin-bottom:20px;">
         <label style="display:block; margin-bottom:8px; font-size:0.85rem; color:var(--text-secondary);">Select CSV File *</label>
-        <input type="file" name="file" accept=".csv,text/csv" required style="width:100%; padding:10px; background:rgba(255,255,255,0.05); border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary);">
+        <input type="file" name="file" accept=".csv,text/csv" required style="width:100%; padding:10px; background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary);">
       </div>
-      <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:20px; background:rgba(56,189,248,0.08); padding:12px; border-radius:8px; border:1px solid rgba(56,189,248,0.2);">
+      <div style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:20px; background:var(--surface-subtle); padding:12px; border-radius:8px; border:1px solid var(--border-color);">
         <i class="fas fa-info-circle" style="color:var(--accent-blue);"></i> Don't have a template? Download the <a href="{{ route('plans.sample') }}" style="color:var(--accent-blue); text-decoration:underline;">Sample CSV Template</a> to view the format.
       </div>
       <div style="display:flex; gap:10px;">
         <button type="submit" class="primary" style="flex:1;"><i class="fas fa-upload"></i> Upload & Import</button>
-        <button type="button" onclick="hideModal('importModal')" style="flex:1; background:rgba(255,255,255,0.08); color:var(--text-primary); border:1px solid var(--border-color); padding:10px 16px; border-radius:8px; cursor:pointer;">Cancel</button>
+        <button type="button" class="secondary" onclick="hideModal('importModal')" style="flex:1;">Cancel</button>
       </div>
     </form>
   </div>
@@ -145,7 +148,7 @@
 @endif
 
 @if(session('error'))
-  <div style="background:rgba(239, 68, 68, 0.1); border-left:4px solid var(--danger); padding:12px 16px; border-radius:8px; margin-top:16px; color:#fca5a5; font-size:0.9rem;">
+  <div style="background:rgba(239, 68, 68, 0.1); border-left:4px solid var(--danger); padding:12px 16px; border-radius:8px; margin-top:16px; color:var(--accent-red); font-size:0.9rem;">
     <i class="fas fa-exclamation-triangle" style="margin-right:8px;"></i> {{ session('error') }}
   </div>
 @endif
@@ -305,12 +308,12 @@ function renderPlans() {
           <tr>
             <th>Plan Name</th>
             <th>Category</th>
-            <th>Speed (DL/UL)</th>
+            <th>Speed</th>
             <th>Price</th>
-            <th>Data Cap</th>
+            <th>Cap</th>
             <th>Status</th>
-            <th>Portal Visibility</th>
-            <th>Subscribers</th>
+            <th>Portal</th>
+            <th>Users</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -339,39 +342,39 @@ function renderPlans() {
       : '<span class="status-badge error"><i class="fas fa-eye-slash" style="font-size:8px; margin-right:4px;"></i> Hidden</span>';
 
     return `
-      <tr style="${!p.is_active ? 'opacity: 0.6;' : ''}">
+      <tr style="${!p.is_active ? 'opacity: 0.65;' : ''}">
         <td>
-          <div style="font-weight: 700; color: #fff;">${esc(p.plan_name)}</div>
-          <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">Pool: ${esc(p.address_pool||'default')}</div>
+          <div style="font-weight: 700; color: var(--text-primary); font-size: 0.94rem;">${esc(p.plan_name)}</div>
+          <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">Pool: ${esc(p.address_pool||'default')}</div>
         </td>
         <td>
-          <span style="background:rgba(255,255,255,0.08); padding:3px 8px; border-radius:12px; font-size:.78rem;">${esc(p.category || 'Broadband')}</span>
+          <span style="background:var(--surface-subtle); color:var(--text-secondary); border:1px solid var(--border-color); padding:3px 8px; border-radius:999px; font-size:.73rem; font-weight:600; white-space:nowrap; display:inline-block;">${esc(p.category || 'Broadband')}</span>
         </td>
         <td>
-          <div style="display: flex; gap: 10px; align-items: center;">
-            <span style="color: var(--accent-green);"><i class="fas fa-arrow-down"></i> ${p.download_mbps}</span>
-            <span style="color: var(--accent-blue);"><i class="fas fa-arrow-up"></i> ${p.upload_mbps}</span>
+          <div style="display: flex; gap: 6px; align-items: center; font-weight: 600; font-size: 0.82rem; white-space: nowrap;">
+            <span style="color: var(--accent-green);">↓${p.download_mbps}M</span>
+            <span style="color: var(--accent-blue);">↑${p.upload_mbps}M</span>
           </div>
         </td>
         <td>
-          <div style="font-weight: 700; color: var(--accent-blue);">₹${totalPrice.toLocaleString(undefined, {minimumFractionDigits:0, maximumFractionDigits:2})}</div>
-          <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">
+          <div style="font-weight: 700; color: var(--text-primary);">₹${totalPrice.toLocaleString(undefined, {minimumFractionDigits:0, maximumFractionDigits:2})}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 3px;">
             ${priceDetails}
           </div>
         </td>
-        <td>${cap}</td>
+        <td style="font-weight: 500;">${cap}</td>
         <td>${statusBadge}</td>
         <td>${portalVisibilityBadge}</td>
         <td>
-          <div style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600;">
+          <div style="background: rgba(79, 70, 229, 0.1); color: var(--accent-blue); border: 1px solid rgba(79, 70, 229, 0.22); padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600;">
             <i class="fas fa-users"></i> ${p.sub_count||0}
           </div>
         </td>
         <td>
-          <div style="display: flex; gap: 8px;">
-            <button onclick="openViewPlan(${p.id})" style="background: transparent; border: 1px solid var(--border-color); color: var(--accent-green); padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s;"><i class="fas fa-eye"></i></button>
-            <button onclick="openEditPlan(${p.id})" style="background: transparent; border: 1px solid var(--border-color); color: var(--accent-blue); padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s;"><i class="fas fa-pen"></i></button>
-            <button onclick="deletePlan(${p.id}, '${esc(p.plan_name).replace(/'/g, "\\'")}')" style="background: transparent; border: 1px solid var(--border-color); color: var(--accent-red); padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s;"><i class="fas fa-trash"></i></button>
+          <div style="display: flex; gap: 6px;">
+            <button onclick="openViewPlan(${p.id})" class="action-btn" title="View" style="border-color: var(--border-color); color: var(--accent-green);"><i class="fas fa-eye"></i></button>
+            <button onclick="openEditPlan(${p.id})" class="action-btn" title="Edit" style="border-color: var(--border-color); color: var(--accent-blue);"><i class="fas fa-pen"></i></button>
+            <button onclick="deletePlan(${p.id}, '${esc(p.plan_name).replace(/'/g, "\\'")}')" class="action-btn delete" title="Delete" style="border-color: var(--border-color); color: var(--accent-red);"><i class="fas fa-trash"></i></button>
           </div>
         </td>
       </tr>

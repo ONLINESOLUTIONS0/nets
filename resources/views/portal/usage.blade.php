@@ -39,7 +39,7 @@
 
 <div class="u-stats-grid">
     <div class="card" style="margin-bottom:0; padding:16px; display:flex; align-items:center; gap:12px;">
-        <div style="width:40px; height:40px; border-radius:12px; background:rgba(56,189,248,0.14); color:#38bdf8; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        <div style="width:40px; height:40px; border-radius:12px; background:rgba(56,189,248,0.14); color:var(--accent-blue); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
             <i class="fas fa-arrow-down"></i>
         </div>
         <div>
@@ -105,7 +105,7 @@
                 @foreach($usageRecords as $record)
                 <tr style="border-bottom:1px solid var(--border-color);">
                     <td style="padding:14px 18px; color:var(--text-primary); font-weight:600;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</td>
-                    <td style="padding:14px 18px; color:#38bdf8;">{{ formatBytes($record->download_bytes) }}</td>
+                    <td style="padding:14px 18px; color:var(--accent-blue);">{{ formatBytes($record->download_bytes) }}</td>
                     <td style="padding:14px 18px; color:#10b981;">{{ formatBytes($record->upload_bytes) }}</td>
                     <td style="padding:14px 18px; text-align:right; color:var(--accent-purple); font-weight:700;">{{ formatBytes($record->total_bytes) }}</td>
                 </tr>
@@ -119,7 +119,7 @@
                 <div>
                     <div style="font-weight:700; color:var(--text-primary); font-size:0.88rem;">{{ \Carbon\Carbon::parse($record->date)->format('d M, Y') }}</div>
                     <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:3px;">
-                        <span style="color:#38bdf8;">↓ {{ formatBytes($record->download_bytes) }}</span> ·
+                        <span style="color:var(--accent-blue);">↓ {{ formatBytes($record->download_bytes) }}</span> ·
                         <span style="color:#10b981;">↑ {{ formatBytes($record->upload_bytes) }}</span>
                     </div>
                 </div>

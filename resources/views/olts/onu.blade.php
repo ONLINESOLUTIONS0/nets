@@ -46,7 +46,7 @@
         </div>
         <div style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;">
             OLT: <strong>{{ $olt->name }}</strong> ({{ $olt->ip_address }})
-            &nbsp;•&nbsp; Interface: <strong style="font-family:monospace;color:#38bdf8;">{{ $onu->pon_port }} : ONT #{{ $onu->ont_id ?? '—' }}</strong>
+            &nbsp;•&nbsp; Interface: <strong style="font-family:monospace;color:var(--accent-blue);">{{ $onu->pon_port }} : ONT #{{ $onu->ont_id ?? '—' }}</strong>
             &nbsp;•&nbsp; Model: <strong>{{ $onu->onuType->name ?? $onu->onu_model ?? $onu->vendor }}</strong>
             &nbsp;•&nbsp; Distance: <strong style="font-family:monospace;">{{ $onu->distance ?? 'N/A' }}</strong>
         </div>
@@ -93,7 +93,7 @@
     </div>
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">OLT Rx Optical Power</div>
-        <div class="solt-kpi-val" style="font-family:monospace;color:#38bdf8;">{{ $onu->olt_rx_power ?: 'N/A' }}</div>
+        <div class="solt-kpi-val" style="font-family:monospace;color:var(--accent-blue);">{{ $onu->olt_rx_power ?: 'N/A' }}</div>
         <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">Upstream return</div>
     </div>
     <div class="solt-kpi">
@@ -103,12 +103,12 @@
     </div>
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">ONT Temperature</div>
-        <div class="solt-kpi-val" style="font-family:monospace;color:#fbbf24;">{{ $onu->ont_temperature ?: 'N/A' }}</div>
+        <div class="solt-kpi-val" style="font-family:monospace;color:var(--accent-amber);">{{ $onu->ont_temperature ?: 'N/A' }}</div>
         <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">Transceiver temp</div>
     </div>
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">VLAN / Speed</div>
-        <div class="solt-kpi-val" style="font-family:monospace;color:#c084fc;">{{ $onu->vlan ?: '—' }} <span style="font-size:14px;color:#38bdf8;">{{ $onu->download_profile ?: $onu->bandwidth_profile ?: '50M' }}</span></div>
+        <div class="solt-kpi-val" style="font-family:monospace;color:var(--accent-purple);">{{ $onu->vlan ?: '—' }} <span style="font-size:14px;color:var(--accent-blue);">{{ $onu->download_profile ?: $onu->bandwidth_profile ?: '50M' }}</span></div>
         <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">{{ $onu->connection_mode }} / {{ strtoupper($onu->wan_mode ?? 'pppoe') }}</div>
     </div>
 </div>
@@ -116,11 +116,11 @@
 <!-- Airtel End-to-End Fiber Path Trace -->
 <div class="solt-card-pad" style="margin-bottom:18px;border-color:rgba(56,189,248,.28);">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-        <h3 style="margin:0;font-size:14px;font-weight:800;"><i class="fas fa-route" style="color:#38bdf8;margin-right:7px;"></i>Airtel End-to-End FTTH Optical Path</h3>
+        <h3 style="margin:0;font-size:14px;font-weight:800;"><i class="fas fa-route" style="color:var(--accent-blue);margin-right:7px;"></i>Airtel End-to-End FTTH Optical Path</h3>
         @if($onuBudget)
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;">
                 <span class="solt-pill {{ $onuBudget['grade'] === 'good' ? 'g' : ($onuBudget['grade'] === 'c_plus' ? 'y' : 'r') }}">{{ $onuBudget['grade_label'] }}</span>
-                <span style="font-family:monospace;color:var(--text-secondary);">Expected Rx: <strong style="color:#38bdf8;">{{ $onuBudget['expected_rx_dbm'] }} dBm</strong></span>
+                <span style="font-family:monospace;color:var(--text-secondary);">Expected Rx: <strong style="color:var(--accent-blue);">{{ $onuBudget['expected_rx_dbm'] }} dBm</strong></span>
                 @if($onu->rxDbm() !== null)
                     @php $delta = round($onu->rxDbm() - $onuBudget['expected_rx_dbm'], 1); @endphp
                     <span class="solt-pill {{ $delta < -4.0 ? 'r' : 'g' }}" style="font-family:monospace;">Margin vs Budget: {{ $delta >= 0 ? '+' . $delta : $delta }} dB</span>
@@ -131,7 +131,7 @@
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
         <div style="padding:7px 11px;border-radius:8px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.3);">
             <div style="font-size:10px;color:var(--text-secondary);text-transform:uppercase;">OLT &amp; PON (F1)</div>
-            <strong>{{ $olt->name }}</strong> &bull; <span style="font-family:monospace;color:#38bdf8;">{{ $onu->pon_port }}</span>
+            <strong>{{ $olt->name }}</strong> &bull; <span style="font-family:monospace;color:var(--accent-blue);">{{ $onu->pon_port }}</span>
             <div style="font-size:10.5px;color:var(--text-secondary);">{{ optional($port)->description ? $port->description . ' • ' : '' }}Tx {{ optional($port)->tx_power ?? '+4.0 dBm est' }}</div>
         </div>
         <i class="fas fa-arrow-right" style="color:var(--text-secondary);"></i>
@@ -139,10 +139,10 @@
             <div style="font-size:10px;color:var(--text-secondary);text-transform:uppercase;">Primary JC (Level 1)</div>
             @if($onu->odb && $onu->odb->parent)
                 <strong>{{ $onu->odb->parent->name }}</strong> ({{ $onu->odb->parent->splitter_type }})
-                <div style="font-size:10.5px;color:#c084fc;">{{ $onu->odb->parent_port ? 'Primary Leg #' . $onu->odb->parent_port : 'Connected leg' }}{{ $onu->odb->feeder_cable ? ' • ' . $onu->odb->feeder_cable : '' }}</div>
+                <div style="font-size:10.5px;color:var(--accent-purple);">{{ $onu->odb->parent_port ? 'Primary Leg #' . $onu->odb->parent_port : 'Connected leg' }}{{ $onu->odb->feeder_cable ? ' • ' . $onu->odb->feeder_cable : '' }}</div>
             @elseif($onu->odb && $onu->odb->splitter_role === 'primary')
                 <strong>{{ $onu->odb->name }}</strong> ({{ $onu->odb->splitter_type }})
-                <div style="font-size:10.5px;color:#c084fc;">Direct from Primary</div>
+                <div style="font-size:10.5px;color:var(--accent-purple);">Direct from Primary</div>
             @else
                 <strong style="opacity:.7;">Direct / Unlinked</strong>
                 <div style="font-size:10.5px;color:var(--text-secondary);">No Primary JC mapped</div>
@@ -155,7 +155,7 @@
                 <a href="{{ route('olts.odbs') }}#odb-card-{{ $onu->odb->id }}" style="color:var(--text-primary);font-weight:700;text-decoration:none;">{{ $onu->odb->fat_name ?: $onu->odb->name }}</a> ({{ $onu->odb->splitter_type }})
                 <div style="font-size:10.5px;color:var(--text-secondary);">{{ $onu->odb->fat_location ?: 'Location not set' }}</div>
             @else
-                <strong style="color:#fbbf24;">Not assigned to FAT</strong>
+                <strong style="color:var(--accent-amber);">Not assigned to FAT</strong>
                 <div style="font-size:10.5px;color:var(--text-secondary);">Pick FAT box below</div>
             @endif
         </div>
@@ -173,7 +173,7 @@
     <div style="display:flex;flex-direction:column;gap:18px;">
         <div class="solt-card-pad">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <h3 style="margin:0;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-wave-square" style="color:#38bdf8;margin-right:7px;"></i>Optical Signal History (ONT Rx vs OLT Rx dBm)</h3>
+                <h3 style="margin:0;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-wave-square" style="color:var(--accent-blue);margin-right:7px;"></i>Optical Signal History (ONT Rx vs OLT Rx dBm)</h3>
                 <span style="font-size:11px;color:var(--text-secondary);">{{ $signalLogs->count() }} samples</span>
             </div>
             @php
@@ -182,10 +182,10 @@
                 $minY = -32; $maxY = -10;
             @endphp
             @if($rxVals->count() > 0)
-                <svg viewBox="0 0 {{ $svgW }} {{ $svgH }}" style="width:100%;height:170px;background:rgba(0,0,0,.18);border-radius:8px;">
+                <svg viewBox="0 0 {{ $svgW }} {{ $svgH }}" style="width:100%;height:170px;background:var(--surface-subtle);border:1px solid var(--border-color);border-radius:8px;">
                     @foreach([-15, -20, -25, -28] as $refDb)
                         @php $ry = $pad + (($maxY - $refDb) / ($maxY - $minY)) * ($svgH - 2 * $pad); @endphp
-                        <line x1="{{ $pad }}" y1="{{ $ry }}" x2="{{ $svgW - 10 }}" y2="{{ $ry }}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4"/>
+                        <line x1="{{ $pad }}" y1="{{ $ry }}" x2="{{ $svgW - 10 }}" y2="{{ $ry }}" stroke="rgba(148,163,184,0.22)" stroke-dasharray="4 4"/>
                         <text x="4" y="{{ $ry + 3 }}" fill="#64748b" font-size="9" font-family="monospace">{{ $refDb }}</text>
                     @endforeach
                     @php
@@ -236,7 +236,7 @@
 
         <!-- Service Configuration -->
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 14px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-sliders-h" style="color:#c084fc;margin-right:7px;"></i>ONU Service & SmartOLT Provisioning</h3>
+            <h3 style="margin:0 0 14px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-sliders-h" style="color:var(--accent-purple);margin-right:7px;"></i>ONU Service & SmartOLT Provisioning</h3>
             <form action="{{ route('olts.onus.update', [$olt->id, $onu->id]) }}" method="POST" style="display:flex;flex-direction:column;gap:12px;">
                 @csrf
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
@@ -356,7 +356,7 @@
     <div style="display:flex;flex-direction:column;gap:18px;">
         <!-- Linked Subscriber & MikroTik -->
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-user-check" style="color:#4ade80;margin-right:7px;"></i>Subscriber & Billing Link</h3>
+            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-user-check" style="color:var(--accent-green);margin-right:7px;"></i>Subscriber & Billing Link</h3>
             @if($onu->subscriber)
                 <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
                     <div><strong>{{ $onu->subscriber->full_name }}</strong> <span class="solt-pill {{ strtolower($onu->subscriber->status) === 'active' ? 'g' : 'r' }}">{{ $onu->subscriber->status }}</span></div>
@@ -373,7 +373,7 @@
 
         <!-- TR-069 GenieACS Integration -->
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-satellite-dish" style="color:#38bdf8;margin-right:7px;"></i>TR-069 / GenieACS CPE</h3>
+            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-satellite-dish" style="color:var(--accent-blue);margin-right:7px;"></i>TR-069 / GenieACS CPE</h3>
             @if($acsDevice)
                 <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
                     <div><strong>{{ $acsDevice->manufacturer }} {{ $acsDevice->model_name }}</strong> <span class="solt-pill {{ $acsDevice->status === 'online' ? 'g' : 'gray' }}">{{ strtoupper($acsDevice->status) }}</span></div>
@@ -390,7 +390,7 @@
 
         <!-- Ethernet UNI / LAN Ports -->
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-ethernet" style="color:#fbbf24;margin-right:7px;"></i>ONU Ethernet LAN Ports (UNI)</h3>
+            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-ethernet" style="color:var(--accent-amber);margin-right:7px;"></i>ONU Ethernet LAN Ports (UNI)</h3>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                 @foreach($ethPorts as $ep)
                     @php $isUp = ($ep['admin'] ?? 'up') === 'up'; $idx = (int) ($ep['index'] ?? 1); @endphp
@@ -418,7 +418,7 @@
         <!-- MAC FDB Table -->
         <div class="solt-card">
             <div style="padding:12px 16px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-                <h3 style="margin:0;font-size:14px;font-weight:700;"><i class="fas fa-list" style="color:#38bdf8;margin-right:7px;"></i>Learned MAC Table (FDB)</h3>
+                <h3 style="margin:0;font-size:14px;font-weight:700;"><i class="fas fa-list" style="color:var(--accent-blue);margin-right:7px;"></i>Learned MAC Table (FDB)</h3>
                 <span class="solt-pill gray">{{ count($macTable) }} MACs</span>
             </div>
             <table class="solt-table">

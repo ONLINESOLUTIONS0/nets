@@ -28,13 +28,15 @@
 /* Table */
 .sub-table-wrap { background:var(--card-bg); border:1px solid var(--border-color); border-radius:var(--radius-lg); overflow-x:auto; overflow-y:hidden; box-shadow:var(--shadow-sm); }
 .sub-table { width:100%; border-collapse:collapse; }
-.sub-table th { background:var(--table-head-bg, rgba(255,255,255,.03)); color:var(--text-secondary); font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; padding:14px 20px; text-align:left; cursor:pointer; white-space:nowrap; user-select:none; border-bottom:1px solid var(--border-color); font-weight:700; }
+.sub-table th { background:var(--table-head-bg, rgba(255,255,255,.03)); color:var(--text-secondary); font-size:.66rem; text-transform:uppercase; letter-spacing:.03em; padding:8px 5px; text-align:left; cursor:pointer; white-space:nowrap; user-select:none; border-bottom:1px solid var(--border-color); font-weight:700; }
 .sub-table th:hover { color:var(--text-primary); }
-.sub-table th .sort-icon { margin-left:6px; opacity:.4; }
+.sub-table th .sort-icon { margin-left:3px; opacity:.4; }
 .sub-table th.sorted .sort-icon { opacity:1; color:var(--accent-blue); }
-.sub-table td { padding:15px 20px; border-bottom:1px solid var(--border-color); font-size:.92rem; vertical-align:middle; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.sub-table td { padding:8px 5px; border-bottom:1px solid var(--border-color); font-size:.76rem; vertical-align:middle; color:var(--text-primary); font-variant-numeric:tabular-nums; }
 .sub-table tr { transition:background-color var(--transition-fast); }
 .sub-table tr:hover { background:var(--card-bg-hover, rgba(255,255,255,.04)); }
+.sub-table .btn, .sub-table .tbl-btn { padding:4px 5px !important; font-size:.72rem !important; gap:2px; border-radius:6px; border:1px solid var(--border-color); background:var(--surface-subtle); }
+.sub-table .badge, .sub-table .status-badge { padding:2px 6px; font-size:.66rem; gap:3px; white-space:nowrap; }
 
 /* Badges */
 .badge { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:.72rem; font-weight:600; }
@@ -43,8 +45,10 @@
 .badge-terminated { background:rgba(244,63,94,.15); color:#f43f5e; }
 
 /* Avatar */
-.sub-avatar { width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.82rem; background:linear-gradient(135deg,var(--accent-blue),var(--accent-violet)); color:#fff; flex-shrink:0; margin-right:10px; }
-.sub-name-cell { display:flex; align-items:center; }
+.sub-avatar { width:26px; height:26px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.69rem; background:var(--accent-blue); color:#ffffff; flex-shrink:0; margin-right:6px; }
+.sub-name-cell { display:flex; align-items:center; max-width:140px; }
+.sub-name-cell > div:last-child { min-width:0; overflow:hidden; }
+.sub-name-cell > div:last-child > div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* Action buttons */
 .tbl-btn { background:none; border:none; padding:5px 7px; border-radius:6px; cursor:pointer; font-size:.82rem; transition:.15s; }
@@ -118,9 +122,9 @@
 .conn-badge { padding:3px 8px; border-radius:12px; font-size:.7rem; font-weight:600; }
 .conn-pppoe { background:rgba(139,92,246,.12); color:#8b5cf6; }
 .conn-ipoe { background:rgba(6,182,212,.12); color:#06b6d4; }
-.conn-dhcp { background:rgba(56,189,248,.12); color:#38bdf8; }
+.conn-dhcp { background:rgba(56,189,248,.12); color:var(--accent-blue); }
 .conn-static { background:rgba(34,197,94,.12); color:#22c55e; }
-.conn-hotspot { background:rgba(251,146,60,.12); color:#fb923c; }
+.conn-hotspot { background:rgba(251,146,60,.12); color:var(--accent-amber); }
 .conn-l2tp { background:rgba(168,85,247,.12); color:#a855f7; }
 .conn-wireguard { background:rgba(34,211,238,.12); color:#22d3ee; }
 .conn-bridge { background:rgba(245,158,11,.12); color:#f59e0b; }
@@ -564,7 +568,7 @@
       <div class="form-grid" style="grid-template-columns:1fr;">
         <div class="form-group">
           <label style="display:block; margin-bottom:6px; font-size:0.85rem; color:var(--text-secondary); font-weight:600;">Select MikroTik Router *</label>
-          <select id="syncRouterSelect" style="width:100%; padding:10px 12px; background:rgba(0,0,0,0.2); border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary); font-size:0.9rem;">
+          <select id="syncRouterSelect" style="width:100%; padding:10px 12px; background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary); font-size:0.9rem;">
             <option value="all">-- All Active MikroTik Routers --</option>
             @foreach($routers as $r)
               <option value="{{ $r->id }}">{{ $r->name }} ({{ $r->ip_address }})</option>
@@ -574,7 +578,7 @@
 
         <div class="form-group">
           <label style="display:block; margin-bottom:6px; font-size:0.85rem; color:var(--text-secondary); font-weight:600;">Subscribers Scope</label>
-          <select id="syncScopeSelect" style="width:100%; padding:10px 12px; background:rgba(0,0,0,0.2); border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary); font-size:0.9rem;">
+          <select id="syncScopeSelect" style="width:100%; padding:10px 12px; background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary); font-size:0.9rem;">
             <option value="false">All Subscribers (Active & Offline)</option>
             <option value="true">Active Subscribers Only</option>
           </select>
@@ -612,9 +616,9 @@
       <p id="importProgressSub" style="margin:0 0 20px; color:var(--text-secondary); font-size:0.88rem; line-height:1.4;">Uploading subscriber data to server. Please do not close this window.</p>
       
       <!-- Progress Bar Container -->
-      <div style="background:rgba(255,255,255,0.06); border:1px solid var(--border-color); border-radius:12px; height:24px; overflow:hidden; position:relative; margin-bottom:12px;">
+      <div style="background:var(--surface-subtle); border:1px solid var(--border-color); border-radius:12px; height:24px; overflow:hidden; position:relative; margin-bottom:12px;">
         <div id="importProgressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #38bdf8, #8b5cf6); transition:width 0.2s ease; border-radius:12px;"></div>
-        <span id="importProgressPercent" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:0.82rem; font-weight:800; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,0.7);">0%</span>
+        <span id="importProgressPercent" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:0.82rem; font-weight:800; color:var(--text-primary); text-shadow:0 1px 2px rgba(0,0,0,0.7);">0%</span>
       </div>
       <div id="importProgressDetail" style="font-size:0.8rem; color:var(--text-secondary); font-family:monospace;">Preparing upload...</div>
     </div>
@@ -634,15 +638,15 @@
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:22px;">
         <div style="background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.2); border-radius:10px; padding:14px; text-align:center;">
           <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.06em; font-weight:700;">New Added</div>
-          <div id="importCountAdded" style="font-size:1.8rem; font-weight:800; color:#38bdf8; margin-top:4px; line-height:1;">0</div>
+          <div id="importCountAdded" style="font-size:1.8rem; font-weight:800; color:var(--accent-blue); margin-top:4px; line-height:1;">0</div>
         </div>
         <div style="background:rgba(192,132,252,0.08); border:1px solid rgba(192,132,252,0.2); border-radius:10px; padding:14px; text-align:center;">
           <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.06em; font-weight:700;">Updated</div>
-          <div id="importCountUpdated" style="font-size:1.8rem; font-weight:800; color:#c084fc; margin-top:4px; line-height:1;">0</div>
+          <div id="importCountUpdated" style="font-size:1.8rem; font-weight:800; color:var(--accent-purple); margin-top:4px; line-height:1;">0</div>
         </div>
         <div style="background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.2); border-radius:10px; padding:14px; text-align:center;">
           <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.06em; font-weight:700;">Skipped</div>
-          <div id="importCountSkipped" style="font-size:1.8rem; font-weight:800; color:#f87171; margin-top:4px; line-height:1;">0</div>
+          <div id="importCountSkipped" style="font-size:1.8rem; font-weight:800; color:var(--accent-red); margin-top:4px; line-height:1;">0</div>
         </div>
       </div>
 
@@ -650,15 +654,15 @@
       <div id="importErrorsContainer" style="display:none; margin-bottom:22px;">
         <div style="font-size:0.8rem; font-weight:700; color:var(--text-secondary); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.06em; display:flex; align-items:center; justify-content:space-between;">
           <span><i class="fas fa-exclamation-triangle" style="color:var(--accent-red); margin-right:6px;"></i> Skipped / Errors Details</span>
-          <span id="importErrorsBadge" style="background:rgba(239,68,68,0.2); color:#f87171; padding:3px 10px; border-radius:12px; font-size:0.72rem; font-weight:700;">0 errors</span>
+          <span id="importErrorsBadge" style="background:rgba(239,68,68,0.2); color:var(--accent-red); padding:3px 10px; border-radius:12px; font-size:0.72rem; font-weight:700;">0 errors</span>
         </div>
-        <div id="importErrorsList" style="max-height:160px; overflow-y:auto; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:12px; font-family:monospace; font-size:0.82rem; color:#fca5a5; display:flex; flex-direction:column; gap:8px;">
+        <div id="importErrorsList" style="max-height:160px; overflow-y:auto; background:var(--surface-subtle); border:1px solid var(--border-color); border-radius:8px; padding:12px; font-family:monospace; font-size:0.82rem; color:var(--accent-red); display:flex; flex-direction:column; gap:8px;">
         </div>
       </div>
 
       <!-- Actions -->
       <div style="display:flex; gap:12px;">
-        <button type="button" onclick="document.getElementById('csvFileInput').click()" style="flex:1; background:rgba(255,255,255,0.06); color:var(--text-primary); border:1px solid var(--border-color); padding:12px 16px; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px; transition:0.2s;">
+        <button type="button" onclick="document.getElementById('csvFileInput').click()" style="flex:1; background:var(--surface-subtle); color:var(--text-primary); border:1px solid var(--border-color); padding:12px 16px; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px; transition:0.2s;">
           <i class="fas fa-file-upload"></i> Import Another
         </button>
         <button type="button" onclick="hideModal('importStatusModal')" style="flex:1; background:var(--accent-blue); color:#fff; border:none; padding:12px 16px; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px; transition:0.2s;">
@@ -837,7 +841,7 @@ function renderTable() {
     const ct = (s.connection_type||'PPPoE').toLowerCase();
     const connBadge = `<span class="conn-badge conn-${ct}">${esc(s.connection_type||'PPPoE')}</span>`;
     const pppoe = s.pppoe_username ? `<br><small class="text-secondary"><i class="fas fa-key"></i> ${esc(s.pppoe_username)}</small>` : '';
-    const routerName = s.mikrotik_name ? `<br><small class="text-secondary"><i class="fas fa-network-wired" style="opacity:0.7; margin-right:4px;"></i>${esc(s.mikrotik_name)}</small>` : '';
+    const routerName = s.mikrotik_name ? `<br><small class="text-secondary" style="display:inline-block; max-width:105px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom;" title="${esc(s.mikrotik_name)}"><i class="fas fa-network-wired" style="opacity:0.7; margin-right:3px;"></i>${esc(s.mikrotik_name)}</small>` : '';
     const ont = s.ont_serial ? `<code style="font-size:.74rem; color:var(--accent-blue);">${s.ont_serial}</code>` : '<span class="text-secondary">—</span>';
     const bal = parseFloat(s.balance||0);
     const balClass = bal > 0 ? 'balance-positive' : 'balance-zero';
@@ -872,7 +876,7 @@ function renderTable() {
       : '<span style="color:var(--text-secondary); font-weight:600; font-size:.8rem;"><i class="fas fa-circle" style="font-size:.5rem; margin-right:4px;"></i>Offline</span>';
     
     const acsBtn = s.acs_device 
-      ? `<a href="/acs-devices/${s.acs_device.id}" class="tbl-btn" style="text-decoration:none; color:#818cf8; background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.2); margin-right:8px; padding:6px 12px;" title="View ACS Device"><i class="fas fa-satellite-dish"></i> ACS</a>` 
+      ? `<a href="/acs-devices/${s.acs_device.id}" class="btn" style="text-decoration:none; color:var(--accent-blue); background:rgba(79,70,229,0.08); border-color:rgba(79,70,229,0.25);" title="View ACS Device"><i class="fas fa-satellite-dish"></i></a>` 
       : '';
 
     const isNotActivated = s.status === 'Not Activated';
@@ -890,34 +894,35 @@ function renderTable() {
         </div>
       </td>
       <td>
-        <div>${esc(s.phone||'—')}</div>
-        <div style="font-size:.75rem; color:var(--text-secondary); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(s.address||'')}">${esc(s.address||'—')}</div>
+        <div style="font-weight:500; white-space:nowrap;">${esc(s.phone||'—')}</div>
+        <div style="font-size:.69rem; color:var(--text-secondary); max-width:88px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(s.address||'')}">${esc(s.address||'—')}</div>
       </td>
       <td class="hide-on-mobile">
         ${connBadge}
-        <br><code style="font-size:.75rem; color:var(--accent-blue);">${esc(s.static_ip || s.public_ip || '—')}</code>
+        <br><code style="font-size:.69rem; color:var(--accent-blue);">${esc(s.static_ip || s.public_ip || '—')}</code>
         ${routerName}
       </td>
-      <td class="hide-on-mobile">
-        <div style="font-size:.75rem; color:var(--text-secondary); line-height:1.4;">
-          <div style="color:var(--text-primary);"><i class="fas fa-arrow-down" style="color:var(--accent-blue); font-size:.65rem; margin-right:3px;"></i><span id="traffic-dl-${s.id}">${s.downloaded_gb !== undefined ? s.downloaded_gb : '0.00'}</span> GB</div>
-          <div><i class="fas fa-arrow-up" style="color:var(--accent-teal); font-size:.65rem; margin-right:3px;"></i><span id="traffic-ul-${s.id}">${s.uploaded_gb !== undefined ? s.uploaded_gb : '0.00'}</span> GB</div>
+      <td class="hide-on-mobile" style="white-space:nowrap;">
+        <div style="font-size:.7rem; color:var(--text-secondary); line-height:1.35;">
+          <div style="color:var(--text-primary);"><i class="fas fa-arrow-down" style="color:var(--accent-blue); font-size:.6rem; margin-right:2px;"></i><span id="traffic-dl-${s.id}">${s.downloaded_gb !== undefined ? s.downloaded_gb : '0.00'}</span>G</div>
+          <div><i class="fas fa-arrow-up" style="color:var(--accent-teal); font-size:.6rem; margin-right:2px;"></i><span id="traffic-ul-${s.id}">${s.uploaded_gb !== undefined ? s.uploaded_gb : '0.00'}</span>G</div>
         </div>
       </td>
-      <td class="hide-on-mobile">
-        <div style="font-size:.75rem; color:var(--text-secondary); line-height:1.4;">
-          <div style="color:var(--text-primary);"><i class="fas fa-arrow-down" style="color:var(--accent-blue); font-size:.65rem; margin-right:3px;"></i><span id="speed-dl-${s.id}">${s.live_dl !== undefined ? s.live_dl.toFixed(2) : '0.00'}</span> Mbps</div>
-          <div><i class="fas fa-arrow-up" style="color:var(--accent-teal); font-size:.65rem; margin-right:3px;"></i><span id="speed-ul-${s.id}">${s.live_ul !== undefined ? s.live_ul.toFixed(2) : '0.00'}</span> Mbps</div>
+      <td class="hide-on-mobile" style="white-space:nowrap;">
+        <div style="font-size:.7rem; color:var(--text-secondary); line-height:1.35;">
+          <div style="color:var(--text-primary);"><i class="fas fa-arrow-down" style="color:var(--accent-blue); font-size:.6rem; margin-right:2px;"></i><span id="speed-dl-${s.id}">${s.live_dl !== undefined ? s.live_dl.toFixed(2) : '0.00'}</span>M</div>
+          <div><i class="fas fa-arrow-up" style="color:var(--accent-teal); font-size:.6rem; margin-right:2px;"></i><span id="speed-ul-${s.id}">${s.live_ul !== undefined ? s.live_ul.toFixed(2) : '0.00'}</span>M</div>
         </div>
       </td>
       <td class="hide-on-mobile">
         ${badge}
-        <div style="margin-top:6px; font-size:0.75rem;">${expiryHTML}</div>
+        <div style="margin-top:4px; font-size:0.68rem; white-space:nowrap;">${expiryHTML}</div>
       </td>
       <td id="netstatus-${s.id}">${netStatusBadge}</td>
-      <td class="hide-on-mobile"><span style="background:rgba(139,92,246,.12); color:var(--accent-violet); padding:3px 8px; border-radius:16px; font-size:.74rem; font-weight:600;">${planText}</span>${planSpeeds}</td>
-      <td style="text-align:right; white-space:nowrap;">
-        ${s.status === 'Not Activated' ? `<button class="btn" style="background:rgba(34,197,94,.15); color:#22c55e; border:1px solid #22c55e; font-weight:600; padding:4px 10px; border-radius:4px; margin-right:4px;" title="Activate Now" onclick="activateSubscriber(${s.id})"><i class="fas fa-play"></i> Activate</button>` : ''}
+      <td class="hide-on-mobile"><span style="background:rgba(139,92,246,.12); color:var(--accent-purple); padding:2px 6px; border-radius:12px; font-size:.68rem; font-weight:600; display:inline-block; max-width:95px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${planText}">${planText}</span>${planSpeeds}</td>
+      <td style="text-align:right;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:3px; width:108px; margin-left:auto;">
+        ${s.status === 'Not Activated' ? `<button class="btn" style="background:rgba(34,197,94,.15); color:var(--accent-green); border:1px solid var(--accent-green); font-weight:600; padding:3px 7px; border-radius:4px;" title="Activate Now" onclick="activateSubscriber(${s.id})"><i class="fas fa-play"></i></button>` : ''}
         ${acsBtn}
         <button class="btn" title="Sync to MikroTik" onclick="syncSingleSubscriber(${s.id})"><i class="fas fa-sync" style="color:var(--accent-blue);"></i></button>
         <button class="btn" title="View" onclick="window.location.href='/subscribers/${s.id}/view'"><i class="fas fa-eye"></i></button>
@@ -925,6 +930,7 @@ function renderTable() {
         <button class="btn" title="Payment" onclick="openPayModal(${s.id}, '${esc(s.username)}')"><i class="fas fa-money-bill"></i></button>
         <button class="btn" title="Edit" onclick="openEditModal(${s.id})"><i class="fas fa-edit"></i></button>
         <button class="btn danger" title="Delete" onclick="openDeleteModal(${s.id}, '${esc(s.username)}')"><i class="fas fa-trash"></i></button>
+        </div>
       </td>
     </tr>`;
   }).join('');

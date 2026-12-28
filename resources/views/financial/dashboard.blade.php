@@ -29,7 +29,7 @@
     }
     .stat-label {
         font-size: 0.78rem;
-        color: var(--text-secondary, #94a3b8);
+        color: var(--text-secondary);
         text-transform: uppercase;
         font-weight: 700;
         letter-spacing: 0.06em;
@@ -37,7 +37,7 @@
     .stat-val {
         font-size: 1.75rem;
         font-weight: 800;
-        color: var(--text-primary, #f8fafc);
+        color: var(--text-primary);
         margin-top: 6px;
         line-height: 1.2;
     }
@@ -53,9 +53,9 @@
     }
     .badge-success { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
     .badge-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
-    .badge-info { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
-    .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-    .badge-purple { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+    .badge-info { background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-warning { background: rgba(245, 158, 11, 0.15); color: var(--accent-amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-purple { background: rgba(168, 85, 247, 0.15); color: var(--accent-purple); border: 1px solid rgba(168, 85, 247, 0.3); }
     
     .quick-act-btn {
         display: flex;
@@ -65,7 +65,7 @@
         background: rgba(128, 128, 128, 0.06);
         border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
         border-radius: 10px;
-        color: var(--text-primary, #f8fafc);
+        color: var(--text-primary);
         font-weight: 600;
         font-size: 0.85rem;
         text-decoration: none;
@@ -86,7 +86,7 @@
         padding: 12px;
         font-size: 0.75rem;
         text-transform: uppercase;
-        color: var(--text-secondary, #94a3b8);
+        color: var(--text-secondary);
         border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
         font-weight: 700;
         letter-spacing: 0.05em;
@@ -95,7 +95,7 @@
         padding: 12px;
         font-size: 0.88rem;
         border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.04));
-        color: var(--text-primary, #e2e8f0);
+        color: var(--text-primary);
     }
     .fin-table tr:last-child td {
         border-bottom: none;
@@ -110,7 +110,7 @@
         font-weight: 600;
         background: var(--card-bg, rgba(255, 255, 255, 0.05));
         border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
-        color: var(--text-secondary, #94a3b8);
+        color: var(--text-secondary);
         text-decoration: none;
         transition: all 0.2s ease;
     }
@@ -124,10 +124,10 @@
 <!-- Header & Filter Bar -->
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 25px;">
     <div>
-        <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-primary, #f8fafc); margin: 0; display: flex; align-items: center; gap: 10px;">
+        <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-chart-line" style="color: #3b82f6;"></i> Financial & Revenue Command Center
         </h2>
-        <p style="color: var(--text-secondary, #94a3b8); font-size: 0.88rem; margin: 4px 0 0 0;">
+        <p style="color: var(--text-secondary); font-size: 0.88rem; margin: 4px 0 0 0;">
             Real-time ISP revenue analytics, collections, operating expenses, and tax compliance overview
         </p>
     </div>
@@ -185,7 +185,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Collections</div>
-                <div class="stat-val" style="color: #4ade80;">₹{{ number_format($periodPayments, 2) }}</div>
+                <div class="stat-val" style="color: var(--accent-green);">₹{{ number_format($periodPayments, 2) }}</div>
             </div>
             <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(34, 197, 94, 0.12); color: #22c55e; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
                 <i class="fas fa-hand-holding-usd"></i>
@@ -219,7 +219,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Operating Expenses</div>
-                <div class="stat-val" style="color: #fbbf24;">₹{{ number_format($periodExpenses, 2) }}</div>
+                <div class="stat-val" style="color: var(--accent-amber);">₹{{ number_format($periodExpenses, 2) }}</div>
             </div>
             <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); color: #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
                 <i class="fas fa-receipt"></i>
@@ -235,7 +235,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Pending Payments</div>
-                <div class="stat-val" style="color: #f87171;">₹{{ number_format($totalLifetimePending, 2) }}</div>
+                <div class="stat-val" style="color: var(--accent-red);">₹{{ number_format($totalLifetimePending, 2) }}</div>
             </div>
             <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(239, 68, 68, 0.12); color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
                 <i class="fas fa-exclamation-triangle"></i>
@@ -251,7 +251,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
                 <div class="stat-label">Liquid Bank Balance</div>
-                <div class="stat-val" style="color: #c084fc;">₹{{ number_format($totalBankBalance, 2) }}</div>
+                <div class="stat-val" style="color: var(--accent-purple);">₹{{ number_format($totalBankBalance, 2) }}</div>
             </div>
             <div style="width: 42px; height: 42px; border-radius: 10px; background: rgba(139, 92, 246, 0.12); color: #8b5cf6; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
                 <i class="fas fa-university"></i>
@@ -271,11 +271,11 @@
     <div class="fin-card" style="--card-accent: #0284c7; display: flex; justify-content: space-between; align-items: center;">
         <div>
             <div class="stat-label">Average Revenue Per User (ARPU)</div>
-            <div style="font-size: 1.5rem; font-weight: 800; color: #38bdf8; margin-top: 4px;">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--accent-blue); margin-top: 4px;">
                 ₹{{ number_format($arpu, 2) }} <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">/ active sub/mo</span>
             </div>
             <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px;">
-                Base: <strong style="color: #4ade80;">{{ $activeCustomers }} Active</strong> | <strong style="color: #f87171;">{{ $suspendedCustomers }} Suspended</strong>
+                Base: <strong style="color: var(--accent-green);">{{ $activeCustomers }} Active</strong> | <strong style="color: var(--accent-red);">{{ $suspendedCustomers }} Suspended</strong>
             </div>
         </div>
         <div style="font-size: 2.2rem; color: rgba(56, 189, 248, 0.25);">
@@ -287,7 +287,7 @@
     <div class="fin-card" style="--card-accent: #f59e0b; display: flex; justify-content: space-between; align-items: center;">
         <div>
             <div class="stat-label">GST Tax Liability Summary</div>
-            <div style="font-size: 1.5rem; font-weight: 800; color: #fbbf24; margin-top: 4px;">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--accent-amber); margin-top: 4px;">
                 Net GST: ₹{{ number_format($netGstPayable, 2) }}
             </div>
             <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px;">
@@ -303,7 +303,7 @@
     <div class="fin-card" style="--card-accent: #a855f7; display: flex; justify-content: space-between; align-items: center;">
         <div>
             <div class="stat-label">ISP DoT License Fee (8% AGR)</div>
-            <div style="font-size: 1.5rem; font-weight: 800; color: #c084fc; margin-top: 4px;">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--accent-purple); margin-top: 4px;">
                 Est. Fee: ₹{{ number_format($dotLicenseFeeEst, 2) }}
             </div>
             <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px;">
@@ -359,7 +359,7 @@
     
     <!-- Quick Financial Actions -->
     <div class="fin-card" style="--card-accent: #f59e0b;">
-        <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+        <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
             <i class="fas fa-bolt" style="color: #f59e0b; margin-right: 8px;"></i> Quick Actions & Links
         </h3>
         <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -410,10 +410,10 @@
                 <tbody>
                     @forelse($recentPayments as $pay)
                         <tr>
-                            <td style="font-weight: 700; color: #38bdf8;">{{ $pay->receipt_number ?: ('PAY-' . $pay->id) }}</td>
+                            <td style="font-weight: 700; color: var(--accent-blue);">{{ $pay->receipt_number ?: ('PAY-' . $pay->id) }}</td>
                             <td>
                                 @if($pay->subscriber)
-                                    <a href="{{ route('subscribers.view', $pay->subscriber->id) }}" style="color: #f8fafc; text-decoration: none; font-weight: 600;">
+                                    <a href="{{ route('subscribers.view', $pay->subscriber->id) }}" style="color: var(--text-primary); text-decoration: none; font-weight: 600;">
                                         {{ $pay->subscriber->full_name ?: $pay->subscriber->username }}
                                     </a>
                                 @else
@@ -428,10 +428,10 @@
                             <td style="font-size: 0.82rem; color: var(--text-secondary);">
                                 {{ \Carbon\Carbon::parse($pay->date)->format('M d, Y') }}
                             </td>
-                            <td style="font-weight: 800; color: #4ade80;">₹{{ number_format($pay->amount, 2) }}</td>
+                            <td style="font-weight: 800; color: var(--accent-green);">₹{{ number_format($pay->amount, 2) }}</td>
                             <td>
                                 @if($pay->invoice_id)
-                                    <a href="{{ route('portal.billing.receipt.print', $pay->id) }}" target="_blank" style="color: #94a3b8; font-size: 0.9rem;" title="Print Receipt">
+                                    <a href="{{ route('portal.billing.receipt.print', $pay->id) }}" target="_blank" style="color: var(--text-muted); font-size: 0.9rem;" title="Print Receipt">
                                         <i class="fas fa-print"></i>
                                     </a>
                                 @else
@@ -462,7 +462,7 @@
             <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0;">
                 <i class="fas fa-exclamation-circle" style="color: #ef4444; margin-right: 8px;"></i> High Priority Debtors
             </h3>
-            <a href="{{ url('/financial/outstanding') }}" style="font-size: 0.8rem; color: #f87171; text-decoration: none; font-weight: 600;">Full Debtors Report</a>
+            <a href="{{ url('/financial/outstanding') }}" style="font-size: 0.8rem; color: var(--accent-red); text-decoration: none; font-weight: 600;">Full Debtors Report</a>
         </div>
         <div style="overflow-x: auto;">
             <table class="fin-table">
@@ -478,7 +478,7 @@
                     @forelse($topDebtors as $d)
                         <tr>
                             <td>
-                                <a href="{{ route('subscribers.view', $d->subscriber->id) }}" style="color: #f8fafc; font-weight: 600; text-decoration: none;">
+                                <a href="{{ route('subscribers.view', $d->subscriber->id) }}" style="color: var(--text-primary); font-weight: 600; text-decoration: none;">
                                     {{ $d->subscriber->full_name ?: $d->subscriber->username }}
                                 </a>
                                 <div style="font-size: 0.75rem; color: var(--text-secondary);">Ph: {{ $d->subscriber->phone ?: 'N/A' }}</div>
@@ -489,11 +489,11 @@
                                     {{ $d->days_overdue }} days
                                 </span>
                             </td>
-                            <td style="font-weight: 800; color: #f87171;">₹{{ number_format($d->amount_due, 2) }}</td>
+                            <td style="font-weight: 800; color: var(--accent-red);">₹{{ number_format($d->amount_due, 2) }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" style="text-align: center; color: #4ade80; padding: 25px;">
+                            <td colspan="4" style="text-align: center; color: var(--accent-green); padding: 25px;">
                                 <i class="fas fa-check-circle" style="font-size: 1.5rem; display: block; margin-bottom: 5px;"></i>
                                 Outstanding debts are clear!
                             </td>
@@ -508,9 +508,9 @@
     <div class="fin-card" style="--card-accent: #8b5cf6;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
             <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0;">
-                <i class="fas fa-crown" style="color: #fbbf24; margin-right: 8px;"></i> Top Internet Plans by Volume
+                <i class="fas fa-crown" style="color: var(--accent-amber); margin-right: 8px;"></i> Top Internet Plans by Volume
             </h3>
-            <a href="{{ url('/plans') }}" style="font-size: 0.8rem; color: #c084fc; text-decoration: none; font-weight: 600;">Manage Plans</a>
+            <a href="{{ url('/plans') }}" style="font-size: 0.8rem; color: var(--accent-purple); text-decoration: none; font-weight: 600;">Manage Plans</a>
         </div>
         <div style="overflow-x: auto;">
             <table class="fin-table">
@@ -524,15 +524,15 @@
                 <tbody>
                     @forelse($topPlans as $p)
                         <tr>
-                            <td style="font-weight: 600; color: #f8fafc;">
-                                <i class="fas fa-wifi" style="color: #38bdf8; margin-right: 6px;"></i> {{ $p->plan_name }}
+                            <td style="font-weight: 600; color: var(--text-primary);">
+                                <i class="fas fa-wifi" style="color: var(--accent-blue); margin-right: 6px;"></i> {{ $p->plan_name }}
                             </td>
                             <td>
                                 <span class="stat-badge badge-info" style="margin:0;">
                                     {{ $p->sub_count }} Active Subs
                                 </span>
                             </td>
-                            <td style="font-weight: 800; color: #c084fc;">
+                            <td style="font-weight: 800; color: var(--accent-purple);">
                                 ₹{{ number_format($p->est_revenue, 2) }}
                             </td>
                         </tr>

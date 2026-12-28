@@ -60,19 +60,19 @@
 <div class="solt-kpi-grid" style="margin-bottom:18px;">
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">FATs Connected</div>
-        <div class="solt-kpi-val" style="color:#c084fc;">{{ $fats->count() }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $primary->total_ports }} legs</span></div>
+        <div class="solt-kpi-val" style="color:var(--accent-purple);">{{ $fats->count() }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $primary->total_ports }} legs</span></div>
     </div>
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">Customers Connected</div>
-        <div class="solt-kpi-val" style="color:#38bdf8;">{{ $sumUsed }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $sumTotal }} ports</span></div>
+        <div class="solt-kpi-val" style="color:var(--accent-blue);">{{ $sumUsed }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $sumTotal }} ports</span></div>
     </div>
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">Free Drop Ports</div>
-        <div class="solt-kpi-val" style="color:#4ade80;">{{ $sumFree }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $sumTotal }}</span></div>
+        <div class="solt-kpi-val" style="color:var(--accent-green);">{{ $sumFree }} <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">/ {{ $sumTotal }}</span></div>
     </div>
     <div class="solt-kpi">
         <div class="solt-kpi-lbl">OLT PON &bull; Status</div>
-        <div class="solt-kpi-val" style="font-size:15px;">PON {{ $primary->ponPort->port_number ?? '—' }} <span style="font-size:12px;color:#fbbf24;">• {{ $sumRes }}R</span> <span style="font-size:12px;color:#f87171;">• {{ $sumFaulty }}F</span></div>
+        <div class="solt-kpi-val" style="font-size:15px;">PON {{ $primary->ponPort->port_number ?? '—' }} <span style="font-size:12px;color:var(--accent-amber);">• {{ $sumRes }}R</span> <span style="font-size:12px;color:var(--accent-red);">• {{ $sumFaulty }}F</span></div>
     </div>
 </div>
 
@@ -105,24 +105,24 @@
                                 data-fat-location="{{ $child->fat_location }}" data-cable="{{ $child->feeder_cable }}" data-status="{{ $child->install_status }}"
                                 data-labels="{{ json_encode($cLabels) }}" data-meta="{{ json_encode($child->port_meta ?: new \stdClass) }}" data-used="{{ json_encode($cUsed) }}"
                                 onclick="openEditOdbModal(this)"
-                                style="background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.3);border-radius:5px;color:#fbbf24;font-size:10px;padding:2px 6px;cursor:pointer;"><i class="fas fa-pen"></i></button>
+                                style="background:var(--surface-subtle);border:1px solid var(--border-color);border-radius:5px;color:var(--accent-amber);font-size:10px;padding:2px 6px;cursor:pointer;"><i class="fas fa-pen"></i></button>
                             <button type="button" title="Edit Port Numbers"
                                 data-id="{{ $child->id }}" data-name="{{ $child->name }}" data-total="{{ $child->total_ports }}" data-role="fat"
                                 data-labels="{{ json_encode($cLabels) }}" data-meta="{{ json_encode($child->port_meta ?: new \stdClass) }}"
                                 data-used="{{ json_encode($cUsed) }}" data-children="{}"
                                 onclick="openOdbPortsFromBtn(this)"
-                                style="background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.3);border-radius:5px;color:#38bdf8;font-size:10px;padding:2px 6px;cursor:pointer;"><i class="fas fa-tags"></i></button>
+                                style="background:var(--surface-subtle);border:1px solid var(--border-color);border-radius:5px;color:var(--accent-blue);font-size:10px;padding:2px 6px;cursor:pointer;"><i class="fas fa-tags"></i></button>
                         </div>
                     </div>
                     <button type="button" onclick="openFatPortsPanel({{ $child->id }})" style="background:none;border:none;padding:0;margin:0;text-align:left;cursor:pointer;color:var(--text-primary);font-weight:800;font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:4px;">
-                        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;">{{ $child->fat_name ?: $child->name }}</span>
-                        <span style="font-size:10.5px;color:#38bdf8;white-space:nowrap;">Ports &rarr;</span>
+                        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-primary);">{{ $child->fat_name ?: $child->name }}</span>
+                        <span style="font-size:10.5px;color:var(--accent-blue);white-space:nowrap;">Ports &rarr;</span>
                     </button>
                     <div style="font-size:11px;color:var(--text-secondary);">{{ $cf['used'] }} connected &bull; {{ $cf['free'] }} free / {{ $child->total_ports }}</div>
                 </div>
             @else
                 <button type="button" onclick="openAddFatModal({{ $leg }})" style="text-align:left;cursor:pointer;padding:9px 10px;border-radius:9px;border:1px dashed var(--border-color);background:transparent;color:var(--text-secondary);font-size:12px;" onmouseover="this.style.borderColor='#4ade80';" onmouseout="this.style.borderColor='var(--border-color)';">
-                    <div style="font-family:monospace;font-size:11px;color:#c084fc;font-weight:700;">Leg #{{ $leg }} &bull; Open</div>
+                    <div style="font-family:monospace;font-size:11px;color:var(--accent-purple);font-weight:700;">Leg #{{ $leg }} &bull; Open</div>
                     <div style="font-weight:700;margin-top:2px;">+ Add FAT Splitter</div>
                     <div style="font-size:10.5px;opacity:.8;">1:4, 1:8, 1:16, Custom</div>
                 </button>
@@ -165,7 +165,7 @@
                     @if($odb->parent_port)<span class="solt-pill p" style="font-family:monospace;">Leg #{{ $odb->parent_port }}</span>@endif
                     <button type="button" onclick="toggleFatPorts({{ $odb->id }})" style="background:none;border:none;padding:0;margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:7px;color:var(--text-primary);font-size:17px;font-weight:800;">
                         <span>{{ $odb->fat_name ?: $odb->name }}</span>
-                        <span id="fat-chev-{{ $odb->id }}" style="font-size:12px;color:#38bdf8;font-family:monospace;">&#9656; Show {{ $odb->total_ports }} Ports</span>
+                        <span id="fat-chev-{{ $odb->id }}" style="font-size:12px;color:var(--accent-blue);font-family:monospace;">&#9656; Show {{ $odb->total_ports }} Ports</span>
                     </button>
                     @if($odb->fat_name && $odb->fat_name !== $odb->name)<span style="font-family:monospace;font-size:12px;color:var(--text-secondary);">({{ $odb->name }})</span>@endif
                     <span class="solt-pill b">{{ $odb->splitter_type }} Splitter ({{ $odb->total_ports }} ports)</span>
@@ -176,13 +176,13 @@
                     <span class="solt-pill {{ $odb->install_status === 'installed' ? 'g' : 'y' }}">{{ $odb->install_status === 'installed' ? 'Installed' : 'Planned' }}</span>
                 </div>
                 <div style="font-size:12px;color:var(--text-secondary);margin-top:5px;display:flex;gap:12px;flex-wrap:wrap;">
-                    <span><i class="fas fa-map-marker-alt" style="color:#f87171;"></i> {{ $odb->fat_location ?: 'Location not set' }}</span>
+                    <span><i class="fas fa-map-marker-alt" style="color:var(--accent-red);"></i> {{ $odb->fat_location ?: 'Location not set' }}</span>
                     @if($odb->latitude && $odb->longitude)
-                        <a href="https://maps.google.com/?q={{ $odb->latitude }},{{ $odb->longitude }}" target="_blank" style="color:#38bdf8;font-family:monospace;text-decoration:none;">
+                        <a href="https://maps.google.com/?q={{ $odb->latitude }},{{ $odb->longitude }}" target="_blank" style="color:var(--accent-blue);font-family:monospace;text-decoration:none;">
                             <i class="fas fa-location-crosshairs"></i> {{ number_format((float) $odb->latitude, 6) }}, {{ number_format((float) $odb->longitude, 6) }}{{ $odb->gps_accuracy_m ? ' (±' . number_format((float) $odb->gps_accuracy_m, 1) . 'm)' : '' }}
                         </a>
                     @endif
-                    @if($odb->feeder_cable)<span><i class="fas fa-ethernet" style="color:#38bdf8;"></i> {{ $odb->feeder_cable }}</span>@endif
+                    @if($odb->feeder_cable)<span><i class="fas fa-ethernet" style="color:var(--accent-blue);"></i> {{ $odb->feeder_cable }}</span>@endif
                     <span style="font-family:monospace;">{{ $budget['grade_label'] }} &bull; Est {{ $budget['expected_rx_dbm'] }} dBm{{ $budget['actual_avg_rx_dbm'] !== null ? ' • Avg ' . $budget['actual_avg_rx_dbm'] . ' dBm' : '' }}</span>
                 </div>
             </div>
@@ -214,8 +214,8 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                 <button type="button" class="solt-btn bl fp-btn-{{ $odb->id }}" onclick="filterFatPortStatus({{ $odb->id }}, 'all', this)" style="padding:4px 10px;font-size:11.5px;">All ({{ $odb->total_ports }})</button>
-                <button type="button" class="solt-btn gr fp-btn-{{ $odb->id }}" onclick="filterFatPortStatus({{ $odb->id }}, 'free', this)" style="padding:4px 10px;font-size:11.5px;color:#4ade80;">Free ({{ $feas['free'] }})</button>
-                <button type="button" class="solt-btn gr fp-btn-{{ $odb->id }}" onclick="filterFatPortStatus({{ $odb->id }}, 'used', this)" style="padding:4px 10px;font-size:11.5px;color:#c084fc;">Used ({{ $feas['used'] }})</button>
+                <button type="button" class="solt-btn gr fp-btn-{{ $odb->id }}" onclick="filterFatPortStatus({{ $odb->id }}, 'free', this)" style="padding:4px 10px;font-size:11.5px;color:var(--accent-green);">Free ({{ $feas['free'] }})</button>
+                <button type="button" class="solt-btn gr fp-btn-{{ $odb->id }}" onclick="filterFatPortStatus({{ $odb->id }}, 'used', this)" style="padding:4px 10px;font-size:11.5px;color:var(--accent-purple);">Used ({{ $feas['used'] }})</button>
             </div>
             <span style="font-size:11px;color:var(--text-secondary);">Ports sync automatically when Field App assigns a customer</span>
         </div>
@@ -236,20 +236,20 @@
                             data-labels="{{ json_encode($labelsMap) }}" data-meta="{{ json_encode($odb->port_meta ?: new \stdClass) }}"
                             data-used="{{ json_encode($usedMap) }}" data-children="{}"
                             onclick="openOdbPortsFromBtn(this, {{ $p }})"
-                            style="position:absolute;top:6px;right:6px;background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.3);border-radius:4px;color:#38bdf8;font-size:10px;padding:2px 5px;cursor:pointer;"><i class="fas fa-pen"></i></button>
+                            style="position:absolute;top:6px;right:6px;background:var(--surface-subtle);border:1px solid var(--border-color);border-radius:4px;color:var(--accent-blue);font-size:10px;padding:2px 5px;cursor:pointer;"><i class="fas fa-pen"></i></button>
                         <a href="{{ route('olts.onus.show', [$occ->olt_id, $occ->id]) }}" style="display:block;text-decoration:none;color:inherit;padding-right:24px;">
                             <div style="display:flex;align-items:center;gap:5px;">
-                                <span style="font-family:monospace;font-weight:800;font-size:12px;color:{{ $isLos ? '#f87171' : '#4ade80' }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $pCode }}</span>
-                                <span style="font-family:monospace;font-size:9.5px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.08);color:var(--text-secondary);">P{{ $p }}</span>
-                                <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px;background:{{ $isLos ? 'rgba(239,68,68,.2)' : 'rgba(56,189,248,.18)' }};color:{{ $isLos ? '#f87171' : '#38bdf8' }};">USED</span>
+                                <span style="font-family:monospace;font-weight:800;font-size:12px;color:{{ $isLos ? 'var(--accent-red)' : 'var(--accent-green)' }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $pCode }}</span>
+                                <span style="font-family:monospace;font-size:9.5px;padding:1px 4px;border-radius:4px;background:var(--surface-subtle);border:1px solid var(--border-color);color:var(--text-secondary);">P{{ $p }}</span>
+                                <span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px;background:{{ $isLos ? 'rgba(239,68,68,.18)' : 'rgba(79,70,229,.14)' }};color:{{ $isLos ? 'var(--accent-red)' : 'var(--accent-blue)' }};">USED</span>
                             </div>
                             <div style="font-weight:700;color:var(--text-primary);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                <i class="fas fa-user" style="font-size:10px;color:{{ $isLos ? '#f87171' : '#4ade80' }};margin-right:3px;"></i>{{ $custName }}
+                                <i class="fas fa-user" style="font-size:10px;color:{{ $isLos ? 'var(--accent-red)' : 'var(--accent-green)' }};margin-right:3px;"></i>{{ $custName }}
                             </div>
                             <div style="font-family:monospace;font-size:10.5px;color:var(--text-secondary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                                 {{ $occ->serial_number }} &bull; {{ $occ->rx_power ?: strtoupper($occ->oper_status) }}
                             </div>
-                            <div style="font-family:monospace;font-size:9.5px;color:#38bdf8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                            <div style="font-family:monospace;font-size:9.5px;color:var(--accent-blue);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                                 {{ $occ->pon_port }}@if($occ->ont_id) : ONT #{{ $occ->ont_id }}@endif
                             </div>
                         </a>
@@ -271,13 +271,13 @@
                             <span style="font-family:monospace;font-weight:700;font-size:12px;color:{{ $pState === 'faulty' ? '#f87171' : ($pState === 'reserved' ? '#fbbf24' : 'var(--text-primary)') }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $pCode }}</span>
                             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
                                 <span style="font-family:monospace;font-size:9.5px;padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--text-secondary);">P{{ $p }}</span>
-                                @if($pState === 'free')<span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(34,197,94,.16);color:#4ade80;">FREE</span>@endif
+                                @if($pState === 'free')<span style="font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px;background:rgba(34,197,94,.16);color:var(--accent-green);">FREE</span>@endif
                             </div>
                         </div>
                         <div style="font-size:11px;margin-top:3px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                            @if($pState === 'faulty') <span style="color:#f87171;font-weight:600;">FAULTY</span>{{ $pNote ? ' • ' . $pNote : '' }}
-                            @elseif($pState === 'reserved') <span style="color:#fbbf24;font-weight:600;">RESERVED</span>{{ $pNote ? ' • ' . $pNote : '' }}
-                            @else <span style="color:#4ade80;">Free Port</span> &bull; No customer (App)
+                            @if($pState === 'faulty') <span style="color:var(--accent-red);font-weight:600;">FAULTY</span>{{ $pNote ? ' • ' . $pNote : '' }}
+                            @elseif($pState === 'reserved') <span style="color:var(--accent-amber);font-weight:600;">RESERVED</span>{{ $pNote ? ' • ' . $pNote : '' }}
+                            @else <span style="color:var(--accent-green);">Free Port</span> &bull; No customer (App)
                             @endif
                         </div>
                     </button>
@@ -299,7 +299,7 @@
 <div id="addFatModal" class="solt-modal-bg">
     <div class="solt-modal" style="width:520px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;"><i class="fas fa-box-open" style="color:#4ade80;margin-right:7px;"></i>Add FAT Box inside {{ $primary->name }}</h3>
+            <h3 style="margin:0;"><i class="fas fa-box-open" style="color:var(--accent-green);margin-right:7px;"></i>Add FAT Box inside {{ $primary->name }}</h3>
             <button type="button" onclick="document.getElementById('addFatModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
         <form action="{{ route('olts.odbs.store') }}" method="POST" style="display:flex;flex-direction:column;gap:11px;">
@@ -329,7 +329,7 @@
                     <input type="text" name="name" id="afm-name" class="solt-input" placeholder="e.g. {{ $primary->name }}01" oninput="window.__afmNameEdited=true;afmUpdatePreview();" required>
                 </div>
             </div>
-            <div id="afm-seq-preview" style="font-size:11.5px;color:#c084fc;margin-top:-4px;"></div>
+            <div id="afm-seq-preview" style="font-size:11.5px;color:var(--accent-purple);margin-top:-4px;"></div>
 
             <div>
                 <label class="solt-label">Splitter Inside This FAT</label>
@@ -352,7 +352,7 @@
                     </div>
                 </div>
             </div>
-            <div id="afm-hint" style="font-size:11.5px;color:#38bdf8;margin-top:-4px;"></div>
+            <div id="afm-hint" style="font-size:11.5px;color:var(--accent-blue);margin-top:-4px;"></div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                 <div><label class="solt-label">FAT Short Label</label><input type="text" name="fat_name" id="afm-fat-name" class="solt-input" placeholder="Auto (= generated code)"></div>
@@ -375,7 +375,7 @@
 <div id="editOdbModal" class="solt-modal-bg">
     <div class="solt-modal" style="width:520px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;"><i class="fas fa-sliders-h" style="color:#fbbf24;margin-right:7px;"></i>Edit FAT Box</h3>
+            <h3 style="margin:0;"><i class="fas fa-sliders-h" style="color:var(--accent-amber);margin-right:7px;"></i>Edit FAT Box</h3>
             <button type="button" onclick="document.getElementById('editOdbModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
         <form id="editOdbForm" method="POST" style="display:flex;flex-direction:column;gap:11px;">

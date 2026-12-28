@@ -9,8 +9,8 @@
     <link rel="manifest" href="/manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#f6f8fb">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
     @php
@@ -30,20 +30,16 @@
     <script src="{{ asset('js/spa-nav.js') }}?v={{ filemtime(public_path('js/spa-nav.js')) }}" defer></script>
     <script>
         (function() {
+            if (!localStorage.getItem('absnet_ui_v4')) {
+                ['theme', 'customAccent', 'customTextPrimary', 'customTextSecondary', 'customBg'].forEach(k => localStorage.removeItem(k));
+                localStorage.setItem('absnet_ui_v4', '1');
+            }
             const currentTheme = localStorage.getItem('theme') || 'light';
             if (currentTheme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+            else document.documentElement.removeAttribute('data-theme');
 
             const customAccent = localStorage.getItem('customAccent');
             if (customAccent) document.documentElement.style.setProperty('--accent-blue', customAccent);
-            
-            const customTextPrimary = localStorage.getItem('customTextPrimary');
-            if (customTextPrimary) document.documentElement.style.setProperty('--text-primary', customTextPrimary);
-            
-            const customTextSecondary = localStorage.getItem('customTextSecondary');
-            if (customTextSecondary) document.documentElement.style.setProperty('--text-secondary', customTextSecondary);
-            
-            const customBg = localStorage.getItem('customBg');
-            if (customBg) document.documentElement.style.setProperty('--bg-dark', customBg);
         })();
     </script>
     <style>
@@ -51,12 +47,22 @@
             --bg-dark: #09090b;
             --bg-color: #09090b;
             --card-bg: #141418;
+            --card-bg-hover: #1b1b22;
+            --surface-subtle: #1e1e26;
+            --surface-color: #1e1e26;
+            --input-bg: #0c0c10;
             --accent-blue: #6366f1;
             --accent-purple: #818cf8;
+            --accent-green: #10b981;
+            --accent-red: #f43f5e;
+            --accent-amber: #f59e0b;
             --text-primary: #fafafa;
             --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --text-color: #fafafa;
             --glass-border: #27272a;
             --border-color: #27272a;
+            --border-strong: #3f3f46;
             --success: #10b981;
             --danger: #f43f5e;
             --warning: #f59e0b;
@@ -66,12 +72,22 @@
             --bg-dark: #f6f8fb;
             --bg-color: #f6f8fb;
             --card-bg: #ffffff;
+            --card-bg-hover: #f8fafc;
+            --surface-subtle: #f1f5f9;
+            --surface-color: #f1f5f9;
+            --input-bg: #ffffff;
             --text-primary: #09090b;
             --text-secondary: #334155;
+            --text-muted: #475569;
+            --text-color: #09090b;
             --glass-border: #e2e8f0;
             --border-color: #e2e8f0;
+            --border-strong: #cbd5e1;
             --accent-blue: #4f46e5;
             --accent-purple: #6d28d9;
+            --accent-green: #059669;
+            --accent-red: #dc2626;
+            --accent-amber: #b45309;
             --success: #059669;
             --danger: #dc2626;
             --warning: #d97706;
@@ -207,18 +223,17 @@
 
         /* Top Navigation */
         .navbar {
-            background: rgba(30, 41, 59, 0.85);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border-bottom: 1px solid var(--glass-border);
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
             padding: 0 24px;
-            height: 70px;
+            height: 68px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             position: sticky;
             top: 0;
             z-index: 50;
+            box-shadow: 0 1px 3px rgba(9, 9, 11, 0.05);
         }
 
         .navbar-brand {
@@ -226,16 +241,15 @@
             align-items: center;
             gap: 12px;
             text-decoration: none;
-            color: #fff;
-            font-size: 1.2rem;
-            font-weight: 700;
+            color: var(--text-primary);
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
         }
         
         .navbar-brand i {
-            font-size: 1.4rem;
-            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            font-size: 1.35rem;
+            color: var(--accent-blue);
         }
 
         .nav-links {
@@ -254,7 +268,7 @@
         }
 
         .nav-links a:hover, .nav-links a.active {
-            color: #fff;
+            color: var(--accent-blue);
         }
 
         .nav-links a.active::after {
@@ -318,18 +332,17 @@
             z-index: 999;
             width: calc(100% - 32px);
             max-width: 460px;
-            background: linear-gradient(135deg, rgba(30,41,59,0.96), rgba(15,23,42,0.96));
-            border: 1px solid rgba(56, 189, 248, 0.4);
-            border-radius: 16px;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-radius: 14px;
             padding: 12px 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 12px 30px rgba(9, 9, 11, 0.16);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            animation: slideDown 0.5s ease-out forwards;
+            animation: slideDown 0.25s ease-out forwards;
         }
 
         @keyframes slideDown { 0% { opacity: 0; transform: translate(-50%, -20px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
@@ -579,23 +592,24 @@
         }
 
         .card:hover, .glass-card:hover, .kpi-card:hover, .plan-card:hover {
-            transform: translateY(-4px) scale(1.008);
-            box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.35), 0 0 18px rgba(56, 189, 248, 0.18) !important;
-            border-color: rgba(56, 189, 248, 0.35) !important;
+            transform: none !important;
+            box-shadow: 0 4px 16px rgba(9, 9, 11, 0.08) !important;
+            border-color: var(--border-strong) !important;
         }
 
         /* Buttons micro-animation */
         .btn, button, .action-btn, .btn-logout {
-            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
         }
 
         .btn:hover, button:not(:disabled):hover, .action-btn:hover {
-            transform: translateY(-2px);
-            filter: brightness(1.1);
+            transform: none;
+            filter: none;
         }
 
         .btn:active, button:not(:disabled):active, .action-btn:active {
-            transform: translateY(1px) scale(0.98);
+            transform: none;
+            filter: brightness(0.95);
         }
 
         /* Mobile Nav Bar Item Animation */

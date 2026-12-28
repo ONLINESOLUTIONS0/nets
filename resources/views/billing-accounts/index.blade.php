@@ -4,11 +4,11 @@
 @section('content')
 <div class="header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px;">
     <div>
-        <h1 style="margin: 0; font-size: 2rem; background: linear-gradient(135deg, #fff 0%, #c084fc 50%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Billing Accounts & Wallets</h1>
+        <h1 style="margin: 0; font-size: 2rem; color: var(--text-primary);">Billing Accounts & Wallets</h1>
         <p style="color: var(--text-secondary); margin-top: 5px;">Manage corporate accounts, cash registers, and partner wallets</p>
     </div>
     <div style="display: flex; gap: 10px;">
-        <button class="btn btn-secondary" onclick="openImportModal()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 10px 20px; color: white; border-radius: 8px; font-weight: 600;"><i class="fas fa-users" style="margin-right: 8px;"></i> Import User Account</button>
+        <button class="btn btn-secondary" onclick="openImportModal()" style="background: var(--surface-subtle); border: 1px solid var(--border-color); padding: 10px 20px; color: var(--text-primary); border-radius: 8px; font-weight: 600;"><i class="fas fa-users" style="margin-right: 8px;"></i> Import User Account</button>
         <button class="btn btn-primary" onclick="openAddModal()" style="background: linear-gradient(135deg, #8b5cf6, #6366f1); border: none; padding: 10px 20px; color: white; border-radius: 8px; font-weight: 600;"><i class="fas fa-plus" style="margin-right: 8px;"></i> Add Account</button>
     </div>
 </div>
@@ -17,15 +17,15 @@
 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 25px;">
     <div class="stat-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
         <div class="stat-icon" style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); width: 50px; height: 50px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;"><i class="fas fa-wallet"></i></div>
-        <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Total Accounts</div><div style="font-size: 1.8rem; font-weight: 700; color: #fff;">{{ $totalAccounts }}</div></div>
+        <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Total Accounts</div><div style="font-size: 1.8rem; font-weight: 700; color: var(--text-primary);">{{ $totalAccounts }}</div></div>
     </div>
     <div class="stat-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
         <div class="stat-icon" style="background: rgba(34, 197, 94, 0.1); color: var(--accent-green); width: 50px; height: 50px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;"><i class="fas fa-check-circle"></i></div>
         <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Active Accounts</div><div style="font-size: 1.8rem; font-weight: 700; color: var(--accent-green);">{{ $activeAccounts }}</div></div>
     </div>
     <div class="stat-card" style="background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;">
-        <div class="stat-icon" style="background: rgba(139, 92, 246, 0.1); color: #c084fc; width: 50px; height: 50px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;"><i class="fas fa-coins"></i></div>
-        <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Total System Balance</div><div style="font-size: 1.8rem; font-weight: 700; color: #c084fc;">{{ number_format($totalBalance, 2) }}</div></div>
+        <div class="stat-icon" style="background: rgba(139, 92, 246, 0.1); color: var(--accent-purple); width: 50px; height: 50px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem;"><i class="fas fa-coins"></i></div>
+        <div><div style="color: var(--text-secondary); font-size: 0.85rem;">Total System Balance</div><div style="font-size: 1.8rem; font-weight: 700; color: var(--accent-purple);">{{ number_format($totalBalance, 2) }}</div></div>
     </div>
 </div>
 
@@ -67,13 +67,13 @@
             </thead>
             <tbody>
                 @forelse($items as $item)
-                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
+                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                     <td style="padding: 15px 20px;">
-                        <div style="font-weight: 600; color: #fff;">{{ $item->name }}</div>
+                        <div style="font-weight: 600; color: var(--text-primary);">{{ $item->name }}</div>
                         <div style="font-size: 0.8rem; color: var(--text-secondary);">ID: #{{ str_pad($item->id, 4, '0', STR_PAD_LEFT) }}</div>
                     </td>
                     <td style="padding: 15px 20px;">
-                        <span style="background: rgba(139, 92, 246, 0.15); color: #c084fc; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">{{ $item->type }}</span>
+                        <span style="background: rgba(139, 92, 246, 0.15); color: var(--accent-purple); padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">{{ $item->type }}</span>
                         @if($item->subscriber_id)
                             <span style="background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; margin-left: 5px;">User</span>
                         @endif
@@ -120,18 +120,18 @@
 
 <!-- Add Modal -->
 <div id="addModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-wallet" style="color:var(--accent-blue); margin-right:8px;"></i>Add Account</h3>
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.3rem;"><i class="fas fa-wallet" style="color:var(--accent-blue); margin-right:8px;"></i>Add Account</h3>
     <form action="{{ route('billing-accounts.store') }}" method="POST">
         @csrf
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Account Name *</label>
-            <input type="text" name="name" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <input type="text" name="name" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
         </div>
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom:16px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Type *</label>
-                <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
                     <option value="bank">Bank Account</option>
                     <option value="gateway">Payment Gateway</option>
                     <option value="cash">Cash Register</option>
@@ -140,16 +140,16 @@
             </div>
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Currency</label>
-                <input type="text" name="currency" value="INR" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <input type="text" name="currency" value="INR" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
             </div>
         </div>
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Initial Balance</label>
-            <input type="number" name="balance" value="0" step="0.01" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <input type="number" name="balance" value="0" step="0.01" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
         </div>
         <input type="hidden" name="status" value="active">
         <div style="display:flex; gap:12px; margin-top: 24px;">
-            <button type="button" onclick="document.getElementById('addModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
+            <button type="button" onclick="document.getElementById('addModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
             <button type="submit" style="flex:1; padding:10px; border-radius:8px; border:none; background:linear-gradient(135deg, #8b5cf6, #6366f1); color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(139,92,246,0.3);">Save Account</button>
         </div>
     </form>
@@ -158,13 +158,13 @@
 
 <!-- Import User Modal -->
 <div id="importModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-users" style="color:var(--accent-blue); margin-right:8px;"></i>Import User Account</h3>
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.3rem;"><i class="fas fa-users" style="color:var(--accent-blue); margin-right:8px;"></i>Import User Account</h3>
     <form action="{{ route('billing-accounts.import-user') }}" method="POST">
         @csrf
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Select Subscriber *</label>
-            <select name="subscriber_id" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <select name="subscriber_id" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
                 <option value="">-- Select Subscriber --</option>
                 @foreach($unlinkedSubscribers as $sub)
                     <option value="{{ $sub->id }}">{{ $sub->full_name }} ({{ $sub->phone ?? 'No Phone' }})</option>
@@ -172,7 +172,7 @@
             </select>
         </div>
         <div style="display:flex; gap:12px; margin-top: 24px;">
-            <button type="button" onclick="document.getElementById('importModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
+            <button type="button" onclick="document.getElementById('importModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
             <button type="submit" style="flex:1; padding:10px; border-radius:8px; border:none; background:linear-gradient(135deg, #38bdf8, #0284c7); color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3);">Import to Ledger</button>
         </div>
     </form>
@@ -181,32 +181,32 @@
 
 <!-- Adjust Balance Modal -->
 <div id="adjustModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-exchange-alt" style="color:#22c55e; margin-right:8px;"></i>Adjust Balance</h3>
-    <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:-10px; margin-bottom:20px;">Account: <strong id="adjustAccountName" style="color:#fff;"></strong> (Balance: <span id="adjustCurrentBalance"></span>)</p>
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.3rem;"><i class="fas fa-exchange-alt" style="color:#22c55e; margin-right:8px;"></i>Adjust Balance</h3>
+    <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:-10px; margin-bottom:20px;">Account: <strong id="adjustAccountName" style="color:var(--text-primary);"></strong> (Balance: <span id="adjustCurrentBalance"></span>)</p>
     
     <form id="adjustForm" method="POST">
         @csrf
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom:16px;">
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Operation *</label>
-                <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <select name="type" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
                     <option value="credit">Credit (Add Funds)</option>
                     <option value="debit">Debit (Deduct Funds)</option>
                 </select>
             </div>
             <div>
                 <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Amount *</label>
-                <input type="number" name="amount" step="0.01" min="0.01" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+                <input type="number" name="amount" step="0.01" min="0.01" required style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
             </div>
         </div>
         <div style="margin-bottom:16px;">
             <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Description / Reason *</label>
-            <input type="text" name="description" required placeholder="e.g. Manual deposit, correction" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; box-sizing:border-box;">
+            <input type="text" name="description" required placeholder="e.g. Manual deposit, correction" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); box-sizing:border-box;">
         </div>
         
         <div style="display:flex; gap:12px; margin-top: 24px;">
-            <button type="button" onclick="document.getElementById('adjustModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
+            <button type="button" onclick="document.getElementById('adjustModal').style.display='none'" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600;">Cancel</button>
             <button type="submit" style="flex:1; padding:10px; border-radius:8px; border:none; background:rgba(34,197,94,0.2); color:#22c55e; border:1px solid rgba(34,197,94,0.4); cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(34,197,94,0.15);">Confirm Update</button>
         </div>
     </form>

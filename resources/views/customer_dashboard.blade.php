@@ -62,7 +62,7 @@
         <h3 style="margin-bottom: 20px; font-size: 1rem;"><i class="fas fa-link" style="color: var(--accent-blue)"></i> Your Public Registration Link</h3>
         <p style="color: var(--text-secondary); margin-bottom: 15px;">Send this link to your customers so they can register for a new connection. Their applications will automatically appear in your account.</p>
         <div style="display: flex; gap: 10px;">
-            <input type="text" id="kycLink" readonly value="{{ url('/kyc?reseller=' . Auth::id()) }}" style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.2); color: var(--text-primary); font-family: monospace;">
+            <input type="text" id="kycLink" readonly value="{{ url('/kyc?reseller=' . Auth::id()) }}" style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary); font-family: monospace;">
             <button class="btn btn-primary" onclick="copyKycLink()" style="background: var(--accent-blue);">
                 <i class="fas fa-copy"></i> Copy
             </button>
@@ -72,13 +72,13 @@
     <div class="glass-card" style="padding: 25px;">
         <h3 style="margin-bottom: 20px; font-size: 1rem;"><i class="fas fa-server" style="color: #f59e0b"></i> Quick Actions</h3>
         <div style="display: flex; flex-direction: column; gap: 15px;">
-            <a href="{{ route('subscribers.index') }}" class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-primary); text-align: left; padding: 12px; border: 1px solid var(--border-color);">
+            <a href="{{ route('subscribers.index') }}" class="btn" style="background: var(--surface-subtle); color: var(--text-primary); text-align: left; padding: 12px; border: 1px solid var(--border-color);">
                 <i class="fas fa-plus-circle" style="color: var(--accent-green); width: 20px;"></i> Add New Customer
             </a>
-            <a href="{{ url('/kyc') }}" class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-primary); text-align: left; padding: 12px; border: 1px solid var(--border-color);">
+            <a href="{{ url('/kyc') }}" class="btn" style="background: var(--surface-subtle); color: var(--text-primary); text-align: left; padding: 12px; border: 1px solid var(--border-color);">
                 <i class="fas fa-file-signature" style="color: var(--accent-blue); width: 20px;"></i> View KYC Applications
             </a>
-            <a href="{{ url('/mikrotik-routers') }}" class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-primary); text-align: left; padding: 12px; border: 1px solid var(--border-color);">
+            <a href="{{ url('/mikrotik-routers') }}" class="btn" style="background: var(--surface-subtle); color: var(--text-primary); text-align: left; padding: 12px; border: 1px solid var(--border-color);">
                 <i class="fas fa-network-wired" style="color: #f59e0b; width: 20px;"></i> Manage MikroTik Routers
             </a>
         </div>

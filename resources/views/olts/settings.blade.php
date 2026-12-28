@@ -117,7 +117,7 @@
 <div id="editZoneModal" class="solt-modal-bg">
     <div class="solt-modal" style="width:520px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3 style="margin:0;"><i class="fas fa-map-marked-alt" style="color:#38bdf8;margin-right:7px;"></i>Edit District / Zone</h3>
+            <h3 style="margin:0;"><i class="fas fa-map-marked-alt" style="color:var(--accent-blue);margin-right:7px;"></i>Edit District / Zone</h3>
             <button type="button" onclick="document.getElementById('editZoneModal').classList.remove('show')" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
         </div>
         <form id="editZoneForm" method="POST" style="display:flex;flex-direction:column;gap:11px;">
@@ -212,7 +212,7 @@ function openEditZoneModal(btn) {
                 @foreach($speedProfiles as $sp)
                     <tr>
                         <td><strong>{{ $sp->name }}</strong> @if($sp->is_default)<span class="solt-pill g">Default</span>@endif</td>
-                        <td style="font-family:monospace;color:#38bdf8;">{{ $sp->olt_profile_name }}</td>
+                        <td style="font-family:monospace;color:var(--accent-blue);">{{ $sp->olt_profile_name }}</td>
                         <td>{{ ucfirst($sp->direction) }} â€¢ {{ strtoupper($sp->traffic_type) }}</td>
                         <td style="font-family:monospace;font-size:12px;">{{ number_format($sp->cir_kbps) }} / {{ number_format($sp->air_kbps) }} / <strong>{{ number_format($sp->eir_kbps) }}</strong></td>
                         <td>Type {{ $sp->tcont_type }}</td>
@@ -383,7 +383,7 @@ function openEditZoneModal(btn) {
     @csrf
     <div style="display:flex;flex-direction:column;gap:18px;">
         <div class="solt-card-pad" style="border-color:{{ $A['olt_write_mode'] === 'live' ? 'rgba(239,68,68,.45)' : 'rgba(251,191,36,.45)' }};">
-            <h3 style="margin:0 0 6px;font-size:15px;font-weight:700;"><i class="fas fa-shield-alt" style="color:#fbbf24;margin-right:7px;"></i>Write Mode (master safety switch)</h3>
+            <h3 style="margin:0 0 6px;font-size:15px;font-weight:700;"><i class="fas fa-shield-alt" style="color:var(--accent-amber);margin-right:7px;"></i>Write Mode (master safety switch)</h3>
             <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-secondary);">In <strong>Dry-run</strong> the panel reads from OLTs but never changes them: every authorize / delete / VLAN / enable / disable is only previewed and logged, and the database is not touched. Switch to <strong>Live</strong> only after testing on a spare ONU.</p>
             <select name="olt_write_mode" class="solt-select" {{ $canAdmin ? '' : 'disabled' }}>
                 <option value="dry_run" {{ $A['olt_write_mode'] !== 'live' ? 'selected' : '' }}>Dry-run â€” preview only (SAFE)</option>
@@ -400,7 +400,7 @@ function openEditZoneModal(btn) {
         </div>
 
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 6px;font-size:15px;font-weight:700;"><i class="fas fa-user-times" style="color:#c084fc;margin-right:7px;"></i>Remove ONT from OLT when a subscriber is deleted</h3>
+            <h3 style="margin:0 0 6px;font-size:15px;font-weight:700;"><i class="fas fa-user-times" style="color:var(--accent-purple);margin-right:7px;"></i>Remove ONT from OLT when a subscriber is deleted</h3>
             <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-secondary);">When a subscriber is deleted in the panel, the ONT linked to that subscriber is queued for removal from the OLT. Before deleting, the panel re-reads the OLT and refuses if the ONT slot now holds a <em>different</em> serial. It obeys the write mode above (in Dry-run the removals just wait in the review list below). Billing is not involved &mdash; suspension/expiry never touches the OLT.</p>
             <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:10px;"><input type="checkbox" name="olt_remove_onu_on_subscriber_delete" value="1" {{ $A['olt_remove_onu_on_subscriber_delete'] === '1' ? 'checked' : '' }} {{ $canAdmin ? '' : 'disabled' }}> Remove the ONT from the OLT when its subscriber is deleted</label>
             <div style="max-width:260px;"><label class="solt-label">Max ONTs removed automatically per run</label><input type="number" name="olt_removal_max_per_run" min="1" max="200" value="{{ $A['olt_removal_max_per_run'] }}" class="solt-input" {{ $canAdmin ? '' : 'disabled' }}><div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">More than this waiting at once (e.g. a bulk delete) = nothing is removed automatically; an operator must review and approve.</div></div>
@@ -409,8 +409,8 @@ function openEditZoneModal(btn) {
 
     <div style="display:flex;flex-direction:column;gap:18px;">
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 6px;font-size:15px;font-weight:700;"><i class="fas fa-bell" style="color:#f87171;margin-right:7px;"></i>Alerts (Telegram / SMS / WhatsApp / Email)</h3>
-            <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-secondary);">Delivered through <a href="{{ url('/settings/notifications') }}" style="color:#38bdf8;">Notification settings</a> (event: <em>OLT &amp; ONU Alerts</em>). Each condition alerts once, reminds periodically, and sends a recovery message.</p>
+            <h3 style="margin:0 0 6px;font-size:15px;font-weight:700;"><i class="fas fa-bell" style="color:var(--accent-red);margin-right:7px;"></i>Alerts (Telegram / SMS / WhatsApp / Email)</h3>
+            <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-secondary);">Delivered through <a href="{{ url('/settings/notifications') }}" style="color:var(--accent-blue);">Notification settings</a> (event: <em>OLT &amp; ONU Alerts</em>). Each condition alerts once, reminds periodically, and sends a recovery message.</p>
             <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;margin-bottom:12px;">
                 <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="olt_alerts_enabled" value="1" {{ $A['olt_alerts_enabled'] === '1' ? 'checked' : '' }} {{ $canAdmin ? '' : 'disabled' }}> Enable OLT / ONU alerts</label>
                 <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="olt_alert_new_onu" value="1" {{ $A['olt_alert_new_onu'] === '1' ? 'checked' : '' }} {{ $canAdmin ? '' : 'disabled' }}> Alert when a new ONU is waiting for authorization</label>
@@ -455,7 +455,7 @@ function openEditZoneModal(btn) {
 <div class="solt-card" style="margin-top:18px;">
     <div style="padding:14px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-            <div style="font-weight:700;font-size:15px;"><i class="fas fa-user-times" style="color:#c084fc;margin-right:7px;"></i>ONTs waiting to be removed from the OLT</div>
+            <div style="font-weight:700;font-size:15px;"><i class="fas fa-user-times" style="color:var(--accent-purple);margin-right:7px;"></i>ONTs waiting to be removed from the OLT</div>
             <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">ONTs whose subscriber was deleted. Removal is verified against the OLT and audited.</div>
         </div>
         @if($pendingRemovals->count() > 0)
@@ -475,7 +475,7 @@ function openEditZoneModal(btn) {
                     <td>{{ $pr->olt->name ?? '—' }} • <span style="font-family:monospace;">{{ $pr->pon_port }}</span></td>
                     <td style="font-size:12px;">{{ optional($pr->removal_requested_at)->diffForHumans() }}</td>
                     <td style="font-size:12px;">
-                        @if($pr->removal_last_error)<span style="color:#fbbf24;">{{ $pr->removal_last_error }}</span>@else<span style="color:var(--text-secondary);">waiting</span>@endif
+                        @if($pr->removal_last_error)<span style="color:var(--accent-amber);">{{ $pr->removal_last_error }}</span>@else<span style="color:var(--text-secondary);">waiting</span>@endif
                         @if($pr->removal_attempts > 0)<div style="color:var(--text-secondary);">attempts: {{ $pr->removal_attempts }}</div>@endif
                     </td>
                     <td style="text-align:right;white-space:nowrap;">

@@ -31,15 +31,15 @@
     <form method="GET" action="{{ url('/financial/expenses') }}" style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
         <div>
             <label class="form-label" style="display: block; margin-bottom: 5px; color: var(--text-secondary); font-size: 0.85rem;">Start Date</label>
-            <input type="date" name="start_date" value="{{ request('start_date') }}" class="form-control" style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
+            <input type="date" name="start_date" value="{{ request('start_date') }}" class="form-control" style="background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
         </div>
         <div>
             <label class="form-label" style="display: block; margin-bottom: 5px; color: var(--text-secondary); font-size: 0.85rem;">End Date</label>
-            <input type="date" name="end_date" value="{{ request('end_date') }}" class="form-control" style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
+            <input type="date" name="end_date" value="{{ request('end_date') }}" class="form-control" style="background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px;">
         </div>
         <div>
             <label class="form-label" style="display: block; margin-bottom: 5px; color: var(--text-secondary); font-size: 0.85rem;">Category</label>
-            <select name="category_id" class="form-control" style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; min-width: 150px;">
+            <select name="category_id" class="form-control" style="background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; min-width: 150px;">
                 <option value="All" {{ request('category_id') === 'All' ? 'selected' : '' }}>All Categories</option>
                 @foreach($categories as $cat)
                     <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
@@ -53,11 +53,11 @@
 </div>
 
 <div class="glass-card" style="padding: 20px;">
-    <h3 style="margin-bottom: 20px; font-size: 1.1rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">Expense Ledger</h3>
+    <h3 style="margin-bottom: 20px; font-size: 1.1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">Expense Ledger</h3>
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
             <thead>
-                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid rgba(255,255,255,0.2);">
+                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid var(--border-color);">
                     <th style="padding: 12px 10px;">Date</th>
                     <th style="padding: 12px 10px;">Category</th>
                     <th style="padding: 12px 10px;">Vendor</th>
@@ -69,7 +69,7 @@
             </thead>
             <tbody>
                 @forelse($expenses as $exp)
-                <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <tr style="border-bottom: 1px solid var(--border-color);">
                     <td style="padding: 12px 10px; color: var(--text-primary);">{{ \Carbon\Carbon::parse($exp->date)->format('d M Y') }}</td>
                     <td style="padding: 12px 10px; color: var(--text-primary);">{{ $exp->category->name ?? 'Uncategorized' }}</td>
                     <td style="padding: 12px 10px; color: var(--text-primary);">{{ $exp->vendor->name ?? 'N/A' }}</td>
@@ -97,11 +97,11 @@
             @csrf
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Date</label>
-                <input type="date" name="date" required value="{{ date('Y-m-d') }}" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                <input type="date" name="date" required value="{{ date('Y-m-d') }}" class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
             </div>
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Category</label>
-                <select name="expense_category_id" required class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                <select name="expense_category_id" required class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
                     <option value="">Select Category</option>
                     @foreach($categories as $cat)
                         <option value="{{ $cat->id }}">{{ $cat->name }}</option>
@@ -111,17 +111,17 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                 <div>
                     <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Base Amount</label>
-                    <input type="number" step="0.01" name="amount" required class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                    <input type="number" step="0.01" name="amount" required class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
                 </div>
                 <div>
                     <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">GST Amount</label>
-                    <input type="number" step="0.01" name="gst_amount" value="0" required class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                    <input type="number" step="0.01" name="gst_amount" value="0" required class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
                 </div>
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                 <div>
                     <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Vendor (Optional)</label>
-                    <select name="vendor_id" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                    <select name="vendor_id" class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
                         <option value="">Select Vendor</option>
                         @foreach($vendors as $ven)
                             <option value="{{ $ven->id }}">{{ $ven->name }}</option>
@@ -130,16 +130,16 @@
                 </div>
                 <div>
                     <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Reference / Bill #</label>
-                    <input type="text" name="reference_number" placeholder="e.g. INV-9876" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                    <input type="text" name="reference_number" placeholder="e.g. INV-9876" class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
                 </div>
             </div>
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Notes / Description</label>
-                <input type="text" name="notes" placeholder="Upstream bandwidth, Fiber repair, Office rent..." class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                <input type="text" name="notes" placeholder="Upstream bandwidth, Fiber repair, Office rent..." class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
             </div>
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Payment Method</label>
-                <select name="payment_method" required class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: white; padding: 10px; border-radius: 6px;">
+                <select name="payment_method" required class="form-control" style="width: 100%; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); color: var(--text-primary); padding: 10px; border-radius: 6px;">
                     <option value="Bank Transfer">Bank Transfer</option>
                     <option value="Cash">Cash</option>
                     <option value="UPI">UPI</option>

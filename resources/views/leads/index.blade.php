@@ -19,19 +19,19 @@
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:18px;">
     <div class="card" style="padding:14px;">
         <div style="font-size:11.5px;color:var(--text-secondary);font-weight:700;text-transform:uppercase;">Open Area Leads</div>
-        <div style="font-size:26px;font-weight:900;color:#38bdf8;">{{ $counts['open'] }}</div>
+        <div style="font-size:26px;font-weight:900;color:var(--accent-blue);">{{ $counts['open'] }}</div>
     </div>
     <div class="card" style="padding:14px;">
         <div style="font-size:11.5px;color:var(--text-secondary);font-weight:700;text-transform:uppercase;">New (Uncontacted)</div>
-        <div style="font-size:26px;font-weight:900;color:#fbbf24;">{{ $counts['new'] }}</div>
+        <div style="font-size:26px;font-weight:900;color:var(--accent-amber);">{{ $counts['new'] }}</div>
     </div>
     <div class="card" style="padding:14px;">
         <div style="font-size:11.5px;color:var(--text-secondary);font-weight:700;text-transform:uppercase;">Converted / Installed</div>
-        <div style="font-size:26px;font-weight:900;color:#4ade80;">{{ $counts['converted'] }}</div>
+        <div style="font-size:26px;font-weight:900;color:var(--accent-green);">{{ $counts['converted'] }}</div>
     </div>
     <div class="card" style="padding:14px;">
         <div style="font-size:11.5px;color:var(--text-secondary);font-weight:700;text-transform:uppercase;">Public Webhook API</div>
-        <div style="font-size:11.5px;font-family:monospace;color:#a78bfa;margin-top:6px;word-break:break-all;">POST /api/public/book-connection</div>
+        <div style="font-size:11.5px;font-family:monospace;color:var(--accent-purple);margin-top:6px;word-break:break-all;">POST /api/public/book-connection</div>
     </div>
 </div>
 

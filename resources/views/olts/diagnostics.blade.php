@@ -13,7 +13,7 @@
 <!-- Tier 1: F1 Feeder / Probable PON Cuts -->
 <div class="solt-card" style="margin-bottom:18px;">
     <div style="padding:14px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-cut" style="color:#f87171;margin-right:8px;"></i>Tier 1 — F1 Feeder / Whole-PON Outages</h3>
+        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-cut" style="color:var(--accent-red);margin-right:8px;"></i>Tier 1 — F1 Feeder / Whole-PON Outages</h3>
         <span class="solt-pill {{ $probableCuts->isEmpty() ? 'g' : 'r' }}">{{ $probableCuts->count() }} PON(s)</span>
     </div>
     <table class="solt-table">
@@ -22,7 +22,7 @@
             @forelse($probableCuts as $cut)
                 <tr>
                     <td><strong>{{ $cut['olt']->name ?? 'OLT' }}</strong></td>
-                    <td style="font-family:monospace;color:#38bdf8;font-weight:700;">{{ $cut['pon_port'] }}</td>
+                    <td style="font-family:monospace;color:var(--accent-blue);font-weight:700;">{{ $cut['pon_port'] }}</td>
                     <td><span class="solt-pill r">{{ $cut['count'] }} / {{ $cut['total'] ?? $cut['count'] }} ONUs</span></td>
                     <td>{{ $cut['fat_count'] ?? 0 }} FAT(s)</td>
                     <td>{{ $cut['los'] }} LOS / {{ $cut['gasp'] }} Dying Gasp</td>
@@ -39,7 +39,7 @@
 <!-- Tier 2: F2 Distribution / Isolated FAT Box Cuts -->
 <div class="solt-card" style="margin-bottom:18px;">
     <div style="padding:14px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-box-open" style="color:#c084fc;margin-right:8px;"></i>Tier 2 — F2 / FAT Box Outages (Pinpointed Primary Leg &amp; Pole)</h3>
+        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-box-open" style="color:var(--accent-purple);margin-right:8px;"></i>Tier 2 — F2 / FAT Box Outages (Pinpointed Primary Leg &amp; Pole)</h3>
         <span class="solt-pill {{ $fatOutages->isEmpty() ? 'g' : 'r' }}">{{ $fatOutages->count() }} FAT(s) Down</span>
     </div>
     <table class="solt-table">
@@ -65,7 +65,7 @@
 <!-- Tier 3: High-Attenuation FAT Boxes vs Airtel Optical Budget -->
 <div class="solt-card" style="margin-bottom:18px;">
     <div style="padding:14px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-wave-square" style="color:#fbbf24;margin-right:8px;"></i>Tier 3 — High-Loss FAT Boxes (Excess Fiber Attenuation vs Optical Budget)</h3>
+        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-wave-square" style="color:var(--accent-amber);margin-right:8px;"></i>Tier 3 — High-Loss FAT Boxes (Excess Fiber Attenuation vs Optical Budget)</h3>
         <span class="solt-pill {{ $degradedFats->isEmpty() ? 'g' : 'y' }}">{{ $degradedFats->count() }} FAT(s) Degraded</span>
     </div>
     <table class="solt-table">
@@ -77,7 +77,7 @@
                     <td>{{ $df['primary'] ? $df['primary']->name . ($df['odb']->parent_port ? ' Leg #' . $df['odb']->parent_port . ' → ' : ' → ') : '' }}<strong>{{ $df['odb']->fat_name ?: $df['odb']->name }}</strong><div style="font-size:11px;color:var(--text-secondary);">{{ $df['odb']->fat_location ?: '' }}</div></td>
                     <td>{{ $df['onu_count'] }}</td>
                     <td style="font-family:monospace;">{{ $df['budget']['expected_rx_dbm'] }} dBm ({{ $df['budget']['grade_label'] }})</td>
-                    <td style="font-family:monospace;color:#f87171;">{{ $df['budget']['actual_avg_rx_dbm'] }} dBm <span style="color:var(--text-secondary);">/ worst {{ $df['budget']['actual_worst_rx_dbm'] }} dBm</span></td>
+                    <td style="font-family:monospace;color:var(--accent-red);">{{ $df['budget']['actual_avg_rx_dbm'] }} dBm <span style="color:var(--text-secondary);">/ worst {{ $df['budget']['actual_worst_rx_dbm'] }} dBm</span></td>
                     <td><span class="solt-pill r">{{ $df['budget']['excess_loss_db'] }} dB excess</span></td>
                     <td style="text-align:right;"><a href="{{ route('olts.configured', ['odb_id' => $df['odb']->id]) }}" class="solt-btn yl">Check Drops</a></td>
                 </tr>
@@ -91,7 +91,7 @@
 <!-- Degraded Optical Power -->
 <div class="solt-card" style="margin-bottom:18px;">
     <div style="padding:14px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-exclamation-triangle" style="color:#fbbf24;margin-right:8px;"></i>Degraded Optical Signal ONUs (Rx &lt; -25.0 dBm)</h3>
+        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-exclamation-triangle" style="color:var(--accent-amber);margin-right:8px;"></i>Degraded Optical Signal ONUs (Rx &lt; -25.0 dBm)</h3>
         <span class="solt-pill y">{{ $lowSignalOnus->count() }} ONUs</span>
     </div>
     <table class="solt-table">
@@ -119,7 +119,7 @@
 <!-- Individual LOS & Power Fail List -->
 <div class="solt-card">
     <div style="padding:14px 18px;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-bell" style="color:#f87171;margin-right:8px;"></i>Offline / LOS / Dying Gasp ONUs</h3>
+        <h3 style="margin:0;font-size:14.5px;font-weight:700;"><i class="fas fa-bell" style="color:var(--accent-red);margin-right:8px;"></i>Offline / LOS / Dying Gasp ONUs</h3>
         <span class="solt-pill r">{{ $losOnus->count() + $powerFailOnus->count() }} Offline</span>
     </div>
     <table class="solt-table">

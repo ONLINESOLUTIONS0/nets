@@ -4,7 +4,7 @@
 @section('content')
 <div class="header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px;">
     <div>
-        <h1 style="margin: 0; font-size: 2rem; background: linear-gradient(135deg, #fff 0%, #c084fc 50%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Payment Receipts</h1>
+        <h1 style="margin: 0; font-size: 2rem; color: var(--text-primary);">Payment Receipts</h1>
         <p style="color: var(--text-secondary); margin-top: 5px;">View all subscriber payments and ledger receipts</p>
     </div>
 </div>
@@ -19,7 +19,7 @@
     
     <div style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
         <form method="GET" action="{{ route('payments.index') }}" style="display:flex; gap:10px; width: 100%;">
-            <input type="text" name="search" placeholder="Search Receipt Number or Subscriber..." value="{{ request('search') }}" style="flex:1; padding: 10px 15px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--card-bg); color: #fff;">
+            <input type="text" name="search" placeholder="Search Receipt Number or Subscriber..." value="{{ request('search') }}" style="flex:1; padding: 10px 15px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--card-bg); color: var(--text-primary);">
             <button type="submit" class="btn btn-primary" style="padding: 10px 20px; border-radius: 8px; border: none; background: var(--accent-blue); color: #fff; cursor: pointer;">Search</button>
         </form>
     </div>
@@ -37,13 +37,13 @@
             </thead>
             <tbody>
                 @forelse($payments as $payment)
-                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
+                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                     <td style="padding: 15px 20px;">
-                        <div style="font-weight: 600; color: #fff;">{{ $payment->date }}</div>
+                        <div style="font-weight: 600; color: var(--text-primary);">{{ $payment->date }}</div>
                         <div style="font-size: 0.85rem; font-family: monospace; color: var(--accent-blue); margin-top: 4px;">{{ $payment->receipt_number }}</div>
                     </td>
                     <td style="padding: 15px 20px;">
-                        <div style="font-weight: 600; color: #fff;">{{ $payment->subscriber->full_name ?? 'Unknown' }}</div>
+                        <div style="font-weight: 600; color: var(--text-primary);">{{ $payment->subscriber->full_name ?? 'Unknown' }}</div>
                         <div style="font-size: 0.8rem; color: var(--text-secondary);">{{ $payment->subscriber->username ?? '' }}</div>
                     </td>
                     <td style="padding: 15px 20px;">
@@ -54,7 +54,7 @@
                         @endif
                     </td>
                     <td style="padding: 15px 20px;">
-                        <span style="background: rgba(255,255,255,0.1); color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">{{ $payment->payment_method }}</span>
+                        <span style="background: var(--surface-subtle); color: var(--text-primary); padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">{{ $payment->payment_method }}</span>
                         @if($payment->reference_number)
                             <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px;">Ref: {{ $payment->reference_number }}</div>
                         @endif

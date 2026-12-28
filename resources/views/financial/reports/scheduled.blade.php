@@ -14,7 +14,7 @@
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
             <thead>
-                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2);">
+                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); background: var(--surface-subtle);">
                     <th style="padding: 15px 10px;">Report Type</th>
                     <th style="padding: 15px 10px;">Delivery Frequency</th>
                     <th style="padding: 15px 10px;">Recipients</th>
@@ -24,12 +24,12 @@
             </thead>
             <tbody>
                 @foreach($reports as $report)
-                <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.3s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
+                <tr style="border-bottom: 1px solid var(--border-color); transition: background 0.3s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                     <td style="padding: 15px 10px; color: var(--text-primary); font-weight: 600;">
                         <i class="fas fa-file-pdf" style="color: var(--accent-red); margin-right: 8px;"></i> {{ $report->name }}
                     </td>
                     <td style="padding: 15px 10px; color: var(--text-primary);">
-                        <div style="display: inline-block; background: rgba(0,0,0,0.2); padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+                        <div style="display: inline-block; background: var(--surface-subtle); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color);">
                             <i class="fas fa-clock fa-sm" style="color: var(--accent-blue); margin-right: 5px;"></i> {{ $report->frequency }}
                         </div>
                     </td>

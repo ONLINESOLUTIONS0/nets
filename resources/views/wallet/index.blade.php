@@ -32,7 +32,7 @@
             @csrf
             <div style="flex: 1; min-width: 200px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Select User</label>
-                <select name="user_id" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <select name="user_id" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
                     <option value="">-- Select Reseller or LCO --</option>
                     @foreach($users as $u)
                         <option value="{{ $u->id }}">{{ $u->username }} ({{ ucfirst($u->role) }}) - Bal: Rs {{ number_format($u->wallet_balance, 2) }}</option>
@@ -41,11 +41,11 @@
             </div>
             <div style="flex: 1; min-width: 150px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Amount (Rs)</label>
-                <input type="number" step="0.01" name="amount" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="number" step="0.01" name="amount" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
             <div style="flex: 2; min-width: 250px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Description</label>
-                <input type="text" name="description" placeholder="e.g. Wire Transfer Ref #12345" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <input type="text" name="description" placeholder="e.g. Wire Transfer Ref #12345" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
             </div>
             <div>
                 <button type="submit" class="btn btn-primary" style="padding: 10px 25px;"><i class="fas fa-paper-plane" style="margin-right: 8px;"></i>Add Funds</button>
@@ -60,7 +60,7 @@
             @csrf
             <div style="flex: 1; max-width: 300px;">
                 <label style="display: block; margin-bottom: 5px; color: var(--text-secondary);">Amount (Rs)</label>
-                <input type="number" step="0.01" name="amount" min="1" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);" placeholder="e.g. 500">
+                <input type="number" step="0.01" name="amount" min="1" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);" placeholder="e.g. 500">
             </div>
             <div>
                 <button type="submit" class="btn btn-primary" style="padding: 10px 25px;"><i class="fas fa-lock" style="margin-right: 8px;"></i>Pay Securely</button>
@@ -74,20 +74,20 @@
             <h3 style="margin: 0; color: var(--text-primary);"><i class="fas fa-list-alt" style="color: var(--accent-blue); margin-right: 10px;"></i>Transaction Ledger</h3>
             <form action="{{ route('wallet.index') }}" method="GET" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
                 @if($user->is_admin || strtolower($user->role) === 'admin')
-                <select name="user_id" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <select name="user_id" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
                     <option value="">All Users</option>
                     @foreach($users as $u)
                         <option value="{{ $u->id }}" {{ request('user_id') == $u->id ? 'selected' : '' }}>{{ $u->username }}</option>
                     @endforeach
                 </select>
                 @endif
-                <select name="type" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);">
+                <select name="type" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);">
                     <option value="">All Types</option>
                     <option value="credit" {{ request('type') == 'credit' ? 'selected' : '' }}>Credit</option>
                     <option value="debit" {{ request('type') == 'debit' ? 'selected' : '' }}>Debit</option>
                 </select>
-                <input type="date" name="start_date" value="{{ request('start_date') }}" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);" title="Start Date">
-                <input type="date" name="end_date" value="{{ request('end_date') }}" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary);" title="End Date">
+                <input type="date" name="start_date" value="{{ request('start_date') }}" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);" title="Start Date">
+                <input type="date" name="end_date" value="{{ request('end_date') }}" style="padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary);" title="End Date">
                 <button type="submit" class="btn btn-secondary" style="padding: 8px 15px;"><i class="fas fa-filter"></i> Filter</button>
                 @if(request()->hasAny(['user_id', 'type', 'start_date', 'end_date']))
                 <a href="{{ route('wallet.index') }}" class="btn" style="padding: 8px 15px; border: 1px solid var(--border-color); color: var(--text-secondary); text-decoration: none; border-radius: 6px;">Clear</a>
@@ -128,7 +128,7 @@
                 </thead>
                 <tbody>
                     @forelse($transactions as $txn)
-                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.3s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+                    <tr style="border-bottom: 1px solid var(--border-color); transition: background 0.3s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                         <td style="padding: 15px; color: var(--text-primary);">{{ $txn->created_at->format('Y-m-d H:i') }}</td>
                         @if($user->is_admin || strtolower($user->role) === 'admin')
                         <td style="padding: 15px; color: var(--text-primary);">{{ $txn->user->username ?? 'Unknown' }}</td>

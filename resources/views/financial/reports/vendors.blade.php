@@ -11,7 +11,7 @@
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
             <thead>
-                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2);">
+                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); background: var(--surface-subtle);">
                     <th style="padding: 15px 10px;">Vendor Name</th>
                     <th style="padding: 15px 10px;">Contact Person</th>
                     <th style="padding: 15px 10px;">Phone / Email</th>
@@ -22,7 +22,7 @@
             </thead>
             <tbody>
                 @forelse($vendors as $vendor)
-                <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.3s;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
+                <tr style="border-bottom: 1px solid var(--border-color); transition: background 0.3s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                     <td style="padding: 15px 10px; color: var(--text-primary); font-weight: 600;">
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <div style="width: 35px; height: 35px; background: rgba(56,189,248,0.1); color: var(--accent-blue); border-radius: 8px; display: flex; align-items: center; justify-content: center;"><i class="fas fa-truck"></i></div>
@@ -36,7 +36,7 @@
                     </td>
                     <td style="padding: 15px 10px; color: var(--text-muted); font-family: monospace;">{{ $vendor->gst_number ?? 'Unregistered' }}</td>
                     <td style="padding: 15px 10px; text-align: center;">
-                        <span style="background: rgba(255,255,255,0.1); padding: 4px 12px; border-radius: 20px; font-weight: 600; font-size: 0.8rem;">{{ $vendor->expenses->count() }}</span>
+                        <span style="background: var(--surface-subtle); padding: 4px 12px; border-radius: 20px; font-weight: 600; font-size: 0.8rem;">{{ $vendor->expenses->count() }}</span>
                     </td>
                     <td style="padding: 15px 10px; text-align: right; color: var(--accent-red); font-weight: 700; font-size: 1.05rem;">
                         ₹{{ number_format($vendor->expenses->sum('total_amount'), 2) }}

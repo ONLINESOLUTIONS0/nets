@@ -10,7 +10,7 @@
         height: calc(100vh - 120px);
         min-height: 580px;
         max-height: 850px;
-        background: rgba(15, 23, 42, 0.75);
+        background: var(--card-bg);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
         border: 1px solid var(--glass-border);
@@ -30,7 +30,7 @@
     .wa-sidebar {
         width: 360px;
         min-width: 320px;
-        background: rgba(15, 23, 42, 0.85);
+        background: var(--card-bg);
         border-right: 1px solid var(--glass-border);
         display: flex;
         flex-direction: column;
@@ -45,7 +45,7 @@
 
     .wa-sidebar-header {
         padding: 16px;
-        background: rgba(30, 41, 59, 0.6);
+        background: var(--card-bg);
         border-bottom: 1px solid var(--glass-border);
         display: flex;
         align-items: center;
@@ -114,7 +114,7 @@
     .wa-search-input {
         width: 100%;
         padding: 10px 14px 10px 38px;
-        background: rgba(15, 23, 42, 0.6);
+        background: var(--input-bg, var(--card-bg));
         border: 1px solid var(--glass-border);
         border-radius: 20px;
         color: var(--text-primary);
@@ -138,7 +138,7 @@
         width: 5px;
     }
     .wa-chats-list::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.15);
+        background: var(--surface-subtle);
         border-radius: 4px;
     }
 
@@ -149,14 +149,14 @@
         padding: 14px 16px;
         cursor: pointer;
         transition: background 0.2s;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        border-bottom: 1px solid var(--border-color);
         position: relative;
     }
     .wa-chat-item:hover {
-        background: rgba(255, 255, 255, 0.05);
+        background: var(--surface-subtle);
     }
     [data-theme="light"] .wa-chat-item:hover {
-        background: rgba(0, 0, 0, 0.04);
+        background: var(--surface-subtle);
     }
     .wa-chat-item.active {
         background: rgba(0, 168, 132, 0.15) !important;
@@ -206,7 +206,7 @@
     }
     .wa-badge-open { background: rgba(37, 211, 102, 0.18); color: #25D366; }
     .wa-badge-pending { background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
-    .wa-badge-closed { background: rgba(148, 163, 184, 0.18); color: #94a3b8; }
+    .wa-badge-closed { background: rgba(148, 163, 184, 0.18); color: var(--text-muted); }
     .wa-badge-high { background: rgba(239, 68, 68, 0.18); color: #ef4444; }
 
     /* Right Main Chat Pane */
@@ -234,7 +234,7 @@
 
     .wa-chat-header {
         padding: 12px 20px;
-        background: rgba(30, 41, 59, 0.95);
+        background: var(--card-bg);
         backdrop-filter: blur(10px);
         border-bottom: 1px solid var(--glass-border);
         display: flex;
@@ -303,7 +303,7 @@
         margin: 8px 0;
     }
     .wa-date-chip {
-        background: rgba(15, 23, 42, 0.85);
+        background: var(--card-bg);
         color: var(--text-secondary);
         font-size: 0.75rem;
         font-weight: 600;
@@ -371,7 +371,7 @@
         font-size: 0.78rem;
         font-weight: 700;
         margin-bottom: 4px;
-        color: #38bdf8;
+        color: var(--accent-blue);
     }
     .wa-msg-row.outgoing .wa-msg-sender {
         color: #25D366;
@@ -420,7 +420,7 @@
     /* Chat Footer Input Area */
     .wa-chat-footer {
         padding: 12px 16px;
-        background: rgba(30, 41, 59, 0.95);
+        background: var(--input-bg, var(--card-bg));
         backdrop-filter: blur(10px);
         border-top: 1px solid var(--glass-border);
         z-index: 10;
@@ -443,7 +443,7 @@
     .wa-quick-chips::-webkit-scrollbar { display: none; }
 
     .wa-chip {
-        background: rgba(255, 255, 255, 0.08);
+        background: var(--surface-subtle);
         border: 1px solid var(--glass-border);
         color: var(--text-primary);
         padding: 4px 12px;
@@ -468,7 +468,7 @@
 
     .wa-textarea-wrap {
         flex: 1;
-        background: rgba(15, 23, 42, 0.7);
+        background: var(--input-bg, var(--card-bg));
         border: 1px solid var(--glass-border);
         border-radius: 20px;
         padding: 8px 16px;
@@ -704,7 +704,7 @@
             <button onclick="switchSidebarTab('active')" id="sidebarTabActive" class="btn" style="flex:1; padding:7px 8px; font-size:0.78rem; font-weight:600; border-radius:8px; background:rgba(0,168,132,0.2); color:#25D366; border:1px solid rgba(0,168,132,0.4); text-align:center;">
                 Active Chats ({{ count($activeTickets) }})
             </button>
-            <button onclick="switchSidebarTab('closed')" id="sidebarTabClosed" class="btn" style="flex:1; padding:7px 8px; font-size:0.78rem; font-weight:600; border-radius:8px; background:rgba(255,255,255,0.05); color:var(--text-secondary); border:1px solid var(--glass-border); text-align:center;">
+            <button onclick="switchSidebarTab('closed')" id="sidebarTabClosed" class="btn" style="flex:1; padding:7px 8px; font-size:0.78rem; font-weight:600; border-radius:8px; background:var(--surface-subtle); color:var(--text-secondary); border:1px solid var(--glass-border); text-align:center;">
                 📜 Old History ({{ count($closedTickets) }})
             </button>
         </div>
@@ -763,7 +763,7 @@
                          onclick="selectTicket({{ $t->id }})"
                          data-subject="{{ strtolower($t->subject) }}"
                          data-id="{{ $t->id }}">
-                        <div class="wa-avatar-circle" style="background: rgba(148, 163, 184, 0.2); color:#94a3b8; font-size:0.95rem;">
+                        <div class="wa-avatar-circle" style="background: rgba(148, 163, 184, 0.2); color:var(--text-muted); font-size:0.95rem;">
                             #{{ $t->id }}
                         </div>
                         <div class="wa-chat-item-info">
@@ -818,16 +818,16 @@
             </div>
 
             <div style="display:flex; align-items:center; gap:6px;">
-                <select id="waSoundStyleSelect" onchange="changeSoundStyle(this.value)" style="background:rgba(15,23,42,0.8); color:var(--text-primary); border:1px solid var(--glass-border); padding:6px 8px; border-radius:8px; font-size:0.78rem; outline:none; cursor:pointer;" title="Choose Notification Sound Style">
+                <select id="waSoundStyleSelect" onchange="changeSoundStyle(this.value)" style="background:var(--input-bg, var(--card-bg)); color:var(--text-primary); border:1px solid var(--glass-border); padding:6px 8px; border-radius:8px; font-size:0.78rem; outline:none; cursor:pointer;" title="Choose Notification Sound Style">
                     <option value="wa_bell">🔔 Bell</option>
                     <option value="wa_pop">💦 Water Pop</option>
                     <option value="ios_tritone">🎶 Tri-Tone</option>
                     <option value="classic">🎵 Chime</option>
                 </select>
-                <button onclick="toggleSound()" class="btn" id="waSoundToggleBtn" style="background:rgba(255,255,255,0.08); color:var(--text-primary); border:1px solid var(--glass-border); padding:6px 10px; border-radius:8px; font-size:0.85rem;" title="Sound Notifications: ON">
+                <button onclick="toggleSound()" class="btn" id="waSoundToggleBtn" style="background:var(--surface-subtle); color:var(--text-primary); border:1px solid var(--glass-border); padding:6px 10px; border-radius:8px; font-size:0.85rem;" title="Sound Notifications: ON">
                     <i class="fas fa-volume-up" id="waSoundIcon" style="color:#10b981;"></i>
                 </button>
-                <button onclick="refreshCurrentChat()" class="btn" style="background:rgba(255,255,255,0.08); color:var(--text-primary); border:1px solid var(--glass-border); padding:6px 10px; border-radius:8px; font-size:0.85rem;" title="Refresh Chat">
+                <button onclick="refreshCurrentChat()" class="btn" style="background:var(--surface-subtle); color:var(--text-primary); border:1px solid var(--glass-border); padding:6px 10px; border-radius:8px; font-size:0.85rem;" title="Refresh Chat">
                     <i class="fas fa-sync-alt" id="refreshSpinIcon"></i>
                 </button>
             </div>
@@ -850,7 +850,7 @@
         </div>
 
         <!-- Closed Ticket Notice Banner -->
-        <div id="waClosedNoticeBanner" style="display:none; padding:12px 18px; background:rgba(15,23,42,0.95); backdrop-filter:blur(10px); border-top:1px solid var(--glass-border); color:var(--text-secondary); font-size:0.85rem; align-items:center; justify-content:space-between; z-index:10;">
+        <div id="waClosedNoticeBanner" style="display:none; padding:12px 18px; background:var(--card-bg); backdrop-filter:blur(10px); border-top:1px solid var(--glass-border); color:var(--text-secondary); font-size:0.85rem; align-items:center; justify-content:space-between; z-index:10;">
             <span style="display:flex; align-items:center; gap:8px;">
                 <i class="fas fa-lock" style="color:var(--text-secondary);"></i> This ticket is <strong>Closed</strong>. Read-only mode.
             </span>
@@ -878,7 +878,7 @@
             </div>
 
             <div class="wa-input-row">
-                <label for="waAttachmentInput" title="Attach Photo or Screenshot" style="width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-secondary); transition:all 0.2s; flex-shrink:0;">
+                <label for="waAttachmentInput" title="Attach Photo or Screenshot" style="width:40px; height:40px; border-radius:50%; background:var(--surface-subtle); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-secondary); transition:all 0.2s; flex-shrink:0;">
                     <i class="fas fa-paperclip" style="font-size:1.1rem;"></i>
                 </label>
                 <input type="file" id="waAttachmentInput" accept="image/*,.pdf,.doc,.docx" style="display:none;" onchange="handleFileSelect(event)">
@@ -916,7 +916,7 @@
 
             <div style="margin-bottom:16px;">
                 <label style="display:block; color:var(--text-secondary); font-size:0.88rem; margin-bottom:6px; font-weight:600;">Priority Level</label>
-                <select id="newTicketPriority" name="priority" style="width:100%; padding:10px 14px; background:rgba(15,23,42,0.6); border:1px solid var(--glass-border); border-radius:8px; color:var(--text-primary);">
+                <select id="newTicketPriority" name="priority" style="width:100%; padding:10px 14px; background:var(--input-bg, var(--card-bg)); border:1px solid var(--glass-border); border-radius:8px; color:var(--text-primary);">
                     <option value="Low">Low Priority</option>
                     <option value="Medium" selected>Medium Priority</option>
                     <option value="High">High Priority (Urgent)</option>
@@ -925,7 +925,7 @@
 
             <div style="margin-bottom:20px;">
                 <label style="display:block; color:var(--text-secondary); font-size:0.88rem; margin-bottom:6px; font-weight:600;">Problem Details</label>
-                <textarea id="newTicketDescription" name="description" required rows="4" style="width:100%; padding:12px; background:rgba(15,23,42,0.6); border:1px solid var(--glass-border); border-radius:8px; color:var(--text-primary); font-family:inherit; resize:vertical;" placeholder="Describe your issue in detail..."></textarea>
+                <textarea id="newTicketDescription" name="description" required rows="4" style="width:100%; padding:12px; background:var(--input-bg, var(--card-bg)); border:1px solid var(--glass-border); border-radius:8px; color:var(--text-primary); font-family:inherit; resize:vertical;" placeholder="Describe your issue in detail..."></textarea>
             </div>
 
             <div style="margin-bottom:16px;">
@@ -966,8 +966,8 @@
             </button>
         </div>
 
-        <div id="troubleshootGuideBox" style="background:rgba(15, 23, 42, 0.6); border:1px solid var(--glass-border); padding:14px; border-radius:12px; margin-bottom:18px; display:none;">
-            <h4 id="guideTitle" style="margin-top:0; margin-bottom:8px; color:#fff; font-size:0.95rem;">-</h4>
+        <div id="troubleshootGuideBox" style="background:var(--card-bg); border:1px solid var(--glass-border); padding:14px; border-radius:12px; margin-bottom:18px; display:none;">
+            <h4 id="guideTitle" style="margin-top:0; margin-bottom:8px; color:var(--text-primary); font-size:0.95rem;">-</h4>
             <div id="guideSteps" style="font-size:0.85rem; color:var(--text-secondary); line-height:1.5;"></div>
         </div>
 
@@ -1135,11 +1135,11 @@
             const isImg = /\.(jpeg|jpg|gif|png|webp)(\?.*)?$/i.test(url);
             if (isImg) {
                 return `<div class="wa-msg-attachment-box" style="margin-top: 8px;">
-                    <img src="${url}" alt="Photo Attachment" onclick="openLightbox('${url}')" style="max-width: 100%; max-height: 220px; border-radius: 10px; cursor: pointer; display: block; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+                    <img src="${url}" alt="Photo Attachment" onclick="openLightbox('${url}')" style="max-width: 100%; max-height: 220px; border-radius: 10px; cursor: pointer; display: block; border: 1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
                 </div>`;
             } else {
                 return `<div class="wa-msg-attachment-box" style="margin-top: 8px;">
-                    <a href="${url}" target="_blank" download style="display: inline-flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.25); padding: 8px 12px; border-radius: 8px; color: var(--accent-blue); text-decoration: none; font-size: 0.85rem;">
+                    <a href="${url}" target="_blank" download style="display: inline-flex; align-items: center; gap: 8px; background: var(--surface-subtle); padding: 8px 12px; border-radius: 8px; color: var(--accent-blue); text-decoration: none; font-size: 0.85rem;">
                         <i class="fas fa-file-download" style="font-size: 1.1rem;"></i> Download Attachment
                     </a>
                 </div>`;

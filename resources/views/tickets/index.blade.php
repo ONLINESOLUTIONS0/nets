@@ -36,7 +36,7 @@
     </a>
     <a href="{{ route('tickets.index', ['status' => 'Open']) }}" class="card" style="padding:14px 16px; margin:0; text-decoration:none; border-left:3px solid #38bdf8;">
         <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Open</div>
-        <div style="font-size:1.45rem; font-weight:800; color:#38bdf8; margin-top:4px;">{{ $counts['open'] }}</div>
+        <div style="font-size:1.45rem; font-weight:800; color:var(--accent-blue); margin-top:4px;">{{ $counts['open'] }}</div>
     </a>
     <a href="{{ route('tickets.index', ['status' => 'Pending']) }}" class="card" style="padding:14px 16px; margin:0; text-decoration:none; border-left:3px solid #f59e0b;">
         <div style="font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:700;">Pending</div>
@@ -108,18 +108,18 @@
                     <td style="padding: 14px 20px; color: var(--text-primary); font-size: 14px;">
                         {{ Str::limit($item->subject, 45) }}
                         @if(!empty($item->category) && $item->category !== 'complaint')
-                            <span style="margin-left:6px; background:rgba(168,85,247,0.16); color:#c084fc; padding:2px 7px; border-radius:999px; font-size:0.7rem; font-weight:600; text-transform:uppercase;">{{ $item->category }}</span>
+                            <span style="margin-left:6px; background:rgba(168,85,247,0.16); color:var(--accent-purple); padding:2px 7px; border-radius:999px; font-size:0.7rem; font-weight:600; text-transform:uppercase;">{{ $item->category }}</span>
                         @endif
                     </td>
                     <td style="padding: 14px 20px; font-size: 13px;">
                         <div style="color:var(--text-primary); font-weight:600;">{{ $item->assignee ? ($item->assignee->full_name ?: $item->assignee->username) : 'Unassigned' }}</div>
                         @if($item->zone)
-                            <div style="color:#38bdf8; font-size:0.75rem;">{{ $item->zone->name }}</div>
+                            <div style="color:var(--accent-blue); font-size:0.75rem;">{{ $item->zone->name }}</div>
                         @endif
                     </td>
                     <td style="padding: 14px 20px;">
                         @if($item->status == 'Open')
-                            <span style="background:rgba(56,189,248,0.18); color:#38bdf8; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600;">{{ $item->status }}</span>
+                            <span style="background:rgba(56,189,248,0.18); color:var(--accent-blue); padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600;">{{ $item->status }}</span>
                         @elseif($item->status == 'Pending')
                             <span style="background:rgba(245,158,11,0.18); color:#f59e0b; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600;">{{ $item->status }}</span>
                         @elseif($item->status == 'Resolved')
@@ -134,7 +134,7 @@
                         @elseif($item->priority == 'Medium')
                             <span style="background:rgba(245,158,11,0.18); color:#f59e0b; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600;">{{ $item->priority }}</span>
                         @else
-                            <span style="background:rgba(56,189,248,0.18); color:#38bdf8; padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600;">{{ $item->priority }}</span>
+                            <span style="background:rgba(56,189,248,0.18); color:var(--accent-blue); padding:4px 10px; border-radius:12px; font-size:0.75rem; font-weight:600;">{{ $item->priority }}</span>
                         @endif
                     </td>
                     <td style="padding: 14px 20px; color: var(--text-secondary); font-size: 13px;">{{ $item->created_at->format('M d, Y h:i A') }}</td>

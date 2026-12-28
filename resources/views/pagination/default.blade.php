@@ -12,7 +12,7 @@
                 </li>
             @else
                 <li>
-                    <a href="{{ $paginator->previousPageUrl() }}" rel="prev" style="display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-color); color: var(--text-primary); text-decoration: none; font-size: 0.85rem; background: rgba(255,255,255,0.04);">
+                    <a href="{{ $paginator->previousPageUrl() }}" rel="prev" style="display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-color); color: var(--text-primary); text-decoration: none; font-size: 0.85rem; background: var(--surface-subtle);">
                         &lsaquo; Prev
                     </a>
                 </li>
@@ -32,7 +32,7 @@
                             </li>
                         @else
                             <li>
-                                <a href="{{ $url }}" style="display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-color); color: var(--text-primary); text-decoration: none; font-size: 0.85rem; background: rgba(255,255,255,0.04);">
+                                <a href="{{ $url }}" style="display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-color); color: var(--text-primary); text-decoration: none; font-size: 0.85rem; background: var(--surface-subtle);">
                                     {{ $page }}
                                 </a>
                             </li>
@@ -44,7 +44,7 @@
             {{-- Next Page Link --}}
             @if ($paginator->hasMorePages())
                 <li>
-                    <a href="{{ $paginator->nextPageUrl() }}" rel="next" style="display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-color); color: var(--text-primary); text-decoration: none; font-size: 0.85rem; background: rgba(255,255,255,0.04);">
+                    <a href="{{ $paginator->nextPageUrl() }}" rel="next" style="display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-color); color: var(--text-primary); text-decoration: none; font-size: 0.85rem; background: var(--surface-subtle);">
                         Next &rsaquo;
                     </a>
                 </li>

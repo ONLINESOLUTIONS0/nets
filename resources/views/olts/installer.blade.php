@@ -8,7 +8,7 @@
 <div style="max-width:860px;margin:0 auto;">
     <div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;">
         <div>
-            <h1 style="font-size:22px;font-weight:800;margin:0;color:var(--text-primary);"><i class="fas fa-mobile-alt" style="color:#4ade80;margin-right:8px;"></i>Mobile Field Installer — FTTH Port Selection</h1>
+            <h1 style="font-size:22px;font-weight:800;margin:0;color:var(--text-primary);"><i class="fas fa-mobile-alt" style="color:var(--accent-green);margin-right:8px;"></i>Mobile Field Installer — FTTH Port Selection</h1>
             <p style="color:var(--text-secondary);margin:4px 0 0;font-size:13px;">Select OLT &rarr; PON Port &rarr; Primary Splitter &rarr; FAT Box &rarr; tap exact Output Port (1–8 / 1–16 / 1–32) connected at site.</p>
         </div>
         <button type="button" class="solt-btn gr" onclick="loadInstallerTree()"><i class="fas fa-sync-alt"></i> Refresh Splitters</button>
@@ -48,7 +48,7 @@
     <!-- Step 5 Dynamic Port Grid -->
     <div class="solt-card-pad" id="inst-ports-card" style="display:none;margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-            <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-th" style="color:#38bdf8;margin-right:7px;"></i>5. Tap Installed Port on FAT Box</h3>
+            <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-th" style="color:var(--accent-blue);margin-right:7px;"></i>5. Tap Installed Port on FAT Box</h3>
             <span style="font-size:11.5px;color:var(--text-secondary);">Green = Occupied • Amber = Reserved • Red = Faulty • Dashed = Free</span>
         </div>
         <div id="inst-port-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:9px;"></div>
@@ -57,7 +57,7 @@
     <!-- Step 6 Install / Bind Customer Action Panel -->
     <div class="solt-card-pad" id="inst-form-card" style="display:none;border-color:rgba(74,222,128,.45);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-            <h3 style="margin:0;font-size:15px;font-weight:800;color:#4ade80;" id="inst-chosen-title">Port Selected</h3>
+            <h3 style="margin:0;font-size:15px;font-weight:800;color:var(--accent-green);" id="inst-chosen-title">Port Selected</h3>
             <button type="button" class="solt-btn gr" style="padding:4px 9px;" onclick="document.getElementById('inst-form-card').style.display='none';">Close</button>
         </div>
         <form id="inst-submit-form" onsubmit="submitInstallation(event)" style="display:flex;flex-direction:column;gap:12px;">

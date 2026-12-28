@@ -9,8 +9,8 @@
     <link rel="manifest" href="/manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#f6f8fb">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
     @php
@@ -28,37 +28,23 @@
     @endphp
     <link rel="icon" href="{{ asset($faviconPath) }}">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #0f172a;
-            --card-bg: #1e293b;
-            --accent-blue: #38bdf8;
-            --accent-purple: #818cf8;
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --glass-border: rgba(255,255,255,0.08);
-            --error: #ef4444;
+            --bg-dark: #f6f8fb;
+            --card-bg: #ffffff;
+            --accent-blue: #4f46e5;
+            --accent-purple: #6d28d9;
+            --text-primary: #09090b;
+            --text-secondary: #334155;
+            --glass-border: #e2e8f0;
+            --error: #dc2626;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-primary);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 16px;
-            overflow-x: hidden;
-            position: relative;
-        }
-
-        body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
             background-color: var(--bg-dark);
             color: var(--text-primary);
             display: flex;
@@ -212,60 +198,57 @@
             z-index: 999;
             width: calc(100% - 32px);
             max-width: 440px;
-            background: linear-gradient(135deg, rgba(30,41,59,0.95), rgba(15,23,42,0.95));
-            border: 1px solid rgba(56, 189, 248, 0.4);
-            border-radius: 16px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
             padding: 14px 18px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 12px 30px rgba(9, 9, 11, 0.14);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            animation: slideDown 0.5s ease-out forwards;
+            animation: slideDown 0.25s ease-out forwards;
         }
 
-        @keyframes slideDown { 0% { opacity: 0; transform: translate(-50%, -20px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+        @keyframes slideDown { 0% { opacity: 0; transform: translate(-50%, -14px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
 
         .pwa-banner-content { display: flex; align-items: center; gap: 12px; }
-        .pwa-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #fff; flex-shrink: 0; }
+        .pwa-icon { width: 40px; height: 40px; background: var(--accent-blue); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #fff; flex-shrink: 0; }
 
         .login-wrapper { position: relative; z-index: 10; width: 100%; max-width: 420px; margin: auto; }
 
         .login-card {
-            background: rgba(30, 41, 59, 0.65);
-            backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-            border: 1px solid var(--glass-border); border-radius: 28px; padding: 40px 32px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.1);
-            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            background: #ffffff;
+            border: 1px solid #e2e8f0; border-radius: 18px; padding: 36px 32px;
+            box-shadow: 0 20px 50px rgba(9, 9, 11, 0.14);
+            animation: slideUp 0.24s ease-out;
         }
 
-        @keyframes slideUp { 0% { opacity: 0; transform: translateY(40px); } 100% { opacity: 1; transform: translateY(0); } }
+        @keyframes slideUp { 0% { opacity: 0; } 100% { opacity: 1; } }
 
-        .logo-container { text-align: center; margin-bottom: 32px; }
-        h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.5px; }
-        .subtitle { color: var(--text-secondary); font-size: 0.92rem; }
+        .logo-container { text-align: center; margin-bottom: 28px; }
+        h1 { font-size: 1.65rem; font-weight: 800; color: #09090b; margin-bottom: 6px; letter-spacing: -0.02em; }
+        .subtitle { color: var(--text-secondary); font-size: 0.92rem; font-weight: 500; }
 
-        .form-group { margin-bottom: 20px; position: relative; }
-        .input-icon { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 1.1rem; transition: color 0.3s; pointer-events: none; }
+        .form-group { margin-bottom: 18px; position: relative; }
+        .input-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #475569; font-size: 1rem; transition: color 0.15s; pointer-events: none; }
         input {
-            width: 100%; padding: 16px 16px 16px 52px; background: rgba(15, 23, 42, 0.6);
-            border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; color: #fff; font-size: 1rem; transition: all 0.3s; outline: none; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+            width: 100%; padding: 13px 16px 13px 44px; background: #f8fafc;
+            border: 1px solid #cbd5e1; border-radius: 11px; color: #09090b; font-size: 0.96rem; font-weight: 500; transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s; outline: none;
         }
-        input::placeholder { color: var(--text-secondary); opacity: 0.7; }
-        input:focus { border-color: var(--accent-blue); background: rgba(15, 23, 42, 0.85); box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18), inset 0 2px 4px rgba(0,0,0,0.2); }
+        input::placeholder { color: #475569; opacity: 1; }
+        input:focus { border-color: var(--accent-blue); background: #ffffff; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
         .form-group:focus-within .input-icon { color: var(--accent-blue); }
 
         button.btn-login {
-            width: 100%; padding: 16px; background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-            color: white; border: none; border-radius: 16px; cursor: pointer; font-size: 1.05rem; font-weight: 700;
-            transition: all 0.3s; box-shadow: 0 10px 25px -5px rgba(56, 189, 248, 0.5); display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 10px;
+            width: 100%; padding: 13px 18px; background: var(--accent-blue);
+            color: #ffffff; border: none; border-radius: 11px; cursor: pointer; font-size: 0.98rem; font-weight: 700;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.28); display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 8px;
         }
-        button.btn-login:hover { transform: translateY(-2px); box-shadow: 0 15px 30px -5px rgba(56, 189, 248, 0.7); filter: brightness(1.1); }
-        button.btn-login:active { transform: translateY(1px); }
+        button.btn-login:hover { background: #4338ca; box-shadow: 0 8px 20px rgba(79, 70, 229, 0.34); }
+        button.btn-login:active { filter: brightness(0.95); }
 
-        .error-alert { background: rgba(239, 68, 68, 0.12); border-left: 4px solid var(--error); color: #fca5a5; padding: 14px 16px; border-radius: 12px; margin-bottom: 20px; font-size: 0.9rem; display: flex; align-items: center; gap: 12px; animation: shake 0.5s; }
+        .error-alert { background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid var(--error); color: #991b1b; padding: 12px 14px; border-radius: 10px; margin-bottom: 18px; font-size: 0.88rem; font-weight: 600; display: flex; align-items: center; gap: 10px; }
         @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
         /* Floating WhatsApp Chat Button */
@@ -373,8 +356,8 @@
                 <i class="fas fa-mobile-alt"></i>
             </div>
             <div>
-                <div style="font-weight: 700; font-size: 0.9rem; color: #fff;">Install ABSNET App</div>
-                <div style="font-size: 0.78rem; color: var(--text-secondary);">Add shortcut to home screen for 1-tap access</div>
+                <div style="font-weight: 700; font-size: 0.9rem; color: #09090b;">Install ABSNET App</div>
+                <div style="font-size: 0.78rem; color: #475569;">Add shortcut to home screen for 1-tap access</div>
             </div>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
@@ -454,7 +437,7 @@
                     Login to Portal <i class="fas fa-arrow-right"></i>
                 </button>
                 <div style="text-align: center; margin-top: 16px;">
-                    <a href="{{ route('apps.hub') }}" style="color: #38bdf8; text-decoration: none; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                    <a href="{{ route('apps.hub') }}" style="color: #4f46e5; text-decoration: none; font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
                         <i class="fab fa-android"></i> Download ABSNET Customer Android App
                     </a>
                 </div>
@@ -596,47 +579,43 @@
             opacity: 1;
         }
 
-        /* Opaque Glassmorphism Popup Container */
+        /* Opaque High-Contrast Daylight Modal Container */
         .modal-content {
-            background: linear-gradient(135deg, rgba(30, 41, 59, 0.98), rgba(15, 23, 42, 0.98));
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 24px;
-            padding: 32px 28px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 18px;
+            padding: 28px 24px;
             width: 100%;
             max-width: 440px;
-            box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-            transform: scale(0.92) translateY(20px);
-            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+            box-shadow: 0 24px 60px rgba(9, 9, 11, 0.25);
+            transition: opacity 0.2s ease;
             position: relative;
-            color: var(--text-primary);
+            color: #09090b;
         }
 
         .modal.open .modal-content {
-            transform: scale(1) translateY(0);
+            transform: none;
         }
 
         .forgot-opt-btn {
-            background: rgba(15, 23, 42, 0.7);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            color: var(--text-secondary);
-            padding: 12px 10px;
-            border-radius: 12px;
-            font-size: 0.88rem;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            padding: 11px 10px;
+            border-radius: 10px;
+            font-size: 0.86rem;
             font-weight: 600;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            transition: all 0.25s ease;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
         .forgot-opt-btn.active, .forgot-opt-btn:hover {
-            background: rgba(56, 189, 248, 0.15);
+            background: #eef2ff;
             border-color: var(--accent-blue);
-            color: #fff;
-            box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+            color: #3730a3;
         }
 
         @media (max-width: 480px) {
@@ -676,9 +655,9 @@
         function showForgotAlert(msg, isError = false) {
             const el = document.getElementById('forgotAlert');
             el.style.display = 'block';
-            el.style.background = isError ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)';
-            el.style.border = isError ? '1px solid #ef4444' : '1px solid #10b981';
-            el.style.color = isError ? '#fca5a5' : '#6ee7b7';
+            el.style.background = isError ? '#fef2f2' : '#ecfdf5';
+            el.style.border = isError ? '1px solid #fecaca' : '1px solid #a7f3d0';
+            el.style.color = isError ? '#991b1b' : '#065f46';
             el.innerHTML = msg;
         }
 

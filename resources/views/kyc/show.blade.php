@@ -36,7 +36,7 @@
                 @endphp
                 <img src="data:{{ $photoMime }};base64,{{ $photoData }}" alt="Customer Photo" style="width: 150px; height: 150px; object-fit: cover; border-radius: 8px; border: 2px solid var(--border-color);">
             @else
-                <div style="width: 150px; height: 150px; background: rgba(0,0,0,0.1); border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted);">No Photo</div>
+                <div style="width: 150px; height: 150px; background: var(--surface-subtle); border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted);">No Photo</div>
             @endif
         </div>
 

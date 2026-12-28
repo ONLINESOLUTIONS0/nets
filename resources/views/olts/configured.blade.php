@@ -138,7 +138,7 @@
                             @endif
                         </td>
                         <td>
-                            <a href="{{ route('olts.onus.show', [$onu->olt_id, $onu->id]) }}" style="font-family:monospace;font-weight:800;color:#38bdf8;text-decoration:none;">{{ $onu->serial_number }}</a>
+                            <a href="{{ route('olts.onus.show', [$onu->olt_id, $onu->id]) }}" style="font-family:monospace;font-weight:800;color:var(--accent-blue);text-decoration:none;">{{ $onu->serial_number }}</a>
                             <div style="font-size:11.5px;color:var(--text-primary);margin-top:2px;">{{ $onu->name ?: ($onu->onu_model ?: ($onu->vendor . ' ONT')) }}</div>
                         </td>
                         <td>
@@ -162,7 +162,7 @@
                         <td>
                             <div style="font-size:12px;">{{ $onu->zone->name ?? '—' }}</div>
                             @if($onu->odb)
-                                <div style="font-size:11px;color:#c084fc;">{{ $onu->odb->name }}{{ $onu->odb_port ? ' (P' . $onu->odb_port . ')' : '' }}</div>
+                                <div style="font-size:11px;color:var(--accent-purple);">{{ $onu->odb->name }}{{ $onu->odb_port ? ' (P' . $onu->odb_port . ')' : '' }}</div>
                             @endif
                         </td>
                         <td style="font-family:monospace;font-size:12px;">
@@ -198,7 +198,7 @@
 <div id="linkModal" class="solt-modal-bg">
     <div class="solt-modal" style="width:440px;">
         <h3 style="margin:0 0 6px;">Link ONU to subscriber</h3>
-        <p id="linkModalSn" style="font-family:monospace;color:#38bdf8;margin:0 0 10px;font-size:13px;"></p>
+        <p id="linkModalSn" style="font-family:monospace;color:var(--accent-blue);margin:0 0 10px;font-size:13px;"></p>
         <p style="font-size:12px;color:var(--text-secondary);margin:0 0 12px;">If this subscriber is later deleted, this ONT is removed from the OLT (after a safety check).</p>
         <form id="linkForm" method="POST">
             @csrf

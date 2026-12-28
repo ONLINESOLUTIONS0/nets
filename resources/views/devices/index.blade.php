@@ -126,12 +126,12 @@
 }
 
 .devices-table tbody tr:hover {
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--surface-subtle);
 }
 
 .device-name {
     font-weight: 600;
-    color: #fff;
+    color: var(--text-primary);
     font-size: 0.95rem;
 }
 
@@ -166,13 +166,13 @@
 
 .status-badge.online {
     background: rgba(34, 197, 94, 0.15);
-    color: #4ade80;
+    color: var(--accent-green);
     border: 1px solid rgba(34, 197, 94, 0.3);
 }
 
 .status-badge.offline {
     background: rgba(239, 68, 68, 0.15);
-    color: #f87171;
+    color: var(--accent-red);
     border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
@@ -201,7 +201,7 @@
 .btn-edit {
     padding: 8px 16px;
     background: rgba(56, 189, 248, 0.15);
-    color: #38bdf8;
+    color: var(--accent-blue);
     border: 1px solid rgba(56, 189, 248, 0.3);
     border-radius: 8px;
     font-size: 0.85rem;
@@ -217,7 +217,7 @@
 .btn-delete {
     padding: 8px 16px;
     background: rgba(239, 68, 68, 0.15);
-    color: #f87171;
+    color: var(--accent-red);
     border: 1px solid rgba(239, 68, 68, 0.3);
     border-radius: 8px;
     font-size: 0.85rem;
@@ -309,17 +309,17 @@
 @section('content')
 <div class="device-header">
     <div>
-        <h1 style="margin: 0; font-size: 1.8rem; background: linear-gradient(135deg, #fff 0%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;"><i class="fas fa-network-wired" style="margin-right: 10px; color: var(--accent-blue);"></i> Network Infrastructure Monitoring (NOC)</h1>
+        <h1 style="margin: 0; font-size: 1.8rem; color: var(--text-primary);"><i class="fas fa-network-wired" style="margin-right: 10px; color: var(--accent-blue);"></i> Network Infrastructure Monitoring (NOC)</h1>
         <p style="color: var(--text-secondary); margin-top: 4px; font-size: 0.9rem;">Real-time ping, telemetry, and uptime monitoring for Core Routers, Switches, OLTs, APs & Gateways</p>
     </div>
     <div style="display: flex; gap: 12px; align-items: center;">
-        <a href="{{ route('devices.sample') }}" class="btn" style="background: var(--card-bg); color: #38bdf8; padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.85rem;">
+        <a href="{{ route('devices.sample') }}" class="btn" style="background: var(--card-bg); color: var(--accent-blue); padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.85rem;">
             <i class="fas fa-file-csv"></i> Download Sample CSV
         </a>
-        <a href="{{ route('devices.export') }}" class="btn" style="background: var(--card-bg); color: #fff; padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid var(--border-color); font-size: 0.85rem;">
+        <a href="{{ route('devices.export') }}" class="btn" style="background: var(--card-bg); color: var(--text-primary); padding: 10px 16px; border-radius: 8px; text-decoration: none; border: 1px solid var(--border-color); font-size: 0.85rem;">
             <i class="fas fa-download"></i> Export CSV
         </a>
-        <button onclick="document.getElementById('importModal').style.display='flex'" class="btn" style="background: var(--card-bg); color: #fff; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; font-size: 0.85rem;">
+        <button onclick="document.getElementById('importModal').style.display='flex'" class="btn" style="background: var(--card-bg); color: var(--text-primary); padding: 10px 16px; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; font-size: 0.85rem;">
             <i class="fas fa-upload"></i> Import CSV
         </button>
         <a href="{{ route('devices.create') }}" class="btn-add">
@@ -390,7 +390,7 @@
                         <span style="background: {{ $isW ? 'rgba(99, 102, 241, 0.16)' : 'rgba(16, 185, 129, 0.14)' }}; color: {{ $isW ? '#818cf8' : '#34d399' }}; border: 1px solid {{ $isW ? 'rgba(99, 102, 241, 0.35)' : 'rgba(16, 185, 129, 0.35)' }}; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">
                             {{ $medium }}
                         </span>
-                        <span style="background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.25); padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 500;">
+                        <span style="background: rgba(56, 189, 248, 0.12); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.25); padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 500;">
                             {{ $device->device_type ?? 'Network Device' }}
                         </span>
                     </div>
@@ -401,7 +401,7 @@
                     <div class="device-mac">{{ $device->mac_address ?? 'N/A' }}</div>
                 </td>
                 <td>
-                    <div style="font-size: 0.85rem; color: #fff; font-weight: 500;">
+                    <div style="font-size: 0.85rem; color: var(--text-primary); font-weight: 500;">
                         <i class="fas fa-network-wired" style="color: var(--accent-blue); margin-right: 4px;"></i> {{ $device->monitoring_protocol ?? 'ICMP' }} {{ $device->monitoring_port ? '(' . $device->monitoring_port . ')' : '' }}
                     </div>
                     <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
@@ -409,7 +409,7 @@
                     </div>
                 </td>
                 <td style="color: var(--text-secondary); font-size: 0.9rem;">
-                    <i class="fas fa-map-marker-alt" style="color: #c084fc; margin-right: 4px;"></i> {{ $device->location ?? 'Main POP' }}
+                    <i class="fas fa-map-marker-alt" style="color: var(--accent-purple); margin-right: 4px;"></i> {{ $device->location ?? 'Main POP' }}
                 </td>
                 <td>
                     @php $lcStatus = strtolower($device->status); @endphp
@@ -470,31 +470,31 @@
     <div id="device-content" style="margin-top:12px; color:#e6eef8;">
         <p class="muted">Loading...</p>
     </div>
-    <hr style="border-color: rgba(255,255,255,0.05); margin: 16px 0;">
+    <hr style="border-color: var(--border-color); margin: 16px 0;">
     <div>
         <h4>Ping</h4>
         <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
-            <input id="ping-count" type="number" value="4" min="1" style="width:80px; padding:8px; border-radius:6px; border:1px solid var(--border-color); background:transparent; color:#fff;">
+            <input id="ping-count" type="number" value="4" min="1" style="width:80px; padding:8px; border-radius:6px; border:1px solid var(--border-color); background:transparent; color:var(--text-primary);">
             <button id="ping-now" class="btn btn-primary">Ping Now</button>
         </div>
-        <pre id="ping-output" style="background: rgba(0,0,0,0.25); padding:10px; border-radius:8px; max-height:220px; overflow:auto; color:#d1f2ff;">-</pre>
+        <pre id="ping-output" style="background: var(--surface-subtle); padding:10px; border-radius:8px; max-height:220px; overflow:auto; color:#d1f2ff;">-</pre>
     </div>
 </div>
 
 <div id="importModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(2,6,15,0.78); z-index:9999; align-items:center; justify-content:center;">
-    <div style="background:var(--card-bg); padding:24px; border-radius:12px; width:400px; max-width:90%; position:relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255,255,255,0.1);">
-        <h3 style="margin-top:0; color:#fff; font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
-            <i class="fas fa-file-import" style="color: #38bdf8;"></i> Import Devices
+    <div style="background:var(--card-bg); padding:24px; border-radius:12px; width:400px; max-width:90%; position:relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); border: 1px solid var(--border-color);">
+        <h3 style="margin-top:0; color:var(--text-primary); font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
+            <i class="fas fa-file-import" style="color: var(--accent-blue);"></i> Import Devices
         </h3>
         <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 20px;">Upload a CSV file to bulk import devices. Ensure it follows the required format.</p>
         <form action="{{ route('devices.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <div style="margin-bottom:20px;">
-                <label style="color:#cbd5e1; display:block; margin-bottom:8px; font-weight: 500;">Select CSV File</label>
-                <input type="file" name="file" accept=".csv" required style="width:100%; padding:10px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:#fff;">
+                <label style="color:var(--text-secondary); display:block; margin-bottom:8px; font-weight: 500;">Select CSV File</label>
+                <input type="file" name="file" accept=".csv" required style="width:100%; padding:10px; background:var(--card-bg); border:1px solid var(--border-color); border-radius:8px; color:var(--text-primary);">
             </div>
             <div style="display:flex; gap:12px; justify-content:flex-end;">
-                <button type="button" onclick="document.getElementById('importModal').style.display='none'" class="btn" style="padding:10px 18px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#fff; border-radius:8px; cursor:pointer; font-weight: 500;">Cancel</button>
+                <button type="button" onclick="document.getElementById('importModal').style.display='none'" class="btn" style="padding:10px 18px; background:var(--surface-subtle); border:1px solid var(--border-color); color:var(--text-primary); border-radius:8px; cursor:pointer; font-weight: 500;">Cancel</button>
                 <button type="submit" class="btn btn-primary" style="padding:10px 18px; background:#38bdf8; border:none; color:#0f172a; border-radius:8px; cursor:pointer; font-weight: 600;">
                     <i class="fas fa-upload"></i> Upload
                 </button>

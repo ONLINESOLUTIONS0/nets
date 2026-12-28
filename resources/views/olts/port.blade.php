@@ -85,7 +85,7 @@
                 <tr data-search="{{ strtolower($onu->serial_number . ' ' . ($onu->mac_address ?? '') . ' ' . ($onu->subscriber->full_name ?? '')) }}">
                     <td style="font-family:monospace;font-weight:800;">{{ $onu->ont_id }}</td>
                     <td>
-                        <a href="{{ route('olts.onus.show', [$olt->id, $onu->id]) }}" style="font-family:monospace;font-weight:800;color:#38bdf8;text-decoration:none;">{{ $onu->serial_number }}</a>
+                        <a href="{{ route('olts.onus.show', [$olt->id, $onu->id]) }}" style="font-family:monospace;font-weight:800;color:var(--accent-blue);text-decoration:none;">{{ $onu->serial_number }}</a>
                         <div style="font-size:11px;color:var(--text-secondary);">{{ $onu->onuType->name ?? $onu->onu_model ?? $onu->vendor }}</div>
                     </td>
                     <td>{{ $onu->subscriber->full_name ?? 'Unassigned' }}</td>

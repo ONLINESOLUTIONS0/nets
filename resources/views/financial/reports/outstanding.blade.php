@@ -16,7 +16,7 @@
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
             <thead>
-                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2);">
+                <tr style="text-align: left; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); background: var(--surface-subtle);">
                     <th style="padding: 12px 10px;">Customer Name</th>
                     <th style="padding: 12px 10px;">Username</th>
                     <th style="padding: 12px 10px;">Unpaid Invoices</th>
@@ -26,7 +26,7 @@
             </thead>
             <tbody>
                 @forelse($outstandingList as $item)
-                <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <tr style="border-bottom: 1px solid var(--border-color);">
                     <td style="padding: 12px 10px; color: var(--text-primary); font-weight: 600;">{{ $item->subscriber->full_name }}</td>
                     <td style="padding: 12px 10px; color: var(--text-muted);">{{ $item->subscriber->username }}</td>
                     <td style="padding: 12px 10px; color: var(--text-primary);">{{ $item->invoice_count }}</td>

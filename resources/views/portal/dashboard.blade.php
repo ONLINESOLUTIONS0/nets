@@ -327,7 +327,7 @@
     <div class="sw-gauges">
         <div class="sw-card sw-card-dl">
             <div style="font-size:0.7rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; margin-bottom:6px;">
-                <i class="fas fa-arrow-down" style="color:#38bdf8;"></i> Download
+                <i class="fas fa-arrow-down" style="color:var(--accent-blue);"></i> Download
             </div>
             <div class="sw-arc">
                 <svg viewBox="0 0 160 96" xmlns="http://www.w3.org/2000/svg">
@@ -353,7 +353,7 @@
 
         <div class="sw-card">
             <div style="font-size:0.7rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; margin-bottom:6px;">
-                <i class="fas fa-arrow-up" style="color:#34d399;"></i> Upload
+                <i class="fas fa-arrow-up" style="color:var(--accent-green);"></i> Upload
             </div>
             <div class="sw-arc">
                 <svg viewBox="0 0 160 96" xmlns="http://www.w3.org/2000/svg">
@@ -389,7 +389,7 @@
     <div style="font-size:0.85rem; font-weight:800; color:var(--text-primary); margin-bottom:12px;">Quick Actions</div>
     <div class="m-quick-grid">
         <a href="{{ route('portal.usage') }}" class="m-quick-tile">
-            <div class="m-quick-icon" style="background:rgba(56,189,248,0.14); color:#38bdf8;"><i class="fas fa-chart-area"></i></div>
+            <div class="m-quick-icon" style="background:rgba(56,189,248,0.14); color:var(--accent-blue);"><i class="fas fa-chart-area"></i></div>
             <span style="font-size:0.76rem; font-weight:700;">Usage</span>
         </a>
         <a href="{{ route('portal.plans') }}" class="m-quick-tile">
@@ -420,7 +420,7 @@
 <div style="margin-bottom: 16px;">
     @foreach($advertisements as $index => $ad)
     <div id="ad-banner-{{ $ad->id }}" class="card" style="display: {{ $index === 0 ? 'block' : 'none' }}; padding: 0; overflow: hidden; margin-bottom: 0; position: relative;">
-        <button type="button" onclick="document.getElementById('ad-banner-{{ $ad->id }}').style.display='none'" style="position:absolute; top:10px; right:10px; background:rgba(0,0,0,0.6); border:none; color:#fff; width:28px; height:28px; border-radius:50%; cursor:pointer; z-index:5;">✕</button>
+        <button type="button" onclick="document.getElementById('ad-banner-{{ $ad->id }}').style.display='none'" style="position:absolute; top:10px; right:10px; background:var(--surface-subtle); border:none; color:var(--text-primary); width:28px; height:28px; border-radius:50%; cursor:pointer; z-index:5;">✕</button>
         @if($ad->image_path)
             <img src="{{ asset($ad->image_path) }}" alt="{{ $ad->title }}" style="width:100%; max-height:260px; object-fit:cover; display:block;">
         @endif

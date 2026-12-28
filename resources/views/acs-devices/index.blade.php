@@ -67,8 +67,8 @@
             display: inline-flex;
             gap: 6px;
             padding: 5px;
-            background: rgba(15, 23, 42, 0.55);
-            border: 1px solid rgba(255, 255, 255, 0.07);
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
             border-radius: 12px;
             margin-bottom: 16px;
             flex-wrap: wrap;
@@ -77,7 +77,7 @@
         .acs-tab-btn {
             background: transparent;
             border: none;
-            color: #94a3b8;
+            color: var(--text-muted);
             padding: 8px 14px;
             border-radius: 9px;
             font-size: 13px;
@@ -131,7 +131,7 @@
         .acs-modal-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(2, 6, 23, 0.82);
+            background: var(--card-bg);
             z-index: 9999;
             display: none;
             align-items: center;
@@ -144,13 +144,13 @@
         }
 
         .code-preview-box {
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 10px 12px;
             font-family: monospace;
             font-size: 12px;
-            color: #38bdf8;
+            color: var(--accent-blue);
             max-height: 140px;
             overflow-y: auto;
             white-space: pre-wrap;
@@ -194,35 +194,35 @@
     <div class="acs-header">
         <div>
             <h1
-                style="font-size: 26px; font-weight: 800; color: var(--text-color, #f8fafc); margin: 0; letter-spacing: -0.02em;">
-                <i class="fas fa-satellite-dish" style="color: #38bdf8; margin-right: 8px;"></i>TR-069 / GenieACS Control
+                style="font-size: 26px; font-weight: 800; color: var(--text-primary); margin: 0; letter-spacing: -0.02em;">
+                <i class="fas fa-satellite-dish" style="color: var(--accent-blue); margin-right: 8px;"></i>TR-069 / GenieACS Control
                 Center
             </h1>
-            <p style="color: var(--text-muted, #94a3b8); margin: 4px 0 0; font-size: 13.5px;">Visual CPE provisioning
+            <p style="color: var(--text-muted); margin: 4px 0 0; font-size: 13.5px;">Visual CPE provisioning
                 studio, optical diagnostics, automated presets, and live telemetry.</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             @if(!empty($genie['ui_url']))
                 <a href="{{ $genie['ui_url'] }}" target="_blank" rel="noopener"
-                    style="padding: 9px 14px; background: rgba(14,165,233,0.12); color: #38bdf8; border: 1px solid rgba(14,165,233,0.28); border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+                    style="padding: 9px 14px; background: rgba(14,165,233,0.12); color: var(--accent-blue); border: 1px solid rgba(14,165,233,0.28); border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
                     <i class="fas fa-external-link-alt"></i> GenieACS Portal
                 </a>
             @endif
             <a href="{{ route('settings.acs-server') }}"
-                style="padding: 9px 14px; background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+                style="padding: 9px 14px; background: var(--surface-subtle); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
                 <i class="fas fa-cog"></i> Config
             </a>
             <form action="{{ route('acs-devices.auto-link') }}" method="POST" style="margin: 0;">
                 @csrf
                 <button type="submit"
-                    style="background: rgba(168,85,247,0.14); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+                    style="background: rgba(168,85,247,0.14); color: var(--accent-purple); border: 1px solid rgba(168,85,247,0.3); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
                     <i class="fas fa-link"></i> Auto-Link Customers
                 </button>
             </form>
             <form action="{{ route('acs-devices.sync') }}" method="POST" style="margin: 0;">
                 @csrf
                 <button type="submit"
-                    style="background: rgba(56,189,248,0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.32); padding: 9px 15px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
+                    style="background: rgba(56,189,248,0.16); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.32); padding: 9px 15px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;">
                     <i class="fas fa-sync-alt"></i> Sync from GenieACS
                 </button>
             </form>
@@ -235,13 +235,13 @@
 
     @if(session('success'))
         <div
-            style="background: rgba(34, 197, 94, 0.12); border-left: 4px solid #22c55e; padding: 14px 18px; border-radius: 10px; color: #4ade80; margin-bottom: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px;">
+            style="background: rgba(34, 197, 94, 0.12); border-left: 4px solid #22c55e; padding: 14px 18px; border-radius: 10px; color: var(--accent-green); margin-bottom: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-check-circle"></i> {{ session('success') }}
         </div>
     @endif
     @if(session('error'))
         <div
-            style="background: rgba(239, 68, 68, 0.12); border-left: 4px solid #ef4444; padding: 14px 18px; border-radius: 10px; color: #f87171; margin-bottom: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px;">
+            style="background: rgba(239, 68, 68, 0.12); border-left: 4px solid #ef4444; padding: 14px 18px; border-radius: 10px; color: var(--accent-red); margin-bottom: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px;">
             <i class="fas fa-exclamation-triangle"></i> {{ session('error') }}
         </div>
     @endif
@@ -259,29 +259,29 @@
                 <i class="fas fa-broadcast-tower"></i>
                 CWMP :7547 {{ $genie['cwmp_up'] ? 'Listening' : 'Down' }}
             </span>
-            <span class="acs-pill" style="background: rgba(168,85,247,0.14); color: #c084fc;">
+            <span class="acs-pill" style="background: rgba(168,85,247,0.14); color: var(--accent-purple);">
                 <i class="fas fa-magic"></i> {{ count($presetsList) }} Presets
             </span>
-            <span class="acs-pill" style="background: rgba(14,165,233,0.14); color: #38bdf8;">
+            <span class="acs-pill" style="background: rgba(14,165,233,0.14); color: var(--accent-blue);">
                 <i class="fas fa-code"></i> {{ count($provisionsList) }} Provisions
             </span>
-            <span class="acs-pill" style="background: rgba(34,197,94,0.14); color: #4ade80;">
+            <span class="acs-pill" style="background: rgba(34,197,94,0.14); color: var(--accent-green);">
                 <i class="fas fa-sliders-h"></i> {{ count($virtualParams) }} VirtualParams
             </span>
-            <span class="acs-pill" style="background: rgba(245,158,11,0.14); color: #fbbf24;">
+            <span class="acs-pill" style="background: rgba(245,158,11,0.14); color: var(--accent-amber);">
                 <i class="fas fa-user-shield"></i> {{ count($permissionsList) }} Permissions
             </span>
             @if($genie['error'])
-                <span style="font-size: 12px; color: #f87171;">{{ $genie['error'] }}</span>
+                <span style="font-size: 12px; color: var(--accent-red);">{{ $genie['error'] }}</span>
             @endif
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: 12px; color: #94a3b8; font-weight: 600;">CPE Inform URL:</span>
+            <span style="font-size: 12px; color: var(--text-muted); font-weight: 600;">CPE Inform URL:</span>
             <code id="acsInformUrl"
-                style="padding: 5px 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08); border-radius: 7px; color: #38bdf8; font-size: 12.5px;">{{ $genie['cwmp_url'] }}</code>
+                style="padding: 5px 10px; background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 7px; color: var(--accent-blue); font-size: 12.5px;">{{ $genie['cwmp_url'] }}</code>
             <button type="button" onclick="copyTextValue('acsInformUrl')"
-                style="padding: 5px 10px; background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                style="padding: 5px 10px; background: rgba(56,189,248,0.12); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.25); border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600;">
                 <i class="fas fa-copy"></i> Copy
             </button>
         </div>
@@ -292,40 +292,40 @@
         <div class="acs-kpi">
             <div>
                 <div
-                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 700;">
+                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">
                     Live in GenieACS</div>
-                <div style="font-size: 26px; font-weight: 800; color: #f8fafc; margin-top: 4px;">{{ $genie['live_total'] }}
+                <div style="font-size: 26px; font-weight: 800; color: var(--text-primary); margin-top: 4px;">{{ $genie['live_total'] }}
                 </div>
-                <div style="font-size: 12px; color: #4ade80; margin-top: 2px;">{{ $genie['live_online'] }} informing now
+                <div style="font-size: 12px; color: var(--accent-green); margin-top: 2px;">{{ $genie['live_online'] }} informing now
                 </div>
             </div>
-            <div class="acs-kpi-icon" style="background: rgba(56,189,248,0.14); color: #38bdf8;"><i
+            <div class="acs-kpi-icon" style="background: rgba(56,189,248,0.14); color: var(--accent-blue);"><i
                     class="fas fa-server"></i></div>
         </div>
 
         <div class="acs-kpi">
             <div>
                 <div
-                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 700;">
+                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">
                     Synced CPEs (DB)</div>
-                <div style="font-size: 26px; font-weight: 800; color: #4ade80; margin-top: 4px;">{{ $stats['online'] }}
+                <div style="font-size: 26px; font-weight: 800; color: var(--accent-green); margin-top: 4px;">{{ $stats['online'] }}
                     <span style="font-size: 14px; color: #64748b;">/ {{ $stats['total'] }}</span>
                 </div>
-                <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">{{ $stats['offline'] }} offline</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">{{ $stats['offline'] }} offline</div>
             </div>
-            <div class="acs-kpi-icon" style="background: rgba(34,197,94,0.14); color: #4ade80;"><i class="fas fa-wifi"></i>
+            <div class="acs-kpi-icon" style="background: rgba(34,197,94,0.14); color: var(--accent-green);"><i class="fas fa-wifi"></i>
             </div>
         </div>
 
         <div class="acs-kpi">
             <div>
                 <div
-                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 700;">
+                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">
                     Queued ACS Tasks</div>
                 <div style="font-size: 26px; font-weight: 800; color: #818cf8; margin-top: 4px;">
                     {{ count($genie['tasks']) }}
                 </div>
-                <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">Pending on GenieACS</div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pending on GenieACS</div>
             </div>
             <div class="acs-kpi-icon" style="background: rgba(129,140,248,0.14); color: #818cf8;"><i
                     class="fas fa-tasks"></i></div>
@@ -334,13 +334,13 @@
         <div class="acs-kpi">
             <div>
                 <div
-                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 700;">
+                    style="font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">
                     Active Faults</div>
                 <div
                     style="font-size: 26px; font-weight: 800; color: {{ count($genie['faults']) > 0 ? '#f87171' : '#4ade80' }}; margin-top: 4px;">
                     {{ count($genie['faults']) }}
                 </div>
-                <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">{{ count($presetsList) }} active presets
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">{{ count($presetsList) }} active presets
                 </div>
             </div>
             <div class="acs-kpi-icon"
@@ -353,56 +353,56 @@
     <!-- Live Fleet Telemetry Breakdown -->
     <div class="acs-analytics-grid">
         <div class="acs-analytic-card">
-            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 10px;">
-                <i class="fas fa-globe" style="color:#38bdf8;margin-right:6px;"></i>WAN &amp; PPPoE Readiness
+            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px;">
+                <i class="fas fa-globe" style="color:var(--accent-blue);margin-right:6px;"></i>WAN &amp; PPPoE Readiness
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
-                <span style="color:#cbd5e1;">WAN Connected</span>
-                <strong style="color:#4ade80;">{{ $analytics['wan_connected'] }}</strong>
+                <span style="color:var(--text-secondary);">WAN Connected</span>
+                <strong style="color:var(--accent-green);">{{ $analytics['wan_connected'] }}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
-                <span style="color:#cbd5e1;">PPPoE User Configured</span>
-                <strong style="color:#38bdf8;">{{ $analytics['pppoe_configured'] }}</strong>
+                <span style="color:var(--text-secondary);">PPPoE User Configured</span>
+                <strong style="color:var(--accent-blue);">{{ $analytics['pppoe_configured'] }}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px;">
-                <span style="color:#cbd5e1;">Disconnected / Unknown</span>
+                <span style="color:var(--text-secondary);">Disconnected / Unknown</span>
                 <strong style="color:#f59e0b;">{{ $analytics['wan_disconnected'] }}</strong>
             </div>
         </div>
 
         <div class="acs-analytic-card">
-            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 10px;">
+            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px;">
                 <i class="fas fa-wave-square" style="color:#22c55e;margin-right:6px;"></i>Optical RX Signal Health
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
-                <span style="color:#4ade80;">Optimal (&ge; -24 dBm)</span>
-                <strong style="color:#4ade80;">{{ $analytics['optical_optimal'] }}</strong>
+                <span style="color:var(--accent-green);">Optimal (&ge; -24 dBm)</span>
+                <strong style="color:var(--accent-green);">{{ $analytics['optical_optimal'] }}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
-                <span style="color:#fbbf24;">Warning (-27 to -24 dBm)</span>
-                <strong style="color:#fbbf24;">{{ $analytics['optical_warning'] }}</strong>
+                <span style="color:var(--accent-amber);">Warning (-27 to -24 dBm)</span>
+                <strong style="color:var(--accent-amber);">{{ $analytics['optical_warning'] }}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 13px;">
-                <span style="color:#f87171;">Critical (&lt; -27 dBm) / N/A</span>
-                <strong style="color:#f87171;">{{ $analytics['optical_critical'] }} <span
+                <span style="color:var(--accent-red);">Critical (&lt; -27 dBm) / N/A</span>
+                <strong style="color:var(--accent-red);">{{ $analytics['optical_critical'] }} <span
                         style="color:#64748b;font-weight:500;">/ {{ $analytics['optical_unknown'] }}</span></strong>
             </div>
         </div>
 
         <div class="acs-analytic-card">
-            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 10px;">
+            <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px;">
                 <i class="fas fa-microchip" style="color:#a855f7;margin-right:6px;"></i>CPE Vendor Fleet
             </div>
             @if(count($analytics['vendors']) > 0)
                 @foreach(array_slice($analytics['vendors'], 0, 3, true) as $vendor => $vCount)
                     <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
-                        <span style="color:#cbd5e1;">{{ $vendor }}</span>
-                        <strong style="color:#c084fc;">{{ $vCount }}</strong>
+                        <span style="color:var(--text-secondary);">{{ $vendor }}</span>
+                        <strong style="color:var(--accent-purple);">{{ $vCount }}</strong>
                     </div>
                 @endforeach
             @else
                 <div style="font-size: 13px; color: #64748b; line-height: 1.5;">
-                    Waiting for first CPE inform on <code style="color:#38bdf8;">:7547</code>.
+                    Waiting for first CPE inform on <code style="color:var(--accent-blue);">:7547</code>.
                 </div>
             @endif
         </div>
@@ -445,17 +445,17 @@
             @csrf
         </form>
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;">
             <div
-                style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                <div style="font-size: 15px; font-weight: 700; color: #f1f5f9;">Managed Routers &amp; ONTs</div>
+                style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                <div style="font-size: 15px; font-weight: 700; color: var(--text-primary);">Managed Routers &amp; ONTs</div>
                 <form action="{{ route('acs-devices.index') }}" method="GET"
                     style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                     <input type="text" name="search" value="{{ request('search') }}"
                         placeholder="Search serial, MAC, IP, customer..."
-                        style="padding: 8px 12px; background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; font-size: 13px; min-width: 220px;">
+                        style="padding: 8px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 13px; min-width: 220px;">
                     <select name="status"
-                        style="padding: 8px 12px; background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #f8fafc; font-size: 13px;">
+                        style="padding: 8px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 13px;">
                         <option value="">All Status</option>
                         <option value="online" {{ request('status') === 'online' ? 'selected' : '' }}>Online</option>
                         <option value="offline" {{ request('status') === 'offline' ? 'selected' : '' }}>Offline</option>
@@ -464,29 +464,29 @@
                         style="padding: 8px 14px; background: rgba(99,102,241,0.2); color: #818cf8; border: 1px solid rgba(99,102,241,0.3); border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;">Filter</button>
                     @if(request('search') || request('status'))
                         <a href="{{ route('acs-devices.index') }}"
-                            style="padding: 8px 12px; color: #94a3b8; font-size: 13px; text-decoration: none;">Reset</a>
+                            style="padding: 8px 12px; color: var(--text-muted); font-size: 13px; text-decoration: none;">Reset</a>
                     @endif
                 </form>
             </div>
 
             <!-- Bulk Actions Bar -->
             <div id="acsBulkBar" class="acs-bulk-bar">
-                <div style="font-size: 13px; font-weight: 700; color: #38bdf8;">
+                <div style="font-size: 13px; font-weight: 700; color: var(--accent-blue);">
                     <span id="acsSelectedCount">0</span> CPE(s) selected
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button type="submit" form="bulkAcsForm" name="action" value="refresh"
-                        style="padding: 6px 12px; background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.3); border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
+                        style="padding: 6px 12px; background: rgba(16,185,129,0.16); color: var(--accent-green); border: 1px solid rgba(16,185,129,0.3); border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
                         <i class="fas fa-sync"></i> Refresh Selected
                     </button>
                     <button type="submit" form="bulkAcsForm" name="action" value="reboot"
                         onclick="return confirm('Reboot selected CPEs?');"
-                        style="padding: 6px 12px; background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
+                        style="padding: 6px 12px; background: rgba(245,158,11,0.16); color: var(--accent-amber); border: 1px solid rgba(245,158,11,0.3); border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
                         <i class="fas fa-power-off"></i> Reboot Selected
                     </button>
                     <button type="submit" form="bulkAcsForm" name="action" value="delete"
                         onclick="return confirm('Remove selected CPEs from NetMon DB?');"
-                        style="padding: 6px 12px; background: rgba(239,68,68,0.16); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
+                        style="padding: 6px 12px; background: rgba(239,68,68,0.16); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.3); border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
                         <i class="fas fa-trash"></i> Delete Selected
                     </button>
                 </div>
@@ -496,7 +496,7 @@
                 <table style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr
-                            style="border-bottom: 1px solid rgba(255,255,255,0.06); color: #94a3b8; font-size: 11.5px; text-transform: uppercase;">
+                            style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 11.5px; text-transform: uppercase;">
                             <th style="padding: 14px 12px 14px 18px; width: 32px;">
                                 <input type="checkbox" id="acsSelectAll" onclick="toggleAllAcs(this)">
                             </th>
@@ -510,16 +510,16 @@
                     </thead>
                     <tbody>
                         @forelse($items as $item)
-                            <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
+                            <tr style="border-bottom: 1px solid var(--border-color);">
                                 <td style="padding: 14px 12px 14px 18px;">
                                     <input type="checkbox" class="acs-row-cb" name="device_ids[]" value="{{ $item->id }}"
                                         form="bulkAcsForm" onchange="updateAcsBulkBar()">
                                 </td>
                                 <td style="padding: 14px 16px;">
-                                    <div style="font-weight: 700; color: #f8fafc; font-size: 14px; font-family: monospace;">
+                                    <div style="font-weight: 700; color: var(--text-primary); font-size: 14px; font-family: monospace;">
                                         {{ $item->serial_number }}
                                     </div>
-                                    <div style="color: #94a3b8; font-size: 12px; margin-top: 2px;">
+                                    <div style="color: var(--text-muted); font-size: 12px; margin-top: 2px;">
                                         {{ $item->manufacturer ?? 'Unknown' }} · {{ $item->model_name ?? 'CPE' }}
                                         @if($item->software_version)
                                             <span style="color:#64748b;margin-left:4px;">({{ $item->software_version }})</span>
@@ -528,66 +528,66 @@
                                 </td>
                                 <td style="padding: 14px 16px;">
                                     @if($item->subscriber)
-                                        <div style="font-weight: 600; color: #f8fafc; font-size: 13.5px;">
+                                        <div style="font-weight: 600; color: var(--text-primary); font-size: 13.5px;">
                                             {{ $item->subscriber->full_name }}
                                         </div>
                                         <a href="{{ route('subscribers.view', $item->subscriber->id) }}"
-                                            style="color: #38bdf8; font-size: 12px; text-decoration: none;">{{ $item->subscriber->pppoe_username ?? $item->subscriber->username }}
+                                            style="color: var(--accent-blue); font-size: 12px; text-decoration: none;">{{ $item->subscriber->pppoe_username ?? $item->subscriber->username }}
                                             ↗</a>
                                     @else
                                         <span style="color: #64748b; font-size: 13px; font-style: italic;">Unassigned</span>
                                     @endif
                                 </td>
                                 <td style="padding: 14px 16px; font-family: monospace; font-size: 13px;">
-                                    <div style="color: #f1f5f9;">{{ $item->ip_address ?? 'N/A' }}</div>
-                                    <div style="color: #94a3b8; font-size: 11.5px;">{{ $item->mac_address ?? 'N/A' }}</div>
+                                    <div style="color: var(--text-primary);">{{ $item->ip_address ?? 'N/A' }}</div>
+                                    <div style="color: var(--text-muted); font-size: 11.5px;">{{ $item->mac_address ?? 'N/A' }}</div>
                                 </td>
                                 <td style="padding: 14px 16px;">
                                     @if(strtolower($item->status) === 'online')
-                                        <span class="acs-pill" style="background: rgba(34, 197, 94, 0.15); color: #4ade80;">●
+                                        <span class="acs-pill" style="background: rgba(34, 197, 94, 0.15); color: var(--accent-green);">●
                                             Online</span>
                                     @elseif(strtolower($item->status) === 'rebooting')
                                         <span class="acs-pill" style="background: rgba(234, 179, 8, 0.15); color: #facc15;"><i
                                                 class="fas fa-sync fa-spin"></i> Rebooting</span>
                                     @else
-                                        <span class="acs-pill" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">●
+                                        <span class="acs-pill" style="background: rgba(239, 68, 68, 0.15); color: var(--accent-red);">●
                                             Offline</span>
                                     @endif
                                 </td>
-                                <td style="padding: 14px 16px; color: #cbd5e1; font-size: 13px;">
+                                <td style="padding: 14px 16px; color: var(--text-secondary); font-size: 13px;">
                                     {{ $item->last_inform ? $item->last_inform->diffForHumans() : 'Never' }}
                                 </td>
                                 <td style="padding: 14px 18px; text-align: right;">
                                     <div style="display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
                                         <a href="{{ route('acs-devices.show', $item) }}"
-                                            style="padding: 6px 12px; background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 7px; font-size: 12.5px; font-weight: 600; text-decoration: none;"><i
+                                            style="padding: 6px 12px; background: rgba(56, 189, 248, 0.12); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 7px; font-size: 12.5px; font-weight: 600; text-decoration: none;"><i
                                                 class="fas fa-sliders-h"></i> Manage</a>
                                         <button type="button" title="Quick Wi-Fi Change"
                                             onclick="openQuickWifiModal('{{ route('acs-devices.quick-wifi', $item) }}', '{{ $item->serial_number }}')"
-                                            style="padding: 6px 10px; background: rgba(168,85,247,0.12); color: #c084fc; border: 1px solid rgba(168,85,247,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                            style="padding: 6px 10px; background: rgba(168,85,247,0.12); color: var(--accent-purple); border: 1px solid rgba(168,85,247,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
                                                 class="fas fa-wifi"></i></button>
                                         <form action="{{ route('acs-devices.refresh', $item) }}" method="POST"
                                             style="margin:0;">
                                             @csrf
                                             <button type="submit" title="Sync Params"
-                                                style="padding: 6px 10px; background: rgba(16,185,129,0.12); color: #34d399; border: 1px solid rgba(16,185,129,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                                style="padding: 6px 10px; background: rgba(16,185,129,0.12); color: var(--accent-green); border: 1px solid rgba(16,185,129,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
                                                     class="fas fa-sync"></i></button>
                                         </form>
                                         <form action="{{ route('acs-devices.reboot', $item) }}" method="POST" style="margin:0;"
                                             onsubmit="return confirm('Reboot {{ $item->serial_number }}?');">
                                             @csrf
                                             <button type="submit" title="Reboot CPE"
-                                                style="padding: 6px 10px; background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px solid rgba(245,158,11,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                                style="padding: 6px 10px; background: rgba(245,158,11,0.12); color: var(--accent-amber); border: 1px solid rgba(245,158,11,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
                                                     class="fas fa-power-off"></i></button>
                                         </form>
                                         <a href="{{ route('acs-devices.edit', $item) }}"
-                                            style="padding: 6px 10px; background: rgba(148,163,184,0.1); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.2); border-radius: 7px; text-decoration: none; font-size: 12.5px;"><i
+                                            style="padding: 6px 10px; background: rgba(148,163,184,0.1); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 7px; text-decoration: none; font-size: 12.5px;"><i
                                                 class="fas fa-pen"></i></a>
                                         <form action="{{ route('acs-devices.destroy', $item) }}" method="POST" style="margin:0;"
                                             onsubmit="return confirm('Delete {{ $item->serial_number }}?');">
                                             @csrf @method('DELETE')
                                             <button type="submit"
-                                                style="padding: 6px 10px; background: rgba(239,68,68,0.1); color: #f87171; border: 1px solid rgba(239,68,68,0.2); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                                style="padding: 6px 10px; background: rgba(239,68,68,0.1); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.2); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
                                                     class="fas fa-trash"></i></button>
                                         </form>
                                     </div>
@@ -599,7 +599,7 @@
                                     <i class="fas fa-satellite-dish"
                                         style="font-size: 32px; opacity: 0.4; margin-bottom: 10px; display: block;"></i>
                                     No CPEs synced yet. Point a CPE to <code
-                                        style="color:#38bdf8;">{{ $genie['cwmp_url'] }}</code> and click <strong>Sync from
+                                        style="color:var(--accent-blue);">{{ $genie['cwmp_url'] }}</code> and click <strong>Sync from
                                         GenieACS</strong>.
                                 </td>
                             </tr>
@@ -608,7 +608,7 @@
                 </table>
             </div>
             @if($items->hasPages())
-                <div style="padding: 14px 20px; border-top: 1px solid rgba(255,255,255,0.06);">
+                <div style="padding: 14px 20px; border-top: 1px solid var(--border-color);">
                     {{ $items->withQueryString()->links() }}
                 </div>
             @endif
@@ -618,22 +618,22 @@
     <!-- TAB 2: Live GenieACS Devices -->
     <div id="acs-pane-live" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;">
             <div
-                style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <div style="font-size: 15px; font-weight: 700; color: #f1f5f9;">Direct Live GenieACS Registry</div>
+                style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div style="font-size: 15px; font-weight: 700; color: var(--text-primary);">Direct Live GenieACS Registry</div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <form action="{{ route('acs-devices.genie.refresh-all') }}" method="POST" style="margin:0;">
                         @csrf
                         <button type="submit"
-                            style="padding: 7px 14px; background: rgba(16,185,129,0.14); color: #34d399; border: 1px solid rgba(16,185,129,0.3); border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
+                            style="padding: 7px 14px; background: rgba(16,185,129,0.14); color: var(--accent-green); border: 1px solid rgba(16,185,129,0.3); border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
                             <i class="fas fa-sync"></i> Refresh All Live CPEs
                         </button>
                     </form>
                     <form action="{{ route('acs-devices.sync') }}" method="POST" style="margin:0;">
                         @csrf
                         <button type="submit"
-                            style="padding: 7px 14px; background: rgba(56,189,248,0.14); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
+                            style="padding: 7px 14px; background: rgba(56,189,248,0.14); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.3); border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;">
                             Import All to NetMon Pro
                         </button>
                     </form>
@@ -643,7 +643,7 @@
                 <table style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr
-                            style="border-bottom: 1px solid rgba(255,255,255,0.06); color: #94a3b8; font-size: 11.5px; text-transform: uppercase;">
+                            style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 11.5px; text-transform: uppercase;">
                             <th style="padding: 12px 18px; text-align: left;">Serial / GenieACS ID</th>
                             <th style="padding: 12px 18px; text-align: left;">Vendor / Model / SW</th>
                             <th style="padding: 12px 18px; text-align: left;">WAN IP / PPPoE</th>
@@ -657,26 +657,26 @@
                                 $rx = $ld['optical_rx'] ?? null;
                                 $rxColor = $rx === null ? '#64748b' : ($rx >= -24 ? '#4ade80' : ($rx >= -27 ? '#fbbf24' : '#f87171'));
                             @endphp
-                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
+                            <tr style="border-bottom: 1px solid var(--border-color);">
                                 <td style="padding: 12px 18px;">
-                                    <div style="font-family: monospace; font-weight: 700; color: #f8fafc;">{{ $ld['serial'] }}
+                                    <div style="font-family: monospace; font-weight: 700; color: var(--text-primary);">{{ $ld['serial'] }}
                                     </div>
                                     <div style="font-family: monospace; font-size: 11.5px; color: #64748b;">{{ $ld['id'] }}
                                     </div>
                                 </td>
-                                <td style="padding: 12px 18px; color: #cbd5e1;">
+                                <td style="padding: 12px 18px; color: var(--text-secondary);">
                                     <div>{{ $ld['manufacturer'] }} · {{ $ld['model'] }}</div>
-                                    <div style="font-size: 11.5px; color: #94a3b8;">FW: {{ $ld['sw_version'] ?? 'N/A' }}</div>
+                                    <div style="font-size: 11.5px; color: var(--text-muted);">FW: {{ $ld['sw_version'] ?? 'N/A' }}</div>
                                 </td>
                                 <td style="padding: 12px 18px; font-family: monospace; font-size: 12.5px;">
-                                    <div style="color:#f8fafc;">{{ $ld['wan_ip'] ?? 'N/A' }}</div>
-                                    <div style="color:#38bdf8;font-size:11.5px;">{{ $ld['pppoe_user'] ?? 'No PPPoE user' }}
+                                    <div style="color:var(--text-primary);">{{ $ld['wan_ip'] ?? 'N/A' }}</div>
+                                    <div style="color:var(--accent-blue);font-size:11.5px;">{{ $ld['pppoe_user'] ?? 'No PPPoE user' }}
                                     </div>
                                 </td>
                                 <td style="padding: 12px 18px; font-size: 12.5px;">
                                     <span
                                         style="color: {{ $rxColor }}; font-weight: 700;">{{ $rx !== null ? $rx . ' dBm' : 'N/A' }}</span>
-                                    <div style="font-size: 11.5px; color: #94a3b8;">Clients: {{ $ld['active_hosts'] ?? 'N/A' }}
+                                    <div style="font-size: 11.5px; color: var(--text-muted);">Clients: {{ $ld['active_hosts'] ?? 'N/A' }}
                                     </div>
                                 </td>
                                 <td style="padding: 12px 18px; color: {{ $ld['online'] ? '#4ade80' : '#94a3b8' }};">
@@ -698,15 +698,15 @@
     <!-- TAB 3: Task Queue -->
     <div id="acs-pane-tasks" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;">
             <div
-                style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 15px; font-weight: 700; color: #f1f5f9;">
+                style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); font-size: 15px; font-weight: 700; color: var(--text-primary);">
                 Queued GenieACS Tasks</div>
             <div style="overflow-x: auto;">
                 <table style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr
-                            style="border-bottom: 1px solid rgba(255,255,255,0.06); color: #94a3b8; font-size: 11.5px; text-transform: uppercase;">
+                            style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 11.5px; text-transform: uppercase;">
                             <th style="padding: 12px 20px; text-align: left;">Device</th>
                             <th style="padding: 12px 20px; text-align: left;">Task</th>
                             <th style="padding: 12px 20px; text-align: left;">Queued At</th>
@@ -715,14 +715,14 @@
                     </thead>
                     <tbody>
                         @forelse($genie['tasks'] as $t)
-                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
-                                <td style="padding: 12px 20px; font-family: monospace; color: #f8fafc;">
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 12px 20px; font-family: monospace; color: var(--text-primary);">
                                     {{ $t['device'] ?? '-' }}
                                 </td>
                                 <td style="padding: 12px 20px;"><span class="acs-pill"
                                         style="background:rgba(129,140,248,0.14);color:#818cf8;">{{ $t['name'] ?? 'task' }}</span>
                                 </td>
-                                <td style="padding: 12px 20px; color: #94a3b8; font-size: 13px;">
+                                <td style="padding: 12px 20px; color: var(--text-muted); font-size: 13px;">
                                     {{ isset($t['timestamp']) ? \Carbon\Carbon::parse($t['timestamp'])->diffForHumans() : '-' }}
                                 </td>
                                 <td style="padding: 12px 20px; text-align: right;">
@@ -731,7 +731,7 @@
                                             style="margin:0;">
                                             @csrf @method('DELETE')
                                             <button type="submit"
-                                                style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Cancel</button>
+                                                style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Cancel</button>
                                         </form>
                                     @endif
                                 </td>
@@ -751,16 +751,16 @@
     <!-- TAB 4: Faults -->
     <div id="acs-pane-faults" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; overflow: hidden;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden;">
             <div
-                style="padding: 16px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center;">
-                <div style="font-size: 15px; font-weight: 700; color: #f1f5f9;">GenieACS Fault Log</div>
+                style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                <div style="font-size: 15px; font-weight: 700; color: var(--text-primary);">GenieACS Fault Log</div>
                 @if(count($genie['faults']) > 0)
                     <form action="{{ route('acs-devices.genie.faults.clear') }}" method="POST" style="margin:0;"
                         onsubmit="return confirm('Clear all TR-069 faults from GenieACS?');">
                         @csrf @method('DELETE')
                         <button type="submit"
-                            style="padding: 6px 12px; background: rgba(239,68,68,0.14); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;">Clear
+                            style="padding: 6px 12px; background: rgba(239,68,68,0.14); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600;">Clear
                             All Faults</button>
                     </form>
                 @endif
@@ -769,7 +769,7 @@
                 <table style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr
-                            style="border-bottom: 1px solid rgba(255,255,255,0.06); color: #94a3b8; font-size: 11.5px; text-transform: uppercase;">
+                            style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 11.5px; text-transform: uppercase;">
                             <th style="padding: 12px 20px; text-align: left;">Device</th>
                             <th style="padding: 12px 20px; text-align: left;">Fault Code / Message</th>
                             <th style="padding: 12px 20px; text-align: left;">Retries</th>
@@ -778,29 +778,29 @@
                     </thead>
                     <tbody>
                         @forelse($genie['faults'] as $f)
-                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
-                                <td style="padding: 12px 20px; font-family: monospace; color: #f8fafc;">
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 12px 20px; font-family: monospace; color: var(--text-primary);">
                                     {{ $f['device'] ?? '-' }}
                                 </td>
-                                <td style="padding: 12px 20px; color: #f87171; font-size: 13px;">
+                                <td style="padding: 12px 20px; color: var(--accent-red); font-size: 13px;">
                                     <strong>{{ $f['code'] ?? 'Fault' }}</strong> —
                                     {{ $f['message'] ?? data_get($f, 'detail.faultString', '') }}
                                 </td>
-                                <td style="padding: 12px 20px; color: #94a3b8;">{{ $f['retries'] ?? 0 }}</td>
+                                <td style="padding: 12px 20px; color: var(--text-muted);">{{ $f['retries'] ?? 0 }}</td>
                                 <td style="padding: 12px 20px; text-align: right;">
                                     @if(!empty($f['_id']))
                                         <form action="{{ route('acs-devices.genie.faults.destroy', $f['_id']) }}" method="POST"
                                             style="margin:0;">
                                             @csrf @method('DELETE')
                                             <button type="submit"
-                                                style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Clear</button>
+                                                style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Clear</button>
                                         </form>
                                     @endif
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" style="padding: 40px; text-align: center; color: #4ade80;">No active TR-069
+                                <td colspan="4" style="padding: 40px; text-align: center; color: var(--accent-green);">No active TR-069
                                     faults.</td>
                             </tr>
                         @endforelse
@@ -813,20 +813,20 @@
     <!-- TAB 5: Presets Studio (Visual Preset Creator / Editor) -->
     <div id="acs-pane-presets" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 22px;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 22px;">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
                 <div>
-                    <h3 style="margin: 0; font-size: 18px; color: #f8fafc;"><i class="fas fa-magic"
+                    <h3 style="margin: 0; font-size: 18px; color: var(--text-primary);"><i class="fas fa-magic"
                             style="color:#a855f7;margin-right:8px;"></i>Visual Presets Studio</h3>
-                    <p style="margin: 4px 0 0; font-size: 13px; color: #94a3b8;">Full GUI management for GenieACS Presets:
+                    <p style="margin: 4px 0 0; font-size: 13px; color: var(--text-muted);">Full GUI management for GenieACS Presets:
                         automated triggers, events, device targeting, parameter updates, tags, and provisions.</p>
                 </div>
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                     <div style="position: relative;">
                         <input type="text" id="presetSearchInput" onkeyup="filterPresetsList()"
                             placeholder="Search presets..."
-                            style="padding: 8px 12px 8px 32px; background: rgba(30,41,59,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #f8fafc; font-size: 12.5px; width: 200px;">
+                            style="padding: 8px 12px 8px 32px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 12.5px; width: 200px;">
                         <i class="fas fa-search"
                             style="position: absolute; left: 10px; top: 11px; color: #64748b; font-size: 12px;"></i>
                     </div>
@@ -841,34 +841,34 @@
             <div
                 style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px 16px;">
-                    <div style="font-size: 11.5px; color: #94a3b8; text-transform: uppercase; font-weight: 600;">Total
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px;">
+                    <div style="font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Total
                         Presets</div>
-                    <div style="font-size: 22px; font-weight: 800; color: #f8fafc; margin-top: 2px;">
+                    <div style="font-size: 22px; font-weight: 800; color: var(--text-primary); margin-top: 2px;">
                         {{ count($presetsList) }}
                     </div>
                 </div>
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px 16px;">
-                    <div style="font-size: 11.5px; color: #94a3b8; text-transform: uppercase; font-weight: 600;">Bootstrap
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px;">
+                    <div style="font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Bootstrap
                         Presets</div>
-                    <div style="font-size: 22px; font-weight: 800; color: #38bdf8; margin-top: 2px;">
+                    <div style="font-size: 22px; font-weight: 800; color: var(--accent-blue); margin-top: 2px;">
                         {{ collect($presetsList)->filter(fn($p) => isset($p['events']['0 BOOTSTRAP']))->count() }}
                     </div>
                 </div>
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px 16px;">
-                    <div style="font-size: 11.5px; color: #94a3b8; text-transform: uppercase; font-weight: 600;">Active
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px;">
+                    <div style="font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Active
                         Channels</div>
                     <div style="font-size: 22px; font-weight: 800; color: #a855f7; margin-top: 2px;">
                         {{ collect($presetsList)->pluck('channel')->unique()->count() }}
                     </div>
                 </div>
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px 16px;">
-                    <div style="font-size: 11.5px; color: #94a3b8; text-transform: uppercase; font-weight: 600;">Targeted
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px;">
+                    <div style="font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Targeted
                         Filters</div>
-                    <div style="font-size: 22px; font-weight: 800; color: #4ade80; margin-top: 2px;">
+                    <div style="font-size: 22px; font-weight: 800; color: var(--accent-green); margin-top: 2px;">
                         {{ collect($presetsList)->filter(fn($p) => !empty(trim((string) ($p['precondition'] ?? ''))))->count() }}
                     </div>
                 </div>
@@ -891,18 +891,18 @@
                     @endphp
                     <div class="preset-card-item" data-preset-id="{{ strtolower($pid) }}"
                         data-channel="{{ strtolower($channel) }}"
-                        style="background: rgba(15,23,42,0.65); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.2s ease;">
+                        style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.2s ease;">
                         <div>
                             <!-- Header -->
                             <div
                                 style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
                                 <div>
                                     <div
-                                        style="font-weight: 800; color: #f8fafc; font-size: 16px; font-family: monospace; letter-spacing: -0.3px;">
+                                        style="font-weight: 800; color: var(--text-primary); font-size: 16px; font-family: monospace; letter-spacing: -0.3px;">
                                         {{ $pid }}
                                     </div>
                                     <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Channel: <strong
-                                            style="color:#38bdf8;">{{ $channel }}</strong></div>
+                                            style="color:var(--accent-blue);">{{ $channel }}</strong></div>
                                 </div>
                                 <span class="acs-pill"
                                     style="background: {{ $weightBg }}; color: {{ $weightColor }}; font-weight: 700; font-size: 11.5px;">
@@ -912,19 +912,19 @@
 
                             <!-- Events Chips -->
                             <div style="margin-bottom: 10px;">
-                                <div style="font-size: 11.5px; color: #94a3b8; font-weight: 600; margin-bottom: 4px;">Trigger
+                                <div style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px;">Trigger
                                     Events:</div>
                                 <div style="display: flex; gap: 5px; flex-wrap: wrap;">
                                     @if(count($events) > 0)
                                         @foreach($events as $ev)
                                             <span
-                                                style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; background: rgba(56,189,248,0.12); color: #38bdf8; border-radius: 5px; font-size: 11px; font-weight: 600;">
+                                                style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; background: rgba(56,189,248,0.12); color: var(--accent-blue); border-radius: 5px; font-size: 11px; font-weight: 600;">
                                                 <i class="fas fa-bolt" style="font-size: 9px;"></i> {{ $ev }}
                                             </span>
                                         @endforeach
                                     @else
                                         <span
-                                            style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; background: rgba(148,163,184,0.12); color: #cbd5e1; border-radius: 5px; font-size: 11px; font-style: italic;">
+                                            style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; background: rgba(148,163,184,0.12); color: var(--text-secondary); border-radius: 5px; font-size: 11px; font-style: italic;">
                                             <i class="fas fa-asterisk" style="font-size: 9px;"></i> All Informs (Catch-All)
                                         </span>
                                     @endif
@@ -933,16 +933,16 @@
 
                             <!-- Target Filter Precondition -->
                             <div style="margin-bottom: 12px;">
-                                <div style="font-size: 11.5px; color: #94a3b8; font-weight: 600; margin-bottom: 4px;">Device
+                                <div style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px;">Device
                                     Targeting:</div>
                                 @if($precond)
                                     <div
-                                        style="background: rgba(0,0,0,0.3); border: 1px solid rgba(251,191,36,0.25); border-radius: 6px; padding: 6px 10px; font-family: monospace; font-size: 11.5px; color: #fbbf24; word-break: break-all;">
+                                        style="background: var(--surface-subtle); border: 1px solid rgba(251,191,36,0.25); border-radius: 6px; padding: 6px 10px; font-family: monospace; font-size: 11.5px; color: var(--accent-amber); word-break: break-all;">
                                         {{ $precond }}
                                     </div>
                                 @else
                                     <div
-                                        style="background: rgba(0,0,0,0.2); border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px; padding: 5px 10px; font-size: 11.5px; color: #64748b;">
+                                        style="background: var(--surface-subtle); border: 1px dashed var(--border-color); border-radius: 6px; padding: 5px 10px; font-size: 11.5px; color: #64748b;">
                                         <i class="fas fa-globe" style="margin-right: 4px;"></i> All Devices (Unconditional)
                                     </div>
                                 @endif
@@ -950,49 +950,49 @@
 
                             <!-- Configurations / Actions -->
                             <div>
-                                <div style="font-size: 11.5px; color: #94a3b8; font-weight: 600; margin-bottom: 6px;">
+                                <div style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 6px;">
                                     Actions Executed ({{ count($configs) }}):
                                 </div>
                                 <div style="display: flex; flex-direction: column; gap: 5px;">
                                     @forelse($configs as $cfg)
                                         @php $cfgType = $cfg['type'] ?? 'provision'; @endphp
                                         <div
-                                            style="display: flex; align-items: center; justify-content: space-between; background: rgba(30,41,59,0.5); border: 1px solid var(--border-color); border-radius: 6px; padding: 5px 9px; font-size: 11.5px;">
+                                            style="display: flex; align-items: center; justify-content: space-between; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 6px; padding: 5px 9px; font-size: 11.5px;">
                                             @if($cfgType === 'provision')
-                                                <div style="color: #4ade80; display: inline-flex; align-items: center; gap: 6px;">
-                                                    <i class="fas fa-file-code" style="color: #4ade80;"></i>
+                                                <div style="color: var(--accent-green); display: inline-flex; align-items: center; gap: 6px;">
+                                                    <i class="fas fa-file-code" style="color: var(--accent-green);"></i>
                                                     <span>Run Provision: <strong>{{ $cfg['name'] ?? 'default' }}</strong></span>
                                                 </div>
                                                 @if(!empty($cfg['args']))
                                                     <span
-                                                        style="font-size: 10.5px; color: #94a3b8; font-family: monospace;">({{ $cfg['args'] }})</span>
+                                                        style="font-size: 10.5px; color: var(--text-muted); font-family: monospace;">({{ $cfg['args'] }})</span>
                                                 @endif
                                             @elseif($cfgType === 'value')
                                                 <div
-                                                    style="color: #38bdf8; display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 85%;">
+                                                    style="color: var(--accent-blue); display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 85%;">
                                                     <i class="fas fa-pen-nib"></i>
                                                     <span>Set <code>{{ \Illuminate\Support\Str::limit($cfg['name'] ?? '', 28) }}</code>
                                                         = <strong>{{ $cfg['value'] ?? '' }}</strong></span>
                                                 </div>
                                             @elseif($cfgType === 'age')
-                                                <div style="color: #fbbf24; display: inline-flex; align-items: center; gap: 6px;">
+                                                <div style="color: var(--accent-amber); display: inline-flex; align-items: center; gap: 6px;">
                                                     <i class="fas fa-stopwatch"></i>
                                                     <span>Refresh:
                                                         <code>{{ \Illuminate\Support\Str::limit($cfg['name'] ?? '', 25) }}</code>
                                                         ({{ $cfg['age'] ?? 0 }}s)</span>
                                                 </div>
                                             @elseif($cfgType === 'add_tag')
-                                                <div style="color: #c084fc; display: inline-flex; align-items: center; gap: 6px;">
+                                                <div style="color: var(--accent-purple); display: inline-flex; align-items: center; gap: 6px;">
                                                     <i class="fas fa-tag"></i>
                                                     <span>+ Tag: <strong>{{ $cfg['tag'] ?? '' }}</strong></span>
                                                 </div>
                                             @elseif($cfgType === 'remove_tag')
-                                                <div style="color: #f87171; display: inline-flex; align-items: center; gap: 6px;">
+                                                <div style="color: var(--accent-red); display: inline-flex; align-items: center; gap: 6px;">
                                                     <i class="fas fa-backspace"></i>
                                                     <span>- Tag: <strong>{{ $cfg['tag'] ?? '' }}</strong></span>
                                                 </div>
                                             @elseif($cfgType === 'reboot')
-                                                <div style="color: #f87171; display: inline-flex; align-items: center; gap: 6px;">
+                                                <div style="color: var(--accent-red); display: inline-flex; align-items: center; gap: 6px;">
                                                     <i class="fas fa-power-off"></i>
                                                     <span>Reboot Device</span>
                                                 </div>
@@ -1002,12 +1002,12 @@
                                                     <span>Factory Reset Device</span>
                                                 </div>
                                             @elseif($cfgType === 'download')
-                                                <div style="color: #38bdf8; display: inline-flex; align-items: center; gap: 6px;">
+                                                <div style="color: var(--accent-blue); display: inline-flex; align-items: center; gap: 6px;">
                                                     <i class="fas fa-cloud-download-alt"></i>
                                                     <span>Download: {{ \Illuminate\Support\Str::limit($cfg['url'] ?? '', 25) }}</span>
                                                 </div>
                                             @else
-                                                <div style="color: #cbd5e1;">{{ ucfirst($cfgType) }}</div>
+                                                <div style="color: var(--text-secondary);">{{ ucfirst($cfgType) }}</div>
                                             @endif
                                         </div>
                                     @empty
@@ -1020,15 +1020,15 @@
 
                         <!-- Card Footer Actions -->
                         <div
-                            style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);">
+                            style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-color);">
                             <button type="button" onclick="clonePreset({{ json_encode($p) }})"
-                                style="padding: 5px 9px; background: rgba(148,163,184,0.12); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; cursor: pointer; font-size: 11.5px; font-weight: 600;"
+                                style="padding: 5px 9px; background: rgba(148,163,184,0.12); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; font-size: 11.5px; font-weight: 600;"
                                 title="Clone preset as a template">
                                 <i class="fas fa-clone"></i> Clone
                             </button>
                             <div style="display: flex; gap: 6px;">
                                 <button type="button" onclick="editPreset({{ json_encode($p) }})"
-                                    style="padding: 5px 12px; background: rgba(56,189,248,0.14); color: #38bdf8; border: 1px solid rgba(56,189,248,0.28); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
+                                    style="padding: 5px 12px; background: rgba(56,189,248,0.14); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.28); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
                                     <i class="fas fa-edit"></i> Edit GUI
                                 </button>
                                 <form action="{{ route('acs-devices.genie.presets.destroy', $pid) }}" method="POST"
@@ -1036,7 +1036,7 @@
                                     onsubmit="return confirm('Permanently delete preset {{ $pid }} from GenieACS?');">
                                     @csrf @method('DELETE')
                                     <button type="submit"
-                                        style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">
+                                        style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </form>
@@ -1045,10 +1045,10 @@
                     </div>
                 @empty
                     <div
-                        style="grid-column: 1 / -1; background: rgba(15,23,42,0.4); border: 1px dashed rgba(255,255,255,0.1); border-radius: 12px; padding: 40px; text-align: center; color: #64748b;">
+                        style="grid-column: 1 / -1; background: var(--card-bg); border: 1px dashed var(--border-color); border-radius: 12px; padding: 40px; text-align: center; color: #64748b;">
                         <i class="fas fa-magic"
                             style="font-size: 32px; color: #475569; margin-bottom: 12px; display: block;"></i>
-                        <div style="font-size: 16px; font-weight: 600; color: #cbd5e1;">No Presets Found</div>
+                        <div style="font-size: 16px; font-weight: 600; color: var(--text-secondary);">No Presets Found</div>
                         <p style="margin: 4px 0 16px; font-size: 13px;">Create automated workflows to configure Wi-Fi, optical
                             thresholds, and provisions on device inform.</p>
                         <button type="button" onclick="openPresetModal()"
@@ -1063,13 +1063,13 @@
     <!-- TAB 6: Provisions Studio (Visual Script Editor) -->
     <div id="acs-pane-provisions" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 20px;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px;">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                 <div>
-                    <h3 style="margin: 0; font-size: 17px; color: #f8fafc;"><i class="fas fa-code"
-                            style="color:#38bdf8;margin-right:8px;"></i>Provisions Studio</h3>
-                    <p style="margin: 4px 0 0; font-size: 13px; color: #94a3b8;">Review, deploy, and customize CWMP
+                    <h3 style="margin: 0; font-size: 17px; color: var(--text-primary);"><i class="fas fa-code"
+                            style="color:var(--accent-blue);margin-right:8px;"></i>Provisions Studio</h3>
+                    <p style="margin: 4px 0 0; font-size: 13px; color: var(--text-muted);">Review, deploy, and customize CWMP
                         provisioning logic with live syntax preview.</p>
                 </div>
                 <button type="button" onclick="openProvisionModal()"
@@ -1086,7 +1086,7 @@
                         $isCore = in_array($prId, ['default', 'inform', 'bootstrap'], true);
                     @endphp
                     <div
-                        style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+                        style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
                             <div
                                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -1103,9 +1103,9 @@
                         </div>
 
                         <div
-                            style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.05);">
+                            style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-color);">
                             <button type="button" onclick="editProvision({{ json_encode($prId) }}, {{ json_encode($script) }})"
-                                style="padding: 5px 12px; background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                                style="padding: 5px 12px; background: rgba(56,189,248,0.12); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.25); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
                                 <i class="fas fa-edit"></i> Edit Script
                             </button>
                             @if(!$isCore)
@@ -1113,7 +1113,7 @@
                                     style="margin:0;" onsubmit="return confirm('Delete provision {{ $prId }}?');">
                                     @csrf @method('DELETE')
                                     <button type="submit"
-                                        style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Delete</button>
+                                        style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Delete</button>
                                 </form>
                             @endif
                         </div>
@@ -1128,13 +1128,13 @@
     <!-- TAB 7: Virtual Parameters Studio -->
     <div id="acs-pane-vparams" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 20px;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px;">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                 <div>
-                    <h3 style="margin: 0; font-size: 17px; color: #f8fafc;"><i class="fas fa-sliders-h"
+                    <h3 style="margin: 0; font-size: 17px; color: var(--text-primary);"><i class="fas fa-sliders-h"
                             style="color:#10b981;margin-right:8px;"></i>Virtual Parameters Studio</h3>
-                    <p style="margin: 4px 0 0; font-size: 13px; color: #94a3b8;">Universal vendor-normalized parameters
+                    <p style="margin: 4px 0 0; font-size: 13px; color: var(--text-muted);">Universal vendor-normalized parameters
                         across TR-098 and TR-181 data models.</p>
                 </div>
                 <button type="button" onclick="openVpModal()"
@@ -1150,28 +1150,28 @@
                         $vpScript = $vp['script'] ?? '';
                     @endphp
                     <div
-                        style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
+                        style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
                             <div
                                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                <div style="font-weight: 800; color: #4ade80; font-size: 14.5px; font-family: monospace;">
+                                <div style="font-weight: 800; color: var(--accent-green); font-size: 14.5px; font-family: monospace;">
                                     VirtualParameters.{{ $vpId }}</div>
-                                <span class="acs-pill" style="background: rgba(34,197,94,0.16); color: #4ade80;">Active</span>
+                                <span class="acs-pill" style="background: rgba(34,197,94,0.16); color: var(--accent-green);">Active</span>
                             </div>
                             <div class="code-preview-box">{{ Str::limit($vpScript, 260) }}</div>
                         </div>
 
                         <div
-                            style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.05);">
+                            style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-color);">
                             <button type="button" onclick="editVp({{ json_encode($vpId) }}, {{ json_encode($vpScript) }})"
-                                style="padding: 5px 12px; background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                                style="padding: 5px 12px; background: rgba(56,189,248,0.12); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.25); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
                                 <i class="fas fa-edit"></i> Edit
                             </button>
                             <form action="{{ route('acs-devices.genie.vp.destroy', $vpId) }}" method="POST" style="margin:0;"
                                 onsubmit="return confirm('Delete VirtualParameter {{ $vpId }}?');">
                                 @csrf @method('DELETE')
                                 <button type="submit"
-                                    style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Delete</button>
+                                    style="padding: 5px 10px; background: rgba(239,68,68,0.12); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; cursor: pointer; font-size: 12px;">Delete</button>
                             </form>
                         </div>
                     </div>
@@ -1185,28 +1185,28 @@
     <!-- TAB 8: UI Layout & Page Configurator -->
     <div id="acs-pane-uiconfig" class="acs-pane">
         <div class="glass-card"
-            style="background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 22px;">
+            style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 22px;">
             <div style="margin-bottom: 20px;">
-                <h3 style="margin: 0; font-size: 18px; color: #f8fafc;"><i class="fas fa-desktop"
+                <h3 style="margin: 0; font-size: 18px; color: var(--text-primary);"><i class="fas fa-desktop"
                         style="color:#0ea5e9;margin-right:8px;"></i>GenieACS Visual Layout Configurator</h3>
-                <p style="margin: 4px 0 0; font-size: 13.5px; color: #94a3b8;">Adjust page size, table view attributes, and
+                <p style="margin: 4px 0 0; font-size: 13.5px; color: var(--text-muted);">Adjust page size, table view attributes, and
                     overview analytics without viewing flattened dot-notation keys.</p>
             </div>
 
             <!-- Page Size Card -->
             <div
-                style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 18px; margin-bottom: 18px;">
+                style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 18px; margin-bottom: 18px;">
                 <form action="{{ route('acs-devices.genie.page-size') }}" method="POST"
                     style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0;">
                     @csrf
                     <div>
-                        <div style="font-weight: 700; color: #f8fafc; font-size: 14.5px;">Default Devices Per Page</div>
-                        <div style="font-size: 12.5px; color: #94a3b8; margin-top: 2px;">Number of ONTs/routers listed
+                        <div style="font-weight: 700; color: var(--text-primary); font-size: 14.5px;">Default Devices Per Page</div>
+                        <div style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Number of ONTs/routers listed
                             before paginating on <code>http://103.136.37.130:3000/#!/devices</code>.</div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <select name="page_size"
-                            style="padding: 8px 14px; background: rgba(30,41,59,0.9); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #f8fafc; font-size: 13px; font-weight: 600;">
+                            style="padding: 8px 14px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 13px; font-weight: 600;">
                             <option value="10">10 devices</option>
                             <option value="25">25 devices</option>
                             <option value="50" selected>50 devices (Recommended)</option>
@@ -1222,11 +1222,11 @@
             <!-- Overview & Devices Table Summary -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 18px;">
-                    <div style="font-weight: 700; color: #38bdf8; font-size: 14.5px; margin-bottom: 8px;">
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 18px;">
+                    <div style="font-weight: 700; color: var(--accent-blue); font-size: 14.5px; margin-bottom: 8px;">
                         <i class="fas fa-chart-pie" style="margin-right:6px;"></i>Active Overview Groups
                     </div>
-                    <ul style="margin: 0; padding-left: 20px; color: #cbd5e1; font-size: 13px; line-height: 1.8;">
+                    <ul style="margin: 0; padding-left: 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.8;">
                         <li><strong>Connectivity &amp; Health:</strong> Online Status, Inform Freshness, Uptime</li>
                         <li><strong>WAN, Wi-Fi &amp; PPPoE:</strong> Link Status, PPPoE User, Optical RX Signal, WLAN Radio
                         </li>
@@ -1236,29 +1236,29 @@
                 </div>
 
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 18px;">
-                    <div style="font-weight: 700; color: #4ade80; font-size: 14.5px; margin-bottom: 8px;">
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 18px;">
+                    <div style="font-weight: 700; color: var(--accent-green); font-size: 14.5px; margin-bottom: 8px;">
                         <i class="fas fa-columns" style="margin-right:6px;"></i>Configured Devices Columns (13)
                     </div>
-                    <p style="margin: 0 0 10px; font-size: 12.5px; color: #94a3b8;">Columns displayed on
+                    <p style="margin: 0 0 10px; font-size: 12.5px; color: var(--text-muted);">Columns displayed on
                         <code>#!/devices</code>:
                     </p>
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Serial Number</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Status /
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Serial Number</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Status /
                             Inform</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">PPPoE User</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">WAN IP</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">MAC Address</span>
-                        <span class="acs-pill" style="background:rgba(34,197,94,0.12);color:#4ade80;">Optical RX
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">PPPoE User</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">WAN IP</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">MAC Address</span>
+                        <span class="acs-pill" style="background:rgba(34,197,94,0.12);color:var(--accent-green);">Optical RX
                             (dBm)</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Wi-Fi SSID</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Clients</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Vendor</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Model</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Hardware</span>
-                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:#38bdf8;">Firmware</span>
-                        <span class="acs-pill" style="background:rgba(168,85,247,0.12);color:#c084fc;">Tags</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Wi-Fi SSID</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Clients</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Vendor</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Model</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Hardware</span>
+                        <span class="acs-pill" style="background:rgba(56,189,248,0.12);color:var(--accent-blue);">Firmware</span>
+                        <span class="acs-pill" style="background:rgba(168,85,247,0.12);color:var(--accent-purple);">Tags</span>
                     </div>
                 </div>
             </div>
@@ -1268,40 +1268,40 @@
     <!-- Quick Wi-Fi Modal -->
     <div id="quickWifiModal" class="acs-modal-backdrop" onclick="if(event.target === this) closeQuickWifiModal()">
         <div
-            style="background: #0f172a; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 22px; width: 100%; max-width: 420px; box-shadow: 0 20px 45px rgba(0,0,0,0.45);">
+            style="background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 16px; padding: 22px; width: 100%; max-width: 420px; box-shadow: 0 20px 45px rgba(0,0,0,0.45);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-                <h3 style="margin:0;color:#f8fafc;font-size:17px;">Quick Wi-Fi Update — <span id="qwSerial"
-                        style="color:#38bdf8;font-family:monospace;"></span></h3>
+                <h3 style="margin:0;color:var(--text-primary);font-size:17px;">Quick Wi-Fi Update — <span id="qwSerial"
+                        style="color:var(--accent-blue);font-family:monospace;"></span></h3>
                 <button type="button" onclick="closeQuickWifiModal()"
-                    style="background:transparent;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">&times;</button>
+                    style="background:transparent;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;">&times;</button>
             </div>
             <form id="quickWifiForm" method="POST">
                 @csrf
                 <div style="margin-bottom: 12px;">
-                    <label style="display:block;font-size:12.5px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">WLAN
+                    <label style="display:block;font-size:12.5px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">WLAN
                         Index</label>
                     <select name="wlan_idx"
-                        style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;">
+                        style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);">
                         <option value="1">2.4 GHz (WLANConfiguration.1)</option>
                         <option value="5">5 GHz (WLANConfiguration.5)</option>
                     </select>
                 </div>
                 <div style="margin-bottom: 12px;">
-                    <label style="display:block;font-size:12.5px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">New Wi-Fi
+                    <label style="display:block;font-size:12.5px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">New Wi-Fi
                         SSID</label>
                     <input type="text" name="ssid" required maxlength="32" placeholder="Enter Wi-Fi Name"
-                        style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;box-sizing:border-box;">
+                        style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom: 16px;">
-                    <label style="display:block;font-size:12.5px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">New
+                    <label style="display:block;font-size:12.5px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">New
                         Password (optional, min 8 chars)</label>
                     <input type="text" name="password" minlength="8" maxlength="63"
                         placeholder="Leave blank to keep existing password"
-                        style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;box-sizing:border-box;">
+                        style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);box-sizing:border-box;">
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
                     <button type="button" onclick="closeQuickWifiModal()"
-                        style="padding:9px 14px;background:rgba(148,163,184,0.12);color:#cbd5e1;border:none;border-radius:8px;cursor:pointer;font-weight:600;">Cancel</button>
+                        style="padding:9px 14px;background:rgba(148,163,184,0.12);color:var(--text-secondary);border:none;border-radius:8px;cursor:pointer;font-weight:600;">Cancel</button>
                     <button type="submit"
                         style="padding:9px 16px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">Push
                         to CPE</button>
@@ -1313,19 +1313,19 @@
     <!-- Preset Modal (Comprehensive Multi-Action GUI Builder) -->
     <div id="presetModal" class="acs-modal-backdrop" onclick="if(event.target === this) closePresetModal()">
         <div
-            style="background: #0f172a; border: 1px solid rgba(255,255,255,0.12); border-radius: 18px; padding: 24px; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 60px rgba(0,0,0,0.65);">
+            style="background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 18px; padding: 24px; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 60px rgba(0,0,0,0.65);">
             <div
-                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
                 <div>
                     <h3 id="pmTitle"
-                        style="margin:0;color:#f8fafc;font-size:19px;font-weight:800;display:flex;align-items:center;gap:8px;">
+                        style="margin:0;color:var(--text-primary);font-size:19px;font-weight:800;display:flex;align-items:center;gap:8px;">
                         <i class="fas fa-magic" style="color:#a855f7;"></i> <span>New Automation Preset</span>
                     </h3>
-                    <p style="margin: 3px 0 0; font-size: 12.5px; color: #94a3b8;">Visually configure event triggers, device
+                    <p style="margin: 3px 0 0; font-size: 12.5px; color: var(--text-muted);">Visually configure event triggers, device
                         targeting filters, and execution actions synced to GenieACS NBI.</p>
                 </div>
                 <button type="button" onclick="closePresetModal()"
-                    style="background:transparent;border:none;color:#94a3b8;font-size:22px;cursor:pointer;line-height:1;">&times;</button>
+                    style="background:transparent;border:none;color:var(--text-muted);font-size:22px;cursor:pointer;line-height:1;">&times;</button>
             </div>
 
             <form id="presetForm" action="{{ route('acs-devices.genie.presets.store') }}" method="POST"
@@ -1335,47 +1335,47 @@
 
                 <!-- SECTION 1: Identity & Priority -->
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
                     <div
-                        style="font-size: 13.5px; font-weight: 700; color: #f8fafc; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+                        style="font-size: 13.5px; font-weight: 700; color: var(--text-primary); margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
                         <span
-                            style="width: 20px; height: 20px; background: rgba(168,85,247,0.2); color: #c084fc; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">1</span>
+                            style="width: 20px; height: 20px; background: rgba(168,85,247,0.2); color: var(--accent-purple); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">1</span>
                         Preset Identity &amp; Concurrency Channel
                     </div>
                     <div style="display: grid; grid-template-columns: 2fr 1fr 1.5fr; gap: 12px;">
                         <div>
                             <label
-                                style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">Preset
-                                Identifier <span style="color:#f87171;">*</span></label>
+                                style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">Preset
+                                Identifier <span style="color:var(--accent-red);">*</span></label>
                             <input type="text" id="pmId" name="id" required placeholder="e.g. optical_warning, wifi_auto"
-                                style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;box-sizing:border-box;font-family:monospace;font-size:13px;"
+                                style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);box-sizing:border-box;font-family:monospace;font-size:13px;"
                                 oninput="syncPresetPayload()">
                         </div>
                         <div>
                             <label
-                                style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">Weight
+                                style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">Weight
                                 (Priority)</label>
                             <input type="number" id="pmWeight" name="weight" value="0"
-                                style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;box-sizing:border-box;font-size:13px;"
+                                style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);box-sizing:border-box;font-size:13px;"
                                 oninput="syncPresetPayload()">
                             <div style="display: flex; gap: 4px; margin-top: 4px;">
                                 <button type="button" onclick="setPmWeight(0)"
-                                    style="padding: 2px 5px; background: rgba(255,255,255,0.06); color: #94a3b8; border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">0</button>
+                                    style="padding: 2px 5px; background: var(--surface-subtle); color: var(--text-muted); border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">0</button>
                                 <button type="button" onclick="setPmWeight(5)"
-                                    style="padding: 2px 5px; background: rgba(56,189,248,0.12); color: #38bdf8; border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">5</button>
+                                    style="padding: 2px 5px; background: rgba(56,189,248,0.12); color: var(--accent-blue); border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">5</button>
                                 <button type="button" onclick="setPmWeight(10)"
-                                    style="padding: 2px 5px; background: rgba(168,85,247,0.15); color: #c084fc; border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">10</button>
+                                    style="padding: 2px 5px; background: rgba(168,85,247,0.15); color: var(--accent-purple); border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">10</button>
                                 <button type="button" onclick="setPmWeight(50)"
-                                    style="padding: 2px 5px; background: rgba(239,68,68,0.15); color: #f87171; border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">50</button>
+                                    style="padding: 2px 5px; background: rgba(239,68,68,0.15); color: var(--accent-red); border: none; border-radius: 3px; font-size: 10px; cursor: pointer;">50</button>
                             </div>
                         </div>
                         <div>
                             <label
-                                style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">Rate
+                                style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">Rate
                                 Limiting Channel</label>
                             <input type="text" id="pmChannel" name="channel" value="default" list="pmChannelList"
                                 placeholder="e.g. default, bootstrap"
-                                style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;box-sizing:border-box;font-size:13px;"
+                                style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);box-sizing:border-box;font-size:13px;"
                                 oninput="syncPresetPayload()">
                             <datalist id="pmChannelList">
                                 <option value="default">Default Concurrency</option>
@@ -1391,105 +1391,105 @@
 
                 <!-- SECTION 2: Trigger Events Matrix -->
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
                     <div
                         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
                         <div
-                            style="font-size: 13.5px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                            style="font-size: 13.5px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                             <span
-                                style="width: 20px; height: 20px; background: rgba(56,189,248,0.2); color: #38bdf8; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">2</span>
+                                style="width: 20px; height: 20px; background: rgba(56,189,248,0.2); color: var(--accent-blue); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">2</span>
                             Trigger Events (TR-069 Inform Codes)
                         </div>
                         <div style="display: flex; gap: 6px;">
                             <button type="button" onclick="setPmEventsAll(true)"
-                                style="padding: 3px 8px; background: rgba(56,189,248,0.12); color: #38bdf8; border: none; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Check
+                                style="padding: 3px 8px; background: rgba(56,189,248,0.12); color: var(--accent-blue); border: none; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Check
                                 All</button>
                             <button type="button" onclick="setPmEventsAll(false)"
-                                style="padding: 3px 8px; background: rgba(255,255,255,0.06); color: #cbd5e1; border: none; border-radius: 4px; font-size: 11px; cursor: pointer;">Clear
+                                style="padding: 3px 8px; background: var(--surface-subtle); color: var(--text-secondary); border: none; border-radius: 4px; font-size: 11px; cursor: pointer;">Clear
                                 All</button>
                             <button type="button" onclick="setPmEventsBootOnly()"
-                                style="padding: 3px 8px; background: rgba(34,197,94,0.12); color: #4ade80; border: none; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Boot
+                                style="padding: 3px 8px; background: rgba(34,197,94,0.12); color: var(--accent-green); border: none; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Boot
                                 Only</button>
                             <button type="button" onclick="setPmEventsPeriodicOnly()"
-                                style="padding: 3px 8px; background: rgba(168,85,247,0.12); color: #c084fc; border: none; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Periodic
+                                style="padding: 3px 8px; background: rgba(168,85,247,0.12); color: var(--accent-purple); border: none; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Periodic
                                 Only</button>
                         </div>
                     </div>
 
                     <div
-                        style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; background: rgba(30,41,59,0.5); padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; background: var(--card-bg); padding: 12px; border-radius: 10px; border: 1px solid var(--border-color);">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="0 BOOTSTRAP" class="pm-ev"
                                 onchange="syncPresetPayload()">
-                            <span><strong>0 BOOTSTRAP</strong> <span style="color:#94a3b8;font-size:11px;">(First
+                            <span><strong>0 BOOTSTRAP</strong> <span style="color:var(--text-muted);font-size:11px;">(First
                                     Inform)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="1 BOOT" class="pm-ev"
                                 onchange="syncPresetPayload()">
-                            <span><strong>1 BOOT</strong> <span style="color:#94a3b8;font-size:11px;">(Reboot/Power
+                            <span><strong>1 BOOT</strong> <span style="color:var(--text-muted);font-size:11px;">(Reboot/Power
                                     cycle)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="2 PERIODIC" class="pm-ev"
                                 onchange="syncPresetPayload()">
                             <span><strong>2 PERIODIC</strong> <span
-                                    style="color:#94a3b8;font-size:11px;">(Heartbeat)</span></span>
+                                    style="color:var(--text-muted);font-size:11px;">(Heartbeat)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="3 SCHEDULED" class="pm-ev"
                                 onchange="syncPresetPayload()">
                             <span><strong>3 SCHEDULED</strong> <span
-                                    style="color:#94a3b8;font-size:11px;">(Scheduled)</span></span>
+                                    style="color:var(--text-muted);font-size:11px;">(Scheduled)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="4 VALUE CHANGE" class="pm-ev"
                                 onchange="syncPresetPayload()">
                             <span><strong>4 VALUE CHANGE</strong> <span
-                                    style="color:#94a3b8;font-size:11px;">(Monitored)</span></span>
+                                    style="color:var(--text-muted);font-size:11px;">(Monitored)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="5 KICKED" class="pm-ev"
                                 onchange="syncPresetPayload()">
-                            <span><strong>5 KICKED</strong> <span style="color:#94a3b8;font-size:11px;">(Web
+                            <span><strong>5 KICKED</strong> <span style="color:var(--text-muted);font-size:11px;">(Web
                                     Kick)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="6 CONNECTION REQUEST" class="pm-ev"
                                 onchange="syncPresetPayload()">
-                            <span><strong>6 CONNECTION REQ</strong> <span style="color:#94a3b8;font-size:11px;">(ACS
+                            <span><strong>6 CONNECTION REQ</strong> <span style="color:var(--text-muted);font-size:11px;">(ACS
                                     Polled)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="7 TRANSFER COMPLETE" class="pm-ev"
                                 onchange="syncPresetPayload()">
                             <span><strong>7 TRANSFER COMPL</strong> <span
-                                    style="color:#94a3b8;font-size:11px;">(Download)</span></span>
+                                    style="color:var(--text-muted);font-size:11px;">(Download)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="8 DIAGNOSTICS COMPLETE" class="pm-ev"
                                 onchange="syncPresetPayload()">
                             <span><strong>8 DIAGNOSTICS</strong> <span
-                                    style="color:#94a3b8;font-size:11px;">(Ping/Traceroute)</span></span>
+                                    style="color:var(--text-muted);font-size:11px;">(Ping/Traceroute)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="M Reboot" class="pm-ev"
                                 onchange="syncPresetPayload()">
-                            <span><strong>M Reboot</strong> <span style="color:#94a3b8;font-size:11px;">(Reboot
+                            <span><strong>M Reboot</strong> <span style="color:var(--text-muted);font-size:11px;">(Reboot
                                     Done)</span></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="M ScheduleInform" class="pm-ev"
                                 onchange="syncPresetPayload()">
                             <span><strong>M ScheduleInform</strong></span>
                         </label>
-                        <label style="color:#f8fafc;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                        <label style="color:var(--text-primary);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" name="events[]" value="M Download" class="pm-ev"
                                 onchange="syncPresetPayload()">
                             <span><strong>M Download</strong></span>
                         </label>
                     </div>
-                    <div style="font-size: 11px; color: #94a3b8; margin-top: 6px; font-style: italic;">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px; font-style: italic;">
                         * Note: If all event checkboxes are left unchecked, this preset acts as a catch-all and triggers on
                         <strong>every single inform</strong> from matching CPEs.
                     </div>
@@ -1497,58 +1497,58 @@
 
                 <!-- SECTION 3: Device Targeting Precondition Builder -->
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                         <div
-                            style="font-size: 13.5px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                            style="font-size: 13.5px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                             <span
-                                style="width: 20px; height: 20px; background: rgba(245,158,11,0.2); color: #fbbf24; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">3</span>
+                                style="width: 20px; height: 20px; background: rgba(245,158,11,0.2); color: var(--accent-amber); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">3</span>
                             Device Targeting (Precondition Filter)
                         </div>
                     </div>
 
                     <!-- Quick Precondition Templates -->
                     <div style="margin-bottom: 10px;">
-                        <div style="font-size: 11.5px; color: #94a3b8; margin-bottom: 4px; font-weight: 600;">1-Click Target
+                        <div style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600;">1-Click Target
                             Templates:</div>
                         <div style="display: flex; gap: 5px; flex-wrap: wrap;">
                             <button type="button" onclick="setPmFilter('')"
-                                style="padding: 4px 8px; background: rgba(255,255,255,0.08); color: #cbd5e1; border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">All
+                                style="padding: 4px 8px; background: var(--surface-subtle); color: var(--text-secondary); border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">All
                                 Devices (No Filter)</button>
                             <button type="button" onclick="setPmFilter('VirtualParameters.OpticalRX < -27')"
-                                style="padding: 4px 8px; background: rgba(239,68,68,0.15); color: #f87171; border: none; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600;">Critical
+                                style="padding: 4px 8px; background: rgba(239,68,68,0.15); color: var(--accent-red); border: none; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600;">Critical
                                 Optical (&lt; -27 dBm)</button>
                             <button type="button"
                                 onclick="setPmFilter('VirtualParameters.OpticalRX < -24 AND VirtualParameters.OpticalRX >= -27')"
-                                style="padding: 4px 8px; background: rgba(245,158,11,0.15); color: #fbbf24; border: none; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600;">Low
+                                style="padding: 4px 8px; background: rgba(245,158,11,0.15); color: var(--accent-amber); border: none; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600;">Low
                                 Optical (-24 to -27 dBm)</button>
                             <button type="button" onclick="setPmFilter('VirtualParameters.OpticalRX >= -24')"
-                                style="padding: 4px 8px; background: rgba(34,197,94,0.15); color: #4ade80; border: none; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600;">Healthy
+                                style="padding: 4px 8px; background: rgba(34,197,94,0.15); color: var(--accent-green); border: none; border-radius: 5px; font-size: 11px; cursor: pointer; font-weight: 600;">Healthy
                                 Optical (&gt;= -24 dBm)</button>
                             <button type="button" onclick="setPmFilter('DeviceID.Manufacturer LIKE &quot;%TP-Link%&quot;')"
-                                style="padding: 4px 8px; background: rgba(56,189,248,0.14); color: #38bdf8; border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">TP-Link
+                                style="padding: 4px 8px; background: rgba(56,189,248,0.14); color: var(--accent-blue); border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">TP-Link
                                 ONTs</button>
                             <button type="button" onclick="setPmFilter('DeviceID.Manufacturer LIKE &quot;%Huawei%&quot;')"
-                                style="padding: 4px 8px; background: rgba(56,189,248,0.14); color: #38bdf8; border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">Huawei
+                                style="padding: 4px 8px; background: rgba(56,189,248,0.14); color: var(--accent-blue); border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">Huawei
                                 ONTs</button>
                             <button type="button" onclick="setPmFilter('DeviceID.Manufacturer LIKE &quot;%ZTE%&quot;')"
-                                style="padding: 4px 8px; background: rgba(56,189,248,0.14); color: #38bdf8; border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">ZTE
+                                style="padding: 4px 8px; background: rgba(56,189,248,0.14); color: var(--accent-blue); border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">ZTE
                                 ONTs</button>
                             <button type="button" onclick="setPmFilter('Tags.VIP = true')"
-                                style="padding: 4px 8px; background: rgba(168,85,247,0.15); color: #c084fc; border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">VIP
+                                style="padding: 4px 8px; background: rgba(168,85,247,0.15); color: var(--accent-purple); border: none; border-radius: 5px; font-size: 11px; cursor: pointer;">VIP
                                 Subscribers</button>
                         </div>
                     </div>
 
                     <!-- Visual Rule Builder Row -->
                     <div
-                        style="background: rgba(30,41,59,0.5); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); margin-bottom: 10px;">
-                        <div style="font-size: 11.5px; color: #94a3b8; font-weight: 600; margin-bottom: 6px;">Visual Rule
+                        style="background: var(--card-bg); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 10px;">
+                        <div style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 6px;">Visual Rule
                             Helper:</div>
                         <div
                             style="display: grid; grid-template-columns: 2fr 1fr 2fr auto auto; gap: 6px; align-items: center;">
                             <select id="pmRuleProp"
-                                style="padding: 7px 10px; background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: #f8fafc; font-size: 12px;">
+                                style="padding: 7px 10px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); font-size: 12px;">
                                 <option value="VirtualParameters.OpticalRX">VirtualParameters.OpticalRX (dBm)</option>
                                 <option value="DeviceID.Manufacturer">DeviceID.Manufacturer</option>
                                 <option value="DeviceID.ProductClass">DeviceID.ProductClass (Model)</option>
@@ -1561,7 +1561,7 @@
                                 <option value="Tags.VIP">Tags.VIP</option>
                             </select>
                             <select id="pmRuleOp"
-                                style="padding: 7px 8px; background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: #f8fafc; font-size: 12px;">
+                                style="padding: 7px 8px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); font-size: 12px;">
                                 <option value="=">=</option>
                                 <option value="!=">!=</option>
                                 <option value="<">&lt;</option>
@@ -1571,56 +1571,56 @@
                                 <option value="LIKE">LIKE</option>
                             </select>
                             <input type="text" id="pmRuleVal" placeholder="value (e.g. -27, TP-Link)"
-                                style="padding: 7px 10px; background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: #f8fafc; font-size: 12px; box-sizing: border-box;">
+                                style="padding: 7px 10px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); font-size: 12px; box-sizing: border-box;">
                             <button type="button" onclick="appendPmRule('AND')"
-                                style="padding: 7px 12px; background: rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">+
+                                style="padding: 7px 12px; background: rgba(56,189,248,0.15); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">+
                                 AND</button>
                             <button type="button" onclick="appendPmRule('OR')"
-                                style="padding: 7px 12px; background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">+
+                                style="padding: 7px 12px; background: rgba(168,85,247,0.15); color: var(--accent-purple); border: 1px solid rgba(168,85,247,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;">+
                                 OR</button>
                         </div>
                     </div>
 
                     <div>
-                        <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;font-weight:600;">Active
+                        <label style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px;font-weight:600;">Active
                             Filter Expression:</label>
                         <textarea id="pmPrecondition" name="precondition" rows="2"
                             placeholder="e.g. VirtualParameters.OpticalRX < -27"
-                            style="width:100%;padding:9px 12px;background:rgba(15,23,42,0.9);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#fbbf24;font-family:monospace;font-size:12.5px;box-sizing:border-box;"
+                            style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--accent-amber);font-family:monospace;font-size:12.5px;box-sizing:border-box;"
                             oninput="syncPresetPayload()"></textarea>
                     </div>
                 </div>
 
                 <!-- SECTION 4: Configurations / Actions Multi-Action GUI Builder -->
                 <div
-                    style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
                     <div
                         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                         <div>
                             <div
-                                style="font-size: 13.5px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+                                style="font-size: 13.5px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                                 <span
-                                    style="width: 20px; height: 20px; background: rgba(34,197,94,0.2); color: #4ade80; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">4</span>
+                                    style="width: 20px; height: 20px; background: rgba(34,197,94,0.2); color: var(--accent-green); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">4</span>
                                 Actions to Execute (Configurations Builder)
                             </div>
-                            <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">Chain multiple actions
+                            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Chain multiple actions
                                 together: provisions, parameter values, cache TTL, tags, or reboot.</div>
                         </div>
                         <div style="display: flex; gap: 6px;">
                             <button type="button" onclick="addActionRow('provision')"
-                                style="padding: 6px 12px; background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+                                style="padding: 6px 12px; background: rgba(34,197,94,0.14); color: var(--accent-green); border: 1px solid rgba(34,197,94,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
                                 <i class="fas fa-plus"></i> Add Provision
                             </button>
                             <button type="button" onclick="addActionRow('value')"
-                                style="padding: 6px 12px; background: rgba(56,189,248,0.14); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+                                style="padding: 6px 12px; background: rgba(56,189,248,0.14); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
                                 <i class="fas fa-plus"></i> Set Parameter
                             </button>
                             <button type="button" onclick="addActionRow('age')"
-                                style="padding: 6px 12px; background: rgba(245,158,11,0.14); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+                                style="padding: 6px 12px; background: rgba(245,158,11,0.14); color: var(--accent-amber); border: 1px solid rgba(245,158,11,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
                                 <i class="fas fa-plus"></i> Refresh Age
                             </button>
                             <button type="button" onclick="addActionRow('add_tag')"
-                                style="padding: 6px 12px; background: rgba(168,85,247,0.14); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+                                style="padding: 6px 12px; background: rgba(168,85,247,0.14); color: var(--accent-purple); border: 1px solid rgba(168,85,247,0.3); border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
                                 <i class="fas fa-plus"></i> Add Tag
                             </button>
                         </div>
@@ -1634,27 +1634,27 @@
 
                 <!-- SECTION 5: Live NBI JSON Payload Preview (Collapsible) -->
                 <div
-                    style="background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 12px; margin-bottom: 18px;">
+                    style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; margin-bottom: 18px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;"
                         onclick="document.getElementById('pmJsonPreviewWrap').classList.toggle('hidden')">
                         <div
-                            style="font-size: 12px; color: #94a3b8; font-weight: 600; display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-terminal" style="color: #38bdf8;"></i> Live GenieACS NBI Payload (Real-Time
+                            style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: flex; align-items: center; gap: 6px;">
+                            <i class="fas fa-terminal" style="color: var(--accent-blue);"></i> Live GenieACS NBI Payload (Real-Time
                             JSON Preview)
                         </div>
                         <span style="font-size: 11px; color: #64748b;">Click to toggle</span>
                     </div>
                     <div id="pmJsonPreviewWrap" class="hidden" style="margin-top: 10px;">
                         <pre id="pmJsonPreview"
-                            style="margin: 0; padding: 10px; background: #020617; border-radius: 6px; color: #38bdf8; font-family: monospace; font-size: 11.5px; overflow-x: auto; max-height: 160px;"></pre>
+                            style="margin: 0; padding: 10px; background: var(--surface-subtle); border-radius: 6px; color: var(--accent-blue); font-family: monospace; font-size: 11.5px; overflow-x: auto; max-height: 160px;"></pre>
                     </div>
                 </div>
 
                 <!-- Modal Footer -->
                 <div
-                    style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08);">
+                    style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-color);">
                     <button type="button" onclick="closePresetModal()"
-                        style="padding:10px 18px;background:rgba(148,163,184,0.12);color:#cbd5e1;border:none;border-radius:9px;cursor:pointer;font-weight:600;font-size:13px;">Cancel</button>
+                        style="padding:10px 18px;background:rgba(148,163,184,0.12);color:var(--text-secondary);border:none;border-radius:9px;cursor:pointer;font-weight:600;font-size:13px;">Cancel</button>
                     <button type="submit"
                         style="padding:10px 22px;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;border:none;border-radius:9px;cursor:pointer;font-weight:700;font-size:13.5px;display:inline-flex;align-items:center;gap:7px;box-shadow:0 4px 14px rgba(168,85,247,0.35);">
                         <i class="fas fa-save"></i> Save &amp; Sync Preset
@@ -1674,31 +1674,31 @@
     <!-- Provision Modal (Create & Edit) -->
     <div id="provisionModal" class="acs-modal-backdrop" onclick="if(event.target === this) closeProvisionModal()">
         <div
-            style="background: #0f172a; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 22px; width: 100%; max-width: 620px; box-shadow: 0 20px 45px rgba(0,0,0,0.5);">
+            style="background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 16px; padding: 22px; width: 100%; max-width: 620px; box-shadow: 0 20px 45px rgba(0,0,0,0.5);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-                <h3 id="provTitle" style="margin:0;color:#f8fafc;font-size:18px;">New Provision Script</h3>
+                <h3 id="provTitle" style="margin:0;color:var(--text-primary);font-size:18px;">New Provision Script</h3>
                 <button type="button" onclick="closeProvisionModal()"
-                    style="background:transparent;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">&times;</button>
+                    style="background:transparent;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;">&times;</button>
             </div>
             <form id="provisionForm" action="{{ route('acs-devices.genie.provisions.store') }}" method="POST">
                 @csrf
                 <div style="margin-bottom: 12px;">
-                    <label style="display:block;font-size:12.5px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">Provision
+                    <label style="display:block;font-size:12.5px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">Provision
                         Name</label>
                     <input type="text" id="provId" name="id" required placeholder="e.g. wifi_baseline"
-                        style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;box-sizing:border-box;">
+                        style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom: 16px;">
                     <label
-                        style="display:block;font-size:12.5px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">JavaScript
+                        style="display:block;font-size:12.5px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">JavaScript
                         Logic</label>
                     <textarea id="provScript" name="script" rows="10" required
                         placeholder="// declare TR-069 parameters or tags..."
-                        style="width:100%;padding:10px 12px;background:rgba(15,23,42,0.9);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#38bdf8;font-family:monospace;font-size:12.5px;line-height:1.4;box-sizing:border-box;"></textarea>
+                        style="width:100%;padding:10px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--accent-blue);font-family:monospace;font-size:12.5px;line-height:1.4;box-sizing:border-box;"></textarea>
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
                     <button type="button" onclick="closeProvisionModal()"
-                        style="padding:9px 14px;background:rgba(148,163,184,0.12);color:#cbd5e1;border:none;border-radius:8px;cursor:pointer;font-weight:600;">Cancel</button>
+                        style="padding:9px 14px;background:rgba(148,163,184,0.12);color:var(--text-secondary);border:none;border-radius:8px;cursor:pointer;font-weight:600;">Cancel</button>
                     <button type="submit"
                         style="padding:9px 16px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">Deploy
                         Provision</button>
@@ -1710,31 +1710,31 @@
     <!-- Virtual Parameter Modal -->
     <div id="vpModal" class="acs-modal-backdrop" onclick="if(event.target === this) closeVpModal()">
         <div
-            style="background: #0f172a; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 22px; width: 100%; max-width: 620px; box-shadow: 0 20px 45px rgba(0,0,0,0.5);">
+            style="background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 16px; padding: 22px; width: 100%; max-width: 620px; box-shadow: 0 20px 45px rgba(0,0,0,0.5);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-                <h3 id="vpTitle" style="margin:0;color:#f8fafc;font-size:18px;">Virtual Parameter</h3>
+                <h3 id="vpTitle" style="margin:0;color:var(--text-primary);font-size:18px;">Virtual Parameter</h3>
                 <button type="button" onclick="closeVpModal()"
-                    style="background:transparent;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">&times;</button>
+                    style="background:transparent;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;">&times;</button>
             </div>
             <form id="vpForm" action="{{ route('acs-devices.genie.vp.store') }}" method="POST">
                 @csrf
                 <div style="margin-bottom: 12px;">
-                    <label style="display:block;font-size:12.5px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">Parameter
+                    <label style="display:block;font-size:12.5px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">Parameter
                         Identifier (VirtualParameters.&lt;Name&gt;)</label>
                     <input type="text" id="vpIdInput" name="id" required placeholder="e.g. OpticalRX"
-                        style="width:100%;padding:9px 12px;background:rgba(30,41,59,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#f8fafc;box-sizing:border-box;">
+                        style="width:100%;padding:9px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom: 16px;">
                     <label
-                        style="display:block;font-size:12.5px;color:#cbd5e1;margin-bottom:5px;font-weight:600;">Evaluation
+                        style="display:block;font-size:12.5px;color:var(--text-secondary);margin-bottom:5px;font-weight:600;">Evaluation
                         Script (returns {writable: false, value: [val, type]})</label>
                     <textarea id="vpScriptInput" name="script" rows="10" required
                         placeholder="// calculate virtual parameter..."
-                        style="width:100%;padding:10px 12px;background:rgba(15,23,42,0.9);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#4ade80;font-family:monospace;font-size:12.5px;line-height:1.4;box-sizing:border-box;"></textarea>
+                        style="width:100%;padding:10px 12px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:8px;color:var(--accent-green);font-family:monospace;font-size:12.5px;line-height:1.4;box-sizing:border-box;"></textarea>
                 </div>
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
                     <button type="button" onclick="closeVpModal()"
-                        style="padding:9px 14px;background:rgba(148,163,184,0.12);color:#cbd5e1;border:none;border-radius:8px;cursor:pointer;font-weight:600;">Cancel</button>
+                        style="padding:9px 14px;background:rgba(148,163,184,0.12);color:var(--text-secondary);border:none;border-radius:8px;cursor:pointer;font-weight:600;">Cancel</button>
                     <button type="submit"
                         style="padding:9px 16px;background:linear-gradient(135deg,#10b981,#0ea5e9);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">Save
                         Parameter</button>
@@ -1860,13 +1860,13 @@
             const row = document.createElement('div');
             row.id = rowId;
             row.className = 'pm-action-row';
-            row.style.cssText = 'background: rgba(30,41,59,0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;';
+            row.style.cssText = 'background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;';
 
             row.innerHTML = `
                                                     <div style="display: flex; justify-content: space-between; align-items: center;">
                                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                                            <span style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Action Type:</span>
-                                                            <select class="pm-act-type" onchange="onActionTypeChange('${rowId}', this.value)" style="padding: 5px 10px; background: rgba(15,23,42,0.9); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; color: #f8fafc; font-size: 12px; font-weight: 600;">
+                                                            <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Action Type:</span>
+                                                            <select class="pm-act-type" onchange="onActionTypeChange('${rowId}', this.value)" style="padding: 5px 10px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); font-size: 12px; font-weight: 600;">
                                                                 <option value="provision" ${type === 'provision' ? 'selected' : ''}>Run Provision Script</option>
                                                                 <option value="value" ${type === 'value' ? 'selected' : ''}>Set Parameter Value</option>
                                                                 <option value="age" ${type === 'age' ? 'selected' : ''}>Enforce Cache Refresh (Age)</option>
@@ -1877,7 +1877,7 @@
                                                                 <option value="download" ${type === 'download' ? 'selected' : ''}>Download Firmware / File</option>
                                                             </select>
                                                         </div>
-                                                        <button type="button" onclick="removeActionRow('${rowId}')" style="background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;" title="Remove Action">&times; Remove</button>
+                                                        <button type="button" onclick="removeActionRow('${rowId}')" style="background: rgba(239,68,68,0.15); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;" title="Remove Action">&times; Remove</button>
                                                     </div>
                                                     <div id="${rowId}_fields" class="pm-act-fields">
                                                         <!-- Fields injected                                                                     below -->
@@ -1903,14 +1903,14 @@
                 fWrap.innerHTML = `
                                                         <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px;">
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Provision Script</label>
-                                                                <select class="pm-field-prov-name" onchange="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#4ade80;font-weight:600;font-size:12px;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Provision Script</label>
+                                                                <select class="pm-field-prov-name" onchange="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--accent-green);font-weight:600;font-size:12px;">
                                                                     ${getProvisionsOptionsHtml(provName)}
                                                                 </select>
                                                             </div>
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Optional Arguments (string or JSON)</label>
-                                                                <input type="text" class="pm-field-prov-args" value="${provArgs}" placeholder='e.g. {"reboot":false}' oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#f8fafc;font-size:12px;box-sizing:border-box;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Optional Arguments (string or JSON)</label>
+                                                                <input type="text" class="pm-field-prov-args" value="${provArgs}" placeholder='e.g. {"reboot":false}' oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:12px;box-sizing:border-box;">
                                                             </div>
                                                         </div>
                                                     `;
@@ -1921,16 +1921,16 @@
                 fWrap.innerHTML = `
                                                         <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px;">
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Parameter Path</label>
-                                                                <input type="text" class="pm-field-val-path" value="${path}" placeholder="InternetGatewayDevice.ManagementServer.PeriodicInformInterval" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#38bdf8;font-family:monospace;font-size:11.5px;box-sizing:border-box;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Parameter Path</label>
+                                                                <input type="text" class="pm-field-val-path" value="${path}" placeholder="InternetGatewayDevice.ManagementServer.PeriodicInformInterval" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--accent-blue);font-family:monospace;font-size:11.5px;box-sizing:border-box;">
                                                             </div>
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Value</label>
-                                                                <input type="text" class="pm-field-val-val" value="${val}" placeholder="e.g. 300" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#f8fafc;font-size:12px;box-sizing:border-box;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Value</label>
+                                                                <input type="text" class="pm-field-val-val" value="${val}" placeholder="e.g. 300" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:12px;box-sizing:border-box;">
                                                             </div>
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Data Type</label>
-                                                                <select class="pm-field-val-type" onchange="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#f8fafc;font-size:12px;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Data Type</label>
+                                                                <select class="pm-field-val-type" onchange="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:12px;">
                                                                     <option value="xsd:string" ${dtype === 'xsd:string' ? 'selected' : ''}>xsd:string</option>
                                                                     <option value="xsd:unsignedInt" ${dtype === 'xsd:unsignedInt' ? 'selected' : ''}>xsd:unsignedInt</option>
                                                                     <option value="xsd:boolean" ${dtype === 'xsd:boolean' ? 'selected' : ''}>xsd:boolean</option>
@@ -1946,12 +1946,12 @@
                 fWrap.innerHTML = `
                                                         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 8px;">
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Parameter Path</label>
-                                                                <input type="text" class="pm-field-age-path" value="${path}" placeholder="InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1..." oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#fbbf24;font-family:monospace;font-size:11.5px;box-sizing:border-box;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Parameter Path</label>
+                                                                <input type="text" class="pm-field-age-path" value="${path}" placeholder="InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1..." oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--accent-amber);font-family:monospace;font-size:11.5px;box-sizing:border-box;">
                                                             </div>
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Max Cache Age (Seconds)</label>
-                                                                <input type="number" class="pm-field-age-sec" value="${age}" min="0" placeholder="0 = Always fresh" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#f8fafc;font-size:12px;box-sizing:border-box;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Max Cache Age (Seconds)</label>
+                                                                <input type="number" class="pm-field-age-sec" value="${age}" min="0" placeholder="0 = Always fresh" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:12px;box-sizing:border-box;">
                                                             </div>
                                                         </div>
                                                     `;
@@ -1959,19 +1959,19 @@
                 const tag = data.tag || '';
                 fWrap.innerHTML = `
                                                         <div>
-                                                            <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Tag Name</label>
-                                                            <input type="text" class="pm-field-tag" value="${tag}" placeholder="e.g. Auto_Provisioned, Optical_Warning, VIP" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#c084fc;font-weight:600;font-size:12px;box-sizing:border-box;">
+                                                            <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Tag Name</label>
+                                                            <input type="text" class="pm-field-tag" value="${tag}" placeholder="e.g. Auto_Provisioned, Optical_Warning, VIP" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--accent-purple);font-weight:600;font-size:12px;box-sizing:border-box;">
                                                         </div>
                                                     `;
             } else if (type === 'reboot') {
                 fWrap.innerHTML = `
-                                                        <div style="padding: 6px 10px; background: rgba(239,68,68,0.1); border: 1px dashed rgba(239,68,68,0.3); border-radius: 6px; font-size: 11.5px; color: #f87171;">
+                                                        <div style="padding: 6px 10px; background: rgba(239,68,68,0.1); border: 1px dashed rgba(239,68,68,0.3); border-radius: 6px; font-size: 11.5px; color: var(--accent-red);">
                                                             <i class="fas fa-exclamation-triangle" style="margin-right: 4px;"></i> Will issue TR-069 <strong>Reboot RPC</strong> to any CPE that matches this preset.
                                                         </div>
                                                     `;
             } else if (type === 'factory_reset') {
                 fWrap.innerHTML = `
-                                                        <div style="padding: 6px 10px; background: rgba(239,68,68,0.15); border: 1px dashed rgba(239,68,68,0.4); border-radius: 6px; font-size: 11.5px; color: #f87171;">
+                                                        <div style="padding: 6px 10px; background: rgba(239,68,68,0.15); border: 1px dashed rgba(239,68,68,0.4); border-radius: 6px; font-size: 11.5px; color: var(--accent-red);">
                                                             <i class="fas fa-skull-crossbones" style="margin-right: 4px;"></i> Will issue TR-069 <strong>FactoryReset RPC</strong> wiping the matching device configuration to defaults.
                                                         </div>
                                                     `;
@@ -1981,16 +1981,16 @@
                 fWrap.innerHTML = `
                                                         <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 8px;">
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">File Type</label>
-                                                                <select class="pm-field-dl-type" onchange="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#f8fafc;font-size:12px;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">File Type</label>
+                                                                <select class="pm-field-dl-type" onchange="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:12px;">
                                                                     <option value="1 Firmware Upgrade Image" ${ftype === '1 Firmware Upgrade Image' ? 'selected' : ''}>1 Firmware Upgrade Image</option>
                                                                     <option value="2 Web Content" ${ftype === '2 Web Content' ? 'selected' : ''}>2 Web Content</option>
                                                                     <option value="3 Vendor Configuration File" ${ftype === '3 Vendor Configuration File' ? 'selected' : ''}>3 Vendor Configuration File</option>
                                                                 </select>
                                                             </div>
                                                             <div>
-                                                                <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Download URL</label>
-                                                                <input type="text" class="pm-field-dl-url" value="${url}" placeholder="http://103.136.37.130:7557/files/firmware.bin" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:#38bdf8;font-size:12px;box-sizing:border-box;">
+                                                                <label style="display:block;font-size:11px;color:var(--text-secondary);margin-bottom:3px;">Download URL</label>
+                                                                <input type="text" class="pm-field-dl-url" value="${url}" placeholder="http://103.136.37.130:7557/files/firmware.bin" oninput="syncPresetPayload()" style="width:100%;padding:7px 10px;background:var(--input-bg, var(--card-bg));border:1px solid var(--border-color);border-radius:6px;color:var(--accent-blue);font-size:12px;box-sizing:border-box;">
                                                             </div>
                                                         </div>
                                                     `;
@@ -2103,7 +2103,7 @@
         }
 
         function editPreset(p) {
-            document.getElementById('pmTitle').innerHTML = '<i class="fas fa-edit" style="color:#38bdf8;"></i> <span>Edit Preset: ' + (p._id || '') + '</span>';
+            document.getElementById('pmTitle').innerHTML = '<i class="fas fa-edit" style="color:var(--accent-blue);"></i> <span>Edit Preset: ' + (p._id || '') + '</span>';
             document.getElementById('pmId').value = p._id || '';
             document.getElementById('pmId').readOnly = true;
             document.getElementById('pmWeight').value = p.weight !== undefined ? p.weight : 0;
@@ -2132,7 +2132,7 @@
         }
 
         function clonePreset(p) {
-            document.getElementById('pmTitle').innerHTML = '<i class="fas fa-clone" style="color:#c084fc;"></i> <span>Clone Preset: ' + (p._id || '') + '</span>';
+            document.getElementById('pmTitle').innerHTML = '<i class="fas fa-clone" style="color:var(--accent-purple);"></i> <span>Clone Preset: ' + (p._id || '') + '</span>';
             document.getElementById('pmId').value = (p._id || 'preset') + '_copy';
             document.getElementById('pmId').readOnly = false;
             document.getElementById('pmWeight').value = p.weight !== undefined ? p.weight : 0;

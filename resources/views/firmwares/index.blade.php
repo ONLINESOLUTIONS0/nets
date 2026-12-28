@@ -5,8 +5,8 @@
 @section('content')
 <div class="header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
     <div>
-        <h1 style="font-size: 28px; font-weight: 700; color: #f8fafc; margin: 0;">Firmware Manager</h1>
-        <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 14px;">Upload and manage firmware binaries for OTA TR-069 Upgrades</p>
+        <h1 style="font-size: 28px; font-weight: 700; color: var(--text-primary); margin: 0;">Firmware Manager</h1>
+        <p style="color: var(--text-muted); margin: 5px 0 0 0; font-size: 14px;">Upload and manage firmware binaries for OTA TR-069 Upgrades</p>
     </div>
     <div>
         <a href="{{ route('firmwares.create') }}" class="btn btn-primary" style="background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%); padding: 10px 20px; text-decoration: none; display: inline-block; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4);">
@@ -24,7 +24,7 @@
 <div class="glass-card" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border-color);">
     <table style="width: 100%; border-collapse: collapse; text-align: left;">
         <thead>
-            <tr style="background: var(--card-bg); color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">
+            <tr style="background: var(--card-bg); color: var(--text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">
                 <th style="padding: 16px 20px; font-weight: 600;">Vendor / Model</th>
                 <th style="padding: 16px 20px; font-weight: 600;">Version</th>
                 <th style="padding: 16px 20px; font-weight: 600;">File URL</th>
@@ -34,27 +34,27 @@
         </thead>
         <tbody>
             @forelse($firmwares as $fw)
-            <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: all 0.2s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.02)'" onmouseout="this.style.background='transparent'">
+            <tr style="border-bottom: 1px solid var(--border-color); transition: all 0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                 <td style="padding: 16px 20px;">
-                    <div style="font-weight: 600; color: #f1f5f9;">{{ $fw->vendor }}</div>
-                    <div style="font-size: 12px; color: #94a3b8; margin-top: 2px;">{{ $fw->model }}</div>
+                    <div style="font-weight: 600; color: var(--text-primary);">{{ $fw->vendor }}</div>
+                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">{{ $fw->model }}</div>
                 </td>
                 <td style="padding: 16px 20px;">
-                    <span style="background: rgba(56, 189, 248, 0.1); color: #38bdf8; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; font-family: monospace;">{{ $fw->version }}</span>
+                    <span style="background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; font-family: monospace;">{{ $fw->version }}</span>
                 </td>
                 <td style="padding: 16px 20px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <input type="text" readonly value="{{ $fw->url }}" style="background: var(--card-bg); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; padding: 6px 10px; border-radius: 6px; font-size: 11px; width: 200px; font-family: monospace;">
-                        <button onclick="navigator.clipboard.writeText('{{ $fw->url }}'); toast('Copied to clipboard!');" style="background: transparent; border: none; color: #94a3b8; cursor: pointer;" title="Copy URL"><i class="fas fa-copy"></i></button>
+                        <input type="text" readonly value="{{ $fw->url }}" style="background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 6px 10px; border-radius: 6px; font-size: 11px; width: 200px; font-family: monospace;">
+                        <button onclick="navigator.clipboard.writeText('{{ $fw->url }}'); toast('Copied to clipboard!');" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer;" title="Copy URL"><i class="fas fa-copy"></i></button>
                     </div>
                 </td>
-                <td style="padding: 16px 20px; color: #cbd5e1; font-size: 13px;">
+                <td style="padding: 16px 20px; color: var(--text-secondary); font-size: 13px;">
                     {{ $fw->created_at->format('M d, Y') }}
                 </td>
                 <td style="padding: 16px 20px; text-align: right;">
                     <form action="{{ route('firmwares.destroy', $fw->id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this firmware?');">
                         @csrf @method('DELETE')
-                        <button type="submit" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #f87171; padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.2)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.1)'">
+                        <button type="submit" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: var(--accent-red); padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.2)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.1)'">
                             <i class="fas fa-trash-alt"></i> Delete
                         </button>
                     </form>

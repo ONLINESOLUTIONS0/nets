@@ -99,7 +99,7 @@
                                 $badgeText = 'PayU Express, Netbanking';
                             }
                         @endphp
-                        <button type="submit" name="gateway_type" value="{{ $gKey }}" class="btn" style="width:100%; background:{{ $bgStyle }}; color:#fff; border-radius:14px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                        <button type="submit" name="gateway_type" value="{{ $gKey }}" class="btn" style="width:100%; background:{{ $bgStyle }}; color:var(--text-primary); border-radius:14px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <div style="width:34px; height:34px; background:rgba(255,255,255,0.2); border-radius:10px; display:flex; align-items:center; justify-content:center;">
                                     <i class="{{ $iconClass }}"></i>

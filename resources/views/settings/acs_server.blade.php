@@ -20,13 +20,13 @@
     @endif
 
     @if(session('error'))
-        <div style="background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; color: #f87171; padding: 12px 20px; border-radius: var(--radius-sm); margin-bottom: 20px;">
+        <div style="background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; color: var(--accent-red); padding: 12px 20px; border-radius: var(--radius-sm); margin-bottom: 20px;">
             <i class="fas fa-exclamation-triangle" style="margin-right: 6px;"></i> {{ session('error') }}
         </div>
     @endif
 
     @if(isset($errors) && $errors->any())
-        <div style="background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; color: #f87171; padding: 12px 20px; border-radius: var(--radius-sm); margin-bottom: 20px;">
+        <div style="background: rgba(239,68,68,0.15); border-left: 4px solid #ef4444; color: var(--accent-red); padding: 12px 20px; border-radius: var(--radius-sm); margin-bottom: 20px;">
             <ul style="margin: 0; padding-left: 18px;">
                 @foreach($errors->all() as $err)
                     <li>{{ $err }}</li>
@@ -37,20 +37,20 @@
 
     @php
         $acsMode = old('acs_mode', $settings['acs_mode'] ?? 'auto');
-        $inputStyle = 'width: 100%; padding: 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;';
+        $inputStyle = 'width: 100%; padding: 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;';
         $labelStyle = 'display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);';
     @endphp
 
     <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 20px 24px; margin-bottom: 20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
             <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;">Active ACS Engine</div>
-            <span style="padding:5px 12px; border-radius:999px; font-size:0.8rem; font-weight:700; background: {{ $effectiveMode === 'builtin' ? 'rgba(56,189,248,0.14)' : 'rgba(34,197,94,0.14)' }}; color: {{ $effectiveMode === 'builtin' ? '#38bdf8' : '#4ade80' }};">
+            <span style="padding:5px 12px; border-radius:999px; font-size:0.8rem; font-weight:700; background: {{ $effectiveMode === 'builtin' ? 'rgba(79,70,229,0.14)' : 'rgba(16,185,129,0.14)' }}; color: {{ $effectiveMode === 'builtin' ? 'var(--accent-blue)' : 'var(--accent-green)' }};">
                 {{ $effectiveMode === 'builtin' ? 'Built-in Laravel ACS' : 'External GenieACS' }}
             </span>
         </div>
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px;">
             <div><div style="font-size:0.75rem; color:var(--text-secondary);">CPEs registered</div><div style="font-size:1.4rem; font-weight:800;">{{ $builtinStats['devices_total'] }}</div></div>
-            <div><div style="font-size:0.75rem; color:var(--text-secondary);">Informed (15 min)</div><div style="font-size:1.4rem; font-weight:800; color:#4ade80;">{{ $builtinStats['informed_15m'] }}</div></div>
+            <div><div style="font-size:0.75rem; color:var(--text-secondary);">Informed (15 min)</div><div style="font-size:1.4rem; font-weight:800; color:var(--accent-green);">{{ $builtinStats['informed_15m'] }}</div></div>
             <div><div style="font-size:0.75rem; color:var(--text-secondary);">Informed (24 h)</div><div style="font-size:1.4rem; font-weight:800;">{{ $builtinStats['informed_24h'] }}</div></div>
             <div><div style="font-size:0.75rem; color:var(--text-secondary);">Tasks queued</div><div style="font-size:1.4rem; font-weight:800; color:#818cf8;">{{ $builtinStats['tasks_pending'] }}</div></div>
             <div><div style="font-size:0.75rem; color:var(--text-secondary);">Faults (24 h)</div><div style="font-size:1.4rem; font-weight:800; color: {{ $builtinStats['tasks_failed_24h'] > 0 ? '#f87171' : '#4ade80' }};">{{ $builtinStats['tasks_failed_24h'] }}</div></div>
@@ -75,20 +75,20 @@
             <div id="genieFields">
             <div style="margin-bottom: 20px;">
                 <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);">GenieACS API Base URL</label>
-                <input type="url" id="acs_url" name="acs_url" value="{{ old('acs_url', $settings['acs_url'] ?? '') }}" placeholder="http://192.168.1.100:7557" style="width: 100%; padding: 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
+                <input type="url" id="acs_url" name="acs_url" value="{{ old('acs_url', $settings['acs_url'] ?? '') }}" placeholder="http://192.168.1.100:7557" style="width: 100%; padding: 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
                 <small style="color: var(--text-secondary); display: block; margin-top: 5px;">The base URL for the GenieACS NBI (Northbound API), usually on port 7557. Required only for External GenieACS mode.</small>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
                 <div>
                     <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);">API Username</label>
-                    <input type="text" id="acs_username" name="acs_username" value="{{ old('acs_username', $settings['acs_username'] ?? '') }}" placeholder="Leave blank if no auth" style="width: 100%; padding: 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
+                    <input type="text" id="acs_username" name="acs_username" value="{{ old('acs_username', $settings['acs_username'] ?? '') }}" placeholder="Leave blank if no auth" style="width: 100%; padding: 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
                 </div>
 
                 <div>
                     <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);">API Password</label>
                     <div style="position: relative;">
-                        <input type="password" id="acs_password" name="acs_password" value="{{ old('acs_password', $settings['acs_password'] ?? '') }}" placeholder="Leave blank if no auth" style="width: 100%; padding: 12px 42px 12px 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
+                        <input type="password" id="acs_password" name="acs_password" value="{{ old('acs_password', $settings['acs_password'] ?? '') }}" placeholder="Leave blank if no auth" style="width: 100%; padding: 12px 42px 12px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
                         <button type="button" onclick="toggleAcsPassword()" title="Show/Hide Password" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer;">
                             <i id="acsPassIcon" class="fas fa-eye"></i>
                         </button>
@@ -132,7 +132,7 @@
                 <button type="submit" class="btn-primary" style="background: var(--accent-blue); color: white; border: none; padding: 12px 24px; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
                     <i class="fas fa-save"></i> Save Configurations
                 </button>
-                <button type="button" id="testAcsBtn" onclick="testAcsConnection()" style="background: rgba(255,255,255,0.06); color: var(--text-primary); border: 1px solid var(--border-color); padding: 12px 20px; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
+                <button type="button" id="testAcsBtn" onclick="testAcsConnection()" style="background: var(--surface-subtle); color: var(--text-primary); border: 1px solid var(--border-color); padding: 12px 20px; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
                     <i class="fas fa-plug"></i> Test Connection
                 </button>
             </div>
@@ -142,14 +142,14 @@
     <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 20px 24px;">
         <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">ACS URL to set on ONTs (TR-069 ManagementServer.URL)</div>
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px;">
-            <code id="cwmpEndpoint" style="flex: 1; padding: 10px 12px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: #38bdf8; font-size: 0.9rem;">{{ url('/api/cwmp') }}</code>
-            <button type="button" onclick="copyCwmpUrl('cwmpEndpoint')" style="padding: 10px 14px; background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); border-radius: var(--radius-sm); cursor: pointer; font-weight: 600; font-size: 0.85rem;">
+            <code id="cwmpEndpoint" style="flex: 1; padding: 10px 12px; background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--accent-blue); font-size: 0.9rem;">{{ url('/api/cwmp') }}</code>
+            <button type="button" onclick="copyCwmpUrl('cwmpEndpoint')" style="padding: 10px 14px; background: rgba(56,189,248,0.12); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.25); border-radius: var(--radius-sm); cursor: pointer; font-weight: 600; font-size: 0.85rem;">
                 <i class="fas fa-copy"></i> Copy
             </button>
         </div>
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <code id="cwmpEndpointHttp" style="flex: 1; padding: 10px 12px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: #fbbf24; font-size: 0.9rem;">{{ preg_replace('#^https://#', 'http://', url('/api/cwmp')) }}</code>
-            <button type="button" onclick="copyCwmpUrl('cwmpEndpointHttp')" style="padding: 10px 14px; background: rgba(251,191,36,0.12); color: #fbbf24; border: 1px solid rgba(251,191,36,0.25); border-radius: var(--radius-sm); cursor: pointer; font-weight: 600; font-size: 0.85rem;">
+            <code id="cwmpEndpointHttp" style="flex: 1; padding: 10px 12px; background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--accent-amber); font-size: 0.9rem;">{{ preg_replace('#^https://#', 'http://', url('/api/cwmp')) }}</code>
+            <button type="button" onclick="copyCwmpUrl('cwmpEndpointHttp')" style="padding: 10px 14px; background: rgba(251,191,36,0.12); color: var(--accent-amber); border: 1px solid rgba(251,191,36,0.25); border-radius: var(--radius-sm); cursor: pointer; font-weight: 600; font-size: 0.85rem;">
                 <i class="fas fa-copy"></i> Copy
             </button>
         </div>

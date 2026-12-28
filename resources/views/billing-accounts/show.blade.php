@@ -5,7 +5,7 @@
 <div class="header" style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 24px;">
     <div>
         <a href="{{ route('billing-accounts.index') }}" style="color: var(--accent-blue); text-decoration: none; font-size: 0.9rem; margin-bottom: 8px; display: inline-block;"><i class="fas fa-arrow-left"></i> Back to Accounts</a>
-        <h1 style="margin: 0; font-size: 2rem; color: #fff;">{{ $account->name }}</h1>
+        <h1 style="margin: 0; font-size: 2rem; color: var(--text-primary);">{{ $account->name }}</h1>
         <p style="color: var(--text-secondary); margin-top: 5px; font-family: monospace;">Account ID: #{{ str_pad($account->id, 4, '0', STR_PAD_LEFT) }} | Type: {{ strtoupper($account->type) }}</p>
     </div>
     
@@ -35,11 +35,11 @@
             </thead>
             <tbody>
                 @forelse($account->transactions as $tx)
-                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.03)'" onmouseout="this.style.background='transparent'">
+                <tr style="border-bottom: 1px solid var(--border-color); transition: 0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                     <td style="padding: 15px 20px; color: var(--text-secondary); font-size: 0.9rem;">
                         {{ \Carbon\Carbon::parse($tx->created_at)->format('M d, Y h:i A') }}
                     </td>
-                    <td style="padding: 15px 20px; color: #fff;">
+                    <td style="padding: 15px 20px; color: var(--text-primary);">
                         {{ $tx->description }}
                     </td>
                     <td style="padding: 15px 20px; text-align: right; font-family: monospace; color: #ef4444; font-weight: 600;">
@@ -56,7 +56,7 @@
                             -
                         @endif
                     </td>
-                    <td style="padding: 15px 20px; text-align: right; font-family: monospace; font-weight: 700; color: #fff;">
+                    <td style="padding: 15px 20px; text-align: right; font-family: monospace; font-weight: 700; color: var(--text-primary);">
                         {{ number_format($tx->balance_after, 2) }}
                     </td>
                 </tr>

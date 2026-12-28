@@ -4,7 +4,7 @@
 .solt-nav-link{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--text-secondary);text-decoration:none;transition:all .16s ease;border:1px solid transparent;}
 .solt-nav-link:hover{color:var(--text-primary);background:rgba(255,255,255,.05);}
 .solt-nav-link.active{color:var(--accent-blue,#38bdf8);background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.28);}
-.solt-badge-count{padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(251,191,36,.18);color:#fbbf24;}
+.solt-badge-count{padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(251,191,36,.18);color:var(--accent-amber);}
 .solt-card{background:var(--card-bg);border:1px solid var(--border-color);border-radius:12px;overflow:hidden;}
 .solt-card-pad{background:var(--card-bg);border:1px solid var(--border-color);border-radius:12px;padding:18px;}
 .solt-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;}
@@ -17,17 +17,17 @@
 .solt-table tr:last-child td{border-bottom:none;}
 .solt-table tbody tr:hover td{background:rgba(255,255,255,.025);}
 .solt-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
-.solt-pill.g{background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.25);}
-.solt-pill.r{background:rgba(239,68,68,.14);color:#f87171;border:1px solid rgba(239,68,68,.25);}
-.solt-pill.y{background:rgba(251,191,36,.14);color:#fbbf24;border:1px solid rgba(251,191,36,.25);}
-.solt-pill.b{background:rgba(56,189,248,.14);color:#38bdf8;border:1px solid rgba(56,189,248,.25);}
-.solt-pill.p{background:rgba(168,85,247,.14);color:#c084fc;border:1px solid rgba(168,85,247,.25);}
+.solt-pill.g{background:rgba(34,197,94,.14);color:var(--accent-green);border:1px solid rgba(34,197,94,.25);}
+.solt-pill.r{background:rgba(239,68,68,.14);color:var(--accent-red);border:1px solid rgba(239,68,68,.25);}
+.solt-pill.y{background:rgba(251,191,36,.14);color:var(--accent-amber);border:1px solid rgba(251,191,36,.25);}
+.solt-pill.b{background:rgba(56,189,248,.14);color:var(--accent-blue);border:1px solid rgba(56,189,248,.25);}
+.solt-pill.p{background:rgba(168,85,247,.14);color:var(--accent-purple);border:1px solid rgba(168,85,247,.25);}
 .solt-pill.gray{background:rgba(148,163,184,.12);color:var(--text-secondary);border:1px solid rgba(148,163,184,.2);}
 .solt-btn{display:inline-flex;align-items:center;gap:6px;border-radius:7px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;text-decoration:none;transition:all .15s ease;background:transparent;}
-.solt-btn.bl{background:rgba(56,189,248,.12);color:#38bdf8;border-color:rgba(56,189,248,.28);}
-.solt-btn.gn{background:rgba(34,197,94,.12);color:#4ade80;border-color:rgba(34,197,94,.28);}
-.solt-btn.yl{background:rgba(251,191,36,.12);color:#fbbf24;border-color:rgba(251,191,36,.28);}
-.solt-btn.rd{background:rgba(239,68,68,.12);color:#f87171;border-color:rgba(239,68,68,.28);}
+.solt-btn.bl{background:rgba(56,189,248,.12);color:var(--accent-blue);border-color:rgba(56,189,248,.28);}
+.solt-btn.gn{background:rgba(34,197,94,.12);color:var(--accent-green);border-color:rgba(34,197,94,.28);}
+.solt-btn.yl{background:rgba(251,191,36,.12);color:var(--accent-amber);border-color:rgba(251,191,36,.28);}
+.solt-btn.rd{background:rgba(239,68,68,.12);color:var(--accent-red);border-color:rgba(239,68,68,.28);}
 .solt-btn.gr{background:rgba(148,163,184,.08);color:var(--text-secondary);border-color:var(--border-color);}
 .solt-btn.primary{background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;border:none;box-shadow:0 4px 14px rgba(56,189,248,.28);}
 .solt-btn:hover{filter:brightness(1.12);}
@@ -50,31 +50,31 @@
 @endphp
 
 @if(!$__oltLive)
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 14px;border-radius:10px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35);color:#fbbf24;font-size:12.5px;">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 14px;border-radius:10px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35);color:var(--accent-amber);font-size:12.5px;">
     <i class="fas fa-shield-alt"></i>
     <strong>SAFE MODE (dry-run)</strong>
     <span style="color:var(--text-secondary);">Syncing, polling and diagnostics work normally, but configuration changes are <strong>not sent</strong> to any OLT.</span>
-    <a href="{{ route('olts.settings', ['tab' => 'automation']) }}" style="margin-left:auto;color:#fbbf24;font-weight:700;">Safety settings →</a>
+    <a href="{{ route('olts.settings', ['tab' => 'automation']) }}" style="margin-left:auto;color:var(--accent-amber);font-weight:700;">Safety settings →</a>
 </div>
 @else
-<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:7px 14px;border-radius:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:#f87171;font-size:12px;">
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:7px 14px;border-radius:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:var(--accent-red);font-size:12px;">
     <span class="solt-dot r"></span><strong>LIVE MODE</strong>
     <span style="color:var(--text-secondary);">Changes are applied to real OLTs and logged in the command audit.</span>
-    <a href="{{ route('olts.settings', ['tab' => 'audit']) }}" style="margin-left:auto;color:#f87171;font-weight:700;">Command audit →</a>
+    <a href="{{ route('olts.settings', ['tab' => 'audit']) }}" style="margin-left:auto;color:var(--accent-red);font-weight:700;">Command audit →</a>
 </div>
 @endif
 
 @if($__pendingRemovals > 0)
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 14px;border-radius:10px;background:rgba(168,85,247,.10);border:1px solid rgba(168,85,247,.35);color:#c084fc;font-size:12.5px;">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 14px;border-radius:10px;background:rgba(168,85,247,.10);border:1px solid rgba(168,85,247,.35);color:var(--accent-purple);font-size:12.5px;">
     <i class="fas fa-user-times"></i>
     <strong>{{ $__pendingRemovals }} ONT(s) of deleted subscribers {{ $__pendingRemovals === 1 ? 'is' : 'are' }} waiting to be removed from the OLT</strong>
-    <a href="{{ route('olts.settings', ['tab' => 'automation']) }}" style="margin-left:auto;color:#c084fc;font-weight:700;">Review &amp; remove →</a>
+    <a href="{{ route('olts.settings', ['tab' => 'automation']) }}" style="margin-left:auto;color:var(--accent-purple);font-weight:700;">Review &amp; remove →</a>
 </div>
 @endif
 
 @if(session('dry_run'))
 <div style="margin-bottom:14px;padding:12px 16px;border-radius:10px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.3);">
-    <div style="color:#38bdf8;font-weight:700;font-size:13px;"><i class="fas fa-vial"></i> {{ session('dry_run') }}</div>
+    <div style="color:var(--accent-blue);font-weight:700;font-size:13px;"><i class="fas fa-vial"></i> {{ session('dry_run') }}</div>
     @if(!empty(session('dry_run_cmds')))
         <div style="font-size:11.5px;color:var(--text-secondary);margin:6px 0 4px;">Commands that WOULD have been sent:</div>
         <pre style="margin:0;max-height:220px;overflow:auto;padding:10px;border-radius:8px;background:#06090f;color:#34d399;font-size:11.5px;">@foreach(session('dry_run_cmds') as $__c){{ $__c }}
@@ -83,10 +83,10 @@
 </div>
 @endif
 @if(session('error'))
-<div style="margin-bottom:14px;padding:11px 16px;border-radius:10px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.35);color:#f87171;font-size:13px;"><i class="fas fa-exclamation-circle"></i> {{ session('error') }}</div>
+<div style="margin-bottom:14px;padding:11px 16px;border-radius:10px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.35);color:var(--accent-red);font-size:13px;"><i class="fas fa-exclamation-circle"></i> {{ session('error') }}</div>
 @endif
 @if(session('warning'))
-<div style="margin-bottom:14px;padding:11px 16px;border-radius:10px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35);color:#fbbf24;font-size:13px;"><i class="fas fa-exclamation-triangle"></i> {{ session('warning') }}</div>
+<div style="margin-bottom:14px;padding:11px 16px;border-radius:10px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35);color:var(--accent-amber);font-size:13px;"><i class="fas fa-exclamation-triangle"></i> {{ session('warning') }}</div>
 @endif
 
 <div class="solt-nav-bar">

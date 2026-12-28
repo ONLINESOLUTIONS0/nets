@@ -57,15 +57,15 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                 constraints: const BoxConstraints(maxWidth: 380),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: AppTheme.darkCard,
+                    color: AppTheme.cardOf(context),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: AppTheme.cyan.withValues(alpha: 0.42),
+                      color: AppTheme.borderOf(context),
                       width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.55),
+                        color: Colors.black.withValues(alpha: AppTheme.isDark(context) ? 0.55 : 0.16),
                         blurRadius: 28,
                         offset: const Offset(0, 14),
                       ),
@@ -167,8 +167,8 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                           children: [
                             Text(
                               ad.title,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: AppTheme.textOf(context),
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -179,8 +179,8 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                                 ad.description,
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white70,
+                                style: TextStyle(
+                                  color: AppTheme.mutedOf(context),
                                   fontSize: 12.5,
                                   height: 1.38,
                                 ),
@@ -195,15 +195,15 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                                     onPressed: _index > 0
                                         ? () => setState(() => _index--)
                                         : null,
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.chevron_left_rounded,
-                                      color: Colors.white70,
+                                      color: AppTheme.mutedOf(context),
                                     ),
                                   ),
                                   Text(
                                     '${_index + 1}/${widget.ads.length}',
-                                    style: const TextStyle(
-                                      color: Colors.white60,
+                                    style: TextStyle(
+                                      color: AppTheme.mutedOf(context),
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -213,9 +213,9 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                                     onPressed: _index < widget.ads.length - 1
                                         ? () => setState(() => _index++)
                                         : null,
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.chevron_right_rounded,
-                                      color: Colors.white70,
+                                      color: AppTheme.mutedOf(context),
                                     ),
                                   ),
                                 ],
@@ -229,8 +229,8 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                                 else
                                   OutlinedButton(
                                     style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      side: const BorderSide(color: Colors.white24),
+                                      foregroundColor: AppTheme.textOf(context),
+                                      side: BorderSide(color: AppTheme.borderOf(context)),
                                     ),
                                     onPressed: widget.onDismiss,
                                     child: const Text('Dismiss'),
@@ -238,11 +238,11 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            const Center(
+                            Center(
                               child: Text(
                                 'Swipe left or right to close',
                                 style: TextStyle(
-                                  color: Colors.white38,
+                                  color: AppTheme.mutedOf(context),
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
                                 ),

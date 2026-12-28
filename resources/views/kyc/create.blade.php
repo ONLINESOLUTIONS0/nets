@@ -3,14 +3,14 @@
 
 @section('head')
 <style>
-.kyc-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary); transition: var(--transition-fast); margin-bottom: 15px;}
-.kyc-input:focus { outline: none; border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); background: rgba(0,0,0,0.2); }
+.kyc-input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg, var(--card-bg)); color: var(--text-primary); transition: var(--transition-fast); margin-bottom: 15px;}
+.kyc-input:focus { outline: none; border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); background: var(--input-bg, var(--card-bg)); }
 [data-theme="light"] .kyc-input { background: rgba(255,255,255,0.8); }
 [data-theme="light"] .kyc-input:focus { background: #fff; }
 .kyc-label { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 6px; display: block; font-weight: 600; }
 .kyc-section-title { font-size: 1.1rem; color: var(--accent-blue); margin: 0; }
 .kyc-section-header { padding-bottom: 10px; border-bottom: 1px solid var(--border-color); margin-top: 30px; margin-bottom: 20px; grid-column: 1 / -1; }
-.sig-canvas { border: 1px dashed var(--border-color); background: rgba(255,255,255,0.05); border-radius: 8px; cursor: crosshair; }
+.sig-canvas { border: 1px dashed var(--border-color); background: var(--surface-subtle); border-radius: 8px; cursor: crosshair; }
 [data-theme="light"] .sig-canvas { background: #fff; }
 </style>
 <!-- Signature Pad Library -->
@@ -146,7 +146,7 @@
                 <label class="kyc-label">GPS Coordinates</label>
                 <div style="display: flex; gap: 10px;">
                     <input type="text" id="gps_coordinates" name="gps_coordinates" class="kyc-input" placeholder="e.g. 19.0760, 72.8777" style="margin-bottom: 0;">
-                    <button type="button" class="btn btn-secondary" onclick="getLocation()" style="white-space: nowrap; padding: 10px 15px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(0,0,0,0.1); color: var(--text-primary); cursor: pointer;"><i class="fas fa-map-marker-alt"></i> Auto</button>
+                    <button type="button" class="btn btn-secondary" onclick="getLocation()" style="white-space: nowrap; padding: 10px 15px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--surface-subtle); color: var(--text-primary); cursor: pointer;"><i class="fas fa-map-marker-alt"></i> Auto</button>
                 </div>
             </div>
 
@@ -256,7 +256,7 @@
                 </div>
                 <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0px; margin-bottom: 10px;">Upload or capture a photo. You can crop it before submitting.</p>
                 
-                <div id="cropArea" style="display: none; margin-top: 10px; background: rgba(0,0,0,0.1); padding: 15px; border-radius: 8px;">
+                <div id="cropArea" style="display: none; margin-top: 10px; background: var(--surface-subtle); padding: 15px; border-radius: 8px;">
                     <div style="max-width: 100%; max-height: 400px; margin-bottom: 15px;">
                         <img id="cropImage" src="" style="max-width: 100%; display: block;">
                     </div>
@@ -360,7 +360,7 @@
     <div class="glass-card" style="max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; padding: 30px; position: relative; margin: auto;">
         <h3 class="kyc-section-title" style="margin-top: 0; margin-bottom: 20px; font-size: 1.3rem;"><i class="fas fa-file-contract"></i> ISP Terms & Conditions</h3>
         <button type="button" onclick="closeTermsModal()" style="position: absolute; top: 20px; right: 20px; background: none; border: none; color: var(--text-secondary); font-size: 1.2rem; cursor: pointer;"><i class="fas fa-times"></i></button>
-        <div style="color: var(--text-primary); font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; background: rgba(0,0,0,0.2); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px; max-height: 50vh; overflow-y: auto; text-align: left;">{{ \App\Models\Setting::where('key', 'terms_and_conditions')->value('value') ?? 'Payment is due by the due date. Standard GST invoice generated electronically.' }}</div>
+        <div style="color: var(--text-primary); font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; background: var(--surface-subtle); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px; max-height: 50vh; overflow-y: auto; text-align: left;">{{ \App\Models\Setting::where('key', 'terms_and_conditions')->value('value') ?? 'Payment is due by the due date. Standard GST invoice generated electronically.' }}</div>
         <div style="text-align: right;">
             <button type="button" class="btn btn-secondary" onclick="closeTermsModal()">Close</button>
         </div>

@@ -51,8 +51,8 @@
     .badge-success { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
     .badge-danger { background: rgba(239, 68, 68, 0.14); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
     .badge-info { background: rgba(79, 70, 229, 0.14); color: #818cf8; border-color: rgba(79, 70, 229, 0.3); }
-    .badge-warning { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
-    .badge-purple { background: rgba(139, 92, 246, 0.14); color: #c084fc; border-color: rgba(139, 92, 246, 0.3); }
+    .badge-warning { background: rgba(245, 158, 11, 0.14); color: var(--accent-amber); border-color: rgba(245, 158, 11, 0.3); }
+    .badge-purple { background: rgba(139, 92, 246, 0.14); color: var(--accent-purple); border-color: rgba(139, 92, 246, 0.3); }
 
     .quick-act-btn {
         display: inline-flex;
@@ -338,7 +338,7 @@
                         </div>
                     </div>
                 @empty
-                    <div style="text-align: center; color: #4ade80; padding: 25px 10px; font-size: 0.85rem;">
+                    <div style="text-align: center; color: var(--accent-green); padding: 25px 10px; font-size: 0.85rem;">
                         <i class="fas fa-check-circle" style="font-size: 1.5rem; display: block; margin-bottom: 5px;"></i>
                         No subscriber accounts expiring in 3 days.
                     </div>
@@ -362,7 +362,7 @@
             @foreach($recentPayments as $payment)
                 <div style="background: rgba(128,128,128,0.08); padding: 10px 14px; border-radius: 8px; border-left: 3px solid #22c55e;">
                     <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span style="font-weight: 700; color: #4ade80; font-size: 0.85rem;">[Payment] ₹{{ number_format($payment->amount, 2) }}</span>
+                        <span style="font-weight: 700; color: var(--accent-green); font-size: 0.85rem;">[Payment] ₹{{ number_format($payment->amount, 2) }}</span>
                         <span style="color: var(--text-secondary); font-size: 0.72rem;">{{ $payment->created_at->diffForHumans() }}</span>
                     </div>
                     <div style="color: var(--text-primary); font-size: 0.82rem;">
@@ -374,7 +374,7 @@
             @foreach($recentSubscribers as $sub)
                 <div style="background: rgba(128,128,128,0.08); padding: 10px 14px; border-radius: 8px; border-left: 3px solid #3b82f6;">
                     <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span style="font-weight: 700; color: #60a5fa; font-size: 0.85rem;">[New Subscriber]</span>
+                        <span style="font-weight: 700; color: var(--accent-blue); font-size: 0.85rem;">[New Subscriber]</span>
                         <span style="color: var(--text-secondary); font-size: 0.72rem;">{{ $sub->created_at->diffForHumans() }}</span>
                     </div>
                     <div style="color: var(--text-primary); font-size: 0.82rem;">
@@ -409,7 +409,7 @@
             <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
                 <i class="fas fa-bolt" style="color: #06b6d4; margin-right: 7px;"></i> Pending Area Leads ({{ $pendingLeadsCount ?? 0 }})
             </h3>
-            <a href="{{ url('/leads') }}" style="color: #38bdf8; font-size: 0.78rem; font-weight: 700; text-decoration: none;">Open Leads &rarr;</a>
+            <a href="{{ url('/leads') }}" style="color: var(--accent-blue); font-size: 0.78rem; font-weight: 700; text-decoration: none;">Open Leads &rarr;</a>
         </div>
         @forelse(($recentPendingLeads ?? collect()) as $lead)
             <div style="background: rgba(128,128,128,0.08); padding: 9px 12px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
@@ -430,7 +430,7 @@
             <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
                 <i class="fas fa-user-check" style="color: #10b981; margin-right: 7px;"></i> Active Staff On-Duty ({{ $onDutyStaffCount ?? 0 }})
             </h3>
-            <a href="{{ route('hrms.index', ['tab' => 'tracking']) }}" style="color: #34d399; font-size: 0.78rem; font-weight: 700; text-decoration: none;">Live Map &rarr;</a>
+            <a href="{{ route('hrms.index', ['tab' => 'tracking']) }}" style="color: var(--accent-green); font-size: 0.78rem; font-weight: 700; text-decoration: none;">Live Map &rarr;</a>
         </div>
         @forelse(($onDutyStaff ?? collect()) as $att)
             <div style="background: rgba(128,128,128,0.08); padding: 9px 12px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
@@ -451,7 +451,7 @@
             <h3 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
                 <i class="fas fa-exclamation-circle" style="color: #f43f5e; margin-right: 7px;"></i> Fiber Optical / LOS Alerts ({{ $criticalOpticalCount ?? 0 }})
             </h3>
-            <a href="{{ route('olts.diagnostics') }}" style="color: #fb7185; font-size: 0.78rem; font-weight: 700; text-decoration: none;">Diagnostics &rarr;</a>
+            <a href="{{ route('olts.diagnostics') }}" style="color: var(--accent-red); font-size: 0.78rem; font-weight: 700; text-decoration: none;">Diagnostics &rarr;</a>
         </div>
         @forelse(($criticalOpticalOnus ?? collect()) as $onu)
             <div style="background: rgba(244,63,94,0.08); border-left: 3px solid #f43f5e; padding: 9px 12px; border-radius: 8px; margin-bottom: 8px;">
@@ -462,7 +462,7 @@
                 <div style="font-size: 0.73rem; color: var(--text-secondary); margin-top: 2px;">{{ $onu->olt?->name ?? 'OLT' }} &bull; Port {{ $onu->pon_port }} &bull; RX: {{ $onu->rx_power ?? 'N/A' }}</div>
             </div>
         @empty
-            <div style="color: #4ade80; font-size: 0.82rem; padding: 12px 0;">All optical ONUs reporting healthy signal levels.</div>
+            <div style="color: var(--accent-green); font-size: 0.82rem; padding: 12px 0;">All optical ONUs reporting healthy signal levels.</div>
         @endforelse
     </div>
 </div>
@@ -470,10 +470,10 @@
 <!-- Active Outages & Incident Command -->
 <div class="noc-card" style="--card-accent: #ef4444; padding: 0;">
     <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: rgba(239, 68, 68, 0.05);">
-        <h3 style="font-size: 1.1rem; margin: 0; color: #f87171; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+        <h3 style="font-size: 1.1rem; margin: 0; color: var(--accent-red); font-weight: 700; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-exclamation-triangle"></i> Incident Command (Network Outages & Alerts)
         </h3>
-        <button class="quick-act-btn" onclick="location.reload()" style="cursor: pointer; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #f87171;">
+        <button class="quick-act-btn" onclick="location.reload()" style="cursor: pointer; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: var(--accent-red);">
             <i class="fas fa-sync-alt"></i> Refresh NOC
         </button>
     </div>
@@ -706,7 +706,7 @@ function renderOutages(devices) {
                 <td style="padding: 12px 20px; font-weight: 600; color: var(--text-primary);">${dev.name}</td>
                 <td style="padding: 12px 20px; color: var(--accent-blue, #60a5fa); font-family: monospace;">${dev.ip_address}</td>
                 <td style="padding: 12px 20px; color: var(--text-secondary);">${dev.location || 'Central NOC'}</td>
-                <td style="padding: 12px 20px; color: #f87171; font-weight: 600;">${dev.last_downtime ? dev.last_downtime : 'Detected Just Now'}</td>
+                <td style="padding: 12px 20px; color: var(--accent-red); font-weight: 600;">${dev.last_downtime ? dev.last_downtime : 'Detected Just Now'}</td>
                 <td style="padding: 12px 20px;">
                     <span class="stat-badge badge-danger" style="margin:0;">
                         <i class="fas fa-exclamation-triangle"></i> Critical Offline
@@ -718,7 +718,7 @@ function renderOutages(devices) {
         tbody.innerHTML = `
             <tr>
                 <td colspan="5" style="text-align: center; padding: 40px 0;">
-                    <div style="font-size: 2.2rem; color: #4ade80; margin-bottom: 8px;">
+                    <div style="font-size: 2.2rem; color: var(--accent-green); margin-bottom: 8px;">
                         <i class="fas fa-check-circle"></i>
                     </div>
                     <div style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">All Core Network Nodes Operational</div>

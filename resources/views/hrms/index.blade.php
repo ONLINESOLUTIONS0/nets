@@ -12,14 +12,14 @@
 .hrms-kpi-val { font-size:22px; font-weight:900; margin-top:4px; color:var(--text-primary); }
 .hrms-tabs { display:flex; gap:8px; flex-wrap:wrap; background:var(--card-bg); border:1px solid var(--border-color); padding:7px; border-radius:12px; margin-bottom:16px; }
 .hrms-tab { padding:8px 14px; border-radius:8px; text-decoration:none; font-size:13px; font-weight:700; color:var(--text-secondary); display:inline-flex; align-items:center; gap:7px; }
-.hrms-tab.active { background:#0ea5e9; color:#fff; }
+.hrms-tab.active { background:var(--accent-blue); color:#fff; }
 .hrms-card { background:var(--card-bg); border:1px solid var(--border-color); border-radius:14px; padding:16px; margin-bottom:16px; }
 .hrms-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; }
-.hrms-pill.on { background:rgba(16,185,129,.16); color:#34d399; border:1px solid rgba(16,185,129,.35); }
-.hrms-pill.off { background:rgba(148,163,184,.14); color:#94a3b8; border:1px solid rgba(148,163,184,.28); }
-.hrms-pill.leave { background:rgba(245,158,11,.16); color:#fbbf24; border:1px solid rgba(245,158,11,.35); }
-.hrms-pill.bad { background:rgba(239,68,68,.16); color:#f87171; border:1px solid rgba(239,68,68,.35); }
-.hrms-pill.info { background:rgba(56,189,248,.16); color:#38bdf8; border:1px solid rgba(56,189,248,.35); }
+.hrms-pill.on { background:rgba(16,185,129,.16); color:var(--accent-green); border:1px solid rgba(16,185,129,.35); }
+.hrms-pill.off { background:rgba(148,163,184,.14); color:var(--text-muted); border:1px solid rgba(148,163,184,.28); }
+.hrms-pill.leave { background:rgba(245,158,11,.16); color:var(--accent-amber); border:1px solid rgba(245,158,11,.35); }
+.hrms-pill.bad { background:rgba(239,68,68,.16); color:var(--accent-red); border:1px solid rgba(239,68,68,.35); }
+.hrms-pill.info { background:rgba(56,189,248,.16); color:var(--accent-blue); border:1px solid rgba(56,189,248,.35); }
 .hrms-table { width:100%; border-collapse:collapse; font-size:13px; }
 .hrms-table th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--text-secondary); padding:10px 8px; border-bottom:1px solid var(--border-color); white-space:nowrap; }
 .hrms-table td { padding:10px 8px; border-bottom:1px solid var(--border-color); vertical-align:middle; }
@@ -41,10 +41,10 @@
 .hrms-form-grid { display:grid; grid-template-columns:repeat(3,minmax(170px,1fr)); gap:12px; }
 @media (max-width:760px){ .hrms-form-grid { grid-template-columns:1fr; } }
 .hrms-field label { display:block; font-size:11.5px; font-weight:700; color:var(--text-secondary); margin-bottom:4px; }
-.hrms-sec-title { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:#38bdf8; margin:14px 0 8px; padding-bottom:4px; border-bottom:1px solid rgba(56,189,248,.22); }
+.hrms-sec-title { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--accent-blue); margin:14px 0 8px; padding-bottom:4px; border-bottom:1px solid rgba(56,189,248,.22); }
 .hrms-chip-box { display:flex; flex-wrap:wrap; gap:8px; max-height:140px; overflow-y:auto; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--input-bg, var(--bg-color)); }
 .hrms-chip-lbl { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:4px 9px; border-radius:999px; border:1px solid var(--border-color); background:var(--surface-subtle, var(--card-bg)); cursor:pointer; }
-#hrmsLiveMap { width:100%; height:410px; border-radius:12px; border:1px solid var(--border-color); background:#0f172a; z-index:1; }
+#hrmsLiveMap { width:100%; height:410px; border-radius:12px; border:1px solid var(--border-color); background:var(--surface-subtle); z-index:1; }
 </style>
 @endsection
 
@@ -90,21 +90,21 @@
 </form>
 
 @if(session('success'))
-    <div style="padding:10px 14px;border-radius:10px;background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.4);color:#34d399;margin-bottom:14px;font-weight:700;">{{ session('success') }}</div>
+    <div style="padding:10px 14px;border-radius:10px;background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.4);color:var(--accent-green);margin-bottom:14px;font-weight:700;">{{ session('success') }}</div>
 @endif
 @if(isset($errors) && $errors->any())
-    <div style="padding:10px 14px;border-radius:10px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#f87171;margin-bottom:14px;font-weight:700;">
+    <div style="padding:10px 14px;border-radius:10px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:var(--accent-red);margin-bottom:14px;font-weight:700;">
         {{ $errors->first() }}
     </div>
 @endif
 
 <div class="hrms-grid">
     <div class="hrms-kpi"><div class="hrms-kpi-lbl">Active Staff</div><div class="hrms-kpi-val">{{ $kpis['total_staff'] }}</div></div>
-    <div class="hrms-kpi"><div class="hrms-kpi-lbl">On Duty Now</div><div class="hrms-kpi-val" style="color:#34d399;">{{ $kpis['on_duty'] }}</div></div>
-    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Live GPS Tracked</div><div class="hrms-kpi-val" style="color:#38bdf8;">{{ $kpis['tracked_live'] }}</div></div>
-    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Present ({{ \Carbon\Carbon::parse($date)->format('d M') }})</div><div class="hrms-kpi-val" style="color:#a78bfa;">{{ $kpis['present_today'] }}</div></div>
-    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Pending Leaves</div><div class="hrms-kpi-val" style="color:#fbbf24;">{{ $kpis['pending_leaves'] }}</div></div>
-    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Payroll ({{ $month }})</div><div class="hrms-kpi-val" style="color:#4ade80;">&#8377;{{ number_format($kpis['monthly_payroll'], 0) }}</div></div>
+    <div class="hrms-kpi"><div class="hrms-kpi-lbl">On Duty Now</div><div class="hrms-kpi-val" style="color:var(--accent-green);">{{ $kpis['on_duty'] }}</div></div>
+    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Live GPS Tracked</div><div class="hrms-kpi-val" style="color:var(--accent-blue);">{{ $kpis['tracked_live'] }}</div></div>
+    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Present ({{ \Carbon\Carbon::parse($date)->format('d M') }})</div><div class="hrms-kpi-val" style="color:var(--accent-purple);">{{ $kpis['present_today'] }}</div></div>
+    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Pending Leaves</div><div class="hrms-kpi-val" style="color:var(--accent-amber);">{{ $kpis['pending_leaves'] }}</div></div>
+    <div class="hrms-kpi"><div class="hrms-kpi-lbl">Payroll ({{ $month }})</div><div class="hrms-kpi-val" style="color:var(--accent-green);">&#8377;{{ number_format($kpis['monthly_payroll'], 0) }}</div></div>
 </div>
 
 <div class="hrms-tabs">
@@ -125,7 +125,7 @@
     <div class="hrms-card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
             <div>
-                <h2 style="margin:0;font-size:16px;font-weight:800;"><i class="fas fa-satellite-dish" style="color:#38bdf8;"></i> Live Field Employee GPS Map</h2>
+                <h2 style="margin:0;font-size:16px;font-weight:800;"><i class="fas fa-satellite-dish" style="color:var(--accent-blue);"></i> Live Field Employee GPS Map</h2>
                 <div style="font-size:12px;color:var(--text-secondary);">Auto-updates on check-in/out, mobile refresh while On Duty, or Customer/FAT GPS pinning (&le; 4.0m)</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -179,7 +179,7 @@
                                     {{ $emp->department ?: 'Field Ops' }}
                                     <div style="font-size:11px;color:var(--text-secondary);">{{ $emp->designation ?: ($emp->role ?: 'Staff') }}</div>
                                     @if($emp->zones->isNotEmpty())
-                                        <div style="font-size:10.5px;color:#38bdf8;">{{ $emp->zones->pluck('name')->implode(', ') }}</div>
+                                        <div style="font-size:10.5px;color:var(--accent-blue);">{{ $emp->zones->pluck('name')->implode(', ') }}</div>
                                     @endif
                                 </td>
                                 <td>
@@ -192,11 +192,11 @@
                                 </td>
                                 <td>
                                     @if($hasCoords)
-                                        <span style="font-family:monospace;font-size:11.5px;color:#38bdf8;">
+                                        <span style="font-family:monospace;font-size:11.5px;color:var(--accent-blue);">
                                             {{ number_format((float) $emp->last_latitude, 6) }}, {{ number_format((float) $emp->last_longitude, 6) }}
                                         </span>
                                         @if($emp->last_gps_accuracy_m)
-                                            <div style="font-size:11px;color:#34d399;">&plusmn;{{ number_format((float) $emp->last_gps_accuracy_m, 1) }}m</div>
+                                            <div style="font-size:11px;color:var(--accent-green);">&plusmn;{{ number_format((float) $emp->last_gps_accuracy_m, 1) }}m</div>
                                         @endif
                                     @else
                                         <span style="font-size:11.5px;color:var(--text-secondary);">No GPS fix yet</span>
@@ -225,21 +225,21 @@
 
         <div class="hrms-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-                <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-route" style="color:#a78bfa;"></i> Daily Movement Trail ({{ \Carbon\Carbon::parse($date)->format('d M Y') }})</h3>
+                <h3 style="margin:0;font-size:15px;font-weight:800;"><i class="fas fa-route" style="color:var(--accent-purple);"></i> Daily Movement Trail ({{ \Carbon\Carbon::parse($date)->format('d M Y') }})</h3>
                 <span id="trailDistancePill" class="hrms-pill info">{{ $tracePoints->count() }} waypoints</span>
             </div>
             <div id="trailAttendanceBar" style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Click <strong>Trail</strong> on any employee to plot start, check-in, stops &amp; total km traveled.</div>
             <div id="trailTimeline" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
                 @forelse($tracePoints as $pt)
-                    <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border-color);background:rgba(15,23,42,.35);display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                    <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border-color);background:var(--surface-subtle);display:flex;justify-content:space-between;gap:8px;align-items:center;">
                         <div>
                             <div style="font-weight:700;font-size:12.5px;">
                                 <span class="hrms-pill info">{{ strtoupper(str_replace('_', ' ', $pt->event_type)) }}</span>
                                 {{ $pt->recorded_at?->format('H:i:s') }}
                             </div>
-                            <div style="font-family:monospace;font-size:11.5px;color:#38bdf8;margin-top:3px;">
+                            <div style="font-family:monospace;font-size:11.5px;color:var(--accent-blue);margin-top:3px;">
                                 {{ number_format((float) $pt->latitude, 6) }}, {{ number_format((float) $pt->longitude, 6) }}
-                                @if($pt->accuracy_m) <span style="color:#34d399;">(&plusmn;{{ number_format((float) $pt->accuracy_m, 1) }}m)</span> @endif
+                                @if($pt->accuracy_m) <span style="color:var(--accent-green);">(&plusmn;{{ number_format((float) $pt->accuracy_m, 1) }}m)</span> @endif
                             </div>
                             @if($pt->note)<div style="font-size:11px;color:var(--text-secondary);">{{ $pt->note }}</div>@endif
                         </div>
@@ -334,21 +334,21 @@
                             <td>
                                 <div style="font-weight:700;">{{ $emp->designation ?: ucfirst($emp->role) }}</div>
                                 <div style="font-size:11.5px;color:var(--text-secondary);">{{ $emp->department ?: 'Field Ops' }} &bull; {{ ucwords(str_replace('_', ' ', $emp->employment_type ?: 'full_time')) }}</div>
-                                <div style="font-size:11px;color:#38bdf8;">Shift {{ $emp->shift_start ?: '09:30' }} &ndash; {{ $emp->shift_end ?: '18:30' }}</div>
+                                <div style="font-size:11px;color:var(--accent-blue);">Shift {{ $emp->shift_start ?: '09:30' }} &ndash; {{ $emp->shift_end ?: '18:30' }}</div>
                             </td>
                             <td>
                                 <div>{{ $emp->phone ?: '—' }}</div>
                                 @if($emp->email)<div style="font-size:11px;color:var(--text-secondary);">{{ $emp->email }}</div>@endif
-                                @if($emp->emergency_contact)<div style="font-size:10.5px;color:#fbbf24;">SOS: {{ $emp->emergency_contact }}</div>@endif
+                                @if($emp->emergency_contact)<div style="font-size:10.5px;color:var(--accent-amber);">SOS: {{ $emp->emergency_contact }}</div>@endif
                             </td>
                             <td style="max-width:210px;">
                                 <div style="font-size:11.5px;">{{ $emp->zones->pluck('name')->implode(', ') ?: 'All / Unassigned' }}</div>
                                 @if($emp->olts->isNotEmpty())
-                                    <div style="font-size:11px;color:#a78bfa;">OLTs: {{ $emp->olts->pluck('name')->implode(', ') }}</div>
+                                    <div style="font-size:11px;color:var(--accent-purple);">OLTs: {{ $emp->olts->pluck('name')->implode(', ') }}</div>
                                 @endif
                             </td>
                             <td>
-                                <div style="font-weight:800;color:#4ade80;">&#8377;{{ number_format((float) ($emp->base_salary ?? 0), 0) }}/mo</div>
+                                <div style="font-weight:800;color:var(--accent-green);">&#8377;{{ number_format((float) ($emp->base_salary ?? 0), 0) }}/mo</div>
                                 <div style="font-size:11px;color:var(--text-secondary);">
                                     {{ $emp->upi_id ?: ($emp->bank_name ?: 'Bank not set') }}
                                 </div>
@@ -425,13 +425,13 @@
                                 <td>
                                     {{ $att->check_in_at?->format('H:i') ?? '—' }}
                                     @if($att->check_in_lat && $att->check_in_lng)
-                                        <a href="https://maps.google.com/?q={{ $att->check_in_lat }},{{ $att->check_in_lng }}" target="_blank" style="color:#38bdf8;font-size:11px;display:block;">Map (&plusmn;{{ number_format((float) $att->check_in_accuracy_m, 1) }}m)</a>
+                                        <a href="https://maps.google.com/?q={{ $att->check_in_lat }},{{ $att->check_in_lng }}" target="_blank" style="color:var(--accent-blue);font-size:11px;display:block;">Map (&plusmn;{{ number_format((float) $att->check_in_accuracy_m, 1) }}m)</a>
                                     @endif
                                 </td>
                                 <td>
                                     {{ $att->check_out_at?->format('H:i') ?? '—' }}
                                     @if($att->check_out_lat && $att->check_out_lng)
-                                        <a href="https://maps.google.com/?q={{ $att->check_out_lat }},{{ $att->check_out_lng }}" target="_blank" style="color:#38bdf8;font-size:11px;display:block;">Map (&plusmn;{{ number_format((float) $att->check_out_accuracy_m, 1) }}m)</a>
+                                        <a href="https://maps.google.com/?q={{ $att->check_out_lat }},{{ $att->check_out_lng }}" target="_blank" style="color:var(--accent-blue);font-size:11px;display:block;">Map (&plusmn;{{ number_format((float) $att->check_out_accuracy_m, 1) }}m)</a>
                                     @endif
                                 </td>
                                 <td>{{ $att->work_minutes ? intdiv($att->work_minutes, 60) . 'h ' . ($att->work_minutes % 60) . 'm' : '—' }}</td>
@@ -587,9 +587,9 @@
                             </td>
                             <td>&#8377;{{ number_format($pr->base_salary, 2) }}</td>
                             <td>{{ $pr->present_days }}P / {{ $pr->leave_days }}L (of {{ $pr->working_days }}d)</td>
-                            <td style="color:#38bdf8;">+&#8377;{{ number_format((float)($pr->allowances ?? 0) + (float)$pr->overtime_bonus, 2) }}</td>
-                            <td style="color:#f87171;">-&#8377;{{ number_format((float)$pr->deductions + (float)($pr->advance_deduction ?? 0), 2) }}</td>
-                            <td><strong style="color:#4ade80;">&#8377;{{ number_format($pr->net_salary, 2) }}</strong></td>
+                            <td style="color:var(--accent-blue);">+&#8377;{{ number_format((float)($pr->allowances ?? 0) + (float)$pr->overtime_bonus, 2) }}</td>
+                            <td style="color:var(--accent-red);">-&#8377;{{ number_format((float)$pr->deductions + (float)($pr->advance_deduction ?? 0), 2) }}</td>
+                            <td><strong style="color:var(--accent-green);">&#8377;{{ number_format($pr->net_salary, 2) }}</strong></td>
                             <td>
                                 @if($pr->status === 'paid')
                                     <span class="hrms-pill on">PAID &bull; {{ strtoupper(str_replace('_', ' ', $pr->payment_mode ?: 'bank')) }}</span>
@@ -756,7 +756,7 @@
         </div>
         <form id="hrmsPayForm" method="POST" action="">
             @csrf
-            <div id="pm_bank_hint" style="font-size:12px;color:#38bdf8;margin-bottom:10px;"></div>
+            <div id="pm_bank_hint" style="font-size:12px;color:var(--accent-blue);margin-bottom:10px;"></div>
             <div class="hrms-form-grid" style="grid-template-columns:1fr 1fr;">
                 <div class="hrms-field"><label>Allowances / TA / DA (&#8377;)</label><input type="number" step="0.01" name="allowances" id="pm_allowances" class="hrms-input"></div>
                 <div class="hrms-field"><label>Overtime / Bonus (&#8377;)</label><input type="number" step="0.01" name="overtime_bonus" id="pm_bonus" class="hrms-input"></div>
@@ -825,7 +825,7 @@
         var el = document.getElementById('hrmsLiveMap');
         if (!el) return;
         if (typeof L === 'undefined') {
-            el.innerHTML = '<div style="padding:30px;text-align:center;color:#94a3b8;">Map tiles unavailable offline — live GPS coordinates and Google Maps links remain active below.</div>';
+            el.innerHTML = '<div style="padding:30px;text-align:center;color:var(--text-muted);">Map tiles unavailable offline — live GPS coordinates and Google Maps links remain active below.</div>';
             return;
         }
         window.__hrmsMap = L.map('hrmsLiveMap').setView([33.871, 74.892], 11);
@@ -907,9 +907,9 @@
                     timeline.innerHTML = pts.map(function (p, idx) {
                         var badge = idx === 0 ? 'START' : (idx === pts.length - 1 ? 'LATEST' : p.event_type.replace('_', ' ').toUpperCase());
                         return (
-                            '<div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border-color);background:rgba(15,23,42,.35);display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
+                            '<div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border-color);background:var(--surface-subtle);display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
                             '<div><div style="font-weight:700;font-size:12.5px;"><span class="hrms-pill info">' + badge + '</span> ' + (p.time || '') + '</div>' +
-                            '<div style="font-family:monospace;font-size:11.5px;color:#38bdf8;margin-top:3px;">' + Number(p.latitude).toFixed(6) + ', ' + Number(p.longitude).toFixed(6) + (p.accuracy_m ? (' (&plusmn;' + Number(p.accuracy_m).toFixed(1) + 'm)') : '') + '</div>' +
+                            '<div style="font-family:monospace;font-size:11.5px;color:var(--accent-blue);margin-top:3px;">' + Number(p.latitude).toFixed(6) + ', ' + Number(p.longitude).toFixed(6) + (p.accuracy_m ? (' (&plusmn;' + Number(p.accuracy_m).toFixed(1) + 'm)') : '') + '</div>' +
                             (p.note ? '<div style="font-size:11px;color:var(--text-secondary);">' + p.note + '</div>' : '') + '</div>' +
                             '<a href="' + p.google_maps_url + '" target="_blank" class="hrms-btn gray" style="padding:4px 8px;">Map</a></div>'
                         );
@@ -994,11 +994,11 @@
             var j = await res.json();
             var e = j.employee;
             var html = '' +
-                '<div style="display:flex;gap:14px;align-items:center;padding:12px;border-radius:12px;background:rgba(15,23,42,.5);border:1px solid var(--border-color);margin-bottom:14px;">' +
+                '<div style="display:flex;gap:14px;align-items:center;padding:12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-color);margin-bottom:14px;">' +
                 (e.profile_photo_url ? '<img src="' + e.profile_photo_url + '" class="hrms-avatar" style="width:58px;height:58px;">' : '<span class="hrms-avatar" style="width:58px;height:58px;font-size:18px;">' + (e.full_name || 'U').slice(0,2).toUpperCase() + '</span>') +
                 '<div style="flex:1;"><div style="font-size:17px;font-weight:900;color:var(--text-primary);">' + e.full_name + '</div>' +
                 '<div>' + (e.employee_code || 'No Code') + ' &bull; ' + (e.designation || e.role) + ' (' + (e.department || 'Field Ops') + ')</div>' +
-                '<div style="font-size:12px;color:#38bdf8;">Shift: ' + e.shift_start + '&ndash;' + e.shift_end + ' &bull; Zones: ' + (e.zones.map(function(z){return z.name;}).join(', ') || 'None') + '</div></div>' +
+                '<div style="font-size:12px;color:var(--accent-blue);">Shift: ' + e.shift_start + '&ndash;' + e.shift_end + ' &bull; Zones: ' + (e.zones.map(function(z){return z.name;}).join(', ') || 'None') + '</div></div>' +
                 '<span class="hrms-pill ' + (e.duty_status === 'on_duty' ? 'on' : 'off') + '">' + e.duty_status.replace('_', ' ').toUpperCase() + '</span></div>' +
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">' +
                 '<div class="hrms-card" style="margin:0;padding:12px;"><strong>Contact &amp; Personal</strong><br>' +
@@ -1015,12 +1015,12 @@
             if ((j.recent_attendance || []).length) {
                 html += '<strong>Recent Attendance</strong><div style="max-height:150px;overflow-y:auto;margin-top:6px;">' +
                     j.recent_attendance.map(function (a) {
-                        return '<div style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;"><span>' + a.work_date + ' &bull; ' + (a.status || '').toUpperCase() + '</span><span>In: ' + (a.check_in || '—') + ' | Out: ' + (a.check_out || '—') + '</span></div>';
+                        return '<div style="padding:5px 0;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;"><span>' + a.work_date + ' &bull; ' + (a.status || '').toUpperCase() + '</span><span>In: ' + (a.check_in || '—') + ' | Out: ' + (a.check_out || '—') + '</span></div>';
                     }).join('') + '</div>';
             }
             body.innerHTML = html;
         } catch (err) {
-            body.innerHTML = '<div style="color:#f87171;">Failed to load profile.</div>';
+            body.innerHTML = '<div style="color:var(--accent-red);">Failed to load profile.</div>';
         }
     };
 

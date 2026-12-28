@@ -145,7 +145,7 @@
     <div style="background:var(--card-bg); border:1px solid var(--glass-border); border-radius:12px; padding:16px; margin-top:16px;">
         <h3 style="margin:0 0 12px; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-info-circle" style="margin-right:4px;"></i>Details</h3>
         <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px; font-size:.9rem;">
-            <div><strong>Plan Name:</strong><div>{{ $sub->plan_name ?? ($sub->package ?? '—') }} <button onclick="openChangePlanModal()" style="margin-left:8px; font-size:.7rem; padding:3px 8px; border-radius:12px; border:1px solid var(--border-color); background:rgba(255,255,255,0.05); color:var(--text-secondary); cursor:pointer; transition: 0.2s;"><i class="fas fa-exchange-alt"></i> Change</button></div></div>
+            <div><strong>Plan Name:</strong><div>{{ $sub->plan_name ?? ($sub->package ?? '—') }} <button onclick="openChangePlanModal()" style="margin-left:8px; font-size:.7rem; padding:3px 8px; border-radius:12px; border:1px solid var(--border-color); background:var(--surface-subtle); color:var(--text-secondary); cursor:pointer; transition: 0.2s;"><i class="fas fa-exchange-alt"></i> Change</button></div></div>
             <div><strong>Plan Price:</strong><div>₹{{ number_format($sub->monthly_price ?? 0, 2) }}</div></div>
             <div><strong>Connection Type:</strong><div>{{ $sub->connection_type ?? '—' }}</div></div>
             <div><strong>Router:</strong><div>{{ $sub->mikrotikRouter ? ($sub->mikrotikRouter->name . ' (' . $sub->mikrotikRouter->ip_address . ')') : ($sub->mikrotik_id ?? '—') }}</div></div>
@@ -156,7 +156,7 @@
                 $subGps = $sub->kyc?->gps_coordinates ?: (($sub->latitude && $sub->longitude) ? (number_format((float)$sub->latitude, 6) . ', ' . number_format((float)$sub->longitude, 6)) : null);
                 $subMapQ = ($sub->latitude && $sub->longitude) ? ($sub->latitude . ',' . $sub->longitude) : ($subGps ? preg_replace('/\s+/', '', $subGps) : null);
             @endphp
-            <div><strong>Google GPS Location:</strong><div>@if($subMapQ)<a href="https://maps.google.com/?q={{ $subMapQ }}" target="_blank" style="color:#38bdf8;font-family:monospace;text-decoration:none;"><i class="fas fa-location-crosshairs"></i> {{ $subGps }}</a>@if($sub->gps_accuracy_m) <span style="font-size:.75rem;color:#4ade80;">(&plusmn;{{ number_format((float)$sub->gps_accuracy_m, 1) }}m)</span>@endif@else — @endif</div></div>
+            <div><strong>Google GPS Location:</strong><div>@if($subMapQ)<a href="https://maps.google.com/?q={{ $subMapQ }}" target="_blank" style="color:var(--accent-blue);font-family:monospace;text-decoration:none;"><i class="fas fa-location-crosshairs"></i> {{ $subGps }}</a>@if($sub->gps_accuracy_m) <span style="font-size:.75rem;color:var(--accent-green);">(&plusmn;{{ number_format((float)$sub->gps_accuracy_m, 1) }}m)</span>@endif@else — @endif</div></div>
         </div>
     </div>
 
@@ -166,7 +166,7 @@
         
         <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.9rem;">
             <thead>
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                     <th style="padding:8px 0;">Plan Name</th>
                     <th style="padding:8px 0;">Start Date</th>
                     <th style="padding:8px 0;">End Date</th>
@@ -177,13 +177,13 @@
             </thead>
             <tbody>
                 @foreach($sub->futurePlans as $fp)
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                <tr style="border-bottom:1px solid var(--border-color);">
                     <td style="padding:10px 0;">{{ $fp->plan_name }}</td>
                     <td style="padding:10px 0;">{{ $fp->start_date }}</td>
                     <td style="padding:10px 0;">{{ $fp->end_date }}</td>
                     <td style="padding:10px 0;">₹{{ number_format($fp->monthly_price, 2) }}</td>
                     <td style="padding:10px 0;">
-                        <span style="font-size:0.75rem; padding:2px 6px; border-radius:12px; background:{{ $fp->status == 'Pending' ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.1)' }}; color:{{ $fp->status == 'Pending' ? '#f59e0b' : '#fff' }};">{{ $fp->status }}</span>
+                        <span style="font-size:0.75rem; padding:2px 6px; border-radius:12px; background:{{ $fp->status == 'Pending' ? 'rgba(245,158,11,0.2)' : 'var(--surface-subtle)' }}; color:{{ $fp->status == 'Pending' ? '#b45309' : 'var(--text-primary)' }};">{{ $fp->status }}</span>
                     </td>
                     <td style="padding:10px 0;">
                         <button onclick="deleteFuturePlan({{ $sub->id }}, {{ $fp->id }})" style="background:none; border:none; color:#ef4444; cursor:pointer; font-size:.9rem;" title="Delete scheduled plan"><i class="fas fa-trash"></i></button>
@@ -200,7 +200,7 @@
         <div style="max-height: 250px; overflow-y: auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
                 <thead>
-                    <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                    <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Plan</th>
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Months</th>
@@ -211,7 +211,7 @@
                 <tbody>
                     @if(isset($sub->recharges) && count($sub->recharges) > 0)
                         @foreach($sub->recharges as $recharge)
-                        <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                        <tr style="border-bottom:1px solid var(--border-color);">
                             <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($recharge->created_at)->format('Y-m-d H:i') }}</td>
                             <td style="padding:8px 0;">{{ $recharge->plan_name }}</td>
                             <td style="padding:8px 0;">{{ $recharge->months }}</td>
@@ -232,7 +232,7 @@
         <div style="max-height: 250px; overflow-y: auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
                 <thead>
-                    <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                    <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Invoice #</th>
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Issue Date</th>
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Subtotal</th>
@@ -245,7 +245,7 @@
                 <tbody>
                     @if(isset($sub->invoices) && count($sub->invoices) > 0)
                         @foreach($sub->invoices as $inv)
-                        <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                        <tr style="border-bottom:1px solid var(--border-color);">
                             <td style="padding:8px 0; font-family:monospace; color:var(--accent-blue);">{{ $inv->invoice_number }}</td>
                             <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($inv->issue_date)->format('Y-m-d') }}</td>
                             <td style="padding:8px 0;">₹{{ number_format($inv->subtotal, 2) }}</td>
@@ -257,7 +257,7 @@
                                 @elseif($inv->status === 'Unpaid')
                                     <span style="background:rgba(239,68,68,0.1); color:#ef4444; padding:2px 6px; border-radius:4px; font-size:0.75rem;">Unpaid</span>
                                 @else
-                                    <span style="background:rgba(100,116,139,0.1); color:#94a3b8; padding:2px 6px; border-radius:4px; font-size:0.75rem;">{{ $inv->status }}</span>
+                                    <span style="background:rgba(100,116,139,0.1); color:var(--text-muted); padding:2px 6px; border-radius:4px; font-size:0.75rem;">{{ $inv->status }}</span>
                                 @endif
                             </td>
                             <td style="padding:8px 0; text-align:center;">
@@ -279,7 +279,7 @@
         <div style="max-height: 250px; overflow-y: auto;">
             <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.85rem;">
                 <thead>
-                    <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                    <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Date</th>
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Amount</th>
                         <th style="padding:8px 0; position:sticky; top:0; background:var(--card-bg);">Method</th>
@@ -290,7 +290,7 @@
                 <tbody>
                     @if(isset($sub->payments) && count($sub->payments) > 0)
                         @foreach($sub->payments as $payment)
-                        <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                        <tr style="border-bottom:1px solid var(--border-color);">
                             <td style="padding:8px 0;">{{ \Carbon\Carbon::parse($payment->date)->format('Y-m-d') }}</td>
                             <td style="padding:8px 0; color:#22c55e;">₹{{ number_format($payment->amount, 2) }}</td>
                             <td style="padding:8px 0;">{{ $payment->payment_method ?? 'Cash' }}</td>
@@ -311,16 +311,16 @@
               <h3 style="margin:0; font-size:.9rem; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.08em;"><i class="fas fa-chart-line" style="margin-right:4px;"></i>Speed Graphs</h3>
               <div style="display:flex; gap:8px;">
                   <button id="tabSpeedLive" onclick="switchSpeedGraph('live')" style="background:var(--accent-purple); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Live</button>
-                  <button id="tabSpeedDaily" onclick="switchSpeedGraph('daily')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Daily</button>
-                  <button id="tabSpeedWeekly" onclick="switchSpeedGraph('weekly')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Weekly</button>
-                  <button id="tabSpeedMonthly" onclick="switchSpeedGraph('monthly')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Monthly</button>
-                  <button id="tabSpeedYearly" onclick="switchSpeedGraph('yearly')" style="background:rgba(255,255,255,0.1); color:#fff; border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Yearly</button>
+                  <button id="tabSpeedDaily" onclick="switchSpeedGraph('daily')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Daily</button>
+                  <button id="tabSpeedWeekly" onclick="switchSpeedGraph('weekly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Weekly</button>
+                  <button id="tabSpeedMonthly" onclick="switchSpeedGraph('monthly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Monthly</button>
+                  <button id="tabSpeedYearly" onclick="switchSpeedGraph('yearly')" style="background:var(--surface-subtle); color:var(--text-primary); border:none; border-radius:6px; padding:4px 10px; font-size:.8rem; cursor:pointer; transition:0.2s;">Yearly</button>
               </div>
           </div>
           
           <div id="containerSpeedLive">
               <div style="display:flex; justify-content:flex-end; margin-bottom:4px;">
-                  <span id="trafficStatus" style="font-size:0.8rem; padding:4px 8px; border-radius:12px; background:rgba(255,255,255,0.05); color:var(--text-muted);">Connecting...</span>
+                  <span id="trafficStatus" style="font-size:0.8rem; padding:4px 8px; border-radius:12px; background:var(--surface-subtle); color:var(--text-muted);">Connecting...</span>
               </div>
               <div style="height:200px; width:100%; position:relative;">
                   <canvas id="trafficChart"></canvas>
@@ -329,7 +329,7 @@
                   <div style="color:var(--accent-blue);"><i class="fas fa-arrow-down"></i> Download: <span id="lblDownload" style="font-weight:bold;">0 Mbps</span></div>
                   <div style="color:var(--accent-purple);"><i class="fas fa-arrow-up"></i> Upload: <span id="lblUpload" style="font-weight:bold;">0 Mbps</span></div>
               </div>
-              <div id="sessionDetails" style="display:none; justify-content:space-between; gap:24px; margin-top:12px; font-size:0.85rem; border-top:1px solid rgba(255,255,255,0.05); padding-top:12px; text-align:center;">
+              <div id="sessionDetails" style="display:none; justify-content:space-between; gap:24px; margin-top:12px; font-size:0.85rem; border-top:1px solid var(--border-color); padding-top:12px; text-align:center;">
                   <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-clock"></i> Start Time<br><span id="lblSessionStart" style="color:var(--text-primary); font-weight:600;">—</span></div>
                   <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-stopwatch"></i> Uptime<br><span id="lblSessionUptime" style="color:var(--text-primary); font-weight:600;">—</span></div>
                   <div style="color:var(--text-secondary); flex:1;"><i class="fas fa-power-off"></i> End Time<br><span style="color:#22c55e; font-weight:600;">Active Now</span></div>
@@ -337,7 +337,7 @@
           </div>
 
           <div id="containerSpeedHistory" style="display:none; text-align:center;">
-              <img id="imgSpeedHistory" src="" style="width:100%; height:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.1); display:block; min-height:200px; object-fit:fill;" />
+              <img id="imgSpeedHistory" src="" style="width:100%; height:auto; border-radius:8px; border:1px solid var(--border-color); display:block; min-height:200px; object-fit:fill;" />
               <div style="color:var(--text-muted); font-size:0.8rem; margin-top:8px;">(Historical bandwidth provided by MikroTik Graphing)</div>
           </div>
       </div>
@@ -429,37 +429,37 @@
 
 <!-- Renew Modal -->
 <div id="renewModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-sync" style="color:var(--accent-blue); margin-right:8px;"></i>Renew Subscriber</h3>
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.2rem;"><i class="fas fa-sync" style="color:var(--accent-blue); margin-right:8px;"></i>Renew Subscriber</h3>
     <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:20px;">Has the payment been received for this renewal?</p>
     
     <div style="display:flex; flex-direction:column; gap:12px;">
         <button onclick="submitRenew('received')" style="width:100%; padding:12px; border-radius:8px; border:none; background:var(--accent-green); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-check-circle"></i> Yes, Payment Received (Generate Receipt)</button>
         <button onclick="submitRenew('unpaid')" style="width:100%; padding:12px; border-radius:8px; border:none; background:var(--accent-red); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-clock"></i> No, Add to Balance</button>
-        <button onclick="closeRenewModal()" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s; margin-top:8px;">Cancel</button>
+        <button onclick="closeRenewModal()" style="width:100%; padding:12px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s; margin-top:8px;">Cancel</button>
     </div>
   </div>
 </div>
 
 <!-- Payment Modal -->
 <div id="paymentModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#fff; font-size:1.3rem;"><i class="fas fa-file-invoice-dollar" style="color:#10b981; margin-right:8px;"></i>Record Payment — {{ $sub->full_name }}</h3>
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:450px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.3rem;"><i class="fas fa-file-invoice-dollar" style="color:#10b981; margin-right:8px;"></i>Record Payment — {{ $sub->full_name }}</h3>
     
     <div style="display:flex; flex-direction:column; gap:16px; margin-top:20px;">
         <div style="display:flex; flex-direction:column; gap:6px;">
             <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Amount (₹) *</label>
-            <input type="number" id="payAmount" min="0" step="0.01" value="" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;" required>
+            <input type="number" id="payAmount" min="0" step="0.01" value="" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;" required>
         </div>
         
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
             <div style="display:flex; flex-direction:column; gap:6px;">
                 <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Payment Date *</label>
-                <input type="date" id="payDate" value="{{ date('Y-m-d') }}" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;">
+                <input type="date" id="payDate" value="{{ date('Y-m-d') }}" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;">
             </div>
             <div style="display:flex; flex-direction:column; gap:6px;">
                 <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Payment Method *</label>
-                <select id="payMethod" style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem; outline:none;">
+                <select id="payMethod" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem; outline:none;">
                     <option>Cash</option>
                     <option>Bank Transfer</option>
                     <option>UPI</option>
@@ -473,16 +473,16 @@
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
             <div style="display:flex; flex-direction:column; gap:6px;">
                 <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Receipt Number</label>
-                <input type="text" id="payReceipt" placeholder="Optional" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;">
+                <input type="text" id="payReceipt" placeholder="Optional" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;">
             </div>
             <div style="display:flex; flex-direction:column; gap:6px;">
                 <label style="color:var(--text-secondary); font-size:0.85rem; font-weight:600;">Notes</label>
-                <input type="text" id="payNotes" placeholder="Optional" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; color:#fff; font-size:1rem;">
+                <input type="text" id="payNotes" placeholder="Optional" style="background:var(--input-bg, var(--card-bg)); border:1px solid var(--border-color); border-radius:8px; padding:10px; color:var(--text-primary); font-size:1rem;">
             </div>
         </div>
 
         <div style="display:flex; gap:12px; margin-top:16px;">
-            <button onclick="closePaymentModal()" style="flex:1; padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
+            <button onclick="closePaymentModal()" style="flex:1; padding:12px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
             <button id="submitPayBtn" onclick="submitPayment()" style="flex:2; padding:12px; border-radius:8px; border:none; background:linear-gradient(135deg, #10b981, #059669); color:#fff; cursor:pointer; font-weight:600; transition:0.2s;"><i class="fas fa-check"></i> Save Payment</button>
         </div>
     </div>
@@ -491,11 +491,11 @@
 
 <!-- Change Plan Modal -->
 <div id="changePlanModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
-    <h3 style="margin-top:0; color:#fff; font-size:1.2rem;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Change Plan</h3>
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:400px; max-width:90%; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+    <h3 style="margin-top:0; color:var(--text-primary); font-size:1.2rem;"><i class="fas fa-exchange-alt" style="color:var(--accent-blue); margin-right:8px;"></i>Change Plan</h3>
     <div style="margin-bottom:16px;">
         <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">Select New Plan</label>
-        <select id="newPlanSelect" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" onchange="updateNewPrice()">
+        <select id="newPlanSelect" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;" onchange="updateNewPrice()">
             <option value="">- Select Plan -</option>
             @foreach($plans as $p)
                 <option value="{{ $p->id }}" data-price="{{ $p->monthly_price }}" data-name="{{ $p->plan_name }}">{{ $p->plan_name }} (₹{{ $p->monthly_price }})</option>
@@ -504,10 +504,10 @@
     </div>
     <div style="margin-bottom:24px;">
         <label style="display:block; font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">New Plan Price (₹)</label>
-        <input type="number" id="newPlanPrice" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid rgba(255,255,255,0.15); color:#fff; font-size:.9rem; outline:none;" step="0.01" />
+        <input type="number" id="newPlanPrice" style="width:100%; padding:10px 12px; border-radius:8px; background:var(--card-bg); border:1px solid var(--border-color); color:var(--text-primary); font-size:.9rem; outline:none;" step="0.01" />
     </div>
     <div style="display:flex; gap:12px;">
-        <button onclick="closeChangePlanModal()" style="flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
+        <button onclick="closeChangePlanModal()" style="flex:1; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:600; transition:0.2s;">Cancel</button>
         <button id="savePlanBtn" onclick="saveNewPlan()" style="flex:1; padding:10px; border-radius:8px; border:none; background:var(--accent-blue); color:#fff; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3); transition:0.2s;">Save Changes</button>
     </div>
   </div>
@@ -515,14 +515,14 @@
 
 <!-- Data Usage Modal -->
 <div id="dataUsageModal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); align-items:center; justify-content:center;">
-  <div style="background:var(--card-bg); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:24px; width:800px; max-width:95%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+  <div style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:12px; padding:24px; width:800px; max-width:95%; max-height:90vh; overflow-y:auto; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-        <h3 style="margin:0; color:#fff; font-size:1.4rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:8px;"></i>Data Usage Analytics</h3>
+        <h3 style="margin:0; color:var(--text-primary); font-size:1.4rem;"><i class="fas fa-chart-area" style="color:var(--accent-purple); margin-right:8px;"></i>Data Usage Analytics</h3>
         <div style="display:flex; gap:8px;">
-            <button onclick="fetchDataUsage('day')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Daily</button>
-            <button onclick="fetchDataUsage('week')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Weekly</button>
-            <button onclick="fetchDataUsage('month')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Monthly</button>
-            <button onclick="fetchDataUsage('year')" class="btn" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:6px 12px; color:#fff; cursor:pointer;">Yearly</button>
+            <button onclick="fetchDataUsage('day')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Daily</button>
+            <button onclick="fetchDataUsage('week')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Weekly</button>
+            <button onclick="fetchDataUsage('month')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Monthly</button>
+            <button onclick="fetchDataUsage('year')" class="btn" style="background:var(--surface-subtle); border:none; border-radius:6px; padding:6px 12px; color:var(--text-primary); cursor:pointer;">Yearly</button>
             <button onclick="closeDataUsageModal()" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.2rem; margin-left:12px;"><i class="fas fa-times"></i></button>
         </div>
     </div>
@@ -534,7 +534,7 @@
     <div style="overflow-x:auto;">
         <table style="width:100%; border-collapse:collapse; text-align:left; font-size:.9rem;">
             <thead>
-                <tr style="border-bottom:1px solid rgba(255,255,255,0.1); color:var(--text-secondary);">
+                <tr style="border-bottom:1px solid var(--border-color); color:var(--text-secondary);">
                     <th style="padding:10px;">Date</th>
                     <th style="padding:10px; text-align:right;">Download (GB)</th>
                     <th style="padding:10px; text-align:right;">Upload (GB)</th>

@@ -3,7 +3,7 @@
 @section('content')
 <div style="max-width:600px; margin:40px auto;">
     <div style="text-align:center; margin-bottom:24px;">
-        <h2 style="margin:0; color:#fff; font-size:1.8rem;">Top Up Wallet</h2>
+        <h2 style="margin:0; color:var(--text-primary); font-size:1.8rem;">Top Up Wallet</h2>
         <div style="color:var(--text-secondary); margin-top:4px;">Secure Online Wallet Funding</div>
     </div>
 
@@ -12,7 +12,7 @@
             <i class="fas fa-wallet"></i>
         </div>
 
-        <h3 style="margin-top:0; margin-bottom:8px; color:#fff; font-size:1.4rem;">Wallet Recharge</h3>
+        <h3 style="margin-top:0; margin-bottom:8px; color:var(--text-primary); font-size:1.4rem;">Wallet Recharge</h3>
         <div style="font-size:2.5rem; font-weight:800; color:var(--success); margin-bottom:24px;">
             ₹{{ number_format($amount, 2) }}
         </div>

@@ -2,7 +2,7 @@
     <div class="solt-modal" style="width:660px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
             <div>
-                <h3 style="margin:0;font-size:17px;color:var(--text-primary);"><i class="fas fa-magic" style="color:#4ade80;margin-right:8px;"></i>SmartOLT Authorize ONU Wizard</h3>
+                <h3 style="margin:0;font-size:17px;color:var(--text-primary);"><i class="fas fa-magic" style="color:var(--accent-green);margin-right:8px;"></i>SmartOLT Authorize ONU Wizard</h3>
                 <div id="wiz-subtitle" style="font-size:12px;color:var(--text-secondary);margin-top:3px;"></div>
             </div>
             <button type="button" onclick="closeSmartAuthWizard()" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;"><i class="fas fa-times"></i></button>
@@ -12,7 +12,7 @@
             @csrf
             @if(isset($presets) && $presets->count() > 0)
             <div style="margin-bottom:14px;padding:10px 12px;border-radius:8px;background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.2);">
-                <label class="solt-label" style="color:#38bdf8;">Apply Authorization Preset (Optional)</label>
+                <label class="solt-label" style="color:var(--accent-blue);">Apply Authorization Preset (Optional)</label>
                 <select id="wiz-preset" class="solt-select" onchange="applyAuthPreset(this)">
                     <option value="">— Manual Configuration —</option>
                     @foreach($presets as $preset)

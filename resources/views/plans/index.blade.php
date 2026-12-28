@@ -27,11 +27,11 @@
                 @forelse($items as $item)
                 <tr style="border-bottom: 1px solid var(--border);">
                     <td style="padding: 15px 20px; color: var(--text-muted);">#{{ str_pad($item->id, 4, '0', STR_PAD_LEFT) }}</td>
-                    <td style="padding: 15px 20px; color: #cbd5e1; font-size: 14px;">{{ Str::limit($item->created_at, 40) }}</td>
-                    <td style="padding: 15px 20px; color: #cbd5e1; font-size: 14px;">{{ Str::limit($item->updated_at, 40) }}</td>
+                    <td style="padding: 15px 20px; color: var(--text-secondary); font-size: 14px;">{{ Str::limit($item->created_at, 40) }}</td>
+                    <td style="padding: 15px 20px; color: var(--text-secondary); font-size: 14px;">{{ Str::limit($item->updated_at, 40) }}</td>
                     <td style="padding: 15px 20px;">
                         <div style="display: flex; gap: 8px;">
-                            <a href="#" class="btn" style="padding: 6px 12px; background: rgba(56, 189, 248, 0.1); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.2);"><i class="fas fa-edit"></i></a>
+                            <a href="#" class="btn" style="padding: 6px 12px; background: rgba(56, 189, 248, 0.1); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.2);"><i class="fas fa-edit"></i></a>
                             <a href="#" class="btn btn-danger" style="padding: 6px 12px;"><i class="fas fa-ban"></i></a>
                         </div>
                     </td>

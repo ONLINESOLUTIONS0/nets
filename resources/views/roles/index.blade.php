@@ -3,7 +3,7 @@
 @section('content')
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
     <div>
-        <h2 style="margin:0; color:#fff; font-size:1.5rem;"><i class="fas fa-user-shield" style="color:var(--accent-purple); margin-right:8px;"></i>Manage Roles</h2>
+        <h2 style="margin:0; color:var(--text-primary); font-size:1.5rem;"><i class="fas fa-user-shield" style="color:var(--accent-purple); margin-right:8px;"></i>Manage Roles</h2>
         <div style="color:var(--text-secondary); font-size:0.9rem; margin-top:4px;">Define roles and specify system privileges</div>
     </div>
     <button onclick="openRoleModal()" class="btn" style="background:var(--accent-blue); color:#fff; border:none; border-radius:8px; padding:10px 16px; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
@@ -26,17 +26,17 @@
 <div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; overflow:hidden;">
     <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
-            <tr style="background:rgba(255,255,255,0.02); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Role Name</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Privileges</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05); text-align:right;">Actions</th>
+            <tr style="background:var(--surface-subtle); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
+                <th style="padding:16px; border-bottom:1px solid var(--border-color);">Role Name</th>
+                <th style="padding:16px; border-bottom:1px solid var(--border-color);">Privileges</th>
+                <th style="padding:16px; border-bottom:1px solid var(--border-color); text-align:right;">Actions</th>
             </tr>
         </thead>
         <tbody>
             @foreach($roles as $role)
-            <tr style="border-bottom:1px solid rgba(255,255,255,0.05); transition:0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+            <tr style="border-bottom:1px solid var(--border-color); transition:0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                 <td style="padding:16px;">
-                    <div style="font-weight:600; color:#fff; display:flex; align-items:center;">
+                    <div style="font-weight:600; color:var(--text-primary); display:flex; align-items:center;">
                         {{ $role->role_name }}
                         @if(strtolower($role->role_name) === 'admin')
                             <span style="margin-left:8px; background:rgba(239,68,68,0.2); color:#ef4444; padding:2px 8px; border-radius:12px; font-size:0.7rem; text-transform:uppercase;">System</span>
@@ -45,12 +45,12 @@
                 </td>
                 <td style="padding:16px;">
                     @if(strtolower($role->role_name) === 'admin')
-                        <span style="color:var(--text-secondary); font-size:0.9rem;"><i class="fas fa-shield-alt" style="color: #4ade80; margin-right: 4px;"></i> Full System Access (All Privileges)</span>
+                        <span style="color:var(--text-secondary); font-size:0.9rem;"><i class="fas fa-shield-alt" style="color: var(--accent-green); margin-right: 4px;"></i> Full System Access (All Privileges)</span>
                     @else
                         <div style="display:flex; flex-wrap:wrap; gap:6px;">
                             @if(is_array($role->permissions) && count($role->permissions) > 0)
                                 @foreach($role->permissions as $perm)
-                                    <span style="background:rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:500;">
+                                    <span style="background:rgba(56,189,248,0.15); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.25); padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:500;">
                                         {{ $flatPrivileges[$perm] ?? $perm }}
                                     </span>
                                 @endforeach
@@ -106,10 +106,10 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
                     <label style="font-size:0.95rem; font-weight:600; color:var(--text-primary); margin: 0;">Assign Privileges & Permissions</label>
                     <div style="display: flex; gap: 8px;">
-                        <button type="button" onclick="selectAllPrivileges(true)" class="btn secondary" style="padding: 5px 12px; font-size: 0.8rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);">
+                        <button type="button" onclick="selectAllPrivileges(true)" class="btn secondary" style="padding: 5px 12px; font-size: 0.8rem; background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.3);">
                             <i class="fas fa-check-double"></i> Select All Options
                         </button>
-                        <button type="button" onclick="selectAllPrivileges(false)" class="btn secondary" style="padding: 5px 12px; font-size: 0.8rem; background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);">
+                        <button type="button" onclick="selectAllPrivileges(false)" class="btn secondary" style="padding: 5px 12px; font-size: 0.8rem; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.3);">
                             <i class="fas fa-times"></i> Deselect All
                         </button>
                     </div>
@@ -122,7 +122,7 @@
                         @endphp
                         <div style="grid-column: 1 / -1; margin-top: 14px; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 6px;">
                             <h4 style="color:var(--text-primary); font-size:0.95rem; font-weight:700; margin:0;"><i class="fas fa-folder-open" style="color: var(--accent-blue); margin-right: 6px;"></i>{{ $category }}</h4>
-                            <button type="button" onclick="toggleCategory('{{ $catSafe }}')" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: var(--text-secondary); padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; cursor: pointer;">
+                            <button type="button" onclick="toggleCategory('{{ $catSafe }}')" style="background: var(--surface-subtle); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; cursor: pointer;">
                                 Toggle Category
                             </button>
                         </div>

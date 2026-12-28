@@ -3,7 +3,7 @@
 @section('content')
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
     <div>
-        <h2 style="margin:0; color:#fff; font-size:1.5rem;"><i class="fas fa-users-cog" style="color:var(--accent-purple); margin-right:8px;"></i>Manage Users</h2>
+        <h2 style="margin:0; color:var(--text-primary); font-size:1.5rem;"><i class="fas fa-users-cog" style="color:var(--accent-purple); margin-right:8px;"></i>Manage Users</h2>
         <div style="color:var(--text-secondary); font-size:0.9rem; margin-top:4px;">Add staff and manage their system access</div>
     </div>
     <button onclick="openUserModal()" class="btn" style="background:var(--accent-blue); color:#fff; border:none; border-radius:8px; padding:10px 16px; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
@@ -26,29 +26,29 @@
 <div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; overflow-x:auto;">
     <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
-            <tr style="background:rgba(255,255,255,0.02); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">ID</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Username</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Role</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Districts / Zones &amp; Assigned OLTs</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05);">Created</th>
-                <th style="padding:16px; border-bottom:1px solid rgba(255,255,255,0.05); text-align:right;">Actions</th>
+            <tr style="background:var(--surface-subtle); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
+                <th style="padding:16px; border-bottom:1px solid var(--border-color);">ID</th>
+                <th style="padding:16px; border-bottom:1px solid var(--border-color);">Username</th>
+                <th style="padding:16px; border-bottom:1px solid var(--border-color);">Role</th>
+                <th style="padding:16px; border-bottom:1px solid var(--border-color);">Districts / Zones &amp; Assigned OLTs</th>
+                <th style="padding:16px; border-bottom:1px solid var(--border-color);">Created</th>
+                <th style="padding:16px; border-bottom:1px solid var(--border-color); text-align:right;">Actions</th>
             </tr>
         </thead>
         <tbody>
             @foreach($users as $user)
-            <tr style="border-bottom:1px solid rgba(255,255,255,0.05); transition:0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+            <tr style="border-bottom:1px solid var(--border-color); transition:0.2s;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='transparent'">
                 <td style="padding:16px; color:var(--text-secondary);">#{{ $user->id }}</td>
                 <td style="padding:16px;">
-                    <div style="font-weight:600; color:#fff; display:flex; align-items:center;">
+                    <div style="font-weight:600; color:var(--text-primary); display:flex; align-items:center;">
                         {{ $user->username }}
                         @if($user->id === auth()->id())
-                            <span style="margin-left:8px; background:rgba(56,189,248,0.2); color:#38bdf8; padding:2px 8px; border-radius:12px; font-size:0.7rem; text-transform:uppercase;">You</span>
+                            <span style="margin-left:8px; background:rgba(56,189,248,0.2); color:var(--accent-blue); padding:2px 8px; border-radius:12px; font-size:0.7rem; text-transform:uppercase;">You</span>
                         @endif
                     </div>
                 </td>
                 <td style="padding:16px;">
-                    <span style="background:rgba(255,255,255,0.1); color:var(--text-secondary); padding:4px 10px; border-radius:6px; font-size:0.85rem; font-weight:600;">
+                    <span style="background:var(--surface-subtle); color:var(--text-secondary); padding:4px 10px; border-radius:6px; font-size:0.85rem; font-weight:600;">
                         {{ ucfirst($user->role) }}
                     </span>
                     @if($user->is_admin)
@@ -62,10 +62,10 @@
                     @if($user->zones->isNotEmpty() || $user->olts->isNotEmpty())
                         <div style="display:flex; flex-wrap:wrap; gap:4px;">
                             @foreach($user->zones as $z)
-                                <span style="background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:600;">{{ $z->district_label !== $z->name ? $z->district_label . ' • ' : '' }}{{ $z->name }}</span>
+                                <span style="background:rgba(56,189,248,0.14); color:var(--accent-blue); border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:600;">{{ $z->district_label !== $z->name ? $z->district_label . ' • ' : '' }}{{ $z->name }}</span>
                             @endforeach
                             @foreach($user->olts as $uo)
-                                <span style="background:rgba(168,85,247,0.16); color:#c084fc; border:1px solid rgba(168,85,247,0.35); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;"><i class="fas fa-server" style="margin-right:3px;font-size:0.68rem;"></i>{{ $uo->name }}</span>
+                                <span style="background:rgba(168,85,247,0.16); color:var(--accent-purple); border:1px solid rgba(168,85,247,0.35); padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700;"><i class="fas fa-server" style="margin-right:3px;font-size:0.68rem;"></i>{{ $uo->name }}</span>
                             @endforeach
                         </div>
                     @elseif($user->is_admin)
@@ -125,12 +125,12 @@
         <div style="display:flex; flex-direction:column; gap:16px;">
             <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;">User ID</div>
-                <div id="viewUserId" style="color:#fff; font-size:1.1rem; font-weight:600;"></div>
+                <div id="viewUserId" style="color:var(--text-primary); font-size:1.1rem; font-weight:600;"></div>
             </div>
             
             <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;">Username</div>
-                <div id="viewUsername" style="color:#fff; font-size:1.1rem; font-weight:600;"></div>
+                <div id="viewUsername" style="color:var(--text-primary); font-size:1.1rem; font-weight:600;"></div>
             </div>
             
             <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
@@ -140,7 +140,7 @@
             
             <div style="background:var(--card-bg); padding:16px; border-radius:8px; border: 1px solid var(--border-color);">
                 <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;">Account Created</div>
-                <div id="viewUserCreated" style="color:#fff; font-size:1.1rem; font-weight:600;"></div>
+                <div id="viewUserCreated" style="color:var(--text-primary); font-size:1.1rem; font-weight:600;"></div>
             </div>
         </div>
         
@@ -209,7 +209,7 @@
             <div style="margin-bottom:18px;">
                 <input type="hidden" name="zones_submitted" value="1">
                 <label style="display:block; font-size:0.95rem; font-weight:600; color:var(--text-primary); margin-bottom:8px;">Assigned District / Service Zones</label>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:130px; overflow-y:auto; padding:10px; border:1px solid var(--border-color); border-radius:8px; background:rgba(255,255,255,0.02);">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:130px; overflow-y:auto; padding:10px; border:1px solid var(--border-color); border-radius:8px; background:var(--surface-subtle);">
                     @forelse(($zones ?? []) as $z)
                         <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; color:var(--text-primary); cursor:pointer;">
                             <input type="checkbox" class="zone-checkbox" name="zones[]" value="{{ $z->id }}">
