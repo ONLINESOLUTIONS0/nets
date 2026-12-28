@@ -230,12 +230,12 @@ class AcsDeviceController extends Controller
                             'wpa_cipher' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.IEEE11iEncryptionModes._value", 'AESEncryption'),
                         ];
 
-                        if (!$is_5g && $extracted['wifi_2g'] === null) {
+                        if (!$is_5g && ($extracted['wifi_2g'] === null || ($extracted['wifi_2g']['enable'] !== '1' && $data['enable'] === '1'))) {
                             $extracted['wifi_ssid'] = $ssid;
                             $extracted['wifi_password'] = $passStr;
                             $extracted['wifi_2g'] = $data;
                             $extracted['wifi_2g_idx'] = $i;
-                        } elseif ($is_5g && $extracted['wifi_5g'] === null) {
+                        } elseif ($is_5g && ($extracted['wifi_5g'] === null || ($extracted['wifi_5g']['enable'] !== '1' && $data['enable'] === '1'))) {
                             $extracted['wifi_ssid_5g'] = $ssid;
                             $extracted['wifi_password_5g'] = $passStr;
                             $extracted['wifi_5g'] = $data;
@@ -873,7 +873,11 @@ class AcsDeviceController extends Controller
             'wlan_idx' => 'nullable|integer|min:1|max:8',
         ]);
 
-        $idx = $validated['wlan_idx'] ?? 1;
+        $idx = $validated['wlan_idx'] ?? null;
+        if ($idx === null) {
+            $wifi = app(\App\Http\Controllers\PortalWifiController::class)->loadWifiDetails($acs_device);
+            $idx = $wifi['wifi_2g_idx'] ?? 1;
+        }
         $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
         $params = [
             [$prefix . 'Enable', true, 'xsd:boolean'],

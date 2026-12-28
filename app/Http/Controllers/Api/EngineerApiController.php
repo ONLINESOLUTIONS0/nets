@@ -3753,8 +3753,13 @@ class EngineerApiController extends Controller
                 $rawDev = $acsService->getDeviceData($acsDevice->serial_number);
                 if (is_array($rawDev)) {
                     $acsInfo['telemetry'] = $acsService->extractTelemetry($rawDev);
-                    $acsInfo['ssid_2g'] = data_get($rawDev, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID._value');
-                    $acsInfo['ssid_5g'] = data_get($rawDev, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.SSID._value');
+                    $wifiDetails = app(\App\Http\Controllers\PortalWifiController::class)->loadWifiDetails($acsDevice);
+                    $acsInfo['ssid_2g'] = $wifiDetails['wifi_2g']['ssid']
+                        ?? data_get($rawDev, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID._value');
+                    $acsInfo['ssid_5g'] = $wifiDetails['wifi_5g']['ssid']
+                        ?? data_get($rawDev, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.SSID._value');
+                    $acsInfo['wifi_2g_idx'] = $wifiDetails['wifi_2g_idx'] ?? 1;
+                    $acsInfo['wifi_5g_idx'] = $wifiDetails['wifi_5g_idx'] ?? 5;
                 }
             } catch (\Throwable $e) {
                 $acsInfo['acs_error'] = $e->getMessage();
@@ -3806,6 +3811,7 @@ class EngineerApiController extends Controller
             return $this->unauthorized();
         }
         $data = $request->validate([
+            'band' => 'nullable|in:2g,5g',
             'band_index' => 'nullable|integer|min:1|max:10',
             'ssid' => 'nullable|string|min:2|max:32',
             'password' => 'nullable|string|min:8|max:63',
@@ -3816,7 +3822,14 @@ class EngineerApiController extends Controller
             return response()->json(['status' => 'error', 'message' => 'No TR-069 / ACS router linked to this subscriber.'], 404);
         }
 
-        $idx = (int) ($data['band_index'] ?? 1);
+        if (!empty($data['band']) || !array_key_exists('band_index', $data) || $data['band_index'] === null) {
+            $wifiDetails = app(\App\Http\Controllers\PortalWifiController::class)->loadWifiDetails($acsDevice);
+            $idx = ($data['band'] ?? '2g') === '5g'
+                ? (int) ($wifiDetails['wifi_5g_idx'] ?? 5)
+                : (int) ($wifiDetails['wifi_2g_idx'] ?? 1);
+        } else {
+            $idx = (int) $data['band_index'];
+        }
         $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
         $params = [];
         if (!empty($data['ssid'])) {
@@ -3833,7 +3846,8 @@ class EngineerApiController extends Controller
         try {
             $acs = app(GenieAcsService::class);
             $acs->setParameterValues($acsDevice->serial_number, $params);
-            return response()->json(['status' => 'ok', 'message' => 'Wi-Fi update queued via TR-069 ACS.']);
+            $acs->refreshObject($acsDevice->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}");
+            return response()->json(['status' => 'ok', 'message' => 'Wi-Fi update queued via TR-069 ACS.', 'band_index' => $idx]);
         } catch (\Throwable $e) {
             return response()->json(['status' => 'error', 'message' => 'ACS error: ' . $e->getMessage()], 502);
         }

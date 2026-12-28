@@ -102,10 +102,10 @@ class PortalWifiController extends Controller
                                 'wpa_cipher' => data_get($deviceData, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$i}.IEEE11iEncryptionModes._value", 'AESEncryption'),
                             ];
     
-                            if (!$is_5g && $extracted['wifi_2g'] === null) {
+                            if (!$is_5g && ($extracted['wifi_2g'] === null || ($extracted['wifi_2g']['enable'] !== '1' && $data['enable'] === '1'))) {
                                 $extracted['wifi_2g'] = $data;
                                 $extracted['wifi_2g_idx'] = $i;
-                            } elseif ($is_5g && $extracted['wifi_5g'] === null) {
+                            } elseif ($is_5g && ($extracted['wifi_5g'] === null || ($extracted['wifi_5g']['enable'] !== '1' && $data['enable'] === '1'))) {
                                 $extracted['wifi_5g'] = $data;
                                 $extracted['wifi_5g_idx'] = $i;
                             }

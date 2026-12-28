@@ -211,6 +211,7 @@ class BuiltinAcsService
         $flat = $this->flatParameters($device->id);
         $this->maybeQueueProvisioning($device, $events, $root, $flat);
         $this->maybeQueueRefresh($device, $events, $root, $flat);
+        $this->maybeQueueDiagnosticsRefresh($device, $events, $root);
         $this->autoLinkSubscriber($device, $flat);
 
         $sid = Str::random(40);
@@ -290,6 +291,20 @@ class BuiltinAcsService
     {
         return DB::table('acs_tasks')->where('device_id', $deviceId)->whereIn('status', ['pending', 'processing'])
             ->where('value', 'like', '%"tag":"' . $tag . '"%')->exists();
+    }
+
+    private function maybeQueueDiagnosticsRefresh(AcsDevice $device, array $events, string $root): void
+    {
+        if (!in_array('8 DIAGNOSTICS COMPLETE', $events, true)) {
+            return;
+        }
+        $names = $root === 'Device'
+            ? ['Device.IP.Diagnostics.']
+            : ['InternetGatewayDevice.IPPingDiagnostics.', 'InternetGatewayDevice.TraceRouteDiagnostics.', 'InternetGatewayDevice.DownloadDiagnostics.'];
+
+        if (!$this->hasOpenTaggedTask($device->id, 'diag_refresh')) {
+            $this->queueTask($device, 'GetParameterValues', ['tag' => 'diag_refresh', 'names' => $names], [], false);
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -490,7 +505,7 @@ class BuiltinAcsService
 
         if ($method === 'GetParameterValuesResponse') {
             $received = $this->parseParameterList($msg['xp'], $msg['node']);
-            $this->storeParameters($device->id, $received);
+            $this->storeParameters($device->id, $received, true);
             if ($task) {
                 foreach ((array) $this->resolveTaskNames($device, $task) as $requested) {
                     if (str_ends_with($requested, '.')) {
@@ -1013,7 +1028,7 @@ class BuiltinAcsService
     // Parameter storage
     // ---------------------------------------------------------------------
 
-    public function storeParameters(int $deviceId, array $params): void
+    public function storeParameters(int $deviceId, array $params, bool $preserveMaskedSecrets = false): void
     {
         $clean = [];
         foreach ($params as $name => $value) {
@@ -1040,6 +1055,9 @@ class BuiltinAcsService
             $inserts = [];
             foreach ($chunk as $name) {
                 if (isset($existing[$name])) {
+                    if ($preserveMaskedSecrets && $clean[$name] === '' && (string) $existing[$name]->value !== '' && $this->isSecretParam($name)) {
+                        continue;
+                    }
                     if ((string) $existing[$name]->value !== $clean[$name]) {
                         DB::table('acs_parameters')->where('id', $existing[$name]->id)->update(['value' => $clean[$name], 'updated_at' => $now]);
                     }
@@ -1051,6 +1069,11 @@ class BuiltinAcsService
                 DB::table('acs_parameters')->insert($inserts);
             }
         }
+    }
+
+    private function isSecretParam(string $name): bool
+    {
+        return (bool) preg_match('/\.(?:KeyPassphrase|PreSharedKey|WEPKey|ConnectionRequestPassword|Password)$/i', $name);
     }
 
     private function pruneSubtree(int $deviceId, string $prefix, array $keep): void
