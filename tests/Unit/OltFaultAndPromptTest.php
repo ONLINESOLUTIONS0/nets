@@ -134,5 +134,10 @@ class OltFaultAndPromptTest extends TestCase
         ], $disableCmds);
         $this->assertSame('write', OltCommandGuard::batchRisk($disableCmds));
         $this->assertSame([], $driver->buildConfigureTr069Commands('GPON 1/1/1/2', null, 100, true));
+
+        $this->assertSame(
+            ['reboot' => 'admin equipment ont interface 1/1/1/3/1 reboot with-active-image'],
+            $driver->buildRebootOntCommands('GPON 1/1/1/3', 1, 'ALCLB4283DFA')
+        );
     }
 }

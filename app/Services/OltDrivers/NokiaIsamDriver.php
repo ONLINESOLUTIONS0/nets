@@ -316,7 +316,7 @@ class NokiaIsamDriver extends AbstractOltDriver
             return [];
         }
         $idx = $this->buildOntIndex($ponPort, $ontId);
-        return ['reboot' => "admin equipment ont interface {$idx} reboot with-active-sw"];
+        return ['reboot' => "admin equipment ont interface {$idx} reboot with-active-image"];
     }
 
     public function buildFactoryResetCommands(string $ponPort, ?int $ontId, string $serial): array
