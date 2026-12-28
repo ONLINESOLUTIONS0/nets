@@ -15,7 +15,7 @@
 .kyc-table th { background: var(--surface-subtle); }
 [data-theme="light"] .kyc-table th { background: var(--surface-subtle); }
 [data-theme="light"] .kyc-table td { border-bottom: 1px solid rgba(0, 0, 0, 0.05); }
-.btn-export { background:var(--surface-subtle); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); padding:10px 16px; cursor:pointer; font-size:.9rem; font-weight:600; display:flex; align-items:center; gap:8px; transition:var(--transition-smooth); }
+.btn-export { background:var(--surface-subtle); border:1px solid var(--border-color); color:var(--text-primary); border-radius:7px; height:28px; padding:0 10px; cursor:pointer; font-size:.76rem; font-weight:600; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; transition:var(--transition-smooth); }
 .btn-export:hover { background:var(--surface-subtle); }
 [data-theme="light"] .btn-export { background: var(--surface-subtle); border-color: rgba(0, 0, 0, 0.1); }
 [data-theme="light"] .btn-export:hover { background: var(--surface-subtle); }
@@ -33,12 +33,12 @@
         <h1 style="margin:0; font-size: 1.8rem;"><i class="fas fa-id-card-alt" style="color: var(--accent-blue);"></i> Comprehensive Customer KYC</h1>
         <p style="color: var(--text-muted); margin-top: 5px;">Register a new customer with full KYC documentation</p>
     </div>
-    <div style="display: flex; gap: 10px; align-items: center;">
+    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
         <button class="btn-export" onclick="window.location.href='{{ route('kyc.import_template') }}'"><i class="fas fa-download"></i> Sample CSV</button>
         <input type="file" id="csvFileInput" accept=".csv" style="display:none;" onchange="importCSV(event)">
         <button class="btn-export" onclick="document.getElementById('csvFileInput').click()"><i class="fas fa-file-import"></i> Import CSV</button>
         <button class="btn-export" onclick="exportCSV()"><i class="fas fa-file-csv"></i> Export CSV</button>
-        <a href="{{ route('kyc.create') }}" class="btn btn-primary" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+        <a href="{{ route('kyc.create') }}" class="btn btn-primary" style="text-decoration: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; white-space: nowrap;">
             <i class="fas fa-plus"></i> New KYC Form
         </a>
     </div>

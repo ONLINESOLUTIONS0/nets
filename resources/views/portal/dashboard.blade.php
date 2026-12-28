@@ -442,39 +442,39 @@
 
 <!-- Analytics Graph + Support Summary -->
 <div class="m-2col">
-    <div class="card" style="margin-bottom:0; padding:16px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div style="font-weight:800; font-size:0.98rem; color:var(--text-primary);"><i class="fas fa-chart-line" style="color:var(--accent-blue); margin-right:6px;"></i>Bandwidth Analytics</div>
-            <a href="{{ route('portal.usage') }}" style="color:var(--accent-blue); text-decoration:none; font-size:0.8rem; font-weight:700;">Details →</a>
+    <div class="card" style="margin-bottom:0; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="font-weight:800; font-size:0.92rem; color:var(--text-primary);"><i class="fas fa-chart-line" style="color:var(--accent-blue); margin-right:6px;"></i>Bandwidth Analytics</div>
+            <a href="{{ route('portal.usage') }}" style="color:var(--accent-blue); text-decoration:none; font-size:0.78rem; font-weight:700;">Details →</a>
         </div>
 
-        <div class="portal-seg-tabs" style="margin-bottom:14px;">
+        <div class="portal-seg-tabs" style="margin-bottom:8px;">
             <button type="button" onclick="switchSpeedGraph('daily')" id="tabSpeed_daily" class="portal-seg-btn active">Daily</button>
             <button type="button" onclick="switchSpeedGraph('weekly')" id="tabSpeed_weekly" class="portal-seg-btn">Weekly</button>
             <button type="button" onclick="switchSpeedGraph('monthly')" id="tabSpeed_monthly" class="portal-seg-btn">Monthly</button>
             <button type="button" onclick="switchSpeedGraph('yearly')" id="tabSpeed_yearly" class="portal-seg-btn">Yearly</button>
         </div>
 
-        <div style="height:210px; position:relative;">
+        <div style="height:185px; position:relative;">
             <canvas id="dashSpeedChartCanvas" style="width:100%; height:100%; display:block;"></canvas>
-            <img id="dashMrtgImg" alt="Bandwidth Usage Graph" style="display:none; width:100%; max-height:210px; object-fit:contain;" onerror="this.style.display='none'; document.getElementById('dashSpeedChartCanvas').style.display='block';">
+            <img id="dashMrtgImg" alt="Bandwidth Usage Graph" style="display:none; width:100%; max-height:185px; object-fit:contain;" onerror="this.style.display='none'; document.getElementById('dashSpeedChartCanvas').style.display='block';">
         </div>
     </div>
 
-    <div class="card" style="margin-bottom:0; padding:16px; display:flex; flex-direction:column; justify-content:space-between;">
+    <div class="card" style="margin-bottom:0; padding:12px; display:flex; flex-direction:column; justify-content:space-between;">
         <div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <div style="font-weight:800; font-size:0.98rem; color:var(--text-primary);"><i class="fas fa-headset" style="color:var(--accent-purple); margin-right:6px;"></i>24/7 Support</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <div style="font-weight:800; font-size:0.92rem; color:var(--text-primary);"><i class="fas fa-headset" style="color:var(--accent-purple); margin-right:6px;"></i>24/7 Support</div>
                 @if(isset($openTicketsCount) && $openTicketsCount > 0)
                     <span style="background:rgba(245,158,11,0.18); color:#f59e0b; padding:3px 9px; border-radius:999px; font-size:0.74rem; font-weight:700;">{{ $openTicketsCount }} Open</span>
                 @endif
             </div>
-            <p style="font-size:0.84rem; color:var(--text-secondary); line-height:1.5; margin-bottom:14px;">
+            <p style="font-size:0.8rem; color:var(--text-secondary); line-height:1.45; margin-bottom:10px;">
                 Need help with speed, Wi-Fi router, or billing? Raise a ticket or message our NOC team anytime.
             </p>
         </div>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-            <a href="{{ route('portal.support') }}" class="btn primary" style="text-align:center; text-decoration:none; border-radius:12px;">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+            <a href="{{ route('portal.support') }}" class="btn primary" style="text-align:center; text-decoration:none; border-radius:10px; padding:8px 12px;">
                 <i class="fas fa-ticket-alt"></i> Raise Ticket
             </a>
         </div>
@@ -483,35 +483,35 @@
 
 <!-- Connection Details + Recent Bills -->
 <div class="m-2col" style="margin-bottom:0;">
-    <div class="card" style="margin-bottom:0; padding:16px;">
-        <div style="font-weight:800; font-size:0.98rem; color:var(--text-primary); margin-bottom:12px;"><i class="fas fa-network-wired" style="color:var(--accent-blue); margin-right:6px;"></i>Connection Details</div>
+    <div class="card" style="margin-bottom:0; padding:12px;">
+        <div style="font-weight:800; font-size:0.92rem; color:var(--text-primary); margin-bottom:8px;"><i class="fas fa-network-wired" style="color:var(--accent-blue); margin-right:6px;"></i>Connection Details</div>
         <div class="m-info-grid">
-            <div class="portal-surface" style="padding:12px;">
-                <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase;">Type</div>
-                <div style="font-weight:700; color:var(--text-primary); margin-top:3px;">{{ $subscriber->connection_type ?? 'PPPoE' }}</div>
+            <div class="portal-surface" style="padding:8px 10px;">
+                <div style="font-size:0.66rem; color:var(--text-secondary); text-transform:uppercase;">Type</div>
+                <div style="font-weight:700; font-size:0.84rem; color:var(--text-primary); margin-top:2px;">{{ $subscriber->connection_type ?? 'PPPoE' }}</div>
             </div>
-            <div class="portal-surface" style="padding:12px;">
-                <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase;">IP Address</div>
-                <div style="font-weight:700; color:var(--accent-blue); font-family:monospace; margin-top:3px;">{{ $subscriber->static_ip ?? $subscriber->public_ip ?? 'Dynamic' }}</div>
+            <div class="portal-surface" style="padding:8px 10px;">
+                <div style="font-size:0.66rem; color:var(--text-secondary); text-transform:uppercase;">IP Address</div>
+                <div style="font-weight:700; font-size:0.84rem; color:var(--accent-blue); font-family:monospace; margin-top:2px;">{{ $subscriber->static_ip ?? $subscriber->public_ip ?? 'Dynamic' }}</div>
             </div>
-            <div class="portal-surface" style="padding:12px;">
-                <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase;">MAC Address</div>
-                <div style="font-weight:700; color:var(--text-primary); font-family:monospace; margin-top:3px;">{{ $subscriber->mac_address ?: 'Auto Bound' }}</div>
+            <div class="portal-surface" style="padding:8px 10px;">
+                <div style="font-size:0.66rem; color:var(--text-secondary); text-transform:uppercase;">MAC Address</div>
+                <div style="font-weight:700; font-size:0.84rem; color:var(--text-primary); font-family:monospace; margin-top:2px;">{{ $subscriber->mac_address ?: 'Auto Bound' }}</div>
             </div>
-            <div class="portal-surface" style="padding:12px;">
-                <div style="font-size:0.7rem; color:var(--text-secondary); text-transform:uppercase;">Gateway</div>
-                <div style="font-weight:700; color:var(--text-primary); margin-top:3px;">{{ $router->name ?? 'Core Gateway' }}</div>
+            <div class="portal-surface" style="padding:8px 10px;">
+                <div style="font-size:0.66rem; color:var(--text-secondary); text-transform:uppercase;">Gateway</div>
+                <div style="font-weight:700; font-size:0.84rem; color:var(--text-primary); margin-top:2px;">{{ $router->name ?? 'Core Gateway' }}</div>
             </div>
         </div>
     </div>
 
-    <div class="card" style="margin-bottom:0; padding:16px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div style="font-weight:800; font-size:0.98rem; color:var(--text-primary);"><i class="fas fa-receipt" style="color:var(--success); margin-right:6px;"></i>Recent Bills</div>
-            <a href="{{ route('portal.billing') }}" style="color:var(--accent-blue); text-decoration:none; font-size:0.8rem; font-weight:700;">All →</a>
+    <div class="card" style="margin-bottom:0; padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="font-weight:800; font-size:0.92rem; color:var(--text-primary);"><i class="fas fa-receipt" style="color:var(--success); margin-right:6px;"></i>Recent Bills</div>
+            <a href="{{ route('portal.billing') }}" style="color:var(--accent-blue); text-decoration:none; font-size:0.78rem; font-weight:700;">All →</a>
         </div>
         @forelse($recentInvoices as $invoice)
-            <div class="portal-surface" style="padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+            <div class="portal-surface" style="padding:7px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
                 <div>
                     <div style="font-weight:700; font-family:monospace; color:var(--accent-blue); font-size:0.86rem;">{{ $invoice->invoice_number }}</div>
                     <div style="font-size:0.72rem; color:{{ strtolower($invoice->status) === 'paid' ? '#10b981' : '#ef4444' }}; font-weight:700;">{{ ucfirst($invoice->status) }}</div>

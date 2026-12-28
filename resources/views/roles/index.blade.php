@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
 @section('content')
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+<div class="header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
     <div>
-        <h2 style="margin:0; color:var(--text-primary); font-size:1.5rem;"><i class="fas fa-user-shield" style="color:var(--accent-purple); margin-right:8px;"></i>Manage Roles</h2>
-        <div style="color:var(--text-secondary); font-size:0.9rem; margin-top:4px;">Define roles and specify system privileges</div>
+        <h2 style="margin:0; color:var(--text-primary); font-size:1.25rem;"><i class="fas fa-user-shield" style="color:var(--accent-purple); margin-right:6px;"></i>Manage Roles</h2>
+        <div style="color:var(--text-secondary); font-size:0.78rem; margin-top:2px;">Define roles and specify system privileges</div>
     </div>
-    <button onclick="openRoleModal()" class="btn" style="background:var(--accent-blue); color:#fff; border:none; border-radius:8px; padding:10px 16px; cursor:pointer; font-weight:600; box-shadow:0 4px 12px rgba(56,189,248,0.3);">
+    <button onclick="openRoleModal()" class="btn" style="background:var(--accent-blue); color:#fff; border:none; border-radius:7px; padding:6px 12px; cursor:pointer; font-weight:600; white-space:nowrap;">
         <i class="fas fa-plus"></i> Create New Role
     </button>
 </div>
@@ -23,7 +23,7 @@
 </div>
 @endif
 
-<div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:12px; overflow:hidden;">
+<div style="background:var(--card-bg); border: 1px solid var(--border-color); border-radius:10px; overflow-x:auto;">
     <table style="width:100%; border-collapse:collapse; text-align:left;">
         <thead>
             <tr style="background:var(--surface-subtle); color:var(--text-secondary); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
@@ -47,10 +47,10 @@
                     @if(strtolower($role->role_name) === 'admin')
                         <span style="color:var(--text-secondary); font-size:0.9rem;"><i class="fas fa-shield-alt" style="color: var(--accent-green); margin-right: 4px;"></i> Full System Access (All Privileges)</span>
                     @else
-                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        <div style="display:flex; flex-wrap:wrap; gap:4px;">
                             @if(is_array($role->permissions) && count($role->permissions) > 0)
                                 @foreach($role->permissions as $perm)
-                                    <span style="background:rgba(56,189,248,0.15); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.25); padding:4px 10px; border-radius:6px; font-size:0.8rem; font-weight:500;">
+                                    <span style="background:rgba(56,189,248,0.15); color: var(--accent-blue); border: 1px solid rgba(56,189,248,0.25); padding:2px 6px; border-radius:5px; font-size:0.72rem; font-weight:500; white-space:nowrap;">
                                         {{ $flatPrivileges[$perm] ?? $perm }}
                                     </span>
                                 @endforeach

@@ -566,37 +566,37 @@
                                 <td style="padding: 14px 16px; color: var(--text-secondary); font-size: 13px;">
                                     {{ $item->last_inform ? $item->last_inform->diffForHumans() : 'Never' }}
                                 </td>
-                                <td style="padding: 14px 18px; text-align: right;">
-                                    <div style="display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
-                                        <a href="{{ route('acs-devices.show', $item) }}"
-                                            style="padding: 6px 12px; background: rgba(56, 189, 248, 0.12); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 7px; font-size: 12.5px; font-weight: 600; text-decoration: none;"><i
+                                <td style="padding: 6px 8px; text-align: right;">
+                                    <div style="display: inline-flex; gap: 4px; flex-wrap: nowrap; align-items: center; justify-content: flex-end; white-space: nowrap;">
+                                        <a href="{{ route('acs-devices.show', $item) }}" class="btn"
+                                            style="height: 24px; min-height: 24px; padding: 0 8px; display: inline-flex; align-items: center; gap: 4px; line-height: 1; background: rgba(56, 189, 248, 0.12); color: var(--accent-blue); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; font-size: 0.72rem; font-weight: 600; text-decoration: none; white-space: nowrap;"><i
                                                 class="fas fa-sliders-h"></i> Manage</a>
                                         <button type="button" title="Quick Wi-Fi Change"
                                             onclick="openQuickWifiModal('{{ route('acs-devices.quick-wifi', $item) }}', '{{ $item->serial_number }}')"
-                                            style="padding: 6px 10px; background: rgba(168,85,247,0.12); color: var(--accent-purple); border: 1px solid rgba(168,85,247,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                            style="height: 24px; min-height: 24px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; background: rgba(168,85,247,0.12); color: var(--accent-purple); border: 1px solid rgba(168,85,247,0.25); border-radius: 6px; cursor: pointer; font-size: 0.72rem;"><i
                                                 class="fas fa-wifi"></i></button>
                                         <form action="{{ route('acs-devices.refresh', $item) }}" method="POST"
                                             style="margin:0;">
                                             @csrf
                                             <button type="submit" title="Sync Params"
-                                                style="padding: 6px 10px; background: rgba(16,185,129,0.12); color: var(--accent-green); border: 1px solid rgba(16,185,129,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                                style="height: 24px; min-height: 24px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; background: rgba(16,185,129,0.12); color: var(--accent-green); border: 1px solid rgba(16,185,129,0.25); border-radius: 6px; cursor: pointer; font-size: 0.72rem;"><i
                                                     class="fas fa-sync"></i></button>
                                         </form>
                                         <form action="{{ route('acs-devices.reboot', $item) }}" method="POST" style="margin:0;"
                                             onsubmit="return confirm('Reboot {{ $item->serial_number }}?');">
                                             @csrf
                                             <button type="submit" title="Reboot CPE"
-                                                style="padding: 6px 10px; background: rgba(245,158,11,0.12); color: var(--accent-amber); border: 1px solid rgba(245,158,11,0.25); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                                style="height: 24px; min-height: 24px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; background: rgba(245,158,11,0.12); color: var(--accent-amber); border: 1px solid rgba(245,158,11,0.25); border-radius: 6px; cursor: pointer; font-size: 0.72rem;"><i
                                                     class="fas fa-power-off"></i></button>
                                         </form>
-                                        <a href="{{ route('acs-devices.edit', $item) }}"
-                                            style="padding: 6px 10px; background: rgba(148,163,184,0.1); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 7px; text-decoration: none; font-size: 12.5px;"><i
+                                        <a href="{{ route('acs-devices.edit', $item) }}" class="btn" title="Edit Device"
+                                            style="height: 24px; min-height: 24px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; background: rgba(148,163,184,0.1); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 6px; text-decoration: none; font-size: 0.72rem;"><i
                                                 class="fas fa-pen"></i></a>
                                         <form action="{{ route('acs-devices.destroy', $item) }}" method="POST" style="margin:0;"
                                             onsubmit="return confirm('Delete {{ $item->serial_number }}?');">
                                             @csrf @method('DELETE')
-                                            <button type="submit"
-                                                style="padding: 6px 10px; background: rgba(239,68,68,0.1); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.2); border-radius: 7px; cursor: pointer; font-size: 12.5px;"><i
+                                            <button type="submit" title="Delete Device"
+                                                style="height: 24px; min-height: 24px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; background: rgba(239,68,68,0.1); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.2); border-radius: 6px; cursor: pointer; font-size: 0.72rem;"><i
                                                     class="fas fa-trash"></i></button>
                                         </form>
                                     </div>

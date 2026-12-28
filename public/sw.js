@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absnet-mobile-v12';
+const CACHE_NAME = 'absnet-mobile-v13';
 const STATIC_PORTAL_ASSETS = [
   '/manifest.json',
   '/icon-192.png',

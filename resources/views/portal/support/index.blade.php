@@ -44,12 +44,14 @@
     }
 
     .wa-sidebar-header {
-        padding: 16px;
+        padding: 10px 12px;
         background: var(--card-bg);
         border-bottom: 1px solid var(--glass-border);
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
     [data-theme="light"] .wa-sidebar-header {
@@ -63,8 +65,8 @@
     }
 
     .wa-avatar-circle {
-        width: 42px;
-        height: 42px;
+        width: 34px;
+        height: 34px;
         border-radius: 50%;
         background: linear-gradient(135deg, #00a884, #128c7e);
         color: #ffffff;
@@ -72,7 +74,7 @@
         align-items: center;
         justify-content: center;
         font-weight: 700;
-        font-size: 1.1rem;
+        font-size: 0.95rem;
         box-shadow: 0 4px 12px rgba(0, 168, 132, 0.3);
         flex-shrink: 0;
     }
@@ -96,7 +98,7 @@
     }
 
     .wa-search-container {
-        padding: 12px 16px;
+        padding: 8px 10px;
         border-bottom: 1px solid var(--glass-border);
     }
 
@@ -145,8 +147,8 @@
     .wa-chat-item {
         display: flex;
         align-items: center;
-        gap: 14px;
-        padding: 14px 16px;
+        gap: 10px;
+        padding: 9px 12px;
         cursor: pointer;
         transition: background 0.2s;
         border-bottom: 1px solid var(--border-color);
@@ -674,11 +676,11 @@
                 </div>
             </div>
             
-            <div style="display:flex; gap:6px;">
-                <button onclick="openTroubleshooterModal()" class="btn" style="background:rgba(56, 189, 248, 0.12); color:var(--accent-blue); border:1px solid rgba(56, 189, 248, 0.3); padding:8px 10px; border-radius:10px; font-weight:600; display:flex; align-items:center; gap:4px; font-size:0.8rem;" title="Interactive Troubleshooter & FAQ">
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button onclick="openTroubleshooterModal()" class="btn" style="background:rgba(56, 189, 248, 0.12); color:var(--accent-blue); border:1px solid rgba(56, 189, 248, 0.3); padding:5px 9px; border-radius:8px; font-weight:600; display:inline-flex; align-items:center; gap:4px; font-size:0.74rem; white-space:nowrap;" title="Interactive Troubleshooter & FAQ">
                     <i class="fas fa-magic"></i> Troubleshoot
                 </button>
-                <button onclick="openNewTicketModal(event)" class="btn" style="background:#00a884; color:#fff; border:none; padding:8px 12px; border-radius:10px; font-weight:600; display:flex; align-items:center; gap:4px; font-size:0.82rem;" title="Start New Support Ticket">
+                <button onclick="openNewTicketModal(event)" class="btn" style="background:#00a884; color:#fff; border:none; padding:5px 10px; border-radius:8px; font-weight:600; display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; white-space:nowrap;" title="Start New Support Ticket">
                     <i class="fas fa-plus"></i> New
                 </button>
             </div>
