@@ -92,15 +92,41 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    "canRequestPackageInstalls" -> {
+                        val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            packageManager.canRequestPackageInstalls()
+                        } else {
+                            true
+                        }
+                        result.success(canInstall)
+                    }
+
+                    "openInstallPermissionSettings" -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                val permIntent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                ).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(permIntent)
+                            }
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SETTINGS_ERROR", e.message, null)
+                        }
+                    }
+
                     "installApk" -> {
                         val path = call.argument<String>("path")
                         if (path.isNullOrBlank()) {
                             result.error("INVALID_PATH", "APK file path is empty.", null)
                             return@setMethodCallHandler
                         }
-                        val apkFile = File(path)
-                        if (!apkFile.exists()) {
-                            result.error("FILE_NOT_FOUND", "Downloaded APK not found at $path", null)
+                        val apkFile = File(path).canonicalFile
+                        if (!apkFile.exists() || apkFile.length() < 100000) {
+                            result.error("FILE_NOT_FOUND", "Downloaded APK missing or incomplete at $path", null)
                             return@setMethodCallHandler
                         }
                         try {
@@ -118,6 +144,34 @@ class MainActivity : FlutterActivity() {
                                 return@setMethodCallHandler
                             }
 
+                            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.getPackageArchiveInfo(
+                                    apkFile.absolutePath,
+                                    PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                            }
+                            if (archiveInfo == null) {
+                                apkFile.delete()
+                                File("${apkFile.absolutePath}.meta").delete()
+                                result.error(
+                                    "CORRUPT_APK",
+                                    "Downloaded APK archive is incomplete or corrupted. Tap Install Update to re-download.",
+                                    null
+                                )
+                                return@setMethodCallHandler
+                            }
+                            if (archiveInfo.packageName != packageName) {
+                                result.error(
+                                    "PACKAGE_MISMATCH",
+                                    "APK package (${archiveInfo.packageName}) does not match $packageName.",
+                                    null
+                                )
+                                return@setMethodCallHandler
+                            }
+
                             val contentUri = FileProvider.getUriForFile(
                                 this,
                                 "$packageName.fileprovider",
@@ -125,8 +179,27 @@ class MainActivity : FlutterActivity() {
                             )
                             val installIntent = Intent(Intent.ACTION_VIEW).apply {
                                 setDataAndType(contentUri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                )
+                            }
+                            val handlers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.queryIntentActivities(
+                                    installIntent,
+                                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.queryIntentActivities(installIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                            }
+                            for (ri in handlers) {
+                                grantUriPermission(
+                                    ri.activityInfo.packageName,
+                                    contentUri,
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
                             }
                             startActivity(installIntent)
                             result.success("started")

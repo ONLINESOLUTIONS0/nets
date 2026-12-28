@@ -12,38 +12,77 @@ class AppUpdateSheet extends StatefulWidget {
   State<AppUpdateSheet> createState() => _AppUpdateSheetState();
 }
 
-class _AppUpdateSheetState extends State<AppUpdateSheet> {
+class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObserver {
   AppVersionInfo? _installed;
   AppUpdateRelease? _release;
   bool _checking = false;
   bool _updateAvailable = false;
   bool _downloading = false;
+  bool _waitingForInstallPerm = false;
   double _progress = 0;
   String? _downloadedPath;
   String? _statusMsg;
+  bool _isError = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _release = widget.initialRelease;
     _load();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _waitingForInstallPerm &&
+        !_downloading &&
+        mounted) {
+      _checkPermAndResumeInstall();
+    }
+  }
+
+  Future<void> _checkPermAndResumeInstall() async {
+    final ok = await AppUpdateService.canRequestPackageInstalls();
+    if (!mounted) return;
+    if (ok) {
+      _waitingForInstallPerm = false;
+      await _downloadAndInstall();
+    }
+  }
+
   Future<void> _load() async {
-    setState(() => _checking = true);
+    setState(() {
+      _checking = true;
+      _isError = false;
+    });
     final info = await AppUpdateService.getInstalledInfo();
     final rel = _release ?? await AppUpdateService.checkLatestRelease();
     final avail = rel != null ? await AppUpdateService.isUpdateAvailable(rel) : false;
+    String? cached;
+    if (rel != null && avail) {
+      cached = await AppUpdateService.findCachedApk(rel);
+    }
     if (!mounted) return;
     setState(() {
       _installed = info;
       _release = rel;
       _updateAvailable = avail;
+      _downloadedPath = cached;
       _checking = false;
+      _isError = false;
       _statusMsg = rel == null
           ? 'Could not reach GitHub Releases right now.'
           : (avail
-              ? 'New version ${rel.version} (${rel.formattedSize}) is ready to install!'
+              ? (cached != null
+                  ? 'v${rel.version} is downloaded and ready to install!'
+                  : 'New version ${rel.version} (${rel.formattedSize}) is ready to install!')
               : 'You already have the latest version (${info.versionName}).');
     });
   }
@@ -52,19 +91,34 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
     final rel = _release;
     if (rel == null || _downloading) return;
 
-    var path = _downloadedPath;
+    final hasPerm = await AppUpdateService.canRequestPackageInstalls();
+    if (!hasPerm) {
+      _waitingForInstallPerm = true;
+      await AppUpdateService.openInstallPermissionSettings();
+      if (!mounted) return;
+      setState(() {
+        _isError = false;
+        _statusMsg =
+            'Allow "Install unknown apps" in Android Settings — update will start automatically when you return.';
+      });
+      return;
+    }
+
+    var path = _downloadedPath ?? await AppUpdateService.findCachedApk(rel);
     if (path == null) {
+      if (!mounted) return;
       setState(() {
         _downloading = true;
+        _isError = false;
         _progress = 0;
-        _statusMsg = 'Downloading ${AppConfig.apkAssetName}...';
+        _statusMsg = 'Downloading ${AppConfig.apkAssetName} (${rel.formattedSize})...';
       });
       try {
         path = await AppUpdateService.downloadApk(
           rel,
           onProgress: (rec, tot) {
             if (!mounted || tot <= 0) return;
-            setState(() => _progress = rec / tot);
+            setState(() => _progress = (rec / tot).clamp(0.0, 1.0));
           },
         );
         _downloadedPath = path;
@@ -72,6 +126,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
         if (!mounted) return;
         setState(() {
           _downloading = false;
+          _isError = true;
           _statusMsg = 'Download error: $e';
         });
         return;
@@ -81,14 +136,33 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
     if (!mounted) return;
     setState(() {
       _downloading = false;
-      _statusMsg = 'Launching Android package installer...';
+      _isError = false;
+      _statusMsg = 'Opening Android Package Installer...';
     });
-    final launched = await AppUpdateService.installApk(path);
-    if (!mounted) return;
-    if (!launched) {
+
+    try {
+      final status = await AppUpdateService.installApk(path);
+      if (!mounted) return;
+      if (status == 'permission_needed') {
+        _waitingForInstallPerm = true;
+        setState(() {
+          _isError = false;
+          _statusMsg =
+              'Allow "Install unknown apps" in Android Settings — installer will open automatically when you return.';
+        });
+      } else {
+        setState(() {
+          _isError = false;
+          _statusMsg =
+              'Android installer opened! Tap Update on the popup to complete installation.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _statusMsg =
-            'Enable "Allow from this source" in Android Settings, then tap Install Update again.';
+        _downloadedPath = null;
+        _isError = true;
+        _statusMsg = 'Install failed: $e';
       });
     }
   }
@@ -178,7 +252,11 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
                   const SizedBox(height: 8),
                   Text(
                     _statusMsg ?? 'Checking GitHub Release...',
-                    style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: _isError ? AppTheme.crimson : AppTheme.mutedOf(context),
+                      fontWeight: _isError ? FontWeight.w700 : FontWeight.normal,
+                    ),
                   ),
                   if (_downloading) ...[
                     const SizedBox(height: 12),
@@ -220,8 +298,15 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
                     onPressed: (_updateAvailable && !_downloading && !_checking)
                         ? _downloadAndInstall
                         : null,
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: Text(_downloading ? 'Downloading...' : 'Install Update'),
+                    icon: Icon(
+                      _downloadedPath != null ? Icons.install_mobile_rounded : Icons.download_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _downloading
+                          ? 'Downloading...'
+                          : (_downloadedPath != null ? 'Install Downloaded APK' : 'Install Update'),
+                    ),
                   ),
                 ),
               ],

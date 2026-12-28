@@ -10,11 +10,15 @@ class AppVersionInfo {
   final String versionName;
   final int versionCode;
   final String packageName;
+  final String cacheDir;
+  final bool canRequestPackageInstalls;
 
   const AppVersionInfo({
     required this.versionName,
     required this.versionCode,
     required this.packageName,
+    this.cacheDir = '',
+    this.canRequestPackageInstalls = true,
   });
 }
 
@@ -60,6 +64,8 @@ class AppUpdateService {
             versionName: (raw['versionName'] ?? AppConfig.appVersion).toString(),
             versionCode: (raw['versionCode'] as num?)?.toInt() ?? AppConfig.appBuildNumber,
             packageName: (raw['packageName'] ?? 'in.absnet.absnet_customer').toString(),
+            cacheDir: (raw['cacheDir'] ?? '').toString(),
+            canRequestPackageInstalls: raw['canRequestPackageInstalls'] != false,
           );
         }
       } catch (_) {}
@@ -69,6 +75,24 @@ class AppUpdateService {
       versionCode: AppConfig.appBuildNumber,
       packageName: 'in.absnet.absnet_customer',
     );
+  }
+
+  static Future<bool> canRequestPackageInstalls() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
+    try {
+      return (await _channel.invokeMethod<bool>('canRequestPackageInstalls')) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> openInstallPermissionSettings() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('openInstallPermissionSettings')) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static int compareVersions(String a, String b) {
@@ -90,10 +114,13 @@ class AppUpdateService {
     final c = client ?? http.Client();
     final shouldClose = client == null;
     try {
+      final ts = DateTime.now().millisecondsSinceEpoch;
       final metaUrl = Uri.parse(
-        'https://github.com/${AppConfig.githubRepo}/releases/download/${AppConfig.githubReleaseTag}/${AppConfig.versionAssetName}',
+        'https://github.com/${AppConfig.githubRepo}/releases/download/${AppConfig.githubReleaseTag}/${AppConfig.versionAssetName}?t=$ts',
       );
-      final metaResp = await c.get(metaUrl).timeout(const Duration(seconds: 12));
+      final metaResp = await c
+          .get(metaUrl, headers: const {'Cache-Control': 'no-cache'})
+          .timeout(const Duration(seconds: 12));
       if (metaResp.statusCode == 200) {
         final decoded = jsonDecode(metaResp.body);
         if (decoded is Map<String, dynamic>) {
@@ -158,6 +185,26 @@ class AppUpdateService {
     return false;
   }
 
+  static String _releaseKey(AppUpdateRelease r) => '${r.version}+${r.buildNumber}';
+
+  static Future<String> _resolveUpdateCacheDir() async {
+    if (kIsWeb) return '/tmp';
+    final info = await getInstalledInfo();
+    if (info.cacheDir.isNotEmpty) return info.cacheDir;
+    return Directory.systemTemp.path;
+  }
+
+  static Future<String?> findCachedApk(AppUpdateRelease release) async {
+    if (kIsWeb) return null;
+    final dirPath = await _resolveUpdateCacheDir();
+    return findVerifiedCachedApk(
+      directoryPath: dirPath,
+      fileName: 'absnet-customer-update.apk',
+      releaseKey: _releaseKey(release),
+      expectedBytes: release.apkSizeBytes,
+    );
+  }
+
   static Future<String> downloadApk(
     AppUpdateRelease release, {
     required void Function(int received, int total) onProgress,
@@ -169,26 +216,37 @@ class AppUpdateService {
     }
     final c = client ?? http.Client();
     try {
-      final dirPath = kIsWeb ? '/tmp' : Directory.systemTemp.path;
+      final dirPath = await _resolveUpdateCacheDir();
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final dlUri = Uri.parse(urlStr).replace(
+        queryParameters: {
+          ...Uri.parse(urlStr).queryParameters,
+          'v': '${release.version}_${release.buildNumber}_$ts',
+        },
+      );
       return await streamUrlToFile(
         client: c,
-        url: Uri.parse(urlStr),
+        url: dlUri,
         directoryPath: dirPath,
         fileName: 'absnet-customer-update.apk',
         onProgress: onProgress,
+        releaseKey: _releaseKey(release),
+        expectedBytes: release.apkSizeBytes,
       );
     } finally {
       if (client == null) c.close();
     }
   }
 
-  static Future<bool> installApk(String filePath) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  static Future<String> installApk(String filePath) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return 'unsupported';
     try {
-      final ok = await _channel.invokeMethod<bool>('installApk', {'path': filePath});
-      return ok ?? false;
-    } catch (_) {
-      return false;
+      final res = await _channel.invokeMethod<dynamic>('installApk', {'path': filePath});
+      if (res is String) return res;
+      if (res == true) return 'started';
+      return 'permission_needed';
+    } on PlatformException catch (e) {
+      throw Exception(e.message ?? e.code);
     }
   }
 }

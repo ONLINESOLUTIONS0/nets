@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +18,7 @@ import 'package:absnet_customer/screens/support_screen.dart';
 import 'package:absnet_customer/screens/usage_screen.dart';
 import 'package:absnet_customer/screens/wifi_screen.dart';
 import 'package:absnet_customer/services/abs_tune_service.dart';
+import 'package:absnet_customer/services/apk_file_writer.dart';
 import 'package:absnet_customer/services/app_update_service.dart';
 import 'package:absnet_customer/services/biometric_service.dart';
 import 'package:absnet_customer/services/customer_api_client.dart';
@@ -928,5 +930,58 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('share_qr_pass_input_6')), 'MyRouterPass99');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('wifi_qr_image_6')), findsOneWidget);
+  });
+
+  test('OTA APK writer downloads atomically into updates/ cacheDir and skips re-download on verified match', () async {
+    final tmp = await Directory.systemTemp.createTemp('absnet_cust_ota_test_');
+    try {
+      final apkBytes = List<int>.filled(1200 * 1024, 0x5A);
+      var httpCalls = 0;
+      final client = MockClient((req) async {
+        httpCalls++;
+        return http.Response.bytes(apkBytes, 200);
+      });
+
+      final firstPath = await streamUrlToFile(
+        client: client,
+        url: Uri.parse('https://example.invalid/absnet-customer-app.apk'),
+        directoryPath: tmp.path,
+        fileName: 'absnet-customer-update.apk',
+        releaseKey: '1.0.8+8',
+        expectedBytes: apkBytes.length,
+        onProgress: (_, _) {},
+      );
+      expect(httpCalls, 1);
+      expect(firstPath.contains('${Platform.pathSeparator}updates${Platform.pathSeparator}') || firstPath.contains('/updates/'), isTrue);
+      expect(await File(firstPath).length(), apkBytes.length);
+
+      // Calling again with same releaseKey must reuse verified cached file without re-downloading
+      final secondPath = await streamUrlToFile(
+        client: client,
+        url: Uri.parse('https://example.invalid/absnet-customer-app.apk'),
+        directoryPath: tmp.path,
+        fileName: 'absnet-customer-update.apk',
+        releaseKey: '1.0.8+8',
+        expectedBytes: apkBytes.length,
+        onProgress: (_, _) {},
+      );
+      expect(secondPath, firstPath);
+      expect(httpCalls, 1);
+
+      // Newer releaseKey must fetch new APK
+      final thirdPath = await streamUrlToFile(
+        client: client,
+        url: Uri.parse('https://example.invalid/absnet-customer-app.apk'),
+        directoryPath: tmp.path,
+        fileName: 'absnet-customer-update.apk',
+        releaseKey: '1.0.9+9',
+        expectedBytes: apkBytes.length,
+        onProgress: (_, _) {},
+      );
+      expect(thirdPath, firstPath);
+      expect(httpCalls, 2);
+    } finally {
+      await tmp.delete(recursive: true);
+    }
   });
 }

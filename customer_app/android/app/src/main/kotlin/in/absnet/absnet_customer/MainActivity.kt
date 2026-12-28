@@ -59,15 +59,46 @@ class MainActivity : FlutterActivity() {
                                 @Suppress("DEPRECATION")
                                 pkgInfo.versionCode
                             }
+                            val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                packageManager.canRequestPackageInstalls()
+                            } else {
+                                true
+                            }
                             result.success(
                                 mapOf(
                                     "versionName" to (pkgInfo.versionName ?: "1.0.0"),
                                     "versionCode" to versionCode,
-                                    "packageName" to packageName
+                                    "packageName" to packageName,
+                                    "cacheDir" to cacheDir.absolutePath,
+                                    "canRequestPackageInstalls" to canInstall
                                 )
                             )
                         } catch (e: Exception) {
                             result.error("APP_INFO_ERROR", e.message, null)
+                        }
+                    }
+
+                    "canRequestPackageInstalls" -> {
+                        val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            packageManager.canRequestPackageInstalls()
+                        } else {
+                            true
+                        }
+                        result.success(canInstall)
+                    }
+
+                    "openInstallPermissionSettings" -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                val permIntent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(permIntent)
+                            }
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SETTINGS_ERROR", e.message, null)
                         }
                     }
 
@@ -78,9 +109,9 @@ class MainActivity : FlutterActivity() {
                             return@setMethodCallHandler
                         }
                         try {
-                            val file = File(path)
-                            if (!file.exists()) {
-                                result.error("MISSING_APK", "Downloaded APK file does not exist", null)
+                            val file = File(path).canonicalFile
+                            if (!file.exists() || file.length() < 100000) {
+                                result.error("MISSING_APK", "Downloaded APK file is missing or incomplete", null)
                                 return@setMethodCallHandler
                             }
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -91,9 +122,38 @@ class MainActivity : FlutterActivity() {
                                     Uri.parse("package:$packageName")
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 startActivity(permIntent)
-                                result.success(false)
+                                result.success("permission_needed")
                                 return@setMethodCallHandler
                             }
+
+                            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.getPackageArchiveInfo(
+                                    file.absolutePath,
+                                    PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                            }
+                            if (archiveInfo == null) {
+                                file.delete()
+                                File("${file.absolutePath}.meta").delete()
+                                result.error(
+                                    "CORRUPT_APK",
+                                    "Downloaded APK archive is incomplete or corrupted. Tap Install Update to re-download.",
+                                    null
+                                )
+                                return@setMethodCallHandler
+                            }
+                            if (archiveInfo.packageName != packageName) {
+                                result.error(
+                                    "PACKAGE_MISMATCH",
+                                    "APK package (${archiveInfo.packageName}) does not match $packageName.",
+                                    null
+                                )
+                                return@setMethodCallHandler
+                            }
+
                             val apkUri = FileProvider.getUriForFile(
                                 this,
                                 "$packageName.fileprovider",
@@ -101,10 +161,30 @@ class MainActivity : FlutterActivity() {
                             )
                             val installIntent = Intent(Intent.ACTION_VIEW).apply {
                                 setDataAndType(apkUri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                )
+                            }
+                            val handlers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                packageManager.queryIntentActivities(
+                                    installIntent,
+                                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.queryIntentActivities(installIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                            }
+                            for (ri in handlers) {
+                                grantUriPermission(
+                                    ri.activityInfo.packageName,
+                                    apkUri,
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
                             }
                             startActivity(installIntent)
-                            result.success(true)
+                            result.success("started")
                         } catch (e: Exception) {
                             result.error("INSTALL_ERROR", e.message, null)
                         }

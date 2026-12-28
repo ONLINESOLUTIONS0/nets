@@ -29,10 +29,12 @@ class AppUpdateSheet extends StatefulWidget {
   State<AppUpdateSheet> createState() => _AppUpdateSheetState();
 }
 
-class _AppUpdateSheetState extends State<AppUpdateSheet> {
+class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObserver {
   AppUpdateInfo? _info;
   bool _checking = false;
   bool _downloading = false;
+  bool _waitingForPermission = false;
+  bool _hasCachedApk = false;
   int _received = 0;
   int _total = 0;
   String? _statusMsg;
@@ -41,9 +43,46 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _info = widget.initialInfo;
     if (_info == null) {
       _check();
+    } else {
+      _refreshCacheFlag();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _waitingForPermission &&
+        !_downloading &&
+        mounted) {
+      _resumeInstallIfPermitted();
+    }
+  }
+
+  Future<void> _resumeInstallIfPermitted() async {
+    final ok = await widget.appState.updateService.canRequestPackageInstalls();
+    if (!mounted) return;
+    if (ok) {
+      _waitingForPermission = false;
+      await _downloadAndInstall();
+    }
+  }
+
+  Future<void> _refreshCacheFlag() async {
+    final info = _info;
+    if (info == null || !info.hasUpdate) return;
+    final cached = await widget.appState.updateService.findCachedApk(info);
+    if (mounted) {
+      setState(() => _hasCachedApk = cached != null);
     }
   }
 
@@ -55,7 +94,15 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
     });
     try {
       final info = await widget.appState.checkAppUpdate();
-      if (mounted) setState(() => _info = info);
+      final cached = (info != null && info.hasUpdate)
+          ? await widget.appState.updateService.findCachedApk(info)
+          : null;
+      if (mounted) {
+        setState(() {
+          _info = info;
+          _hasCachedApk = cached != null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -66,12 +113,17 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
   Future<void> _downloadAndInstall() async {
     final info = _info;
     if (info == null) return;
+    final cached = await widget.appState.updateService.findCachedApk(info);
+    if (!mounted) return;
     setState(() {
+      _hasCachedApk = cached != null;
       _downloading = true;
       _received = 0;
       _total = info.apkSizeBytes;
       _error = null;
-      _statusMsg = 'Downloading release APK...';
+      _statusMsg = cached != null
+          ? 'Verified APK ready — launching Android installer...'
+          : 'Downloading release APK...';
     });
     try {
       final result = await widget.appState.updateService.downloadAndInstall(
@@ -85,9 +137,14 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
         },
       );
       if (!mounted) return;
+      final cachedAfter = await widget.appState.updateService.findCachedApk(info);
+      if (!mounted) return;
+      _hasCachedApk = cachedAfter != null;
       if (result == 'permission_needed') {
+        _waitingForPermission = true;
         setState(() {
-          _statusMsg = 'Allow "Install unknown apps" for ABSNET Field Work in Settings, then tap Install Update again.';
+          _statusMsg =
+              'Allow "Install unknown apps" for ABSNET Field Work in Settings — download & install will start automatically when you return.';
         });
       } else if (result == 'opened_browser') {
         setState(() => _statusMsg = 'APK download opened in your browser.');
@@ -95,7 +152,12 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
         setState(() => _statusMsg = 'Installer launched! Tap Update on the Android prompt.');
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() {
+          _hasCachedApk = false;
+          _error = e.toString();
+        });
+      }
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -257,7 +319,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> {
               _downloading
                   ? 'Downloading Update...'
                   : (info?.hasUpdate ?? false)
-                      ? 'Download & Install Update'
+                      ? (_hasCachedApk ? 'Install Downloaded APK' : 'Download & Install Update')
                       : 'Up to Date — Already Latest APK',
             ),
           ),

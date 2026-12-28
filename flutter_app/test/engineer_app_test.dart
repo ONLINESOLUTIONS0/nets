@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +21,7 @@ import 'package:absnet_engineer/screens/profile_screen.dart';
 import 'package:absnet_engineer/screens/settings_screen.dart';
 import 'package:absnet_engineer/services/abs_tune_service.dart';
 import 'package:absnet_engineer/services/api_client.dart';
+import 'package:absnet_engineer/services/apk_file_writer.dart';
 import 'package:absnet_engineer/services/app_update_service.dart';
 import 'package:absnet_engineer/services/biometric_service.dart';
 import 'package:absnet_engineer/services/precision_location_service.dart';
@@ -929,6 +931,43 @@ void main() {
       find.ancestor(of: find.text('Up to Date — Already Latest APK'), matching: find.byType(ElevatedButton)),
     );
     expect(btn.onPressed, isNull);
+  });
+
+  test('Engineer OTA writer caches verified APK and prevents repeated downloads on retry', () async {
+    final tmp = await Directory.systemTemp.createTemp('absnet_eng_ota_test_');
+    try {
+      final apkBytes = List<int>.filled(1100 * 1024, 0x4B);
+      var httpCalls = 0;
+      final client = MockClient((req) async {
+        httpCalls++;
+        return http.Response.bytes(apkBytes, 200);
+      });
+
+      final p1 = await streamUrlToFile(
+        client: client,
+        url: Uri.parse('https://example.invalid/absnet-field-engineer.apk'),
+        directoryPath: tmp.path,
+        fileName: 'absnet-field-engineer.apk',
+        releaseKey: '1.0.23+23+abc123',
+        expectedBytes: apkBytes.length,
+        onProgress: (_, _) {},
+      );
+      expect(httpCalls, 1);
+
+      final p2 = await streamUrlToFile(
+        client: client,
+        url: Uri.parse('https://example.invalid/absnet-field-engineer.apk'),
+        directoryPath: tmp.path,
+        fileName: 'absnet-field-engineer.apk',
+        releaseKey: '1.0.23+23+abc123',
+        expectedBytes: apkBytes.length,
+        onProgress: (_, _) {},
+      );
+      expect(p2, p1);
+      expect(httpCalls, 1);
+    } finally {
+      await tmp.delete(recursive: true);
+    }
   });
 
   testWidgets('OLT & ODN Checker opens FAT ports directly without SELECTED and drills into customer usage', (tester) async {

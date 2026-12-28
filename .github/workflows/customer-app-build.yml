@@ -45,7 +45,8 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ABSNET_APK_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "${{ runner.temp }}/absnet-release.jks"
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "${{ runner.temp }}/absnet-release.jks"
+            keytool -list -keystore "${{ runner.temp }}/absnet-release.jks" -storetype PKCS12 -storepass absnet2026 | head -n 5
             echo "ABSNET_KEYSTORE_PATH=${{ runner.temp }}/absnet-release.jks" >> "$GITHUB_ENV"
             echo "ABSNET_KEYSTORE_PASS=absnet2026" >> "$GITHUB_ENV"
             echo "ABSNET_KEY_ALIAS=absnetrelease" >> "$GITHUB_ENV"
