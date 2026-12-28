@@ -108,6 +108,10 @@ class OltFaultAndPromptTest extends TestCase
             $authWithTr069['tr069_vp'] ?? null
         );
         $this->assertSame(
+            'configure tr069serv ont 1/1/1/1/12/14/1 admin-state down',
+            $authWithTr069['tr069_reset'] ?? null
+        );
+        $this->assertSame(
             'configure tr069serv ont 1/1/1/1/12/14/1 vlan 100 pbit 0 admin-state up',
             $authWithTr069['tr069_serv'] ?? null
         );
@@ -122,6 +126,7 @@ class OltFaultAndPromptTest extends TestCase
         $this->assertSame([
             'tr069_br_vlan' => 'configure bridge port 1/1/1/2/5/14/1 vlan-id 100 tag single-tagged',
             'tr069_vp'      => 'configure interface port vlan-port:1/1/1/2/5/14/1:100 admin-up',
+            'tr069_reset'   => 'configure tr069serv ont 1/1/1/2/5/14/1 admin-state down',
             'tr069_serv'    => 'configure tr069serv ont 1/1/1/2/5/14/1 vlan 100 pbit 0 admin-state up',
             'save'          => 'admin save',
         ], $enableCmds);

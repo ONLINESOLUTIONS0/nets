@@ -288,6 +288,7 @@ class NokiaIsamDriver extends AbstractOltDriver
                 $cmds['tr069_br_vlan'] = "configure bridge port {$idx}/14/1 vlan-id {$tr069Vlan} tag single-tagged";
                 $cmds['tr069_vp'] = "configure interface port vlan-port:{$idx}/14/1:{$tr069Vlan} admin-up";
             }
+            $cmds['tr069_reset'] = "configure tr069serv ont {$idx}/14/1 admin-state down";
             $cmds['tr069_serv'] = "configure tr069serv ont {$idx}/14/1 vlan {$tr069Vlan} pbit 0 admin-state up";
         }
         $cmds['save'] = 'admin save';
@@ -370,9 +371,12 @@ class NokiaIsamDriver extends AbstractOltDriver
             ];
         }
 
+        // Nokia ISAM FP-4.6.2 only pushes the OMCI TR-069 WAN/IPHost activation reliably on a down -> up transition
+        // after bridge-port and vlan-port are admin-up.
         return [
             'tr069_br_vlan' => "configure bridge port {$idx}/14/1 vlan-id {$vlan} tag single-tagged",
             'tr069_vp'      => "configure interface port vlan-port:{$idx}/14/1:{$vlan} admin-up",
+            'tr069_reset'   => "configure tr069serv ont {$idx}/14/1 admin-state down",
             'tr069_serv'    => "configure tr069serv ont {$idx}/14/1 vlan {$vlan} pbit 0 admin-state up",
             'save'          => 'admin save',
         ];
