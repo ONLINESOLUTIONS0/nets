@@ -6,7 +6,7 @@
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px;">
         <div>
             <h1 style="font-size:2rem; font-weight:800; letter-spacing:-0.03em; margin: 0;">ACS Server Configurations</h1>
-            <p style="color: var(--text-secondary); margin: 6px 0 0; font-size: 0.92rem;">Run the built-in TR-069 ACS on this portal, or connect an external GenieACS server.</p>
+            <p style="color: var(--text-secondary); margin: 6px 0 0; font-size: 0.92rem;">Manage the built-in TR-069 (CWMP) Auto Configuration Server running natively on this portal.</p>
         </div>
         <a href="{{ route('acs-devices.index') }}" style="padding: 10px 18px; background: rgba(99,102,241,0.12); color: #818cf8; border: 1px solid rgba(99,102,241,0.25); border-radius: var(--radius-sm); text-decoration: none; font-weight: 600; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 8px;">
             <i class="fas fa-satellite-dish"></i> ACS Devices
@@ -36,7 +36,6 @@
     @endif
 
     @php
-        $acsMode = old('acs_mode', $settings['acs_mode'] ?? 'auto');
         $inputStyle = 'width: 100%; padding: 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;';
         $labelStyle = 'display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);';
     @endphp
@@ -44,8 +43,8 @@
     <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 20px 24px; margin-bottom: 20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
             <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;">Active ACS Engine</div>
-            <span style="padding:5px 12px; border-radius:999px; font-size:0.8rem; font-weight:700; background: {{ $effectiveMode === 'builtin' ? 'rgba(79,70,229,0.14)' : 'rgba(16,185,129,0.14)' }}; color: {{ $effectiveMode === 'builtin' ? 'var(--accent-blue)' : 'var(--accent-green)' }};">
-                {{ $effectiveMode === 'builtin' ? 'Built-in Laravel ACS' : 'External GenieACS' }}
+            <span style="padding:5px 12px; border-radius:999px; font-size:0.8rem; font-weight:700; background: rgba(79,70,229,0.14); color: var(--accent-blue);">
+                Built-in Laravel TR-069 ACS (/api/cwmp)
             </span>
         </div>
         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px;">
@@ -62,42 +61,7 @@
         <form id="acsConfigForm" action="{{ route('settings.acs-server.update') }}" method="POST">
             @csrf
 
-            <div style="margin-bottom: 20px;">
-                <label style="{{ $labelStyle }}">ACS Mode</label>
-                <select id="acs_mode" name="acs_mode" onchange="toggleGenieFields()" style="{{ $inputStyle }}">
-                    <option value="builtin" @selected($acsMode === 'builtin')>Built-in Laravel ACS (/api/cwmp) — no external server</option>
-                    <option value="auto" @selected($acsMode === 'auto')>Auto — use GenieACS when reachable, otherwise built-in</option>
-                    <option value="genieacs" @selected($acsMode === 'genieacs')>External GenieACS only</option>
-                </select>
-                <small style="color: var(--text-secondary); display: block; margin-top: 5px;">Built-in mode stores CPE parameters in this portal and serves Admin, Customer App and Engineer App Wi-Fi / reboot / diagnostics directly.</small>
-            </div>
-
-            <div id="genieFields">
-            <div style="margin-bottom: 20px;">
-                <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);">GenieACS API Base URL</label>
-                <input type="url" id="acs_url" name="acs_url" value="{{ old('acs_url', $settings['acs_url'] ?? '') }}" placeholder="http://192.168.1.100:7557" style="width: 100%; padding: 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
-                <small style="color: var(--text-secondary); display: block; margin-top: 5px;">The base URL for the GenieACS NBI (Northbound API), usually on port 7557. Required only for External GenieACS mode.</small>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
-                <div>
-                    <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);">API Username</label>
-                    <input type="text" id="acs_username" name="acs_username" value="{{ old('acs_username', $settings['acs_username'] ?? '') }}" placeholder="Leave blank if no auth" style="width: 100%; padding: 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
-                </div>
-
-                <div>
-                    <label style="display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; color: var(--text-secondary);">API Password</label>
-                    <div style="position: relative;">
-                        <input type="password" id="acs_password" name="acs_password" value="{{ old('acs_password', $settings['acs_password'] ?? '') }}" placeholder="Leave blank if no auth" style="width: 100%; padding: 12px 42px 12px 12px; background: var(--input-bg, var(--card-bg)); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); box-sizing: border-box;">
-                        <button type="button" onclick="toggleAcsPassword()" title="Show/Hide Password" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer;">
-                            <i id="acsPassIcon" class="fas fa-eye"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            </div>
-
-            <div style="border-top: 1px solid var(--border-color); padding-top: 20px; margin-bottom: 8px;">
+            <div>
                 <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px;">Built-in ACS — CPE Provisioning</div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
                     <div>
@@ -158,24 +122,6 @@
 </div>
 
 <script>
-function toggleGenieFields() {
-    const mode = document.getElementById('acs_mode').value;
-    document.getElementById('genieFields').style.display = mode === 'builtin' ? 'none' : 'block';
-}
-document.addEventListener('DOMContentLoaded', toggleGenieFields);
-toggleGenieFields();
-function toggleAcsPassword() {
-    const input = document.getElementById('acs_password');
-    const icon = document.getElementById('acsPassIcon');
-    if (input.type === 'password') {
-        input.type = 'text';
-        icon.className = 'fas fa-eye-slash';
-    } else {
-        input.type = 'password';
-        icon.className = 'fas fa-eye';
-    }
-}
-
 function copyCwmpUrl(id) {
     const text = document.getElementById(id || 'cwmpEndpoint').innerText;
     navigator.clipboard.writeText(text).then(() => {
@@ -199,12 +145,7 @@ async function testAcsConnection() {
                 'Accept': 'application/json',
                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
             },
-            body: JSON.stringify({
-                acs_mode: document.getElementById('acs_mode').value,
-                acs_url: document.getElementById('acs_url').value,
-                acs_username: document.getElementById('acs_username').value,
-                acs_password: document.getElementById('acs_password').value
-            })
+            body: JSON.stringify({})
         });
 
         const data = await res.json();

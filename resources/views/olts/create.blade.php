@@ -151,7 +151,7 @@
             </div>
             <div>
                 <label class="solt-label">TR-069 / ACS Profile</label>
-                <input type="text" name="tr069_profile" class="solt-input" placeholder="e.g. GenieACS-Default">
+                <input type="text" name="tr069_profile" class="solt-input" placeholder="e.g. ABSNET-TR069">
             </div>
         </div>
 

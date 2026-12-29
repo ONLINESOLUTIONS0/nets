@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 /**
  * Built-in TR-069 (CWMP) Auto Configuration Server.
  *
- * Handles CPE sessions on /api/cwmp without an external GenieACS:
+ * Handles CPE sessions natively on /api/cwmp using Laravel & MySQL without any external ACS:
  *  - Inform / TransferComplete / GetRPCMethods from the CPE
  *  - GetParameterValues, SetParameterValues, Reboot, FactoryReset, Download, AddObject, DeleteObject to the CPE
  *  - TR-098 (InternetGatewayDevice.*) and TR-181 (Device.*) data models
@@ -623,7 +623,7 @@ class BuiltinAcsService
     }
 
     // ---------------------------------------------------------------------
-    // Queueing API (used by GenieAcsService in built-in mode)
+    // Queueing API (used by Portal, Engineer, Customer, and Admin flows)
     // ---------------------------------------------------------------------
 
     public function queueTask(AcsDevice $device, string $command, array $value = [], array $supersede = [], bool $triggerCr = true): int
@@ -647,8 +647,8 @@ class BuiltinAcsService
         return $id;
     }
 
-    /** Accepts the same task names/options GenieACS NBI uses so existing controllers work unchanged. */
-    public function queueGenieTask(string $serial, string $taskName, array $options = []): array
+    /** Queue a TR-069 CPE task by serial number and schedule a connection request. */
+    public function queueAcsTask(string $serial, string $taskName, array $options = []): array
     {
         $device = AcsDevice::where('serial_number', $serial)->first();
         if (!$device) {
@@ -748,7 +748,7 @@ class BuiltinAcsService
     }
 
     // ---------------------------------------------------------------------
-    // Device documents (GenieACS-compatible shape for existing UI / API code)
+    // Device documents (normalized TR-069 tree for UI / API code)
     // ---------------------------------------------------------------------
 
     public function flatParameters(int $deviceId): array

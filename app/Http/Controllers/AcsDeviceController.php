@@ -39,9 +39,9 @@ class AcsDeviceController extends Controller
             'offline' => AcsDevice::where('status', '!=', 'online')->orWhereNull('status')->count(),
         ];
 
-        $genie = app(\App\Services\GenieAcsService::class)->getOverviewSummary();
+        $acsSummary = app(\App\Services\GenieAcsService::class)->getOverviewSummary();
 
-        return view('acs-devices.index', compact('items', 'stats', 'genie'));
+        return view('acs-devices.index', compact('items', 'stats', 'acsSummary'));
     }
 
     public function create()
@@ -757,7 +757,7 @@ class AcsDeviceController extends Controller
                 })
                 ->delete();
 
-            return back()->with('success', "Synced {$count} valid CPE(s) from GenieACS (auto-linked {$linked} subscriber(s), filtered {$skipped} scanner/probe entries).");
+            return back()->with('success', "Synced {$count} valid CPE(s) from Built-in ACS (auto-linked {$linked} subscriber(s), filtered {$skipped} scanner/probe entries).");
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -810,7 +810,7 @@ class AcsDeviceController extends Controller
                     }
                 }
             } catch (\Throwable $e) {
-                // Continue with DB fields if GenieACS is temporarily unreachable
+                // Continue with DB fields if built-in ACS summary fetch fails
             }
 
             $builtinAcs = app(\App\Services\BuiltinAcsService::class);
@@ -916,250 +916,37 @@ class AcsDeviceController extends Controller
     {
         try {
             $queued = app(\App\Services\GenieAcsService::class)->refreshAllLive();
-            return back()->with('success', "Queued full parameter refresh for {$queued} GenieACS device(s).");
+            return back()->with('success', "Queued full parameter refresh for {$queued} CPE(s) in Built-in ACS.");
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
     }
 
-    public function clearAllGenieFaults()
+    public function clearAllFaults()
     {
         try {
             $cleared = app(\App\Services\GenieAcsService::class)->deleteAllFaults();
-            return back()->with('success', "Cleared {$cleared} fault(s) from GenieACS.");
+            return back()->with('success', "Cleared {$cleared} fault(s) from Built-in ACS.");
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
     }
 
-    public function deleteGenieFault(string $id)
+    public function deleteFault(string $id)
     {
         try {
             $ok = app(\App\Services\GenieAcsService::class)->deleteFault($id);
-            return back()->with($ok ? 'success' : 'error', $ok ? 'Fault cleared from GenieACS.' : 'Could not delete fault.');
+            return back()->with($ok ? 'success' : 'error', $ok ? 'Fault cleared from Built-in ACS.' : 'Could not clear fault.');
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
     }
 
-    public function deleteGenieTask(string $id)
+    public function deleteTask(string $id)
     {
         try {
             $ok = app(\App\Services\GenieAcsService::class)->deleteTask($id);
-            return back()->with($ok ? 'success' : 'error', $ok ? 'Task deleted from GenieACS queue.' : 'Could not delete task.');
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function storePreset(Request $request)
-    {
-        $validated = $request->validate([
-            'id' => 'required|string|regex:/^[A-Za-z0-9_-]+$/',
-            'channel' => 'nullable|string',
-            'weight' => 'nullable|integer',
-            'events' => 'nullable|array',
-            'precondition' => 'nullable|string',
-            'provision' => 'nullable|string',
-            'configurations_json' => 'nullable|string',
-            'configurations' => 'nullable|array',
-        ]);
-
-        $eventsMap = [];
-        foreach ($request->input('events', []) as $ev) {
-            $ev = trim((string) $ev);
-            if ($ev !== '') {
-                $eventsMap[$ev] = true;
-            }
-        }
-
-        // Build configurations list
-        $configurations = [];
-
-        // Check if configurations_json was submitted
-        if (!empty($validated['configurations_json'])) {
-            $decoded = json_decode($validated['configurations_json'], true);
-            if (is_array($decoded)) {
-                $configurations = $decoded;
-            }
-        }
-
-        // If no JSON configurations, check structured configurations array from form
-        if (empty($configurations) && !empty($validated['configurations']) && is_array($validated['configurations'])) {
-            foreach ($validated['configurations'] as $cfg) {
-                $type = $cfg['type'] ?? 'provision';
-                if ($type === 'provision' && !empty($cfg['name'])) {
-                    $configurations[] = [
-                        'type' => 'provision',
-                        'name' => trim((string) $cfg['name']),
-                        'args' => !empty($cfg['args']) ? trim((string) $cfg['args']) : null,
-                    ];
-                } elseif ($type === 'value' && !empty($cfg['name'])) {
-                    $configurations[] = [
-                        'type' => 'value',
-                        'name' => trim((string) $cfg['name']),
-                        'value' => (string) ($cfg['value'] ?? ''),
-                        'type' => !empty($cfg['data_type']) ? trim((string) $cfg['data_type']) : 'xsd:string',
-                    ];
-                } elseif ($type === 'age' && !empty($cfg['name'])) {
-                    $configurations[] = [
-                        'type' => 'age',
-                        'name' => trim((string) $cfg['name']),
-                        'age' => isset($cfg['age']) ? (int) $cfg['age'] : 300,
-                    ];
-                } elseif ($type === 'add_tag' && !empty($cfg['tag'])) {
-                    $configurations[] = [
-                        'type' => 'add_tag',
-                        'tag' => trim((string) $cfg['tag']),
-                    ];
-                } elseif ($type === 'remove_tag' && !empty($cfg['tag'])) {
-                    $configurations[] = [
-                        'type' => 'remove_tag',
-                        'tag' => trim((string) $cfg['tag']),
-                    ];
-                } elseif ($type === 'reboot') {
-                    $configurations[] = ['type' => 'reboot'];
-                } elseif ($type === 'factory_reset') {
-                    $configurations[] = ['type' => 'factory_reset'];
-                } elseif ($type === 'download' && !empty($cfg['url'])) {
-                    $dl = [
-                        'type' => 'download',
-                        'file_type' => $cfg['file_type'] ?? '1 Firmware Upgrade Image',
-                        'url' => trim((string) $cfg['url']),
-                    ];
-                    if (!empty($cfg['username'])) $dl['username'] = $cfg['username'];
-                    if (!empty($cfg['password'])) $dl['password'] = $cfg['password'];
-                    $configurations[] = $dl;
-                }
-            }
-        }
-
-        // Fallback: If no configurations were provided, use default provision
-        if (empty($configurations)) {
-            $provName = !empty($validated['provision']) ? trim((string) $validated['provision']) : 'default';
-            $configurations[] = ['type' => 'provision', 'name' => $provName, 'args' => null];
-        }
-
-        $payload = [
-            'channel' => !empty($validated['channel']) ? trim((string) $validated['channel']) : 'default',
-            'weight' => (int) ($validated['weight'] ?? 0),
-            'precondition' => trim((string) ($validated['precondition'] ?? '')),
-            'events' => count($eventsMap) > 0 ? $eventsMap : (object) [],
-            'configurations' => $configurations,
-        ];
-
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->savePreset($validated['id'], $payload);
-            return back()->with($ok ? 'success' : 'error', $ok ? "Preset '{$validated['id']}' saved successfully with " . count($configurations) . " action(s)." : "Failed to save preset on GenieACS.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function destroyPreset(string $id)
-    {
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->deletePreset($id);
-            return back()->with($ok ? 'success' : 'error', $ok ? "Preset '{$id}' deleted." : "Could not delete preset.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function storeProvision(Request $request)
-    {
-        $validated = $request->validate([
-            'id' => 'required|string|regex:/^[A-Za-z0-9_-]+$/',
-            'script' => 'required|string',
-        ]);
-
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->saveProvision($validated['id'], $validated['script']);
-            return back()->with($ok ? 'success' : 'error', $ok ? "Provision '{$validated['id']}' deployed successfully." : "Failed to deploy provision.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function destroyProvision(string $id)
-    {
-        if (in_array($id, ['default', 'inform', 'bootstrap'], true)) {
-            return back()->with('error', "Core provision '{$id}' cannot be deleted.");
-        }
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->deleteProvision($id);
-            return back()->with($ok ? 'success' : 'error', $ok ? "Provision '{$id}' deleted." : "Could not delete provision.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function storeVirtualParameter(Request $request)
-    {
-        $validated = $request->validate([
-            'id' => 'required|string|regex:/^[A-Za-z0-9_]+$/',
-            'script' => 'required|string',
-        ]);
-
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->saveVirtualParameter($validated['id'], $validated['script']);
-            return back()->with($ok ? 'success' : 'error', $ok ? "VirtualParameter '{$validated['id']}' saved successfully." : "Failed to save VirtualParameter.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function destroyVirtualParameter(string $id)
-    {
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->deleteVirtualParameter($id);
-            return back()->with($ok ? 'success' : 'error', $ok ? "VirtualParameter '{$id}' deleted." : "Could not delete VirtualParameter.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function savePageSize(Request $request)
-    {
-        $validated = $request->validate([
-            'page_size' => 'required|integer|in:10,25,50,100,200',
-        ]);
-
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->saveUiConfigKey('ui.pageSize', (string) $validated['page_size']);
-            return back()->with($ok ? 'success' : 'error', $ok ? "GenieACS page size set to {$validated['page_size']} devices." : "Could not update page size.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function storePermission(Request $request)
-    {
-        $validated = $request->validate([
-            'role' => 'required|string|regex:/^[A-Za-z0-9_-]+$/',
-            'resource' => 'required|string|in:devices,faults,presets,provisions,virtualParameters,files,config,permissions,users',
-            'access' => 'required|integer|in:0,1,2,3',
-            'validate' => 'nullable|string',
-        ]);
-
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->savePermission(
-                $validated['role'],
-                $validated['resource'],
-                (int) $validated['access'],
-                $validated['validate'] ?? 'true'
-            );
-            return back()->with($ok ? 'success' : 'error', $ok ? "Permission for role '{$validated['role']}' on '{$validated['resource']}' saved." : "Failed to save permission.");
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
-    }
-
-    public function destroyPermission(string $id)
-    {
-        try {
-            $ok = app(\App\Services\GenieAcsService::class)->deletePermission($id);
-            return back()->with($ok ? 'success' : 'error', $ok ? "Permission '{$id}' removed." : "Could not remove permission.");
+            return back()->with($ok ? 'success' : 'error', $ok ? 'Task cancelled in Built-in ACS queue.' : 'Could not cancel task.');
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }

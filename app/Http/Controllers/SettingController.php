@@ -138,17 +138,12 @@ class SettingController extends Controller{
         $crUsername = $builtinAcs->crUsername();
         $crPassword = $builtinAcs->crPassword();
         $informInterval = $builtinAcs->informInterval();
-        $effectiveMode = app(\App\Services\GenieAcsService::class)->mode();
-        return view('settings.acs_server', compact('settings', 'builtinStats', 'crUsername', 'crPassword', 'informInterval', 'effectiveMode'));
+        return view('settings.acs_server', compact('settings', 'builtinStats', 'crUsername', 'crPassword', 'informInterval'));
     }
 
     public function updateAcsServer(Request $request)
     {
         $validated = $request->validate([
-            'acs_mode' => ['nullable', 'in:auto,builtin,genieacs'],
-            'acs_url' => ['nullable', 'required_if:acs_mode,genieacs', 'url', 'max:255'],
-            'acs_username' => ['nullable', 'string', 'max:255'],
-            'acs_password' => ['nullable', 'string', 'max:255'],
             'acs_cr_username' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._@\-]+$/'],
             'acs_cr_password' => ['nullable', 'string', 'min:8', 'max:64'],
             'acs_inform_interval' => ['nullable', 'integer', 'min:60', 'max:86400'],
@@ -157,10 +152,10 @@ class SettingController extends Controller{
         ]);
 
         $payload = [
-            'acs_mode' => $validated['acs_mode'] ?? 'auto',
-            'acs_url' => rtrim(trim((string) ($validated['acs_url'] ?? '')), '/'),
-            'acs_username' => trim((string) ($validated['acs_username'] ?? '')),
-            'acs_password' => (string) ($validated['acs_password'] ?? ''),
+            'acs_mode' => 'builtin',
+            'acs_url' => '',
+            'acs_username' => '',
+            'acs_password' => '',
             'acs_inform_interval' => (string) ($validated['acs_inform_interval'] ?? \App\Services\BuiltinAcsService::DEFAULT_INFORM_INTERVAL),
             'acs_cwmp_username' => trim((string) ($validated['acs_cwmp_username'] ?? '')),
             'acs_cwmp_password' => (string) ($validated['acs_cwmp_password'] ?? ''),
@@ -178,115 +173,19 @@ class SettingController extends Controller{
                 ['value' => $value, 'group' => 'acs_server']
             );
         }
-        \Illuminate\Support\Facades\Cache::forget('acs_genie_reachable:' . md5($payload['acs_url']));
 
-        return redirect()->back()->with('success', 'ACS Server settings updated successfully!');
+        return redirect()->back()->with('success', 'Built-in TR-069 ACS settings updated successfully!');
     }
 
     public function testAcsServer(Request $request)
     {
-        if ($request->input('acs_mode') === 'builtin') {
-            $s = app(\App\Services\BuiltinAcsService::class)->stats();
-            $last = $s['last_inform'] ? \Carbon\Carbon::parse($s['last_inform'])->diffForHumans() : 'never';
-            return response()->json([
-                'success' => true,
-                'message' => "Built-in ACS active at " . url('/api/cwmp') . " — {$s['devices_total']} CPE(s), {$s['informed_15m']} informed in last 15 min, {$s['tasks_pending']} task(s) queued, last Inform {$last}.",
-            ]);
-        }
+        $s = app(\App\Services\BuiltinAcsService::class)->stats();
+        $last = $s['last_inform'] ? \Carbon\Carbon::parse($s['last_inform'])->diffForHumans() : 'never';
 
-        $validated = $request->validate([
-            'acs_url' => ['required', 'url', 'max:255'],
-            'acs_username' => ['nullable', 'string', 'max:255'],
-            'acs_password' => ['nullable', 'string', 'max:255'],
+        return response()->json([
+            'success' => true,
+            'message' => "Built-in TR-069 ACS active at " . url('/api/cwmp') . " — {$s['devices_total']} CPE(s), {$s['informed_15m']} informed in last 15 min, {$s['tasks_pending']} task(s) queued, last Inform {$last}.",
         ]);
-
-        $baseUrl = rtrim(trim($validated['acs_url']), '/');
-        $username = trim((string) ($validated['acs_username'] ?? ''));
-        $password = (string) ($validated['acs_password'] ?? '');
-
-        $start = microtime(true);
-        try {
-            $client = \Illuminate\Support\Facades\Http::baseUrl($baseUrl)
-                ->connectTimeout(3)
-                ->timeout(6);
-
-            if ($username !== '') {
-                $client = $client->withBasicAuth($username, $password);
-            }
-
-            $response = $client->get('/devices/?projection=' . urlencode('_id,_deviceId'));
-            $latencyMs = (int) round((microtime(true) - $start) * 1000);
-
-            if (!$response->successful()) {
-                return response()->json([
-                    'success' => false,
-                    'status' => $response->status(),
-                    'latency_ms' => $latencyMs,
-                    'message' => "GenieACS responded with HTTP {$response->status()}",
-                ]);
-            }
-
-            $devices = $response->json();
-            $total = is_array($devices) ? count($devices) : 0;
-            $ignored = ['discoveryservice', 'probe', 'poc', 'acme networks'];
-            $validCpes = 0;
-
-            if (is_array($devices)) {
-                foreach ($devices as $dev) {
-                    $serial = trim((string) ($dev['_deviceId']['_SerialNumber'] ?? ''));
-                    $mfg = strtolower(trim((string) ($dev['_deviceId']['_Manufacturer'] ?? '')));
-                    if ($serial !== '' && preg_match('/^[A-Za-z0-9._-]+$/', $serial) && !in_array($mfg, $ignored, true)) {
-                        $validCpes++;
-                    }
-                }
-            }
-
-            $provisionsResp = $client->get('/provisions');
-            $extraProvs = [];
-            if ($provisionsResp->successful() && is_array($provisionsResp->json())) {
-                foreach ($provisionsResp->json() as $prov) {
-                    $pid = (string) ($prov['_id'] ?? '');
-                    if ($pid !== '' && !in_array($pid, ['default', 'inform', 'bootstrap'], true)) {
-                        $extraProvs[] = $pid;
-                    }
-                }
-            }
-
-            // Also probe CWMP (:7547) on same host to verify CPE Inform endpoint
-            $parsedHost = parse_url($baseUrl, PHP_URL_HOST);
-            $cwmpReachable = false;
-            if ($parsedHost) {
-                try {
-                    $cwmpRes = \Illuminate\Support\Facades\Http::connectTimeout(2)->timeout(3)->get("http://{$parsedHost}:7547/");
-                    $cwmpReachable = in_array($cwmpRes->status(), [200, 204, 400, 405], true);
-                } catch (\Throwable $ce) {
-                    $cwmpReachable = false;
-                }
-            }
-
-            $msg = "NBI connected in {$latencyMs} ms — {$validCpes} valid CPE(s) ({$total} total) | CWMP :7547 " . ($cwmpReachable ? 'UP' : 'UNREACHABLE');
-            if (!empty($extraProvs)) {
-                $msg .= ' | WARNING: Unknown provisions detected: ' . implode(', ', $extraProvs);
-            }
-
-            return response()->json([
-                'success' => true,
-                'status' => $response->status(),
-                'latency_ms' => $latencyMs,
-                'total_devices' => $total,
-                'valid_cpes' => $validCpes,
-                'cwmp_7547_up' => $cwmpReachable,
-                'extra_provisions' => $extraProvs,
-                'message' => $msg,
-            ]);
-        } catch (\Throwable $e) {
-            $latencyMs = (int) round((microtime(true) - $start) * 1000);
-            return response()->json([
-                'success' => false,
-                'latency_ms' => $latencyMs,
-                'message' => $e->getMessage(),
-            ]);
-        }
     }
 
     public function cronJobs()

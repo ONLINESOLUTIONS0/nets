@@ -372,9 +372,9 @@
             @endif
         </div>
 
-        <!-- TR-069 GenieACS Integration -->
+        <!-- TR-069 Built-in ACS Integration -->
         <div class="solt-card-pad">
-            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-satellite-dish" style="color:var(--accent-blue);margin-right:7px;"></i>TR-069 / GenieACS CPE</h3>
+            <h3 style="margin:0 0 12px;font-size:14.5px;font-weight:700;color:var(--text-primary);"><i class="fas fa-satellite-dish" style="color:var(--accent-blue);margin-right:7px;"></i>TR-069 / Built-in ACS CPE</h3>
             @if($acsDevice)
                 <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
                     <div><strong>{{ $acsDevice->manufacturer }} {{ $acsDevice->model_name }}</strong> <span class="solt-pill {{ $acsDevice->status === 'online' ? 'g' : 'gray' }}">{{ strtoupper($acsDevice->status) }}</span></div>
@@ -385,7 +385,7 @@
                     </div>
                 </div>
             @else
-                <div style="font-size:12.5px;color:var(--text-secondary);">No matching TR-069 device found in GenieACS for serial <span style="font-family:monospace;">{{ $onu->serial_number }}</span>.</div>
+                <div style="font-size:12.5px;color:var(--text-secondary);">No matching TR-069 device found in Built-in ACS for serial <span style="font-family:monospace;">{{ $onu->serial_number }}</span>.</div>
             @endif
         </div>
 
