@@ -447,6 +447,18 @@ class OltService
         $onuTypes = DB::table('olt_onu_types')->get();
         $maps = $this->loadSubscriberSyncMaps($olt->id);
 
+        $assignedSlotKeys = [];
+        $assignedSerials = [];
+        foreach (DB::table('olt_discovered_onus')->where('olt_id', $olt->id)->get(['pon_port', 'ont_id', 'serial_number', 'subscriber_id', 'removal_pending']) as $row) {
+            if (!empty($row->subscriber_id) || !empty($row->removal_pending)) {
+                if ($row->ont_id !== null) {
+                    $assignedSlotKeys[$row->pon_port . ':' . $row->ont_id] = true;
+                } else {
+                    $assignedSerials[$row->serial_number] = true;
+                }
+            }
+        }
+
         $onlineSerials = [];
         $neededMikrotikMacs = [];
         foreach ($interfaces as $ontIdx => $iface) {
@@ -457,10 +469,19 @@ class OltService
             $hasRx = $opt !== null && !empty($opt['rx_power']) && $opt['rx_power'] !== 'N/A';
             $hasOltRx = $opt !== null && !empty($opt['olt_rx_power']) && $opt['olt_rx_power'] !== 'N/A';
             $adminDisabled = ($adminStates[$ontIdx] ?? 'enabled') === 'disabled';
-            if (!$adminDisabled && !$inactiveAlarm && !$dyingGasp && !($alarm && !empty($alarm['loss_sig'])) && ($hasRx || $hasOltRx)) {
+            $isUp = !$adminDisabled && !$inactiveAlarm && !$dyingGasp && !($alarm && !empty($alarm['loss_sig'])) && ($hasRx || $hasOltRx);
+            if ($isUp) {
                 $onlineSerials[$iface['serial_number']] = true;
             }
+            $idxParts = explode('/', $ontIdx);
+            $slotKey = $iface['pon_port'] . ':' . (int) end($idxParts);
+            if (isset($assignedSlotKeys[$slotKey]) || isset($assignedSerials[$iface['serial_number']])) {
+                continue;
+            }
             foreach ($fdbByOnt[$ontIdx] ?? [] as $entry) {
+                if ((int) ($entry['vlan'] ?? 0) === 100) {
+                    continue;
+                }
                 $fMac = $entry['mac'] ?? null;
                 if ($fMac && !isset($maps['subsByMac'][$fMac])) {
                     $neededMikrotikMacs[$fMac] = true;
