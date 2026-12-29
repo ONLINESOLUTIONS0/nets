@@ -151,7 +151,7 @@ class _SupportScreenState extends State<SupportScreen> {
                         key: const ValueKey('new_ticket_btn'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF1E1B4B),
+                          foregroundColor: const Color(0xFF0F172A),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -169,7 +169,7 @@ class _SupportScreenState extends State<SupportScreen> {
                         child: Container(
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF0284C7), Color(0xFF4F46E5)],
+                              colors: [Color(0xFF0EA5E9), Color(0xFF2563EB)],
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -1227,7 +1227,7 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF4F46E5)]),
+                            gradient: const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF2563EB)]),
                             borderRadius: BorderRadius.circular(13),
                           ),
                           alignment: Alignment.center,
@@ -1330,7 +1330,9 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Checking your account, OLT optical port & router...',
+                                _entries.isEmpty
+                                    ? 'Connecting you with Aarav at ABSNET Care Desk...'
+                                    : 'Checking your account & line details...',
                                 style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
                               ),
                             ),

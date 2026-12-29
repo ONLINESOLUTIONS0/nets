@@ -226,13 +226,13 @@ class _UsageScreenState extends State<UsageScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
                         color: (_speedResult != null && !_speedResult!.usedFastCom)
-                            ? AppTheme.cyan.withValues(alpha: 0.22)
-                            : const Color(0xFFE11D48).withValues(alpha: 0.24),
+                            ? AppTheme.cyan.withValues(alpha: 0.2)
+                            : const Color(0xFF0EA5E9).withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: (_speedResult != null && !_speedResult!.usedFastCom)
-                              ? AppTheme.cyan.withValues(alpha: 0.55)
-                              : const Color(0xFFFB7185).withValues(alpha: 0.6),
+                              ? AppTheme.cyan.withValues(alpha: 0.5)
+                              : const Color(0xFF38BDF8).withValues(alpha: 0.55),
                         ),
                       ),
                       child: Row(
@@ -241,9 +241,7 @@ class _UsageScreenState extends State<UsageScreen> {
                           Icon(
                             Icons.bolt_rounded,
                             size: 13,
-                            color: (_speedResult != null && !_speedResult!.usedFastCom)
-                                ? const Color(0xFF38BDF8)
-                                : const Color(0xFFFDA4AF),
+                            color: const Color(0xFF38BDF8),
                           ),
                           const SizedBox(width: 3),
                           Text(
@@ -350,8 +348,8 @@ class _UsageScreenState extends State<UsageScreen> {
                               ? live.maxUpload
                               : (widget.state.customer?.uploadMbps ?? 100),
                           gradientColors: const [
-                            Color(0xFF34D399),
-                            Color(0xFF818CF8),
+                            Color(0xFF10B981),
+                            Color(0xFF0EA5E9),
                           ],
                           icon: Icons.arrow_upward_rounded,
                           darkSurface: true,

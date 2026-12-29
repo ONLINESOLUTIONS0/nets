@@ -1552,7 +1552,7 @@ void main() {
     expect(find.textContaining('Fast.com • Mumbai, IN'), findsWidgets);
   });
 
-  testWidgets('SupportScreen Live Care Desk conducts human multi-turn troubleshooting cleanly', (tester) async {
+  testWidgets('SupportScreen Live Care Desk listens first and conducts human multi-turn troubleshooting', (tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -1569,25 +1569,34 @@ void main() {
         final body = jsonDecode(req.body) as Map<String, dynamic>;
         lastMessage = (body['message'] ?? '').toString();
         lastHistory = (body['history'] as List?) ?? const [];
+        final isInitialGreet = lastMessage.isEmpty;
         final isSlowQuery = lastMessage.toLowerCase().contains('slow');
         return http.Response(
           jsonEncode({
             'status': 'ok',
             'bot_name': 'ABSNET Live Care Desk',
             'agent_name': 'Aarav • ABSNET Care Desk',
-            'agent_status': 'Online • Checking your line live',
+            'agent_status': 'Online • Listening live',
             'overall_health': isSlowQuery ? 'warning' : 'healthy',
-            'root_cause': isSlowQuery ? 'Weak Fiber Signal (-28.1 dBm)' : 'Line & Gateway Healthy',
-            'reply': isSlowQuery
-                ? 'Hi Test, your optical power is currently -28.1 dBm. Please check your fiber patch cord bend.'
-                : 'Hi Test, welcome to ABSNET Care Desk! Your fiber & router look healthy right now.',
-            'checks': [
-              {'layer': 'Plan & Account', 'status': 'ok', 'detail': 'Fiber Super 100M Active'},
-              {'layer': 'Fiber & Optical', 'status': isSlowQuery ? 'warning' : 'ok', 'detail': isSlowQuery ? '-28.1 dBm' : '-19.2 dBm'},
-            ],
-            'suggested_actions': [
-              {'action': 'speed_test', 'label': 'Run Fast.com Speed Test'},
-            ],
+            'root_cause': isInitialGreet
+                ? 'Listening to Customer'
+                : (isSlowQuery ? 'Weak Fiber Signal (-28.1 dBm)' : 'Line & Gateway Healthy'),
+            'reply': isInitialGreet
+                ? 'Hi Test, welcome to ABSNET Care Desk! Tell me what you need help with today.'
+                : (isSlowQuery
+                    ? 'Hi Test, your optical power is currently -28.1 dBm. Please check your fiber patch cord bend.'
+                    : 'Hi Test, welcome to ABSNET Care Desk! Your fiber & router look healthy right now.'),
+            'checks': isInitialGreet
+                ? []
+                : [
+                    {'layer': 'Plan & Account', 'status': 'ok', 'detail': 'Fiber Super 100M Active'},
+                    {'layer': 'Fiber & Optical', 'status': isSlowQuery ? 'warning' : 'ok', 'detail': isSlowQuery ? '-28.1 dBm' : '-19.2 dBm'},
+                  ],
+            'suggested_actions': isInitialGreet
+                ? []
+                : [
+                    {'action': 'speed_test', 'label': 'Run Fast.com Speed Test'},
+                  ],
             'follow_up_prompts': isSlowQuery
                 ? ['Straightened cord, recheck']
                 : ['Why is speed slow?'],
@@ -1613,8 +1622,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Aarav • ABSNET Care Desk'), findsOneWidget);
-    expect(find.text('Line & Gateway Healthy'), findsOneWidget);
-    expect(find.textContaining('Plan & Account: Fiber Super 100M Active'), findsOneWidget);
+    expect(find.text('Listening to Customer'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('support_bot_input')), 'Why is speed slow?');
     await tester.tap(find.byKey(const ValueKey('support_bot_send_btn')));
@@ -1625,5 +1633,59 @@ void main() {
     expect(find.text('Weak Fiber Signal (-28.1 dBm)'), findsOneWidget);
     expect(find.textContaining('-28.1 dBm'), findsWidgets);
     expect(find.text('Straightened cord, recheck'), findsOneWidget);
+  });
+
+  testWidgets('WifiScreen displays OLT-assigned ONT even when TR-069 cloud control is not active', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((http.Request req) async {
+      if (req.url.path == '/api/customer/wifi') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'has_router': false,
+            'has_ont': true,
+            'assigned_ont': {
+              'serial_number': 'ALCLFBC5FA76',
+              'vendor': 'Nokia',
+              'model': 'Nokia Optical ONT',
+              'status': 'online',
+              'is_online': true,
+              'rx_power': '-17.67 dBm',
+              'olt_name': 'ABSNET PULWAMA OLT',
+              'pon_port': '1/1/1/2/4',
+              'ip_address': '192.168.66.44',
+              'tr069_linked': false,
+            },
+            'device': null,
+            'wifi_2g': null,
+            'wifi_5g': null,
+            'hosts': [],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_ont_ui';
+
+    await tester.pumpWidget(MaterialApp(home: WifiScreen(state: state)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ONT / Router Not Linked for Cloud Control'), findsNothing);
+    expect(find.textContaining('ALCLFBC5FA76'), findsWidgets);
+    expect(find.textContaining('Optical RX: -17.67 dBm'), findsOneWidget);
+    expect(find.text('ASSIGNED OPTICAL ONT'), findsOneWidget);
+    expect(find.textContaining('ABSNET PULWAMA OLT'), findsWidgets);
   });
 }

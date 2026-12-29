@@ -194,5 +194,51 @@ class CustomerSpeedFastConfigTest extends TestCase
             ->json();
         $this->assertSame('info', $honestResp['checks'][1]['status'] ?? null);
         $this->assertSame('info', $honestResp['checks'][3]['status'] ?? null);
+
+        // Case 6: Listen-First opening greeting + Intent-First dispatch + Assigned OLT ONT visible without TR-069 ACS
+        $greetResp = $this->withHeaders($headers)
+            ->postJson('/api/customer/support/assistant', [])
+            ->assertOk()
+            ->json();
+        $this->assertSame('Listening to Customer', $greetResp['root_cause']);
+        $this->assertSame([], $greetResp['checks']);
+
+        $ont2 = \App\Models\OltDiscoveredOnu::create([
+            'olt_id' => $olt->id,
+            'pon_port' => '1/1/1/2',
+            'ont_id' => '7',
+            'serial_number' => 'ALCLVISIBLE99',
+            'vendor' => 'Nokia',
+            'subscriber_id' => $sub->id,
+            'los_alarm' => false,
+            'oper_status' => 'online',
+            'rx_power' => '-18.4',
+            'removal_pending' => false,
+        ]);
+        $ontAskResp = $this->withHeaders($headers)
+            ->postJson('/api/customer/support/assistant', ['message' => 'Show my assigned ONT serial'])
+            ->assertOk()
+            ->json();
+        $this->assertStringContainsString('ALCLVISIBLE99', (string) $ontAskResp['reply']);
+
+        $wifiResp = $this->withHeaders($headers)
+            ->getJson('/api/customer/wifi')
+            ->assertOk()
+            ->json();
+        $this->assertFalse($wifiResp['has_router']);
+        $this->assertTrue($wifiResp['has_ont']);
+        $this->assertSame('ALCLVISIBLE99', $wifiResp['assigned_ont']['serial_number'] ?? null);
+        $this->assertSame('-18.4', (string) ($wifiResp['assigned_ont']['rx_power'] ?? ''));
+
+        // PortalWifiController links ACS device by OLT ONT serial when ACS device exists
+        $acsForOnt = \App\Models\AcsDevice::create([
+            'serial_number' => 'ALCLVISIBLE99',
+            'manufacturer' => 'Nokia',
+            'model_name' => 'G-2425G-A',
+            'status' => 'online',
+        ]);
+        $resolvedAcs = app(\App\Http\Controllers\PortalWifiController::class)->getSubscriberAcsDevice($sub->fresh());
+        $this->assertNotNull($resolvedAcs);
+        $this->assertSame($acsForOnt->id, $resolvedAcs->id);
     }
 }

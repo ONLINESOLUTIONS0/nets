@@ -65,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
               : const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xFFEEF2FF), Color(0xFFF6F8FB)],
+                  colors: [Color(0xFFEFF6FF), Color(0xFFF5F7FA)],
                 ),
         ),
         child: SafeArea(

@@ -423,7 +423,7 @@ class _HomeDashboardBody extends StatelessWidget {
         children: [
           TactileCard(
             gradient: AppTheme.heroGradient,
-            borderColor: const Color(0xFF4338CA),
+            borderColor: const Color(0xFF1E3A8A),
             padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -434,24 +434,30 @@ class _HomeDashboardBody extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        StatusPill(
-                          label: (dash?.isOnline ?? false) ? 'ONLINE' : 'STANDBY',
-                          color: (dash?.isOnline ?? false) ? AppTheme.emerald : AppTheme.amber,
-                          icon: Icons.circle,
-                          onDark: true,
-                        ),
-                        if (dash?.router != null) ...[
-                          const SizedBox(width: 6),
-                          LiveStatusBadge(
-                            key: const ValueKey('home_router_status_badge'),
-                            status: dash!.router!.status,
-                            onDark: true,
-                          ),
-                        ],
-                      ],
+                    Builder(
+                      builder: (context) {
+                        final ont = dash?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
+                        final badgeStatus = dash?.router?.status ?? ont?.badgeStatus;
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            StatusPill(
+                              label: (dash?.isOnline ?? false) ? 'ONLINE' : 'STANDBY',
+                              color: (dash?.isOnline ?? false) ? AppTheme.emerald : AppTheme.amber,
+                              icon: Icons.circle,
+                              onDark: true,
+                            ),
+                            if (badgeStatus != null) ...[
+                              const SizedBox(width: 6),
+                              LiveStatusBadge(
+                                key: const ValueKey('home_router_status_badge'),
+                                status: badgeStatus,
+                                onDark: true,
+                              ),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                     StatusPill(
                       label: _validityBadge(c),
@@ -473,7 +479,7 @@ class _HomeDashboardBody extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   '${c?.connectionType ?? 'Optical Fiber'} • ${(c?.pppoeUsername?.isNotEmpty == true ? c!.pppoeUsername! : (c?.username ?? ''))} • ↓ ${(c?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
-                  style: const TextStyle(color: Color(0xFFE0E7FF), fontSize: 12.5, fontWeight: FontWeight.w500),
+                  style: const TextStyle(color: Color(0xFFDBEAFE), fontSize: 12.5, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 18),
                 Row(
@@ -482,7 +488,7 @@ class _HomeDashboardBody extends StatelessWidget {
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF1E1B4B),
+                          foregroundColor: const Color(0xFF0F172A),
                         ),
                         onPressed: () => onNavigateTab(2),
                         icon: const Icon(Icons.bolt_rounded, size: 18),
@@ -498,7 +504,7 @@ class _HomeDashboardBody extends StatelessWidget {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0x66FFFFFF)),
+                          side: const BorderSide(color: Color(0x55FFFFFF)),
                           backgroundColor: Colors.white.withValues(alpha: 0.1),
                         ),
                         onPressed: () => Navigator.of(context).push(
@@ -520,13 +526,13 @@ class _HomeDashboardBody extends StatelessWidget {
               SectionOptionItem(
                 label: 'Fast.com Speed',
                 icon: Icons.bolt_rounded,
-                color: const Color(0xFFE11D48),
+                color: AppTheme.cyan,
                 onTap: () => onNavigateTab(1),
               ),
               SectionOptionItem(
                 label: 'Data Usage',
                 icon: Icons.bar_chart_rounded,
-                color: AppTheme.cyan,
+                color: AppTheme.indigo,
                 onTap: () => onNavigateTab(1),
               ),
               SectionOptionItem(
@@ -537,13 +543,13 @@ class _HomeDashboardBody extends StatelessWidget {
                 onTap: () => onNavigateTab(2),
               ),
               SectionOptionItem(
-                label: 'Wi-Fi Controls',
-                icon: Icons.wifi_rounded,
-                color: AppTheme.indigo,
+                label: 'ONT & Wi-Fi',
+                icon: Icons.router_rounded,
+                color: AppTheme.violet,
                 onTap: () => onNavigateTab(3),
               ),
               SectionOptionItem(
-                label: 'Support',
+                label: 'Care Desk',
                 icon: Icons.support_agent_rounded,
                 color: AppTheme.emerald,
                 badge: (dash?.openTicketsCount ?? 0) > 0 ? '${dash!.openTicketsCount}' : null,
@@ -552,7 +558,7 @@ class _HomeDashboardBody extends StatelessWidget {
               SectionOptionItem(
                 label: 'All Plans',
                 icon: Icons.layers_rounded,
-                color: AppTheme.violet,
+                color: AppTheme.cyan,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
                 ),
@@ -965,28 +971,46 @@ class _HomeDashboardBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SectionEyebrow(title: 'Connection Overview'),
+                const SectionEyebrow(title: 'Connection & Assigned ONT'),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    StatusPill(
-                      label: 'IP: ${c?.staticIp ?? c?.publicIp ?? 'Dynamic'}',
-                      color: AppTheme.cyan,
-                    ),
-                    StatusPill(
-                      label: 'Gateway: ${c?.routerName ?? 'Core Gateway'}',
-                      color: AppTheme.indigo,
-                    ),
-                    if (c?.fatCode != null)
-                      StatusPill(label: 'FAT: ${c!.fatCode!}', color: AppTheme.emerald),
-                    if (c?.ontRxPower != null)
-                      StatusPill(
-                        label: 'RX: ${c!.ontRxPower!}',
-                        color: AppTheme.opticalColor(c.ontRxPower),
-                      ),
-                  ],
+                Builder(
+                  builder: (context) {
+                    final ont = dash?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
+                    final rx = ont?.rxPower ?? c?.ontRxPower;
+                    final fat = ont?.fatCode ?? c?.fatCode;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (ont?.serialNumber != null && ont!.serialNumber!.isNotEmpty)
+                          StatusPill(
+                            label: 'ONT: ${ont.serialNumber}',
+                            color: ont.isOnline ? AppTheme.emerald : AppTheme.amber,
+                            icon: Icons.router_rounded,
+                          ),
+                        if (ont?.oltName != null && ont!.oltName!.isNotEmpty)
+                          StatusPill(
+                            label: ont.ponPort != null ? '${ont.oltName} (${ont.ponPort})' : ont.oltName!,
+                            color: AppTheme.violet,
+                          ),
+                        StatusPill(
+                          label: 'IP: ${c?.staticIp ?? c?.publicIp ?? ont?.ipAddress ?? 'Dynamic'}',
+                          color: AppTheme.cyan,
+                        ),
+                        StatusPill(
+                          label: 'Gateway: ${c?.routerName ?? 'Core Gateway'}',
+                          color: AppTheme.indigo,
+                        ),
+                        if (fat != null && fat.isNotEmpty)
+                          StatusPill(label: 'FAT: $fat', color: AppTheme.emerald),
+                        if (rx != null && rx.isNotEmpty)
+                          StatusPill(
+                            label: 'RX: $rx',
+                            color: AppTheme.opticalColor(rx),
+                          ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -995,8 +1019,8 @@ class _HomeDashboardBody extends StatelessWidget {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
                         onPressed: () => onNavigateTab(3),
-                        icon: const Icon(Icons.devices_rounded, size: 16),
-                        label: const Text('Manage Devices', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(Icons.router_rounded, size: 16),
+                        label: const Text('ONT & Wi-Fi', style: TextStyle(fontSize: 12)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1005,7 +1029,7 @@ class _HomeDashboardBody extends StatelessWidget {
                         style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
                         onPressed: () => onNavigateTab(4),
                         icon: const Icon(Icons.support_agent_rounded, size: 16),
-                        label: const Text('Get Support', style: TextStyle(fontSize: 12)),
+                        label: const Text('Care Desk', style: TextStyle(fontSize: 12)),
                       ),
                     ),
                   ],

@@ -630,6 +630,19 @@ class _WifiScreenState extends State<WifiScreen> {
   Widget build(BuildContext context) {
     final wifi = widget.state.wifi;
     final dev = wifi?.device;
+    final ont = wifi?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(widget.state.customer);
+    final hasAnyDevice = dev != null || ont != null || (wifi?.hasRouter == true);
+    final effectiveStatus = dev != null
+        ? dev.status
+        : (ont != null ? ont.badgeStatus : 'unlinked');
+    final displayTitle = (dev?.model?.isNotEmpty == true)
+        ? dev!.model!
+        : (ont?.model?.isNotEmpty == true ? ont!.model! : 'Customer ONT / Wi-Fi Router');
+    final displaySub = dev != null
+        ? 'SN: ${dev.serialNumber}${ont?.ponPort != null ? ' • Port ${ont!.ponPort}' : ''} • ${dev.ipAddress ?? 'Auto IP'}'
+        : (ont != null
+            ? 'SN: ${ont.serialNumber ?? '-'}${ont.oltName != null ? ' • ${ont.oltName}' : ''}${ont.ponPort != null ? ' (${ont.ponPort})' : ''}'
+            : 'No ONT / Router linked to account yet');
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -659,7 +672,7 @@ class _WifiScreenState extends State<WifiScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              dev?.model ?? 'Customer Wi-Fi Router (TR-069)',
+                              displayTitle,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
@@ -668,11 +681,29 @@ class _WifiScreenState extends State<WifiScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              dev != null
-                                  ? 'SN: ${dev.serialNumber} • ${dev.ipAddress ?? 'Auto IP'}'
-                                  : 'No linked ACS router synced yet',
+                              displaySub,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Colors.white70, fontSize: 11.5),
                             ),
+                            if (ont?.rxPower != null && ont!.rxPower!.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  'Optical RX: ${ont.rxPower}',
+                                  style: const TextStyle(
+                                    color: Color(0xFF7DD3FC),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -684,9 +715,8 @@ class _WifiScreenState extends State<WifiScreen> {
                             children: [
                               LiveStatusBadge(
                                 key: const ValueKey('router_live_status_badge'),
-                                status: wifi?.hasRouter == true
-                                    ? (dev?.status ?? 'offline')
-                                    : 'unlinked',
+                                status: hasAnyDevice ? effectiveStatus : 'unlinked',
+                                onDark: true,
                               ),
                               if (dev?.isOnline == true && dev?.latencyMs != null) ...[
                                 const SizedBox(height: 4),
@@ -943,28 +973,90 @@ class _WifiScreenState extends State<WifiScreen> {
           else if (_error != null && wifi == null)
             TactileCard(child: Text(_error!, style: const TextStyle(color: AppTheme.crimson)))
           else if (wifi == null || !wifi.hasRouter)
-            const TactileCard(
-              child: Padding(
-                padding: EdgeInsets.all(22),
-                child: Column(
-                  children: [
-                    Icon(Icons.wifi_off_rounded, size: 42, color: AppTheme.amber),
-                    SizedBox(height: 10),
-                    Text(
-                      'ONT / Router Not Linked for Cloud Control',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                      textAlign: TextAlign.center,
+            if (ont != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TactileCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: SectionEyebrow(
+                                title: 'Assigned Optical ONT',
+                                badge: 'OLT LINKED',
+                                badgeColor: AppTheme.emerald,
+                              ),
+                            ),
+                            LiveStatusBadge(status: ont.badgeStatus),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _OntDetailRow(label: 'Serial Number', value: ont.serialNumber ?? '-'),
+                        _OntDetailRow(label: 'Vendor / Model', value: '${ont.vendor ?? 'Optical'} • ${ont.model ?? 'ONT'}'),
+                        if (ont.oltName != null)
+                          _OntDetailRow(
+                            label: 'OLT & Port',
+                            value: ont.ponPort != null ? '${ont.oltName} (${ont.ponPort})' : ont.oltName!,
+                          ),
+                        if (ont.fatCode != null) _OntDetailRow(label: 'FAT Box', value: ont.fatCode!),
+                        if (ont.rxPower != null)
+                          _OntDetailRow(
+                            label: 'Optical RX Power',
+                            value: ont.rxPower!,
+                            valueColor: AppTheme.opticalColor(ont.rxPower),
+                          ),
+                        if (ont.txPower != null) _OntDetailRow(label: 'Optical TX Power', value: ont.txPower!),
+                        if (ont.macAddress != null) _OntDetailRow(label: 'MAC Address', value: ont.macAddress!),
+                        if (ont.ipAddress != null) _OntDetailRow(label: 'Assigned IP', value: ont.ipAddress!),
+                      ],
                     ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Your broadband router has not registered with ABSNET Cloud ACS yet. Raise a Support Ticket if you need remote Wi-Fi management enabled.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 12),
+                  TactileCard(
+                    borderColor: AppTheme.cyan.withValues(alpha: 0.35),
+                    backgroundColor: AppTheme.cyan.withValues(alpha: 0.06),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline_rounded, size: 20, color: AppTheme.cyan),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Your ONT hardware is actively linked on our fiber OLT. Remote cloud Wi-Fi password sync (TR-069) is not active on this ONT model — Wi-Fi settings can be changed from your router admin page or via Care Desk.',
+                            style: TextStyle(fontSize: 12, height: 1.4, color: AppTheme.mutedOf(context)),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                ],
+              )
+            else
+              const TactileCard(
+                child: Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Column(
+                    children: [
+                      Icon(Icons.router_outlined, size: 42, color: AppTheme.amber),
+                      SizedBox(height: 10),
+                      Text(
+                        'No ONT / Router Assigned Yet',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                        textAlign: TextAlign.center,
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'No OLT ONT or cloud router is currently mapped to your account. Message ABSNET Care Desk to link your ONT serial number.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            )
+              )
           else ...[
             if (wifi.wifi2g != null && (_section == 'all' || _section == '2g'))
               Padding(
@@ -1491,6 +1583,50 @@ class _EditWifiBandSheetState extends State<_EditWifiBandSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _OntDetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _OntDetailRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 4,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 6,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: valueColor ?? AppTheme.textOf(context),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -40,7 +40,32 @@ class PortalWifiController extends Controller
         // 5. By serial number (if pppoe_username or username matches serial_number)
         if (!$acsDevice && (!empty($subscriber->pppoe_username) || !empty($subscriber->username))) {
             $un = $subscriber->pppoe_username ?: $subscriber->username;
-            $acsDevice = AcsDevice::where('serial_number', $un)->first();
+            $acsDevice = AcsDevice::whereRaw('UPPER(serial_number) = ?', [strtoupper((string) $un)])->first();
+        }
+
+        // 5b. By OLT-assigned ONT serial or MAC address (bridges OLT assignments to ACS)
+        if (!$acsDevice) {
+            $onus = \App\Models\OltDiscoveredOnu::where('subscriber_id', $subscriber->id)
+                ->where('removal_pending', false)
+                ->get(['serial_number', 'mac_address']);
+            foreach ($onus as $onuRow) {
+                $sn = strtoupper(trim((string) ($onuRow->serial_number ?? '')));
+                if ($sn !== '') {
+                    $acsDevice = AcsDevice::whereRaw('UPPER(serial_number) = ?', [$sn])->first();
+                }
+                if (!$acsDevice && !empty($onuRow->mac_address)) {
+                    $cleanOnuMac = strtolower(str_replace([':', '-'], '', (string) $onuRow->mac_address));
+                    if ($cleanOnuMac !== '') {
+                        $acsDevice = AcsDevice::whereRaw("LOWER(REPLACE(REPLACE(mac_address, ':', ''), '-', '')) = ?", [$cleanOnuMac])->first();
+                    }
+                }
+                if ($acsDevice) {
+                    if (empty($acsDevice->subscriber_id)) {
+                        $acsDevice->update(['subscriber_id' => $subscriber->id]);
+                    }
+                    break;
+                }
+            }
         }
 
         // 6. Safely check if 'username' column exists on acs_devices table

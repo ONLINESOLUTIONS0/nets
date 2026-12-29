@@ -81,8 +81,13 @@ class CustomerProfile {
   final String? state;
   final String? cafNumber;
   final String? ontSerial;
+  final String? ontVendor;
+  final String? ontModel;
   final String? ontRxPower;
+  final String? ontTxPower;
   final String? ontStatus;
+  final String? ontPonPort;
+  final String? ontOltName;
   final String? fatCode;
   final String companyName;
   final String? supportPhone;
@@ -115,8 +120,13 @@ class CustomerProfile {
     this.state,
     this.cafNumber,
     this.ontSerial,
+    this.ontVendor,
+    this.ontModel,
     this.ontRxPower,
+    this.ontTxPower,
     this.ontStatus,
+    this.ontPonPort,
+    this.ontOltName,
     this.fatCode,
     required this.companyName,
     this.supportPhone,
@@ -150,8 +160,13 @@ class CustomerProfile {
         state: _asNullableString(j['state']),
         cafNumber: _asNullableString(j['caf_number']),
         ontSerial: _asNullableString(j['ont_serial']),
+        ontVendor: _asNullableString(j['ont_vendor']),
+        ontModel: _asNullableString(j['ont_model']),
         ontRxPower: _asNullableString(j['ont_rx_power']),
+        ontTxPower: _asNullableString(j['ont_tx_power']),
         ontStatus: _asNullableString(j['ont_status']),
+        ontPonPort: _asNullableString(j['ont_pon_port']),
+        ontOltName: _asNullableString(j['ont_olt_name']),
         fatCode: _asNullableString(j['fat_code']),
         companyName: _asString(j['company_name'], 'ABSNET Broadband'),
         supportPhone: _asNullableString(j['support_phone']),
@@ -750,8 +765,91 @@ class ConnectedHost {
       );
 }
 
+class AssignedOntInfo {
+  final String? serialNumber;
+  final String? vendor;
+  final String? model;
+  final String status;
+  final bool isOnline;
+  final String? rxPower;
+  final String? txPower;
+  final bool losAlarm;
+  final bool dyingGasp;
+  final String? oltName;
+  final String? ponPort;
+  final String? fatCode;
+  final String? macAddress;
+  final String? ipAddress;
+  final bool tr069Linked;
+
+  const AssignedOntInfo({
+    this.serialNumber,
+    this.vendor,
+    this.model,
+    required this.status,
+    required this.isOnline,
+    this.rxPower,
+    this.txPower,
+    this.losAlarm = false,
+    this.dyingGasp = false,
+    this.oltName,
+    this.ponPort,
+    this.fatCode,
+    this.macAddress,
+    this.ipAddress,
+    this.tr069Linked = false,
+  });
+
+  String get badgeStatus {
+    if (dyingGasp) return 'power_fail';
+    if (losAlarm) return 'los';
+    if (isOnline) return 'online';
+    return status.isNotEmpty ? status : 'offline';
+  }
+
+  factory AssignedOntInfo.fromJson(Map<String, dynamic> j) => AssignedOntInfo(
+        serialNumber: _asNullableString(j['serial_number']),
+        vendor: _asNullableString(j['vendor']),
+        model: _asNullableString(j['model']),
+        status: _asString(j['status'], 'offline'),
+        isOnline: _asBool(j['is_online']),
+        rxPower: _asNullableString(j['rx_power']),
+        txPower: _asNullableString(j['tx_power']),
+        losAlarm: _asBool(j['los_alarm']),
+        dyingGasp: _asBool(j['dying_gasp']),
+        oltName: _asNullableString(j['olt_name']),
+        ponPort: _asNullableString(j['pon_port']),
+        fatCode: _asNullableString(j['fat_code']),
+        macAddress: _asNullableString(j['mac_address']),
+        ipAddress: _asNullableString(j['ip_address']),
+        tr069Linked: _asBool(j['tr069_linked']),
+      );
+
+  static AssignedOntInfo? fromProfileFallback(CustomerProfile? c) {
+    if (c == null || c.ontSerial == null || c.ontSerial!.isEmpty) return null;
+    final st = (c.ontStatus ?? 'online').toLowerCase();
+    return AssignedOntInfo(
+      serialNumber: c.ontSerial,
+      vendor: c.ontVendor ?? 'Fiber ONT',
+      model: c.ontModel ?? 'Optical ONT',
+      status: st,
+      isOnline: st == 'online' || st == 'up' || st == 'active',
+      rxPower: c.ontRxPower,
+      txPower: c.ontTxPower,
+      oltName: c.ontOltName,
+      ponPort: c.ontPonPort,
+      fatCode: c.fatCode,
+      macAddress: c.macAddress,
+      ipAddress: c.staticIp ?? c.publicIp,
+      tr069Linked: false,
+    );
+  }
+}
+
 class WifiOverview {
   final bool hasRouter;
+  final bool hasOnt;
+  final AssignedOntInfo? assignedOnt;
   final AcsDeviceSummary? device;
   final WifiBandConfig? wifi2g;
   final WifiBandConfig? wifi5g;
@@ -759,28 +857,38 @@ class WifiOverview {
 
   const WifiOverview({
     required this.hasRouter,
+    this.hasOnt = false,
+    this.assignedOnt,
     this.device,
     this.wifi2g,
     this.wifi5g,
     required this.hosts,
   });
 
-  factory WifiOverview.fromJson(Map<String, dynamic> j) => WifiOverview(
-        hasRouter: _asBool(j['has_router']),
-        device: j['device'] is Map<String, dynamic>
-            ? AcsDeviceSummary.fromJson(j['device'] as Map<String, dynamic>)
-            : null,
-        wifi2g: j['wifi_2g'] is Map<String, dynamic>
-            ? WifiBandConfig.fromJson(j['wifi_2g'] as Map<String, dynamic>, defaultIdx: 1)
-            : null,
-        wifi5g: j['wifi_5g'] is Map<String, dynamic>
-            ? WifiBandConfig.fromJson(j['wifi_5g'] as Map<String, dynamic>, defaultIdx: 5)
-            : null,
-        hosts: ((j['hosts'] as List?) ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(ConnectedHost.fromJson)
-            .toList(),
-      );
+  factory WifiOverview.fromJson(Map<String, dynamic> j) {
+    final ont = j['assigned_ont'] is Map<String, dynamic>
+        ? AssignedOntInfo.fromJson(j['assigned_ont'] as Map<String, dynamic>)
+        : null;
+    final dev = j['device'] is Map<String, dynamic>
+        ? AcsDeviceSummary.fromJson(j['device'] as Map<String, dynamic>)
+        : null;
+    return WifiOverview(
+      hasRouter: _asBool(j['has_router']),
+      hasOnt: j.containsKey('has_ont') ? _asBool(j['has_ont']) : (ont != null || dev != null),
+      assignedOnt: ont,
+      device: dev,
+      wifi2g: j['wifi_2g'] is Map<String, dynamic>
+          ? WifiBandConfig.fromJson(j['wifi_2g'] as Map<String, dynamic>, defaultIdx: 1)
+          : null,
+      wifi5g: j['wifi_5g'] is Map<String, dynamic>
+          ? WifiBandConfig.fromJson(j['wifi_5g'] as Map<String, dynamic>, defaultIdx: 5)
+          : null,
+      hosts: ((j['hosts'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ConnectedHost.fromJson)
+          .toList(),
+    );
+  }
 }
 
 class CustomerTicket {
@@ -943,6 +1051,7 @@ class DashboardPayload {
   final CustomerProfile customer;
   final bool isOnline;
   final AcsDeviceSummary? router;
+  final AssignedOntInfo? assignedOnt;
   final CustomerSpeedData speed;
   final UsageMonth usageMonth;
   final List<SparklinePoint> sparkline7d;
@@ -955,6 +1064,7 @@ class DashboardPayload {
     required this.customer,
     required this.isOnline,
     this.router,
+    this.assignedOnt,
     required this.speed,
     required this.usageMonth,
     required this.sparkline7d,
@@ -969,6 +1079,9 @@ class DashboardPayload {
         isOnline: _asBool(j['is_online']),
         router: j['router'] is Map<String, dynamic>
             ? AcsDeviceSummary.fromJson(j['router'] as Map<String, dynamic>)
+            : null,
+        assignedOnt: j['assigned_ont'] is Map<String, dynamic>
+            ? AssignedOntInfo.fromJson(j['assigned_ont'] as Map<String, dynamic>)
             : null,
         speed: CustomerSpeedData.fromJson((j['speed'] as Map<String, dynamic>?) ?? const {}),
         usageMonth: UsageMonth.fromJson((j['usage_month'] as Map<String, dynamic>?) ?? const {}),
