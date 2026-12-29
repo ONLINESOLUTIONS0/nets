@@ -86,12 +86,24 @@ class AcsDeviceController extends Controller
             'dhcp_enabled' => 'N/A',
             'voip_user' => 'N/A',
             'voip_pass' => 'N/A',
+            'optical_tx' => null,
+            'optical_temp' => null,
             'ping_status' => 'N/A',
+            'ping_host' => '',
+            'ping_reps' => '4',
             'ping_success' => 'N/A',
+            'ping_failure' => '0',
+            'ping_min' => '0',
             'ping_avg' => 'N/A',
+            'ping_max' => '0',
             'traceroute_status' => 'N/A',
+            'traceroute_host' => '',
+            'traceroute_time' => '0',
+            'traceroute_hops' => [],
             'hosts' => [],
             'speedtest_status' => 'N/A',
+            'speedtest_url' => '',
+            'speedtest_bytes' => 0,
             'speedtest_speed' => 'N/A',
             'wifi_scan_status' => 'N/A',
             'wifi_neighbors' => [],
@@ -111,7 +123,11 @@ class AcsDeviceController extends Controller
                         if (str_starts_with($i, '_'))
                             continue;
 
-                        $vlan = data_get($connDevice, 'WANEthernetLinkConfig.X_BROADCOM_COM_VLANID._value', '');
+                        $vlan = data_get($connDevice, 'WANEthernetLinkConfig.X_BROADCOM_COM_VLANID._value')
+                            ?? data_get($connDevice, 'X_CT-COM_WANGponLinkConfig.VLANIDMark._value')
+                            ?? data_get($connDevice, 'WANGponLinkConfig.VLANIDMark._value')
+                            ?? data_get($connDevice, 'X_HW_VLAN._value')
+                            ?? '';
 
                         // IP Connections
                         $ipConns = data_get($connDevice, 'WANIPConnection');
@@ -133,6 +149,7 @@ class AcsDeviceController extends Controller
                                     'nat_enabled' => data_get($ipConn, 'NATEnabled._value', true),
                                     'igmp_proxy' => data_get($ipConn, 'X_RTK_IGMPProxy._value', false),
                                     'service_type' => data_get($ipConn, 'X_RTK_ServiceType._value', 1),
+                                    'supports_rtk' => is_array($ipConn) && (array_key_exists('X_RTK_IGMPProxy', $ipConn) || array_key_exists('X_RTK_ServiceType', $ipConn)),
                                     'ip' => data_get($ipConn, 'ExternalIPAddress._value', ''),
                                     'subnet' => data_get($ipConn, 'SubnetMask._value', ''),
                                     'gateway' => data_get($ipConn, 'DefaultGateway._value', ''),
@@ -165,6 +182,7 @@ class AcsDeviceController extends Controller
                                     'nat_enabled' => data_get($pppConn, 'NATEnabled._value', true),
                                     'igmp_proxy' => data_get($pppConn, 'X_RTK_IGMPProxy._value', false),
                                     'service_type' => data_get($pppConn, 'X_RTK_ServiceType._value', 1),
+                                    'supports_rtk' => is_array($pppConn) && (array_key_exists('X_RTK_IGMPProxy', $pppConn) || array_key_exists('X_RTK_ServiceType', $pppConn)),
                                     'user' => data_get($pppConn, 'Username._value', ''),
                                     'pass' => data_get($pppConn, 'Password._value', ''),
                                     'ip' => data_get($pppConn, 'ExternalIPAddress._value', ''),
@@ -254,18 +272,6 @@ class AcsDeviceController extends Controller
                     $extracted['memory_usage'] = round((($memTotal - (float) $memFree) / $memTotal) * 100) . '%';
                 }
 
-                // Extract Optical Signal (Support multiple vendor paths like Huawei, ZTE, Realtek, Broadcom)
-                $opt = data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANPONInterfaceConfig.RXPower._value')
-                    ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANGPONInterfaceConfig.RXPower._value')
-                    ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.RXPower._value')
-                    ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.X_CT-COM_GponInterfaceConfig.RXPower._value')
-                    ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANPONInterfaceConfig.OpticalSignalLevel._value')
-                    ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLInterfaceConfig.X_BROADCOM_COM_RxPower._value')
-                    ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLDiagnostics.RxPower._value')
-                    ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLInterfaceConfig.UpstreamAttenuation._value');
-
-                $extracted['optical_signal'] = $opt !== null ? $opt . ' dBm' : 'N/A';
-
                 $up = data_get($deviceData, 'InternetGatewayDevice.DeviceInfo.UpTime._value');
                 if ($up !== null) {
                     $up = (int) $up;
@@ -294,12 +300,8 @@ class AcsDeviceController extends Controller
                     }
                 }
 
-                // Diagnostics
-                $extracted['ping_status'] = data_get($deviceData, 'InternetGatewayDevice.IPPingDiagnostics.DiagnosticsState._value', 'None');
-                $extracted['ping_success'] = data_get($deviceData, 'InternetGatewayDevice.IPPingDiagnostics.SuccessCount._value', '0');
-                $extracted['ping_avg'] = data_get($deviceData, 'InternetGatewayDevice.IPPingDiagnostics.AverageResponseTime._value', '0');
-
-                $extracted['traceroute_status'] = data_get($deviceData, 'InternetGatewayDevice.TraceRouteDiagnostics.DiagnosticsState._value', 'None');
+                // Optical & Diagnostics (shared with live diagnostics polling endpoint)
+                $extracted = array_merge($extracted, $this->extractDiagnosticsAndOptical($acs_device, $deviceData));
 
                 // Associated Hosts
                 $hostsNode = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.Hosts.Host');
@@ -317,35 +319,6 @@ class AcsDeviceController extends Controller
                 }
                 $extracted['hosts'] = app(\App\Http\Controllers\PortalWifiController::class)
                     ->enrichHostsWithBlockedState($acs_device->id, $extracted['hosts']);
-
-                // Speed Test (TR-143)
-                $extracted['speedtest_status'] = data_get($deviceData, 'InternetGatewayDevice.DownloadDiagnostics.DiagnosticsState._value', 'None');
-                $bytes = data_get($deviceData, 'InternetGatewayDevice.DownloadDiagnostics.TestBytesReceived._value', 0);
-                $bom = data_get($deviceData, 'InternetGatewayDevice.DownloadDiagnostics.BOMTime._value');
-                $eom = data_get($deviceData, 'InternetGatewayDevice.DownloadDiagnostics.EOMTime._value');
-                if ($bom && $eom && $bytes) {
-                    $diff = strtotime($eom) - strtotime($bom);
-                    if ($diff > 0) {
-                        $mbps = ($bytes * 8) / ($diff * 1000000);
-                        $extracted['speedtest_speed'] = round($mbps, 2) . ' Mbps';
-                    }
-                }
-
-                // Neighboring Wi-Fi
-                $extracted['wifi_scan_status'] = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic.DiagnosticsState._value', 'None');
-                $neighborsNode = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic.Result');
-                if (is_array($neighborsNode)) {
-                    foreach ($neighborsNode as $key => $neighbor) {
-                        if (is_array($neighbor) && isset($neighbor['SSID']) && !str_starts_with($key, '_')) {
-                            $extracted['wifi_neighbors'][] = [
-                                'ssid' => data_get($neighbor, 'SSID._value', 'Hidden'),
-                                'bssid' => data_get($neighbor, 'BSSID._value', 'N/A'),
-                                'channel' => data_get($neighbor, 'Channel._value', 'N/A'),
-                                'signal' => data_get($neighbor, 'SignalStrength._value', 'N/A'),
-                            ];
-                        }
-                    }
-                }
 
                 // Port Mapping (scan all WANConnectionDevice PPP & IP connections)
                 if (is_array($wanDeviceNode)) {
@@ -457,28 +430,22 @@ class AcsDeviceController extends Controller
 
     public function sendCommand(Request $request, AcsDevice $acs_device)
     {
-        $command = $request->input('command');
+        $command = trim((string) $request->input('command', ''));
         $payload = $request->input('payload'); // Capture JSON payload
-
-        // We'll queue the task in acs_tasks
-        \DB::table('acs_tasks')->insert([
-            'device_id' => $acs_device->id,
-            'command' => $command,
-            'value' => $payload,
-            'status' => 'pending',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         try {
             $acsService = app(\App\Services\GenieAcsService::class);
-            // If the command is to set parameter values, we can parse it
+            $builtin = app(\App\Services\BuiltinAcsService::class);
+            $taskId = null;
+            $queuedResult = null;
+            $customSuccess = null;
+
             if ($command === 'RefreshParams') {
-                $acsService->refreshObject($acs_device->serial_number, "");
+                $queuedResult = $acsService->refreshObject($acs_device->serial_number, "");
             } elseif ($command === 'RefreshWiFi2G' || $command === 'RefreshWiFi5G') {
-                $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration");
+                $queuedResult = $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration");
             } elseif ($command === 'ChangeWiFi2G' || $command === 'ChangeWiFi5G') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 $idx = $values['idx'] ?? ($command === 'ChangeWiFi2G' ? '1' : '5');
                 $params = [];
                 $prefix = "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}.";
@@ -487,8 +454,8 @@ class AcsDeviceController extends Controller
                     $boolVal = in_array((string) $values['enable'], ['1', 'true', 1], true);
                     $params[] = [$prefix . 'Enable', $boolVal, 'xsd:boolean'];
                 }
-                if (isset($values['ssid']) && trim($values['ssid']) !== '') {
-                    $params[] = [$prefix . 'SSID', trim($values['ssid']), 'xsd:string'];
+                if (isset($values['ssid']) && trim((string) $values['ssid']) !== '') {
+                    $params[] = [$prefix . 'SSID', trim((string) $values['ssid']), 'xsd:string'];
                 }
                 if (isset($values['hidden'])) {
                     $boolHidden = in_array((string) $values['hidden'], ['1', 'true', 1], true) ? false : true;
@@ -517,14 +484,14 @@ class AcsDeviceController extends Controller
                     $params[] = [$prefix . 'IEEE11iEncryptionModes', $values['wpa_cipher'], 'xsd:string'];
                     $params[] = [$prefix . 'WPAEncryptionModes', $values['wpa_cipher'], 'xsd:string'];
                 }
-                if (isset($values['password']) && trim($values['password']) !== '') {
-                    $pass = trim($values['password']);
+                if (isset($values['password']) && trim((string) $values['password']) !== '') {
+                    $pass = trim((string) $values['password']);
                     $params[] = [$prefix . 'KeyPassphrase', $pass, 'xsd:string'];
                     $params[] = [$prefix . 'PreSharedKey.1.PreSharedKey', $pass, 'xsd:string'];
                 }
 
                 if (count($params) > 0) {
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                    $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
                     $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration.{$idx}");
                 }
             } elseif ($command === 'BlockHost') {
@@ -534,22 +501,32 @@ class AcsDeviceController extends Controller
                     return redirect()->back()->with('error', $res['message']);
                 }
                 return redirect()->back()->with('success', $res['message']);
+            } elseif ($command === 'BackupConfig') {
+                return $this->backup($acs_device);
             } elseif ($command === 'UpdateLAN') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 if (!empty($values['ip'])) {
                     $params = [
                         ['InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.IPInterface.1.IPInterfaceIPAddress', $values['ip'], 'xsd:string']
                     ];
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                    $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
                 }
             } elseif ($command === 'UpdateWAN') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 $type = $values['type'] ?? 'PPPoE';
-                $path = $values['path'] ?? 'WANConnectionDevice.1.WANPPPConnection.1'; // fallback
+                $path = trim((string) ($values['path'] ?? 'WANConnectionDevice.1.WANPPPConnection.1'));
+                if (!preg_match('/^WANConnectionDevice\.\d+\.(WANPPPConnection|WANIPConnection)\.\d+$/', $path)) {
+                    throw new \InvalidArgumentException('Invalid WAN connection path.');
+                }
                 $fullPath = 'InternetGatewayDevice.WANDevice.1.' . $path;
+                $deviceData = $acsService->getDeviceData($acs_device->serial_number);
+                $connNode = is_array($deviceData) ? data_get($deviceData, $fullPath) : null;
+                $supportsRtkIgmp = is_array($connNode) && array_key_exists('X_RTK_IGMPProxy', $connNode);
+                $supportsRtkService = is_array($connNode) && array_key_exists('X_RTK_ServiceType', $connNode);
+
                 $params = [];
                 if (isset($values['enable'])) {
-                    $params[] = [$fullPath . '.Enable', $values['enable'] == '1' ? '1' : '0', 'xsd:boolean'];
+                    $params[] = [$fullPath . '.Enable', in_array((string) $values['enable'], ['1', 'true'], true) ? '1' : '0', 'xsd:boolean'];
                 }
                 if (isset($values['channel_mode'])) {
                     $params[] = [$fullPath . '.ConnectionType', $values['channel_mode'], 'xsd:string'];
@@ -557,11 +534,11 @@ class AcsDeviceController extends Controller
                 if (isset($values['napt'])) {
                     $params[] = [$fullPath . '.NATEnabled', $values['napt'] ? '1' : '0', 'xsd:boolean'];
                 }
-                if (isset($values['igmp'])) {
+                if ($supportsRtkIgmp && isset($values['igmp'])) {
                     $params[] = [$fullPath . '.X_RTK_IGMPProxy', $values['igmp'] ? '1' : '0', 'xsd:boolean'];
                 }
-                if (isset($values['service'])) {
-                    $params[] = [$fullPath . '.X_RTK_ServiceType', $values['service'], 'xsd:int'];
+                if ($supportsRtkService && isset($values['service'])) {
+                    $params[] = [$fullPath . '.X_RTK_ServiceType', (string) (int) $values['service'], 'xsd:int'];
                 }
 
                 if (isset($values['channel_mode']) && $values['channel_mode'] === 'IP_Routed') {
@@ -581,38 +558,40 @@ class AcsDeviceController extends Controller
                     }
                 }
 
-                if (!empty($values['vlan'])) {
+                if (isset($values['vlan']) && $values['vlan'] !== '' && is_numeric($values['vlan'])) {
                     if (preg_match('/WANConnectionDevice\.(\d+)/', $path, $m)) {
                         $devIdx = $m[1];
-                        $params[] = ["InternetGatewayDevice.WANDevice.1.WANConnectionDevice.{$devIdx}.WANEthernetLinkConfig.X_BROADCOM_COM_VLANID", $values['vlan'], 'xsd:unsignedInt'];
+                        $vlanParam = $this->detectWanVlanParam($acs_device, $deviceData, $devIdx);
+                        $params[] = [$vlanParam, (string) (int) $values['vlan'], 'xsd:unsignedInt'];
                     }
                 }
 
                 if (count($params) > 0) {
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                    $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
                 }
             } elseif ($command === 'AddWANConnection') {
                 // Creates a new WANConnectionDevice tree
-                $acsService->addObject($acs_device->serial_number, 'InternetGatewayDevice.WANDevice.1.WANConnectionDevice');
+                $queuedResult = $acsService->addObject($acs_device->serial_number, 'InternetGatewayDevice.WANDevice.1.WANConnectionDevice');
             } elseif ($command === 'UpdatePPPoE') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 if (isset($values['username']) && isset($values['password'])) {
                     $params = [
                         ['InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.Username', $values['username'], 'xsd:string'],
                         ['InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.Password', $values['password'], 'xsd:string']
                     ];
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                    $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
                 }
             } elseif ($command === 'FirmwareUpgrade') {
-                $values = json_decode($payload, true);
-                if (isset($values['url'])) {
-                    $acsService->queueTask($acs_device->serial_number, 'download', [
-                        'fileType' => '1 Firmware Upgrade Image',
-                        'url' => $values['url']
-                    ]);
+                $values = json_decode((string) $payload, true) ?: [];
+                if (empty($values['url']) || !filter_var($values['url'], FILTER_VALIDATE_URL)) {
+                    throw new \InvalidArgumentException('Please enter a valid HTTP/HTTPS firmware image URL.');
                 }
+                $queuedResult = $acsService->queueTask($acs_device->serial_number, 'download', [
+                    'fileType' => '1 Firmware Upgrade Image',
+                    'url' => $values['url']
+                ]);
             } elseif ($command === 'UpdateDHCP') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 if (isset($values['enable'])) {
                     $enabled = $values['enable'] === '1' ? 'true' : 'false';
                     $params = [
@@ -622,78 +601,483 @@ class AcsDeviceController extends Controller
                         $params[] = ['InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.MinAddress', $values['min'], 'xsd:string'];
                         $params[] = ['InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.MaxAddress', $values['max'], 'xsd:string'];
                     }
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                    $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
                 }
             } elseif ($command === 'UpdateVOIP') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 if (isset($values['user']) && isset($values['pass'])) {
                     $params = [
                         ['InternetGatewayDevice.Services.VoiceService.1.VoiceProfile.1.Line.1.SIP.AuthUserName', $values['user'], 'xsd:string'],
                         ['InternetGatewayDevice.Services.VoiceService.1.VoiceProfile.1.Line.1.SIP.AuthPassword', $values['pass'], 'xsd:string']
                     ];
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                    $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
                 }
             } elseif ($command === 'RunPing') {
-                $values = json_decode($payload, true);
-                if (isset($values['host'])) {
-                    $params = [
-                        ['InternetGatewayDevice.IPPingDiagnostics.Host', $values['host'], 'xsd:string'],
-                        ['InternetGatewayDevice.IPPingDiagnostics.NumberOfRepetitions', '4', 'xsd:unsignedInt'],
-                        ['InternetGatewayDevice.IPPingDiagnostics.DiagnosticsState', 'Requested', 'xsd:string']
-                    ];
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                $values = json_decode((string) $payload, true) ?: [];
+                $host = trim((string) ($values['host'] ?? ''));
+                if ($host === '') {
+                    throw new \InvalidArgumentException('Please enter a valid host or IP address for Ping.');
                 }
+                $count = max(1, min(20, (int) ($values['count'] ?? 4)));
+                $queuedResult = $builtin->queueAcsTask($acs_device->serial_number, 'RunPing', array_filter([
+                    'host' => $host,
+                    'count' => $count,
+                    'interface' => !empty($values['interface']) ? (string) $values['interface'] : null,
+                ], static fn ($v) => $v !== null));
             } elseif ($command === 'RunTraceRoute') {
-                $values = json_decode($payload, true);
-                if (isset($values['host'])) {
-                    $params = [
-                        ['InternetGatewayDevice.TraceRouteDiagnostics.Host', $values['host'], 'xsd:string'],
-                        ['InternetGatewayDevice.TraceRouteDiagnostics.DiagnosticsState', 'Requested', 'xsd:string']
-                    ];
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                $values = json_decode((string) $payload, true) ?: [];
+                $host = trim((string) ($values['host'] ?? ''));
+                if ($host === '') {
+                    throw new \InvalidArgumentException('Please enter a valid host or IP address for TraceRoute.');
                 }
+                $queuedResult = $builtin->queueAcsTask($acs_device->serial_number, 'RunTraceRoute', array_filter([
+                    'host' => $host,
+                    'interface' => !empty($values['interface']) ? (string) $values['interface'] : null,
+                ], static fn ($v) => $v !== null));
             } elseif ($command === 'RunSpeedTest') {
-                $values = json_decode($payload, true);
-                if (isset($values['url'])) {
-                    $params = [
-                        ['InternetGatewayDevice.DownloadDiagnostics.DownloadURL', $values['url'], 'xsd:string'],
-                        ['InternetGatewayDevice.DownloadDiagnostics.DiagnosticsState', 'Requested', 'xsd:string']
-                    ];
-                    $acsService->setParameterValues($acs_device->serial_number, $params);
+                $values = json_decode((string) $payload, true) ?: [];
+                $url = trim((string) ($values['url'] ?? ''));
+                if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
+                    throw new \InvalidArgumentException('Please enter a valid HTTP/HTTPS download test URL.');
                 }
-            } elseif ($command === 'RunWifiScan') {
                 $params = [
-                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic.DiagnosticsState', 'Requested', 'xsd:string']
+                    ['InternetGatewayDevice.DownloadDiagnostics.DownloadURL', $url, 'xsd:string'],
+                    ['InternetGatewayDevice.DownloadDiagnostics.DiagnosticsState', 'Requested', 'xsd:string']
                 ];
-                $acsService->setParameterValues($acs_device->serial_number, $params);
+                $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
+            } elseif ($command === 'RunWifiScan') {
+                $diagBase = $this->wifiNeighborBasePath($acs_device);
+                $params = [
+                    [$diagBase . '.DiagnosticsState', 'Requested', 'xsd:string']
+                ];
+                $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $params);
+            } elseif ($command === 'RefreshWifiScan') {
+                $diagBase = $this->wifiNeighborBasePath($acs_device);
+                $queuedResult = $acsService->refreshObject($acs_device->serial_number, $diagBase . '.');
             } elseif ($command === 'DeletePortMapping') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true) ?: [];
                 if (isset($values['id'])) {
-                    $acsService->queueTask($acs_device->serial_number, 'deleteObject', [
+                    $queuedResult = $acsService->queueTask($acs_device->serial_number, 'deleteObject', [
                         'objectName' => 'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.PortMapping.' . $values['id']
                     ]);
                 }
             } elseif ($command === 'RefreshPing') {
-                $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.IPPingDiagnostics");
+                $queuedResult = $acsService->refreshObject($acs_device->serial_number, 'InternetGatewayDevice.IPPingDiagnostics.');
             } elseif ($command === 'RefreshTraceRoute') {
-                $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.TraceRouteDiagnostics");
+                $queuedResult = $acsService->refreshObject($acs_device->serial_number, 'InternetGatewayDevice.TraceRouteDiagnostics.');
             } elseif ($command === 'RefreshSpeedTest') {
-                $acsService->refreshObject($acs_device->serial_number, "InternetGatewayDevice.DownloadDiagnostics");
+                $queuedResult = $acsService->refreshObject($acs_device->serial_number, 'InternetGatewayDevice.DownloadDiagnostics.');
+            } elseif (strtolower($command) === 'ztp') {
+                $queuedResult = $builtin->queueAcsTask($acs_device->serial_number, 'ztp');
+                $customSuccess = 'Zero-Touch Provisioning (ZTP) configuration queued.';
             } elseif ($command === 'setParameterValues') {
-                $values = json_decode($payload, true);
+                $values = json_decode((string) $payload, true);
                 if (is_array($values)) {
-                    $acsService->setParameterValues($acs_device->serial_number, $values);
+                    $queuedResult = $acsService->setParameterValues($acs_device->serial_number, $values);
                 } else {
                     throw new \Exception("Invalid JSON payload for setParameterValues.");
                 }
             } else {
                 // Generic queue task
-                $acsService->queueTask($acs_device->serial_number, $command);
+                $queuedResult = $acsService->queueTask($acs_device->serial_number, $command);
             }
-            return back()->with('success', "Command '{$command}' has been queued for execution successfully on ACS.");
-        } catch (\Exception $e) {
+
+            if (is_array($queuedResult) && !empty($queuedResult['task_id'])) {
+                $taskId = (int) $queuedResult['task_id'];
+            } else {
+                $taskId = \Illuminate\Support\Facades\DB::table('acs_tasks')
+                    ->where('device_id', $acs_device->id)
+                    ->max('id');
+            }
+
+            $cr = $builtin->triggerConnectionRequest($acs_device);
+            $crSent = (bool) ($cr['sent'] ?? false);
+            $crNote = $crSent
+                ? 'Connection Request HTTP ' . ($cr['status'] ?? 200) . ' sent (running now).'
+                : 'Waiting for next Periodic Inform (' . ($cr['reason'] ?? ($cr['error'] ?? 'CR unreachable')) . ').';
+
+            $message = ($customSuccess ?? "Command '{$command}' queued on ACS.") . ' ' . $crNote;
+
+            $diagMeta = [
+                'RunPing' => ['tab' => 'ping', 'label' => 'ICMP Ping Diagnostic'],
+                'RefreshPing' => ['tab' => 'ping', 'label' => 'Refresh Ping Results'],
+                'RunTraceRoute' => ['tab' => 'traceroute', 'label' => 'TraceRoute Diagnostic'],
+                'RefreshTraceRoute' => ['tab' => 'traceroute', 'label' => 'Refresh TraceRoute Results'],
+                'RunSpeedTest' => ['tab' => 'speedtest', 'label' => 'Download Speed Test'],
+                'RefreshSpeedTest' => ['tab' => 'speedtest', 'label' => 'Refresh Speed Test Results'],
+                'RunWifiScan' => ['tab' => 'neighboring', 'label' => 'Neighboring Wi-Fi Scan'],
+                'RefreshWifiScan' => ['tab' => 'neighboring', 'label' => 'Refresh Neighboring Wi-Fi'],
+            ];
+
+            $redirect = back()->with('success', $message);
+            if (isset($diagMeta[$command])) {
+                $redirect->with('active_diag', [
+                    'tab' => $diagMeta[$command]['tab'],
+                    'cmd' => $command,
+                    'label' => $diagMeta[$command]['label'],
+                    'task_id' => $taskId,
+                    'cr_sent' => $crSent,
+                    'cr_status' => $cr['status'] ?? null,
+                    'cr_reason' => $cr['reason'] ?? ($cr['error'] ?? null),
+                    'started_at' => now()->toIso8601String(),
+                ]);
+            }
+
+            return $redirect;
+        } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * Poll queued diagnostic task status and fresh TR-069 diagnostic metrics as JSON.
+     */
+    public function diagnosticsStatus(Request $request, AcsDevice $acs_device)
+    {
+        $taskId = $request->integer('task_id') ?: null;
+        $diag = trim((string) $request->input('diag', ''));
+        $nudge = $request->boolean('nudge');
+
+        $task = $taskId
+            ? \Illuminate\Support\Facades\DB::table('acs_tasks')
+                ->where('id', $taskId)
+                ->where('device_id', $acs_device->id)
+                ->first()
+            : \Illuminate\Support\Facades\DB::table('acs_tasks')
+                ->where('device_id', $acs_device->id)
+                ->orderByDesc('id')
+                ->first();
+
+        $followUpTask = null;
+        if ($task) {
+            $followUpTask = \Illuminate\Support\Facades\DB::table('acs_tasks')
+                ->where('device_id', $acs_device->id)
+                ->where('id', '>', $task->id)
+                ->whereIn('command', ['GetParameterValues', 'getParameterValues', 'get_values'])
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        $acsService = app(\App\Services\GenieAcsService::class);
+        $builtin = app(\App\Services\BuiltinAcsService::class);
+        $deviceData = $acsService->getDeviceData($acs_device->serial_number);
+        $diagData = $this->extractDiagnosticsAndOptical($acs_device, $deviceData);
+
+        $stateKeyMap = [
+            'ping' => 'ping_status',
+            'traceroute' => 'traceroute_status',
+            'speedtest' => 'speedtest_status',
+            'neighboring' => 'wifi_scan_status',
+        ];
+        $diagObjectMap = [
+            'ping' => 'InternetGatewayDevice.IPPingDiagnostics.',
+            'traceroute' => 'InternetGatewayDevice.TraceRouteDiagnostics.',
+            'speedtest' => 'InternetGatewayDevice.DownloadDiagnostics.',
+            'neighboring' => $this->wifiNeighborBasePath($acs_device, $deviceData) . '.',
+        ];
+
+        $currentState = isset($stateKeyMap[$diag]) ? (string) ($diagData[$stateKeyMap[$diag]] ?? 'None') : 'None';
+
+        // If the SetParameterValues task finished cleanly, wait for any automatic refresh task;
+        // if no refresh is queued yet and the CPE still reports Requested/None, queue one follow-up refresh.
+        if ($task && $task->status === 'completed' && isset($diagObjectMap[$diag]) && in_array($currentState, ['Requested', 'None', 'N/A', ''], true)) {
+            $followUpCount = \Illuminate\Support\Facades\DB::table('acs_tasks')
+                ->where('device_id', $acs_device->id)
+                ->where('id', '>', $task->id)
+                ->whereIn('command', ['GetParameterValues', 'getParameterValues', 'get_values'])
+                ->count();
+            $followUpBusy = $followUpTask && in_array($followUpTask->status, ['pending', 'processing'], true);
+
+            if (!$followUpBusy && $followUpCount < 2) {
+                $queuedFollowUp = $builtin->queueAcsTask($acs_device->serial_number, 'getParameterValues', [
+                    'parameterNames' => [$diagObjectMap[$diag]],
+                ]);
+                if (!empty($queuedFollowUp['task_id'])) {
+                    $followUpTask = \Illuminate\Support\Facades\DB::table('acs_tasks')
+                        ->where('id', (int) $queuedFollowUp['task_id'])
+                        ->first();
+                }
+                $builtin->triggerConnectionRequest($acs_device);
+            }
+        } elseif ($nudge && (($task && in_array($task->status, ['pending', 'processing'], true)) || ($followUpTask && in_array($followUpTask->status, ['pending', 'processing'], true)))) {
+            $builtin->triggerConnectionRequest($acs_device);
+        }
+
+        $taskFinished = !$task || in_array($task->status, ['completed', 'failed', 'cancelled'], true);
+        $followUpFinished = !$followUpTask || in_array($followUpTask->status, ['completed', 'failed', 'cancelled'], true);
+        $hasTerminalDiagState = !isset($stateKeyMap[$diag]) || !in_array($currentState, ['Requested', 'None', 'N/A', ''], true);
+        $failed = ($task && $task->status === 'failed') || ($followUpTask && $followUpTask->status === 'failed');
+        $ready = $failed || ($taskFinished && $followUpFinished && $hasTerminalDiagState);
+
+        $taskError = ($task && $task->status === 'failed') ? ($task->parameter ?? null) : null;
+        $followUpError = ($followUpTask && $followUpTask->status === 'failed') ? ($followUpTask->parameter ?? null) : null;
+
+        return response()->json([
+            'ok' => true,
+            'task_id' => $task?->id,
+            'task_status' => $task?->status ?? 'unknown',
+            'task_error' => $taskError ?: $followUpError,
+            'followup_task_id' => $followUpTask?->id,
+            'followup_status' => $followUpTask?->status,
+            'diag_state' => $currentState,
+            'ready' => $ready,
+            'failed' => $failed,
+            'last_inform' => is_array($deviceData) ? data_get($deviceData, '_lastInform') : null,
+            'data' => $diagData,
+        ]);
+    }
+
+    /**
+     * Download a JSON configuration and parameter snapshot for this CPE.
+     */
+    public function backup(AcsDevice $acs_device)
+    {
+        $acsService = app(\App\Services\GenieAcsService::class);
+        $builtin = app(\App\Services\BuiltinAcsService::class);
+        $deviceData = $acsService->getDeviceData($acs_device->serial_number);
+        $extracted = $this->extractDiagnosticsAndOptical($acs_device, $deviceData);
+        $parameters = $builtin->flatParameters($acs_device->id);
+
+        $snapshot = [
+            'exported_at' => now()->toIso8601String(),
+            'device' => [
+                'id' => $acs_device->id,
+                'serial_number' => $acs_device->serial_number,
+                'manufacturer' => $acs_device->manufacturer,
+                'model_name' => $acs_device->model_name,
+                'software_version' => $acs_device->software_version,
+                'ip_address' => $acs_device->ip_address,
+                'mac_address' => $acs_device->mac_address,
+                'status' => $acs_device->status,
+                'last_inform' => optional($acs_device->last_inform)->toIso8601String(),
+            ],
+            'diagnostics_and_optical' => $extracted,
+            'parameter_count' => count($parameters),
+            'parameters' => $parameters,
+        ];
+
+        $safeSerial = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $acs_device->serial_number) ?: ('device_' . $acs_device->id);
+        $filename = 'acs-backup-' . $safeSerial . '-' . now()->format('Ymd-His') . '.json';
+
+        return response()->streamDownload(function () use ($snapshot) {
+            echo json_encode($snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }, $filename, [
+            'Content-Type' => 'application/json; charset=utf-8',
+        ]);
+    }
+
+    /**
+     * Extract optical telemetry and TR-069 diagnostic results from cached/normalized device data.
+     */
+    protected function extractDiagnosticsAndOptical(AcsDevice $acs_device, ?array $deviceData): array
+    {
+        $deviceData = is_array($deviceData) ? $deviceData : [];
+
+        // Optical RX/TX/Temp across Nokia (X_ALU_OntOpticalParam), Huawei, ZTE, Realtek, Broadcom
+        $opt = data_get($deviceData, 'InternetGatewayDevice.X_ALU_OntOpticalParam.RXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANPONInterfaceConfig.RXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANGPONInterfaceConfig.RXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.RXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.X_CT-COM_GponInterfaceConfig.RXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANPONInterfaceConfig.OpticalSignalLevel._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLInterfaceConfig.X_BROADCOM_COM_RxPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLDiagnostics.RxPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANDSLInterfaceConfig.UpstreamAttenuation._value');
+
+        $optTx = data_get($deviceData, 'InternetGatewayDevice.X_ALU_OntOpticalParam.TXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANPONInterfaceConfig.TXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.WANGPONInterfaceConfig.TXPower._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.TXPower._value');
+
+        $optTemp = data_get($deviceData, 'InternetGatewayDevice.X_ALU_OntOpticalParam.TransceiverTemperature._value')
+            ?? data_get($deviceData, 'InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.TransceiverTemperature._value');
+
+        $opticalSource = $opt !== null ? 'acs' : null;
+        if ($opt === null) {
+            $serialUpper = strtoupper((string) $acs_device->serial_number);
+            $onu = \App\Models\OltDiscoveredOnu::where('removal_pending', false)
+                ->whereRaw('UPPER(serial_number) = ?', [$serialUpper])
+                ->orderByDesc('updated_at')
+                ->first();
+            if (!$onu && $acs_device->subscriber_id) {
+                $onu = \App\Models\OltDiscoveredOnu::where('removal_pending', false)
+                    ->where('subscriber_id', $acs_device->subscriber_id)
+                    ->orderByDesc('updated_at')
+                    ->first();
+            }
+            if ($onu && $onu->rx_power !== null) {
+                $opt = (string) $onu->rx_power;
+                $opticalSource = 'olt';
+                $optTx ??= $onu->tx_power;
+                $optTemp ??= $onu->ont_temperature;
+            }
+        }
+
+        $opticalSignal = 'N/A';
+        if ($opt !== null && $opt !== '') {
+            $opticalSignal = $opticalSource === 'olt' ? ($opt . ' dBm (OLT)') : ($opt . ' dBm');
+        }
+
+        // Ping Diagnostics (TR-098 / TR-181 aliased)
+        $pingNode = data_get($deviceData, 'InternetGatewayDevice.IPPingDiagnostics', []);
+        $pingStatus = data_get($pingNode, 'DiagnosticsState._value', 'None');
+        $pingHost = data_get($pingNode, 'Host._value', '');
+        $pingReps = data_get($pingNode, 'NumberOfRepetitions._value', '4');
+        $pingSuccess = data_get($pingNode, 'SuccessCount._value', '0');
+        $pingFailure = data_get($pingNode, 'FailureCount._value', '0');
+        $pingMin = data_get($pingNode, 'MinimumResponseTime._value', '0');
+        $pingAvg = data_get($pingNode, 'AverageResponseTime._value', '0');
+        $pingMax = data_get($pingNode, 'MaximumResponseTime._value', '0');
+
+        // TraceRoute Diagnostics + RouteHops table
+        $traceNode = data_get($deviceData, 'InternetGatewayDevice.TraceRouteDiagnostics', []);
+        $traceStatus = data_get($traceNode, 'DiagnosticsState._value', 'None');
+        $traceHost = data_get($traceNode, 'Host._value', '');
+        $traceTime = data_get($traceNode, 'ResponseTime._value', '0');
+        $traceHops = [];
+        $rawHops = data_get($traceNode, 'RouteHops');
+        if (is_array($rawHops)) {
+            $sortedKeys = array_filter(array_keys($rawHops), static fn ($k) => !str_starts_with((string) $k, '_') && is_numeric($k));
+            usort($sortedKeys, static fn ($a, $b) => (int) $a <=> (int) $b);
+            foreach ($sortedKeys as $key) {
+                $hop = $rawHops[$key];
+                if (!is_array($hop) || (!isset($hop['HopHost']) && !isset($hop['HopHostAddress']) && !isset($hop['HopRTTimes']))) {
+                    continue;
+                }
+                $traceHops[] = [
+                    'hop' => (int) $key,
+                    'host' => (string) data_get($hop, 'HopHost._value', ''),
+                    'ip' => (string) data_get($hop, 'HopHostAddress._value', ''),
+                    'error' => (string) data_get($hop, 'HopErrorCode._value', '0'),
+                    'rtt' => (string) data_get($hop, 'HopRTTimes._value', ''),
+                ];
+            }
+        }
+
+        // Speed Test (TR-143 DownloadDiagnostics)
+        $dlNode = data_get($deviceData, 'InternetGatewayDevice.DownloadDiagnostics', []);
+        $speedStatus = data_get($dlNode, 'DiagnosticsState._value', 'None');
+        $speedUrl = data_get($dlNode, 'DownloadURL._value', '');
+        $bytes = (int) data_get($dlNode, 'TestBytesReceived._value', 0);
+        $bom = data_get($dlNode, 'BOMTime._value');
+        $eom = data_get($dlNode, 'EOMTime._value');
+        $speedMbps = 'N/A';
+        if ($bom && $eom && $bytes > 0) {
+            try {
+                $t1 = (float) (new \DateTimeImmutable((string) $bom))->format('U.u');
+                $t2 = (float) (new \DateTimeImmutable((string) $eom))->format('U.u');
+                $diff = $t2 - $t1;
+                if ($diff <= 0) {
+                    $diff = (float) (strtotime((string) $eom) - strtotime((string) $bom));
+                }
+                if ($diff > 0) {
+                    $speedMbps = round(($bytes * 8) / ($diff * 1000000), 2) . ' Mbps';
+                }
+            } catch (\Throwable $e) {
+                $diff = strtotime((string) $eom) - strtotime((string) $bom);
+                if ($diff > 0) {
+                    $speedMbps = round(($bytes * 8) / ($diff * 1000000), 2) . ' Mbps';
+                }
+            }
+        }
+
+        // Neighboring Wi-Fi (Nokia X_ALU-COM_NeighboringWiFiDiagnostic or standard WLANConfiguration.1.NeighboringWiFiDiagnostic)
+        $aluNeigh = data_get($deviceData, 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic');
+        $stdNeigh = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic');
+        $neighNode = null;
+        if (is_array($aluNeigh) && (!empty(data_get($aluNeigh, 'Result')) || !in_array((string) data_get($aluNeigh, 'DiagnosticsState._value', 'None'), ['None', ''], true))) {
+            $neighNode = $aluNeigh;
+        } elseif (is_array($stdNeigh) && (!empty(data_get($stdNeigh, 'Result')) || !in_array((string) data_get($stdNeigh, 'DiagnosticsState._value', 'None'), ['None', ''], true))) {
+            $neighNode = $stdNeigh;
+        } else {
+            $neighNode = is_array($aluNeigh) ? $aluNeigh : (is_array($stdNeigh) ? $stdNeigh : []);
+        }
+
+        $wifiScanStatus = data_get($neighNode, 'DiagnosticsState._value', 'None');
+        $wifiNeighbors = [];
+        $neighborsNode = data_get($neighNode, 'Result');
+        if (is_array($neighborsNode)) {
+            foreach ($neighborsNode as $key => $neighbor) {
+                if (is_array($neighbor) && isset($neighbor['SSID']) && !str_starts_with((string) $key, '_')) {
+                    $wifiNeighbors[] = [
+                        'ssid' => data_get($neighbor, 'SSID._value', 'Hidden'),
+                        'bssid' => data_get($neighbor, 'BSSID._value', 'N/A'),
+                        'channel' => data_get($neighbor, 'Channel._value', 'N/A'),
+                        'signal' => data_get($neighbor, 'SignalStrength._value', 'N/A'),
+                        'band' => data_get($neighbor, 'OperatingFrequencyBand._value', data_get($neighbor, 'Band._value', '')),
+                        'security' => data_get($neighbor, 'SecurityModeEnabled._value', ''),
+                    ];
+                }
+            }
+        }
+
+        return [
+            'optical_signal' => $opticalSignal,
+            'optical_tx' => $optTx !== null && $optTx !== '' ? (string) $optTx : null,
+            'optical_temp' => $optTemp !== null && $optTemp !== '' ? (string) $optTemp : null,
+            'ping_status' => (string) $pingStatus,
+            'ping_host' => (string) $pingHost,
+            'ping_reps' => (string) $pingReps,
+            'ping_success' => (string) $pingSuccess,
+            'ping_failure' => (string) $pingFailure,
+            'ping_min' => (string) $pingMin,
+            'ping_avg' => (string) $pingAvg,
+            'ping_max' => (string) $pingMax,
+            'traceroute_status' => (string) $traceStatus,
+            'traceroute_host' => (string) $traceHost,
+            'traceroute_time' => (string) $traceTime,
+            'traceroute_hops' => $traceHops,
+            'speedtest_status' => (string) $speedStatus,
+            'speedtest_url' => (string) $speedUrl,
+            'speedtest_bytes' => $bytes,
+            'speedtest_speed' => $speedMbps,
+            'wifi_scan_status' => (string) $wifiScanStatus,
+            'wifi_neighbors' => $wifiNeighbors,
+        ];
+    }
+
+    protected function wifiNeighborBasePath(AcsDevice $acs_device, ?array $deviceData = null): string
+    {
+        if (is_array($deviceData) && is_array(data_get($deviceData, 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic'))) {
+            return 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic';
+        }
+        $hasAluParam = \Illuminate\Support\Facades\DB::table('acs_parameters')
+            ->where('device_id', $acs_device->id)
+            ->where('parameter', 'like', 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic.%')
+            ->exists();
+        if ($hasAluParam) {
+            return 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic';
+        }
+        $serial = strtoupper((string) $acs_device->serial_number);
+        $mfg = strtoupper((string) $acs_device->manufacturer);
+        if (str_starts_with($serial, 'ALCL') || str_contains($mfg, 'ALCATEL') || str_contains($mfg, 'NOKIA')) {
+            return 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic';
+        }
+        return 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic';
+    }
+
+    protected function detectWanVlanParam(AcsDevice $acs_device, ?array $deviceData, string $devIdx): string
+    {
+        $connDevPrefix = "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.{$devIdx}.";
+        $candidates = [
+            'X_CT-COM_WANGponLinkConfig.VLANIDMark',
+            'WANGponLinkConfig.VLANIDMark',
+            'WANEthernetLinkConfig.X_BROADCOM_COM_VLANID',
+            'X_HW_VLAN',
+        ];
+        if (is_array($deviceData)) {
+            foreach ($candidates as $cand) {
+                if (data_get($deviceData, $connDevPrefix . $cand) !== null) {
+                    return $connDevPrefix . $cand;
+                }
+            }
+        }
+        $serial = strtoupper((string) $acs_device->serial_number);
+        $mfg = strtoupper((string) $acs_device->manufacturer);
+        if (str_starts_with($serial, 'ALCL') || str_contains($mfg, 'ALCATEL') || str_contains($mfg, 'NOKIA')) {
+            return $connDevPrefix . 'X_CT-COM_WANGponLinkConfig.VLANIDMark';
+        }
+        return $connDevPrefix . 'WANEthernetLinkConfig.X_BROADCOM_COM_VLANID';
     }
 
     public function syncFromAcs()

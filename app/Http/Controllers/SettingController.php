@@ -146,6 +146,7 @@ class SettingController extends Controller{
         $validated = $request->validate([
             'acs_cr_username' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._@\-]+$/'],
             'acs_cr_password' => ['nullable', 'string', 'min:8', 'max:64'],
+            'acs_cr_proxy' => ['nullable', 'string', 'max:255', 'regex:/^(socks4a?|socks5h?|https?):\/\/[A-Za-z0-9.\-:]+(:\d+)?$/i'],
             'acs_inform_interval' => ['nullable', 'integer', 'min:60', 'max:86400'],
             'acs_cwmp_username' => ['nullable', 'string', 'max:64'],
             'acs_cwmp_password' => ['nullable', 'string', 'max:64'],
@@ -156,6 +157,7 @@ class SettingController extends Controller{
             'acs_url' => '',
             'acs_username' => '',
             'acs_password' => '',
+            'acs_cr_proxy' => trim((string) ($validated['acs_cr_proxy'] ?? '')),
             'acs_inform_interval' => (string) ($validated['acs_inform_interval'] ?? \App\Services\BuiltinAcsService::DEFAULT_INFORM_INTERVAL),
             'acs_cwmp_username' => trim((string) ($validated['acs_cwmp_username'] ?? '')),
             'acs_cwmp_password' => (string) ($validated['acs_cwmp_password'] ?? ''),

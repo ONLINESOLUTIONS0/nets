@@ -145,50 +145,208 @@
 </div>
 
 @php
-    $autoWaitCommands = [
-        'RunPing' => ['time' => 10, 'tab' => 'ping', 'msg' => 'Ping started', 'refresh_cmd' => 'RefreshPing'],
-        'RunTraceRoute' => ['time' => 15, 'tab' => 'traceroute', 'msg' => 'Trace route started', 'refresh_cmd' => 'RefreshTraceRoute'],
-        'RunSpeedTest' => ['time' => 25, 'tab' => 'speedtest', 'msg' => 'Speed test started', 'refresh_cmd' => 'RefreshSpeedTest']
-    ];
-    
-    $activeCmd = null;
-    $isRefresh = str_contains(session('success'), "Command 'RefreshParams'") || str_contains(session('success'), "Command 'RefreshPing'") || str_contains(session('success'), "Command 'RefreshTraceRoute'") || str_contains(session('success'), "Command 'RefreshSpeedTest'");
-    
-    foreach($autoWaitCommands as $cmd => $opts) {
-        if(str_contains(session('success'), "Command '{$cmd}'")) {
-            $activeCmd = $opts;
-            break;
-        }
-    }
+    $activeDiag = session('active_diag');
+    $isRefresh = !$activeDiag && (
+        str_contains((string) session('success'), "Command 'RefreshParams'") ||
+        str_contains((string) session('success'), "Command 'RefreshWiFi2G'") ||
+        str_contains((string) session('success'), "Command 'RefreshWiFi5G'")
+    );
 @endphp
 
-@if($activeCmd)
+@if($activeDiag)
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        setTimeout(() => {
-            let tabLink = document.querySelector('[data-target="{{ $activeCmd['tab'] }}"]');
-            if(tabLink) tabLink.click();
-            
-            let pane = document.getElementById('pane-{{ $activeCmd['tab'] }}');
-            if(pane) {
-                let countdown = {{ $activeCmd['time'] }};
-                let banner = document.createElement('div');
-                banner.style = "background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); padding: 16px; border-radius: 8px; color: #38bdf8; margin-bottom: 16px; font-weight: 600;";
-                let card = pane.querySelector('.glass-card');
-                card.insertBefore(banner, card.firstChild);
-                
-                let interval = setInterval(() => {
-                    banner.innerHTML = `<i class="fas fa-spinner fa-spin"></i> {{ $activeCmd['msg'] }}. Waiting for router to finish... ${countdown}s remaining`;
-                    countdown--;
-                    if(countdown < 0) {
-                        clearInterval(interval);
-                        banner.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Fetching results from ACS...`;
-                        setTimeout(() => {
-                            executeCommand('{{ $activeCmd["refresh_cmd"] }}');
-                        }, 500);
+        const activeDiag = @json($activeDiag);
+        const statusUrl = @json(route('acs-devices.diagnostics-status', $acs_device->id));
+
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function stateColor(st) {
+            if (st === 'Complete' || st === 'Completed') return '#16a34a';
+            if (String(st).startsWith('Error')) return '#ef4444';
+            return 'var(--text-primary)';
+        }
+
+        function updateDiagnosticPaneDom(tab, d) {
+            if (!d) return;
+            if (tab === 'ping') {
+                const st = document.getElementById('ping-status-text');
+                if (st) {
+                    st.textContent = d.ping_status || 'None';
+                    st.style.color = stateColor(d.ping_status);
+                }
+                const grid = document.getElementById('ping-results-grid');
+                if (grid && (d.ping_status === 'Complete' || d.ping_status === 'Completed' || Number(d.ping_success) > 0 || Number(d.ping_failure) > 0)) {
+                    grid.style.display = 'grid';
+                }
+                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+                setTxt('ping-host-val', d.ping_host || '—');
+                setTxt('ping-success-val', (d.ping_success ?? '0') + ' / ' + (d.ping_reps || '4'));
+                setTxt('ping-failure-val', d.ping_failure ?? '0');
+                setTxt('ping-min-val', (d.ping_min ?? '0') + ' ms');
+                setTxt('ping-avg-val', (d.ping_avg ?? '0') + ' ms');
+                setTxt('ping-max-val', (d.ping_max ?? '0') + ' ms');
+            } else if (tab === 'traceroute') {
+                const st = document.getElementById('traceroute-status-text');
+                if (st) {
+                    st.textContent = d.traceroute_status || 'None';
+                    st.style.color = stateColor(d.traceroute_status);
+                }
+                const summary = document.getElementById('traceroute-summary');
+                const hops = Array.isArray(d.traceroute_hops) ? d.traceroute_hops : [];
+                if (summary && (d.traceroute_host || hops.length > 0 || d.traceroute_status === 'Complete' || d.traceroute_status === 'Completed')) {
+                    summary.style.display = 'grid';
+                }
+                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+                setTxt('traceroute-host-val', d.traceroute_host || '—');
+                setTxt('traceroute-time-val', (d.traceroute_time ?? '0') + ' ms');
+                setTxt('traceroute-hopcount-val', String(hops.length));
+
+                const wrap = document.getElementById('traceroute-hops-wrap');
+                if (wrap) {
+                    if (hops.length === 0) {
+                        wrap.innerHTML = '<div style="padding: 20px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">No RouteHops recorded yet. Wait a few seconds and click Refresh Results if a trace was just started.</div>';
+                    } else {
+                        let rows = hops.map(h => `
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 10px 8px; color: var(--text-muted); font-weight: 600;">${escapeHtml(h.hop)}</td>
+                                <td style="padding: 10px 8px; color: var(--text-primary);">${escapeHtml(h.host || '—')}</td>
+                                <td style="padding: 10px 8px; color: var(--text-secondary); font-family: monospace;">${escapeHtml(h.ip || '*')}</td>
+                                <td style="padding: 10px 8px; color: var(--text-primary); font-family: monospace;">${escapeHtml(h.rtt || '—')} ms</td>
+                                <td style="padding: 10px 8px; color: var(--text-secondary);">${escapeHtml(h.error ?? '0')}</td>
+                            </tr>`).join('');
+                        wrap.innerHTML = `
+                            <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                                <thead>
+                                    <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
+                                        <th style="padding: 10px 8px;">#</th>
+                                        <th style="padding: 10px 8px;">Hop Host</th>
+                                        <th style="padding: 10px 8px;">IP Address</th>
+                                        <th style="padding: 10px 8px;">RTT (ms)</th>
+                                        <th style="padding: 10px 8px;">Err</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rows}</tbody>
+                            </table>`;
                     }
-                }, 1000);
+                }
+            } else if (tab === 'speedtest') {
+                const st = document.getElementById('speedtest-status-text');
+                if (st) {
+                    st.textContent = d.speedtest_status || 'None';
+                    st.style.color = stateColor(d.speedtest_status);
+                }
+                const box = document.getElementById('speedtest-result-box');
+                if (box && (d.speedtest_status === 'Complete' || d.speedtest_status === 'Completed')) {
+                    box.style.display = 'grid';
+                }
+                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+                setTxt('speedtest-speed-val', d.speedtest_speed || 'N/A');
+                setTxt('speedtest-bytes-val', Number(d.speedtest_bytes || 0).toLocaleString() + ' bytes');
+            } else if (tab === 'neighboring') {
+                const st = document.getElementById('wifi-scan-status-text');
+                if (st) st.textContent = d.wifi_scan_status || 'None';
+                const wrap = document.getElementById('neighboring-table-wrap');
+                const list = Array.isArray(d.wifi_neighbors) ? d.wifi_neighbors : [];
+                if (wrap) {
+                    if (list.length === 0) {
+                        wrap.innerHTML = '<div style="padding: 30px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">No neighboring networks found yet. If scan just finished, click Refresh Scan Results.</div>';
+                    } else {
+                        let rows = list.map(net => {
+                            const sig = Number(net.signal);
+                            const sigColor = sig > -60 ? '#16a34a' : (sig > -80 ? '#d97706' : '#ef4444');
+                            return `<tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 12px 8px; color: var(--text-primary); font-weight: 500;">${escapeHtml(net.ssid || 'Hidden')}</td>
+                                <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">${escapeHtml(net.bssid || 'N/A')}</td>
+                                <td style="padding: 12px 8px; color: var(--text-secondary);">${escapeHtml(net.channel || 'N/A')}</td>
+                                <td style="padding: 12px 8px; color: ${sigColor}; font-weight: 600;">${escapeHtml(net.signal ?? 'N/A')} dBm</td>
+                            </tr>`;
+                        }).join('');
+                        wrap.innerHTML = `<table style="width: 100%; border-collapse: collapse; text-align: left;">
+                            <thead><tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
+                                <th style="padding: 12px 8px;">SSID</th><th style="padding: 12px 8px;">BSSID</th><th style="padding: 12px 8px;">Channel</th><th style="padding: 12px 8px;">Signal</th>
+                            </tr></thead><tbody>${rows}</tbody></table>`;
+                    }
+                }
             }
+        }
+
+        setTimeout(() => {
+            const tabLink = document.querySelector('[data-target="' + activeDiag.tab + '"]');
+            if (tabLink) tabLink.click();
+
+            const pane = document.getElementById('pane-' + activeDiag.tab);
+            const card = pane ? pane.querySelector('.glass-card') : null;
+            if (!pane || !card) return;
+
+            let existing = document.getElementById('live-diag-banner');
+            if (existing) existing.remove();
+
+            const banner = document.createElement('div');
+            banner.id = 'live-diag-banner';
+            banner.style = 'background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); padding: 14px 16px; border-radius: 8px; color: #0284c7; margin-bottom: 16px; font-weight: 600;';
+            const crMsg = activeDiag.cr_sent
+                ? ('CR HTTP ' + (activeDiag.cr_status || 200) + ' sent')
+                : ('Waiting for Periodic Inform (' + (activeDiag.cr_reason || 'CR unreachable') + ')');
+            banner.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${escapeHtml(activeDiag.label)} queued (${escapeHtml(crMsg)}). Polling ONT...`;
+            card.insertBefore(banner, card.firstChild);
+
+            let polls = 0;
+            const maxPolls = activeDiag.cr_sent ? 45 : 70;
+            const pollTimer = setInterval(async () => {
+                polls++;
+                try {
+                    const params = new URLSearchParams({
+                        diag: activeDiag.tab,
+                        task_id: activeDiag.task_id ? String(activeDiag.task_id) : ''
+                    });
+                    if (polls === 6 && !activeDiag.cr_sent) {
+                        params.set('nudge', '1');
+                    }
+                    const resp = await fetch(statusUrl + '?' + params.toString(), {
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (!resp.ok) return;
+                    const res = await resp.json();
+                    updateDiagnosticPaneDom(activeDiag.tab, res.data);
+
+                    if (res.failed) {
+                        clearInterval(pollTimer);
+                        banner.style.background = 'rgba(239, 68, 68, 0.1)';
+                        banner.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+                        banner.style.color = '#ef4444';
+                        banner.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${escapeHtml(activeDiag.label)} failed: ${escapeHtml(res.task_error || 'CPE error')}`;
+                        return;
+                    }
+
+                    if (res.ready) {
+                        clearInterval(pollTimer);
+                        banner.style.background = 'rgba(34, 197, 94, 0.1)';
+                        banner.style.borderColor = 'rgba(34, 197, 94, 0.4)';
+                        banner.style.color = '#16a34a';
+                        banner.innerHTML = `<i class="fas fa-check-circle"></i> ${escapeHtml(activeDiag.label)} completed — State: ${escapeHtml(res.diag_state || 'Complete')}.`;
+                        return;
+                    }
+
+                    const statusSummary = `Task: ${res.task_status || 'pending'}` +
+                        (res.followup_status ? `, Sync: ${res.followup_status}` : '') +
+                        `, CPE State: ${res.diag_state || 'None'} (${polls * 2}s)`;
+                    banner.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${escapeHtml(activeDiag.label)} running — ${escapeHtml(statusSummary)}`;
+                } catch (e) {
+                    // keep polling cleanly
+                }
+
+                if (polls >= maxPolls) {
+                    clearInterval(pollTimer);
+                    banner.innerHTML = `<i class="fas fa-clock"></i> Still waiting on ONT check-in. Click "Refresh Results" once the router completes its Periodic Inform.`;
+                }
+            }, 2500);
         }, 100);
     });
 </script>
@@ -198,18 +356,14 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         let banner = document.createElement('div');
-        banner.style = "background: rgba(56, 189, 248, 0.95); border: 1px solid rgba(56, 189, 248, 1); padding: 16px 24px; border-radius: 8px; color: #fff; margin-bottom: 16px; font-weight: 600; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3);";
+        banner.style = "background: rgba(56, 189, 248, 0.95); border: 1px solid rgba(56, 189, 248, 1); padding: 14px 20px; border-radius: 8px; color: #fff; margin-bottom: 16px; font-weight: 600; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3); position: fixed; top: 20px; right: 20px; z-index: 9999;";
         document.body.appendChild(banner);
-        banner.style.position = 'fixed';
-        banner.style.top = '20px';
-        banner.style.right = '20px';
-        banner.style.zIndex = '9999';
-        
-        let countdown = 3;
+
+        let countdown = 4;
         let interval = setInterval(() => {
-            banner.innerHTML = `<i class="fas fa-sync fa-spin"></i> Updating dashboard with new data in ${countdown}s...`;
+            banner.innerHTML = `<i class="fas fa-sync fa-spin"></i> Syncing updated parameters in ${countdown}s...`;
             countdown--;
-            if(countdown < 0) {
+            if (countdown < 0) {
                 clearInterval(interval);
                 window.location.reload();
             }
@@ -218,6 +372,12 @@
 </script>
 @endif
 
+@endif
+
+@if(session('error'))
+<div style="background: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; padding: 16px 20px; border-radius: 8px; color: #ef4444; margin-bottom: 24px; font-weight: 500; display: flex; align-items: center; gap: 12px;">
+    <i class="fas fa-exclamation-circle" style="font-size: 20px;"></i> {{ session('error') }}
+</div>
 @endif
 
 <div class="acs-show-layout">
@@ -699,38 +859,128 @@
         <!-- PANE: PING DIAGNOSTIC -->
         <div id="pane-ping" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-network-wired" style="color: var(--accent-blue); margin-right: 8px;"></i> Ping Diagnostic</h3>
-                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
-                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Last Status</div>
-                    <div style="color: {{ $extracted['ping_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['ping_status'] }}</div>
-                    
-                    @if($extracted['ping_status'] === 'Complete')
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 16px;"><i class="fas fa-network-wired" style="color: var(--accent-blue); margin-right: 8px;"></i> Ping Diagnostic</h3>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 20px; padding: 14px; background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <div style="flex: 1 1 220px;">
+                        <label for="ping_host_input" style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Target Host / IP</label>
+                        <input type="text" id="ping_host_input" value="{{ $extracted['ping_host'] ?: '8.8.8.8' }}" placeholder="8.8.8.8 or hostname" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-primary);">
+                    </div>
+                    <div style="width: 110px;">
+                        <label for="ping_count_input" style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Count</label>
+                        <input type="number" id="ping_count_input" min="1" max="20" value="{{ (int) ($extracted['ping_reps'] ?: 4) }}" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-primary);">
+                    </div>
+                    <button type="button" onclick="runInlinePing()" class="btn" style="padding: 9px 18px; background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #2563eb; border-radius: 8px; cursor: pointer; font-weight: 600;">Run Ping</button>
+                    <button type="button" onclick="executeCommand('RefreshPing')" class="btn" style="padding: 9px 16px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; cursor: pointer; font-weight: 500;">Refresh Results</button>
+                </div>
+
+                @php
+                    $pingOk = in_array($extracted['ping_status'], ['Complete', 'Completed'], true);
+                    $pingErr = str_starts_with((string) $extracted['ping_status'], 'Error');
+                @endphp
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color);">
+                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
+                    <div id="ping-status-text" style="color: {{ $pingOk ? '#16a34a' : ($pingErr ? '#ef4444' : 'var(--text-primary)') }}; font-weight: 600; font-size: 16px;">{{ $extracted['ping_status'] }}</div>
+
+                    <div id="ping-results-grid" style="display: {{ ($pingOk || (int) $extracted['ping_success'] > 0 || (int) $extracted['ping_failure'] > 0) ? 'grid' : 'none' }}; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color);">
                         <div>
-                            <div style="color: var(--text-muted); font-size: 12px;">Success Count</div>
-                            <div style="color: var(--text-primary); font-weight: 500;">{{ $extracted['ping_success'] }} / 4</div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Target Host</div>
+                            <div id="ping-host-val" style="color: var(--text-primary); font-weight: 600; font-family: monospace;">{{ $extracted['ping_host'] ?: '—' }}</div>
                         </div>
                         <div>
-                            <div style="color: var(--text-muted); font-size: 12px;">Avg Response Time</div>
-                            <div style="color: var(--text-primary); font-weight: 500;">{{ $extracted['ping_avg'] }} ms</div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Success / Sent</div>
+                            <div id="ping-success-val" style="color: #16a34a; font-weight: 600;">{{ $extracted['ping_success'] }} / {{ $extracted['ping_reps'] ?: '4' }}</div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Failed</div>
+                            <div id="ping-failure-val" style="color: var(--text-primary); font-weight: 600;">{{ $extracted['ping_failure'] ?? '0' }}</div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Min RTT</div>
+                            <div id="ping-min-val" style="color: var(--text-primary); font-weight: 600;">{{ $extracted['ping_min'] ?? '0' }} ms</div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Avg RTT</div>
+                            <div id="ping-avg-val" style="color: var(--text-primary); font-weight: 600;">{{ $extracted['ping_avg'] }} ms</div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Max RTT</div>
+                            <div id="ping-max-val" style="color: var(--text-primary); font-weight: 600;">{{ $extracted['ping_max'] ?? '0' }} ms</div>
                         </div>
                     </div>
-                    @endif
                 </div>
-                <button onclick="executeCommand('RunPing')" class="btn" style="padding: 10px 20px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.2); color: var(--accent-blue); border-radius: 8px; cursor: pointer; font-weight: 500;">Run New Ping</button>
-                <p style="color: #64748b; font-size: 12px; margin-top: 12px;"><i class="fas fa-info-circle"></i> Diagnostics are asynchronous. Wait a few seconds and click 'Refresh Parameters' in Actions to see results.</p>
             </div>
         </div>
 
         <!-- PANE: TRACE ROUTE DIAGNOSTIC -->
         <div id="pane-traceroute" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-route" style="color: #f43f5e; margin-right: 8px;"></i> Trace Route Diagnostic</h3>
-                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
-                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Last Status</div>
-                    <div style="color: {{ $extracted['traceroute_status'] === 'Complete' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['traceroute_status'] }}</div>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 16px;"><i class="fas fa-route" style="color: #f43f5e; margin-right: 8px;"></i> Trace Route Diagnostic</h3>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 20px; padding: 14px; background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <div style="flex: 1 1 260px;">
+                        <label for="traceroute_host_input" style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Target Host / IP</label>
+                        <input type="text" id="traceroute_host_input" value="{{ $extracted['traceroute_host'] ?: '8.8.8.8' }}" placeholder="8.8.8.8 or hostname" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-primary);">
+                    </div>
+                    <button type="button" onclick="runInlineTraceRoute()" class="btn" style="padding: 9px 18px; background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.35); color: #e11d48; border-radius: 8px; cursor: pointer; font-weight: 600;">Run Trace Route</button>
+                    <button type="button" onclick="executeCommand('RefreshTraceRoute')" class="btn" style="padding: 9px 16px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; cursor: pointer; font-weight: 500;">Refresh Results</button>
                 </div>
-                <button onclick="executeCommand('RunTraceRoute')" class="btn" style="padding: 10px 20px; background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.2); color: #f43f5e; border-radius: 8px; cursor: pointer; font-weight: 500;">Run Trace Route</button>
+
+                @php
+                    $traceOk = in_array($extracted['traceroute_status'], ['Complete', 'Completed'], true);
+                    $traceErr = str_starts_with((string) $extracted['traceroute_status'], 'Error');
+                    $traceHops = $extracted['traceroute_hops'] ?? [];
+                @endphp
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
+                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
+                    <div id="traceroute-status-text" style="color: {{ $traceOk ? '#16a34a' : ($traceErr ? '#ef4444' : 'var(--text-primary)') }}; font-weight: 600; font-size: 16px;">{{ $extracted['traceroute_status'] }}</div>
+
+                    <div id="traceroute-summary" style="display: {{ ($traceOk || !empty($extracted['traceroute_host']) || count($traceHops) > 0) ? 'grid' : 'none' }}; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color);">
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Target Host</div>
+                            <div id="traceroute-host-val" style="color: var(--text-primary); font-weight: 600; font-family: monospace;">{{ $extracted['traceroute_host'] ?: '—' }}</div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Total Response Time</div>
+                            <div id="traceroute-time-val" style="color: var(--text-primary); font-weight: 600;">{{ $extracted['traceroute_time'] ?? '0' }} ms</div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Hops Reached</div>
+                            <div id="traceroute-hopcount-val" style="color: var(--text-primary); font-weight: 600;">{{ count($traceHops) }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="traceroute-hops-wrap">
+                    @if(count($traceHops) > 0)
+                    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
+                                <th style="padding: 10px 8px;">#</th>
+                                <th style="padding: 10px 8px;">Hop Host</th>
+                                <th style="padding: 10px 8px;">IP Address</th>
+                                <th style="padding: 10px 8px;">RTT (ms)</th>
+                                <th style="padding: 10px 8px;">Err</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($traceHops as $hop)
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 10px 8px; color: var(--text-muted); font-weight: 600;">{{ $hop['hop'] }}</td>
+                                <td style="padding: 10px 8px; color: var(--text-primary);">{{ $hop['host'] ?: '—' }}</td>
+                                <td style="padding: 10px 8px; color: var(--text-secondary); font-family: monospace;">{{ $hop['ip'] ?: '*' }}</td>
+                                <td style="padding: 10px 8px; color: var(--text-primary); font-family: monospace;">{{ $hop['rtt'] ?: '—' }} ms</td>
+                                <td style="padding: 10px 8px; color: var(--text-secondary);">{{ $hop['error'] ?? '0' }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    @else
+                    <div style="padding: 20px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">
+                        No RouteHops recorded yet. Run Trace Route above to populate hop-by-hop latency.
+                    </div>
+                    @endif
+                </div>
             </div>
         </div>
 
@@ -787,19 +1037,36 @@
         <!-- PANE: SPEED TEST -->
         <div id="pane-speedtest" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
-                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-tachometer-alt" style="color: #f59e0b; margin-right: 8px;"></i> Speed Test (TR-143)</h3>
-                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 20px;">
-                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
-                    <div style="color: {{ $extracted['speedtest_status'] === 'Completed' ? '#4ade80' : '#f1f5f9' }}; font-weight: 600; font-size: 16px;">{{ $extracted['speedtest_status'] }}</div>
-                    
-                    @if($extracted['speedtest_status'] === 'Completed')
-                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
-                        <div style="color: var(--text-muted); font-size: 12px;">Download Speed</div>
-                        <div style="color: #f59e0b; font-weight: 600; font-size: 24px;">{{ $extracted['speedtest_speed'] }}</div>
+                <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 16px;"><i class="fas fa-tachometer-alt" style="color: #f59e0b; margin-right: 8px;"></i> Speed Test (TR-143)</h3>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 20px; padding: 14px; background: var(--surface-subtle); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <div style="flex: 1 1 280px;">
+                        <label for="speedtest_url_input" style="display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">HTTP Download Test URL</label>
+                        <input type="text" id="speedtest_url_input" value="{{ $extracted['speedtest_url'] ?? '' }}" placeholder="http://speedtest.tele2.net/10MB.zip" style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-primary);">
                     </div>
-                    @endif
+                    <button type="button" onclick="runInlineSpeedTest()" class="btn" style="padding: 9px 18px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #d97706; border-radius: 8px; cursor: pointer; font-weight: 600;">Run Speed Test</button>
+                    <button type="button" onclick="executeCommand('RefreshSpeedTest')" class="btn" style="padding: 9px 16px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; cursor: pointer; font-weight: 500;">Refresh Results</button>
                 </div>
-                <button onclick="executeCommand('RunSpeedTest')" class="btn" style="padding: 10px 20px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.2); color: #f59e0b; border-radius: 8px; cursor: pointer; font-weight: 500;">Run Speed Test</button>
+
+                @php
+                    $speedOk = in_array($extracted['speedtest_status'], ['Complete', 'Completed'], true);
+                    $speedErr = str_starts_with((string) $extracted['speedtest_status'], 'Error');
+                @endphp
+                <div style="background: var(--card-bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color);">
+                    <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">Diagnostics State</div>
+                    <div id="speedtest-status-text" style="color: {{ $speedOk ? '#16a34a' : ($speedErr ? '#ef4444' : 'var(--text-primary)') }}; font-weight: 600; font-size: 16px;">{{ $extracted['speedtest_status'] }}</div>
+
+                    <div id="speedtest-result-box" style="display: {{ $speedOk ? 'grid' : 'none' }}; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-color);">
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Download Speed</div>
+                            <div id="speedtest-speed-val" style="color: #d97706; font-weight: 700; font-size: 24px;">{{ $extracted['speedtest_speed'] }}</div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 12px;">Bytes Received</div>
+                            <div id="speedtest-bytes-val" style="color: var(--text-primary); font-weight: 600; font-size: 16px;">{{ number_format((int) ($extracted['speedtest_bytes'] ?? 0)) }} bytes</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -807,37 +1074,42 @@
         <div id="pane-neighboring" class="tab-pane">
             <div class="glass-card" style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; overflow: hidden; padding: 24px;">
                 <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 20px;"><i class="fas fa-wifi" style="color: #10b981; margin-right: 8px;"></i> Neighboring Wi-Fi Scan</h3>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <div style="color: var(--text-muted); font-size: 13px;">Last Scan Status: <strong style="color: var(--text-primary);">{{ $extracted['wifi_scan_status'] }}</strong></div>
-                    <button onclick="executeCommand('RunWifiScan')" class="btn" style="padding: 8px 16px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); color: #10b981; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 13px;">Start Scan</button>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
+                    <div style="color: var(--text-muted); font-size: 13px;">Last Scan Status: <strong id="wifi-scan-status-text" style="color: var(--text-primary);">{{ $extracted['wifi_scan_status'] }}</strong></div>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" onclick="executeCommand('RefreshWifiScan')" class="btn" style="padding: 8px 14px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 13px;">Refresh Scan Results</button>
+                        <button type="button" onclick="executeCommand('RunWifiScan')" class="btn" style="padding: 8px 16px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #059669; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px;">Start Scan</button>
+                    </div>
                 </div>
-                
-                @if(count($extracted['wifi_neighbors']) > 0)
-                <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                    <thead>
-                        <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
-                            <th style="padding: 12px 8px;">SSID</th>
-                            <th style="padding: 12px 8px;">BSSID</th>
-                            <th style="padding: 12px 8px;">Channel</th>
-                            <th style="padding: 12px 8px;">Signal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($extracted['wifi_neighbors'] as $net)
-                        <tr style="border-bottom: 1px solid var(--border-color);">
-                            <td style="padding: 12px 8px; color: var(--text-primary); font-weight: 500;">{{ $net['ssid'] }}</td>
-                            <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">{{ $net['bssid'] }}</td>
-                            <td style="padding: 12px 8px; color: var(--text-secondary);">{{ $net['channel'] }}</td>
-                            <td style="padding: 12px 8px; color: {{ $net['signal'] > -60 ? '#4ade80' : ($net['signal'] > -80 ? '#fbbf24' : '#f87171') }};">{{ $net['signal'] }} dBm</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                @else
-                <div style="padding: 30px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">
-                    No neighboring networks found. Run a scan to populate.
+
+                <div id="neighboring-table-wrap">
+                    @if(count($extracted['wifi_neighbors']) > 0)
+                    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px;">
+                                <th style="padding: 12px 8px;">SSID</th>
+                                <th style="padding: 12px 8px;">BSSID</th>
+                                <th style="padding: 12px 8px;">Channel</th>
+                                <th style="padding: 12px 8px;">Signal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($extracted['wifi_neighbors'] as $net)
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 12px 8px; color: var(--text-primary); font-weight: 500;">{{ $net['ssid'] }}</td>
+                                <td style="padding: 12px 8px; color: var(--text-secondary); font-family: monospace;">{{ $net['bssid'] }}</td>
+                                <td style="padding: 12px 8px; color: var(--text-secondary);">{{ $net['channel'] }}</td>
+                                <td style="padding: 12px 8px; color: {{ (int) $net['signal'] > -60 ? '#16a34a' : ((int) $net['signal'] > -80 ? '#d97706' : '#ef4444') }}; font-weight: 600;">{{ $net['signal'] }} dBm</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    @else
+                    <div style="padding: 30px; background: var(--surface-subtle); border-radius: 8px; border: 1px dashed var(--border-color); color: var(--text-muted); text-align: center;">
+                        No neighboring networks found. Run a scan to populate.
+                    </div>
+                    @endif
                 </div>
-                @endif
             </div>
         </div>
 
@@ -913,9 +1185,8 @@
                     @php
                         $commands = [
                             'Refresh Parameters' => ['icon' => 'sync', 'cmd' => 'RefreshParams', 'color' => '#38bdf8'],
-                            'Zero Touch Provision' => ['icon' => 'magic', 'cmd' => 'ZTP', 'color' => '#a855f7'],
+                            'Zero Touch Provision' => ['icon' => 'magic', 'cmd' => 'ztp', 'color' => '#a855f7'],
                             'Upgrade Firmware' => ['icon' => 'upload', 'cmd' => 'FirmwareUpgrade', 'color' => '#4ade80'],
-                            'Backup Configuration' => ['icon' => 'download', 'cmd' => 'BackupConfig', 'color' => '#94a3b8'],
                             'Set Custom Parameter' => ['icon' => 'sliders-h', 'cmd' => 'setParameterValues', 'color' => '#f43f5e'],
                         ];
                     @endphp
@@ -934,6 +1205,14 @@
                         </button>
                     </form>
                     @endforeach
+
+                    <a href="{{ route('acs-devices.backup', $acs_device->id) }}" class="btn" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--surface-subtle); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; transition: all 0.2s; box-sizing: border-box;" onmouseover="this.style.background='var(--card-bg-hover)'" onmouseout="this.style.background='var(--surface-subtle)'">
+                        <div style="width: 24px; text-align: center; color: #64748b; font-size: 16px;">
+                            <i class="fas fa-download"></i>
+                        </div>
+                        Backup Configuration
+                        <i class="fas fa-chevron-right" style="margin-left: auto; font-size: 10px; color: #64748b;"></i>
+                    </a>
                 </div>
             </div>
 
@@ -975,8 +1254,8 @@
                         alert("SSID cannot be empty.");
                         return;
                     }
-                    if (payload.beacon_type !== 'None' && payload.password.length < 8) {
-                        alert("Password must be at least 8 characters long for WPA/WPA2.");
+                    if (payload.beacon_type !== 'None' && payload.password.length > 0 && payload.password.length < 8) {
+                        alert("New Wi-Fi password must be at least 8 characters long for WPA/WPA2.");
                         return;
                     }
                     
@@ -1111,24 +1390,35 @@
                         let pass = prompt("Enter new SIP Password:");
                         if (pass === null) return;
                         payload = { user: username, pass: pass };
-                        let min = prompt("Enter new DHCP Min Address (e.g. 192.168.1.2):");
-                        if (min === null) return;
-                        let max = prompt("Enter new DHCP Max Address (e.g. 192.168.1.254):");
-                        if (max === null) return;
-                        let enabled = confirm("Enable DHCP Server?") ? 'true' : 'false';
-                        payload = { min: min, max: max, enabled: enabled };
                     } else if (cmd === 'RunPing') {
-                        let host = prompt("Enter Host/IP to Ping (e.g. 8.8.8.8):");
-                        if (host === null || host.trim() === "") return;
-                        payload = { host: host.trim() };
+                        let elHost = document.getElementById('ping_host_input');
+                        let elCount = document.getElementById('ping_count_input');
+                        let host = elHost ? elHost.value.trim() : '';
+                        if (!host) {
+                            let p = prompt("Enter Host/IP to Ping (e.g. 8.8.8.8):", "8.8.8.8");
+                            if (p === null || p.trim() === "") return;
+                            host = p.trim();
+                        }
+                        let count = elCount ? (parseInt(elCount.value, 10) || 4) : 4;
+                        payload = { host: host, count: Math.max(1, Math.min(20, count)) };
                     } else if (cmd === 'RunTraceRoute') {
-                        let host = prompt("Enter Host/IP to Trace Route (e.g. 8.8.8.8):");
-                        if (host === null || host.trim() === "") return;
-                        payload = { host: host.trim() };
+                        let elHost = document.getElementById('traceroute_host_input');
+                        let host = elHost ? elHost.value.trim() : '';
+                        if (!host) {
+                            let p = prompt("Enter Host/IP to Trace Route (e.g. 8.8.8.8):", "8.8.8.8");
+                            if (p === null || p.trim() === "") return;
+                            host = p.trim();
+                        }
+                        payload = { host: host };
                     } else if (cmd === 'RunSpeedTest') {
-                        let url = prompt("Enter the HTTP/FTP file URL to download for the speed test:");
-                        if (url === null || url.trim() === "") return;
-                        payload = { url: url.trim() };
+                        let elUrl = document.getElementById('speedtest_url_input');
+                        let url = elUrl ? elUrl.value.trim() : '';
+                        if (!url) {
+                            let p = prompt("Enter the HTTP/HTTPS file URL to download for the speed test:");
+                            if (p === null || p.trim() === "") return;
+                            url = p.trim();
+                        }
+                        payload = { url: url };
                     } else if (cmd === 'RunWifiScan') {
                         if (!confirm("Start Neighboring Wi-Fi scan? This may take several seconds.")) return;
                     } else if (cmd === 'DeletePortMapping') {
@@ -1161,6 +1451,32 @@
                         document.getElementById('payloadInput').value = JSON.stringify(payload);
                         document.getElementById('commandForm').submit();
                     }
+                }
+                function runInlinePing() {
+                    let host = (document.getElementById('ping_host_input')?.value || '').trim();
+                    if (!host) {
+                        alert('Please enter a target host or IP address.');
+                        return;
+                    }
+                    executeCommand('RunPing');
+                }
+
+                function runInlineTraceRoute() {
+                    let host = (document.getElementById('traceroute_host_input')?.value || '').trim();
+                    if (!host) {
+                        alert('Please enter a target host or IP address.');
+                        return;
+                    }
+                    executeCommand('RunTraceRoute');
+                }
+
+                function runInlineSpeedTest() {
+                    let url = (document.getElementById('speedtest_url_input')?.value || '').trim();
+                    if (!url) {
+                        alert('Please enter an HTTP/HTTPS download URL.');
+                        return;
+                    }
+                    executeCommand('RunSpeedTest');
                 }
             </script>
         </div>

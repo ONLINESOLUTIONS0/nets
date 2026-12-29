@@ -251,6 +251,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('acs-devices/{acs_device}/refresh', [AcsDeviceController::class, 'refresh'])->name('acs-devices.refresh');
         Route::post('acs-devices/{acs_device}/quick-wifi', [AcsDeviceController::class, 'quickWifi'])->name('acs-devices.quick-wifi');
         Route::post('acs-devices/{acs_device}/command', [AcsDeviceController::class, 'sendCommand'])->name('acs-devices.command');
+        Route::get('acs-devices/{acs_device}/diagnostics-status', [AcsDeviceController::class, 'diagnosticsStatus'])->name('acs-devices.diagnostics-status');
+        Route::get('acs-devices/{acs_device}/backup', [AcsDeviceController::class, 'backup'])->name('acs-devices.backup');
         Route::resource('acs-logs', AcsLogController::class);
     });
 

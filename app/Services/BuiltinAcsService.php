@@ -82,6 +82,15 @@ class BuiltinAcsService
         return max(60, min(86400, $v ?: self::DEFAULT_INFORM_INTERVAL));
     }
 
+    public function crProxy(): string
+    {
+        $raw = trim((string) ($this->settings()['acs_cr_proxy'] ?? ''));
+        if ($raw === '' || !preg_match('#^(socks4a?|socks5h?|https?)://[A-Za-z0-9.\-:]+(:\d+)?$#i', $raw)) {
+            return '';
+        }
+        return $raw;
+    }
+
     // ---------------------------------------------------------------------
     // CWMP HTTP entry point
     // ---------------------------------------------------------------------
@@ -301,7 +310,13 @@ class BuiltinAcsService
         }
         $names = $root === 'Device'
             ? ['Device.IP.Diagnostics.']
-            : ['InternetGatewayDevice.IPPingDiagnostics.', 'InternetGatewayDevice.TraceRouteDiagnostics.', 'InternetGatewayDevice.DownloadDiagnostics.'];
+            : [
+                'InternetGatewayDevice.IPPingDiagnostics.',
+                'InternetGatewayDevice.TraceRouteDiagnostics.',
+                'InternetGatewayDevice.DownloadDiagnostics.',
+                'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic.',
+                'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic.',
+            ];
 
         if (!$this->hasOpenTaggedTask($device->id, 'diag_refresh')) {
             $this->queueTask($device, 'GetParameterValues', ['tag' => 'diag_refresh', 'names' => $names], [], false);
@@ -488,18 +503,34 @@ class BuiltinAcsService
                 return [[$pre . 'Username', (string) $p['username'], 'xsd:string'], [$pre . 'Password', (string) $p['password'], 'xsd:string']];
             case 'PingDiagnostics':
             case 'RunPing':
-                $host = (string) ($p['Host'] ?? $p['host'] ?? '8.8.8.8');
-                return [
+                $host = trim((string) ($p['Host'] ?? $p['host'] ?? '8.8.8.8'));
+                $count = max(1, min(10, (int) ($p['NumberOfRepetitions'] ?? $p['count'] ?? 4)));
+                $out = [
                     ["{$igd}IPPingDiagnostics.Host", $host, 'xsd:string'],
-                    ["{$igd}IPPingDiagnostics.NumberOfRepetitions", '4', 'xsd:unsignedInt'],
-                    ["{$igd}IPPingDiagnostics.DiagnosticsState", 'Requested', 'xsd:string'],
+                    ["{$igd}IPPingDiagnostics.NumberOfRepetitions", (string) $count, 'xsd:unsignedInt'],
+                    ["{$igd}IPPingDiagnostics.DataBlockSize", '56', 'xsd:unsignedInt'],
                 ];
+                if (!empty($p['interface'])) {
+                    $out[] = ["{$igd}IPPingDiagnostics.Interface", (string) $p['interface'], 'xsd:string'];
+                }
+                $out[] = ["{$igd}IPPingDiagnostics.DiagnosticsState", 'Requested', 'xsd:string'];
+                return $out;
             case 'RunTraceRoute':
-                $host = (string) ($p['host'] ?? $p['Host'] ?? '8.8.8.8');
-                return [
+                $host = trim((string) ($p['host'] ?? $p['Host'] ?? '8.8.8.8'));
+                $maxHops = max(5, min(30, (int) ($p['max_hops'] ?? 20)));
+                $tries = max(1, min(3, (int) ($p['tries'] ?? 1)));
+                $timeout = max(1000, min(5000, (int) ($p['timeout'] ?? 2000)));
+                $out = [
                     ["{$igd}TraceRouteDiagnostics.Host", $host, 'xsd:string'],
-                    ["{$igd}TraceRouteDiagnostics.DiagnosticsState", 'Requested', 'xsd:string'],
+                    ["{$igd}TraceRouteDiagnostics.NumberOfTries", (string) $tries, 'xsd:unsignedInt'],
+                    ["{$igd}TraceRouteDiagnostics.MaxHopCount", (string) $maxHops, 'xsd:unsignedInt'],
+                    ["{$igd}TraceRouteDiagnostics.Timeout", (string) $timeout, 'xsd:unsignedInt'],
                 ];
+                if (!empty($p['interface'])) {
+                    $out[] = ["{$igd}TraceRouteDiagnostics.Interface", (string) $p['interface'], 'xsd:string'];
+                }
+                $out[] = ["{$igd}TraceRouteDiagnostics.DiagnosticsState", 'Requested', 'xsd:string'];
+                return $out;
         }
         return null;
     }
@@ -689,6 +720,23 @@ class BuiltinAcsService
                     'fileType' => (string) ($options['fileType'] ?? '1 Firmware Upgrade Image'),
                 ], ['FirmwareUpgrade']);
                 break;
+            case 'ztp':
+                $wantHash = md5($this->crUsername() . '|' . $this->crPassword() . '|' . $this->informInterval());
+                $id = $this->queueTask($device, 'SetParameterValues', [
+                    'tag' => 'provision',
+                    'hash' => $wantHash,
+                    'params' => [
+                        ["{$root}.ManagementServer.ConnectionRequestUsername", $this->crUsername(), 'xsd:string'],
+                        ["{$root}.ManagementServer.ConnectionRequestPassword", $this->crPassword(), 'xsd:string'],
+                        ["{$root}.ManagementServer.PeriodicInformEnable", 'true', 'xsd:boolean'],
+                        ["{$root}.ManagementServer.PeriodicInformInterval", (string) $this->informInterval(), 'xsd:unsignedInt'],
+                    ],
+                ], [], false);
+                foreach ($this->fullRefreshNames($root) as $name) {
+                    $this->queueTask($device, 'GetParameterValues', ['tag' => 'ztp_refresh', 'names' => [$name]], [], false);
+                }
+                $this->scheduleConnectionRequest($device);
+                break;
             default:
                 $id = $this->queueTask($device, $taskName, $options);
         }
@@ -719,7 +767,7 @@ class BuiltinAcsService
 
     public function triggerConnectionRequest(AcsDevice $device): array
     {
-        if (!Cache::add("acs_cr_lock:{$device->id}", 1, 5)) {
+        if (!Cache::add("acs_cr_lock:{$device->id}", 1, 3)) {
             return ['sent' => false, 'reason' => 'throttled'];
         }
         $flat = $this->flatParameters($device->id);
@@ -736,14 +784,32 @@ class BuiltinAcsService
 
         $user = $this->crUsername();
         $pass = $this->crPassword();
+        $proxy = $this->crProxy();
+        $useProxyFirst = $proxy !== '' && str_starts_with($host, '10.100.');
+
+        $result = $useProxyFirst
+            ? $this->sendCrHttpRequest($url, $user, $pass, $proxy)
+            : $this->sendCrHttpRequest($url, $user, $pass, null);
+
+        if (!$result['sent'] && !$useProxyFirst && $proxy !== '') {
+            $result = $this->sendCrHttpRequest($url, $user, $pass, $proxy);
+        }
+
+        Cache::put("acs_last_cr:{$device->id}", $result + ['at' => now()->toIso8601String()], 180);
+        return $result;
+    }
+
+    private function sendCrHttpRequest(string $url, string $user, string $pass, ?string $proxy): array
+    {
         try {
-            $res = Http::withDigestAuth($user, $pass)->connectTimeout(2)->timeout(4)->get($url);
+            $options = $proxy ? ['proxy' => $proxy] : [];
+            $res = Http::withOptions($options)->withDigestAuth($user, $pass)->connectTimeout(2)->timeout(4)->get($url);
             if ($res->status() === 401) {
-                $res = Http::withBasicAuth($user, $pass)->connectTimeout(2)->timeout(4)->get($url);
+                $res = Http::withOptions($options)->withBasicAuth($user, $pass)->connectTimeout(2)->timeout(4)->get($url);
             }
-            return ['sent' => in_array($res->status(), [200, 204], true), 'status' => $res->status(), 'url' => $url];
+            return ['sent' => in_array($res->status(), [200, 204], true), 'status' => $res->status(), 'url' => $url, 'via_proxy' => $proxy !== null];
         } catch (\Throwable $e) {
-            return ['sent' => false, 'reason' => $e->getMessage(), 'url' => $url];
+            return ['sent' => false, 'reason' => $e->getMessage(), 'url' => $url, 'via_proxy' => $proxy !== null];
         }
     }
 
@@ -818,7 +884,8 @@ class BuiltinAcsService
         }
         $patterns = ['_acs.%', '%DeviceInfo.SoftwareVersion', '%DeviceInfo.HardwareVersion', '%DeviceInfo.UpTime',
             '%ConnectionRequestURL', '%RXPower', '%RxPower', '%ConnectionStatus', '%ExternalIPAddress', '%.Username',
-            '%MACAddress', '%WLANConfiguration.1.SSID', 'Device.WiFi.SSID.1.SSID', '%.Hosts.Host.%.Active', '%IPCP.LocalIPAddress'];
+            '%MACAddress', '%WLANConfiguration.1.SSID', 'Device.WiFi.SSID.1.SSID', '%.Hosts.Host.%.Active', '%IPCP.LocalIPAddress',
+            '%X_ALU_OntOpticalParam.%'];
         $rows = DB::table('acs_parameters')->whereIn('device_id', $devices->pluck('id'))
             ->where(function ($q) use ($patterns) {
                 foreach ($patterns as $p) {
@@ -890,15 +957,22 @@ class BuiltinAcsService
     public function fullRefreshNames(string $root): array
     {
         if ($root === 'Device') {
-            return ['Device.DeviceInfo.', 'Device.ManagementServer.', 'Device.WiFi.', 'Device.Hosts.', 'Device.PPP.', 'Device.IP.Interface.', 'Device.Optical.'];
+            return ['Device.DeviceInfo.', 'Device.ManagementServer.', 'Device.WiFi.', 'Device.Hosts.', 'Device.PPP.', 'Device.IP.Interface.', 'Device.Optical.', 'Device.IP.Diagnostics.'];
         }
         return [
-            'InternetGatewayDevice.DeviceInfo.',
+            'InternetGatewayDevice.DeviceInfo.HardwareVersion',
+            'InternetGatewayDevice.DeviceInfo.SoftwareVersion',
+            'InternetGatewayDevice.DeviceInfo.UpTime',
+            'InternetGatewayDevice.DeviceInfo.ProcessStatus.CPUUsage',
+            'InternetGatewayDevice.DeviceInfo.MemoryStatus.',
             'InternetGatewayDevice.ManagementServer.',
             'InternetGatewayDevice.LANDevice.1.WLANConfiguration.',
             'InternetGatewayDevice.LANDevice.1.Hosts.',
             'InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.',
             'InternetGatewayDevice.WANDevice.1.',
+            'InternetGatewayDevice.X_ALU_OntOpticalParam.',
+            'InternetGatewayDevice.IPPingDiagnostics.',
+            'InternetGatewayDevice.TraceRouteDiagnostics.',
         ];
     }
 
@@ -919,8 +993,10 @@ class BuiltinAcsService
     {
         $map = [
             '/^InternetGatewayDevice\.LANDevice\.\d+\.WLANConfiguration/' => ['Device.WiFi.'],
+            '/^InternetGatewayDevice\.X_ALU-COM_NeighboringWiFiDiagnostic/' => ['Device.WiFi.'],
             '/^InternetGatewayDevice\.LANDevice\.\d+\.Hosts/' => ['Device.Hosts.'],
             '/^InternetGatewayDevice\.WANDevice/' => ['Device.PPP.', 'Device.IP.Interface.', 'Device.Optical.'],
+            '/^InternetGatewayDevice\.X_ALU_OntOpticalParam/' => ['Device.Optical.'],
             '/^InternetGatewayDevice\.IPPingDiagnostics/' => ['Device.IP.Diagnostics.IPPing.'],
             '/^InternetGatewayDevice\.TraceRouteDiagnostics/' => ['Device.IP.Diagnostics.TraceRoute.'],
             '/^InternetGatewayDevice\.DownloadDiagnostics/' => ['Device.IP.Diagnostics.DownloadDiagnostics.'],
@@ -1045,6 +1121,14 @@ class BuiltinAcsService
                 $alias["{$igd}WANDevice.1.WANConnectionDevice.1.WANPPPConnection.{$m[1]}.{$m[2]}"] = $v;
             } elseif (preg_match('/^Device\.PPP\.Interface\.(\d+)\.IPCP\.LocalIPAddress$/', $n, $m)) {
                 $alias["{$igd}WANDevice.1.WANConnectionDevice.1.WANPPPConnection.{$m[1]}.ExternalIPAddress"] = $v;
+            } elseif (preg_match('/^Device\.IP\.Diagnostics\.IPPing\.(.+)$/', $n, $m)) {
+                $alias["{$igd}IPPingDiagnostics.{$m[1]}"] = $v;
+            } elseif (preg_match('/^Device\.IP\.Diagnostics\.TraceRoute\.(.+)$/', $n, $m)) {
+                $alias["{$igd}TraceRouteDiagnostics.{$m[1]}"] = $v;
+            } elseif (preg_match('/^Device\.IP\.Diagnostics\.DownloadDiagnostics\.(.+)$/', $n, $m)) {
+                $alias["{$igd}DownloadDiagnostics.{$m[1]}"] = $v;
+            } elseif (preg_match('/^Device\.Optical\.Interface\.1\.(OpticalSignalLevel|RxPower)$/', $n)) {
+                $alias["{$igd}WANDevice.1.WANPONInterfaceConfig.RXPower"] = $v;
             }
         }
         return array_diff_key($alias, $flat);

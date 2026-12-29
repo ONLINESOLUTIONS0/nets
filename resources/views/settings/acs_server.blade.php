@@ -73,6 +73,11 @@
                         <input type="text" name="acs_cr_password" value="{{ old('acs_cr_password', $crPassword) }}" style="{{ $inputStyle }}">
                     </div>
                 </div>
+                <div style="margin-bottom: 16px;">
+                    <label style="{{ $labelStyle }}">Connection Request Proxy (optional)</label>
+                    <input type="text" name="acs_cr_proxy" value="{{ old('acs_cr_proxy', $settings['acs_cr_proxy'] ?? '') }}" placeholder="socks4://192.168.77.16:1080" style="{{ $inputStyle }}">
+                    <small style="color: var(--text-secondary); display: block; margin-top: 6px;">Used when CPEs are on a management VLAN reachable via a router SOCKS proxy (e.g. <code>socks4://192.168.77.16:1080</code> for <code>10.100.*</code> IPs). Leave empty for direct HTTP requests.</small>
+                </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 8px;">
                     <div>
                         <label style="{{ $labelStyle }}">Periodic Inform Interval (sec)</label>

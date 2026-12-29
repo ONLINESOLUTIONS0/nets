@@ -115,7 +115,8 @@ class GenieAcsService
 
         $opticalRx = data_get($device, 'VirtualParameters.OpticalRX._value');
         if ($opticalRx === null) {
-            $rawOpt = data_get($device, 'InternetGatewayDevice.WANDevice.1.WANPONInterfaceConfig.RXPower._value')
+            $rawOpt = data_get($device, 'InternetGatewayDevice.X_ALU_OntOpticalParam.RXPower._value')
+                ?? data_get($device, 'InternetGatewayDevice.WANDevice.1.WANPONInterfaceConfig.RXPower._value')
                 ?? data_get($device, 'InternetGatewayDevice.WANDevice.1.WANGPONInterfaceConfig.RXPower._value')
                 ?? data_get($device, 'InternetGatewayDevice.WANDevice.1.X_GponInterfaceConfig.RXPower._value')
                 ?? data_get($device, 'InternetGatewayDevice.WANDevice.1.X_HW_GponInterfaceConfig.RXPower._value')
