@@ -121,9 +121,10 @@ class CustomerApiClient {
 
   Map<String, dynamic> _decodeResponse(http.Response resp) {
     Map<String, dynamic> map = const {};
-    if (resp.body.isNotEmpty) {
+    final rawBody = utf8.decode(resp.bodyBytes, allowMalformed: true);
+    if (rawBody.isNotEmpty) {
       try {
-        final parsed = jsonDecode(resp.body);
+        final parsed = jsonDecode(rawBody);
         if (parsed is Map<String, dynamic>) map = parsed;
       } catch (_) {}
     }
@@ -958,9 +959,13 @@ class CustomerApiClient {
     return TicketChatMessage.fromJson((map['message'] as Map<String, dynamic>?) ?? const {});
   }
 
-  Future<SupportBotResponse> askSupportBot([String message = '']) async {
+  Future<SupportBotResponse> askSupportBot([
+    String message = '',
+    List<Map<String, String>> history = const [],
+  ]) async {
     final map = await _post('/api/customer/support/assistant', {
       if (message.trim().isNotEmpty) 'message': message.trim(),
+      if (history.isNotEmpty) 'history': history,
     });
     return SupportBotResponse.fromJson(map);
   }
@@ -968,7 +973,7 @@ class CustomerApiClient {
 
 class SupportBotCheck {
   final String layer;
-  final String status; // 'ok' | 'warning' | 'critical'
+  final String status; // 'ok' | 'warning' | 'critical' | 'info'
   final String detail;
 
   const SupportBotCheck({
@@ -1006,25 +1011,36 @@ class SupportBotAction {
 
 class SupportBotResponse {
   final String botName;
+  final String agentName;
+  final String agentRole;
+  final String agentStatus;
   final String overallHealth; // 'healthy' | 'warning' | 'critical'
   final String rootCause;
   final String reply;
   final List<SupportBotCheck> checks;
   final List<SupportBotAction> suggestedActions;
+  final List<String> followUpPrompts;
 
   const SupportBotResponse({
     required this.botName,
+    this.agentName = 'Aarav • ABSNET Care Desk',
+    this.agentRole = 'Live Network Support Desk',
+    this.agentStatus = 'Online • Checking your line live',
     required this.overallHealth,
     required this.rootCause,
     required this.reply,
     this.checks = const [],
     this.suggestedActions = const [],
+    this.followUpPrompts = const [],
   });
 
   factory SupportBotResponse.fromJson(Map<String, dynamic> j) => SupportBotResponse(
-        botName: (j['bot_name'] ?? 'ABSNET AutoCare Bot').toString(),
+        botName: (j['bot_name'] ?? 'ABSNET Live Care Desk').toString(),
+        agentName: (j['agent_name'] ?? j['bot_name'] ?? 'Aarav • ABSNET Care Desk').toString(),
+        agentRole: (j['agent_role'] ?? 'Live Network Support Desk').toString(),
+        agentStatus: (j['agent_status'] ?? 'Online • Checking your line live').toString(),
         overallHealth: (j['overall_health'] ?? 'healthy').toString(),
-        rootCause: (j['root_cause'] ?? 'Diagnostic Complete').toString(),
+        rootCause: (j['root_cause'] ?? 'Line & Gateway Healthy').toString(),
         reply: (j['reply'] ?? '').toString(),
         checks: ((j['checks'] as List?) ?? const [])
             .whereType<Map>()
@@ -1033,6 +1049,10 @@ class SupportBotResponse {
         suggestedActions: ((j['suggested_actions'] as List?) ?? const [])
             .whereType<Map>()
             .map((e) => SupportBotAction.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        followUpPrompts: ((j['follow_up_prompts'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .where((s) => s.trim().isNotEmpty)
             .toList(),
       );
 }

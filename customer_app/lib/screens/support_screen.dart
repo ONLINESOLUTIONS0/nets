@@ -43,7 +43,11 @@ class _SupportScreenState extends State<SupportScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _openCreateSheet({String? initialSubject, String initialPriority = 'Medium'}) async {
+  Future<void> _openCreateSheet({
+    String? initialSubject,
+    String initialPriority = 'Medium',
+    String? initialDescription,
+  }) async {
     final created = await showModalBottomSheet<CustomerTicket>(
       context: context,
       isScrollControlled: true,
@@ -51,6 +55,7 @@ class _SupportScreenState extends State<SupportScreen> {
         state: widget.state,
         initialSubject: initialSubject,
         initialPriority: initialPriority,
+        initialDescription: initialDescription,
       ),
     );
     if (!mounted || created == null) return;
@@ -86,8 +91,12 @@ class _SupportScreenState extends State<SupportScreen> {
         state: widget.state,
         initialPrompt: initialPrompt,
         onNavigateTab: widget.onNavigateTab,
-        onRequestTicket: (subject, priority) {
-          _openCreateSheet(initialSubject: subject, initialPriority: priority);
+        onRequestTicket: (subject, priority, description) {
+          _openCreateSheet(
+            initialSubject: subject,
+            initialPriority: priority,
+            initialDescription: description,
+          );
         },
       ),
     );
@@ -174,9 +183,9 @@ class _SupportScreenState extends State<SupportScreen> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                             onPressed: () => _openSupportBot(''),
-                            icon: const Icon(Icons.smart_toy_rounded, size: 18),
+                            icon: const Icon(Icons.support_agent_rounded, size: 18),
                             label: const Text(
-                              'Auto-Troubleshoot Bot',
+                              'Live Line Check & Care Chat',
                               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                             ),
                           ),
@@ -234,7 +243,7 @@ class _SupportScreenState extends State<SupportScreen> {
               items: [
                 SectionOptionItem(
                   label: 'No Internet Check',
-                  icon: Icons.smart_toy_rounded,
+                  icon: Icons.wifi_tethering_error_rounded,
                   color: AppTheme.cyan,
                   onTap: () => _openSupportBot('Why is my internet not working?'),
                 ),
@@ -378,11 +387,13 @@ class _CreateTicketSheet extends StatefulWidget {
   final CustomerAppState state;
   final String? initialSubject;
   final String initialPriority;
+  final String? initialDescription;
 
   const _CreateTicketSheet({
     required this.state,
     this.initialSubject,
     this.initialPriority = 'Medium',
+    this.initialDescription,
   });
 
   @override
@@ -400,6 +411,9 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
     super.initState();
     if (widget.initialSubject != null && widget.initialSubject!.isNotEmpty) {
       _subjectCtrl.text = widget.initialSubject!;
+    }
+    if (widget.initialDescription != null && widget.initialDescription!.isNotEmpty) {
+      _descCtrl.text = widget.initialDescription!;
     }
     _priority = widget.initialPriority;
   }
@@ -997,6 +1011,7 @@ class _BotEntry {
   final String? overallHealth;
   final List<SupportBotCheck> checks;
   final List<SupportBotAction> actions;
+  final List<String> followUps;
 
   const _BotEntry({
     required this.isUser,
@@ -1005,6 +1020,7 @@ class _BotEntry {
     this.overallHealth,
     this.checks = const [],
     this.actions = const [],
+    this.followUps = const [],
   });
 }
 
@@ -1012,7 +1028,7 @@ class _SupportBotSheet extends StatefulWidget {
   final CustomerAppState state;
   final String initialPrompt;
   final ValueChanged<int>? onNavigateTab;
-  final void Function(String subject, String priority) onRequestTicket;
+  final void Function(String subject, String priority, String? description) onRequestTicket;
 
   const _SupportBotSheet({
     required this.state,
@@ -1029,6 +1045,8 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final List<_BotEntry> _entries = [];
+  String _agentName = 'Aarav • ABSNET Care Desk';
+  String _agentStatus = 'Online • Live Network Care Executive';
   bool _loading = false;
   bool _rebooting = false;
 
@@ -1045,14 +1063,22 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
     super.dispose();
   }
 
+  List<Map<String, String>> _historyPayload() {
+    final slice = _entries.length > 8 ? _entries.sublist(_entries.length - 8) : _entries;
+    return [
+      for (final e in slice)
+        if (e.text.trim().isNotEmpty)
+          {'role': e.isUser ? 'user' : 'agent', 'text': e.text},
+    ];
+  }
+
   Future<void> _sendQuery(String raw) async {
     if (_loading) return;
     final trimmed = raw.trim();
+    final history = _historyPayload();
     setState(() {
       if (trimmed.isNotEmpty) {
         _entries.add(_BotEntry(isUser: true, text: trimmed));
-      } else if (_entries.isEmpty) {
-        _entries.add(const _BotEntry(isUser: true, text: 'Run full live connection diagnostic'));
       }
       _loading = true;
       _inputCtrl.clear();
@@ -1060,10 +1086,16 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
     _scrollToBottom();
 
     try {
-      final res = await widget.state.api.askSupportBot(trimmed);
+      final res = await widget.state.api.askSupportBot(trimmed, history);
       if (!mounted) return;
       setState(() {
         _loading = false;
+        if (res.agentName.trim().isNotEmpty) {
+          _agentName = res.agentName;
+        }
+        if (res.agentStatus.trim().isNotEmpty) {
+          _agentStatus = res.agentStatus;
+        }
         _entries.add(_BotEntry(
           isUser: false,
           text: res.reply,
@@ -1071,6 +1103,7 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
           overallHealth: res.overallHealth,
           checks: res.checks,
           actions: res.suggestedActions,
+          followUps: res.followUpPrompts,
         ));
       });
     } catch (e) {
@@ -1079,11 +1112,11 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
         _loading = false;
         _entries.add(_BotEntry(
           isUser: false,
-          text: 'Could not run live check right now ($e). You can still raise a Support Ticket below.',
+          text: 'Could not reach the live diagnostic line right now ($e). You can log a ticket below and our NOC engineer will call or inspect manually.',
           actions: const [
             SupportBotAction(
               action: 'create_ticket',
-              label: 'Raise Support Ticket',
+              label: 'Assign Support Engineer',
               payload: {'subject': 'Internet / Connectivity Support Needed', 'priority': 'Medium'},
             ),
           ],
@@ -1125,8 +1158,9 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
       case 'create_ticket':
         final subj = (act.payload['subject'] ?? 'Broadband Support Request').toString();
         final prio = (act.payload['priority'] ?? 'Medium').toString();
+        final desc = act.payload['description']?.toString();
         Navigator.of(context).pop();
-        widget.onRequestTicket(subj, prio);
+        widget.onRequestTicket(subj, prio, desc);
         return;
       case 'reboot_router':
         if (_rebooting) return;
@@ -1137,13 +1171,17 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
           setState(() {
             _entries.add(_BotEntry(
               isUser: false,
-              text: 'Router reboot sent ($msg). Please wait ~60–90 seconds while Wi-Fi reconnects cleanly.',
+              text: 'Done — I have triggered a clean restart on your router ($msg). Please allow 60–90 seconds for Wi-Fi to reconnect, then check if browsing works.',
+              followUps: const ['Restarted, still not working', 'Internet is working now!'],
             ));
           });
         } catch (e) {
           if (!mounted) return;
           setState(() {
-            _entries.add(_BotEntry(isUser: false, text: 'Router reboot could not start: $e'));
+            _entries.add(_BotEntry(
+              isUser: false,
+              text: 'Remote restart could not reach your router right now ($e). Please unplug the router power for 15 seconds and plug it back in.',
+            ));
           });
         } finally {
           if (mounted) setState(() => _rebooting = false);
@@ -1157,6 +1195,7 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
     final s = status.toLowerCase();
     if (s == 'critical') return AppTheme.crimson;
     if (s == 'warning') return AppTheme.amber;
+    if (s == 'info') return AppTheme.cyan;
     return AppTheme.emerald;
   }
 
@@ -1167,7 +1206,7 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Container(
-        height: (h * 0.84).clamp(420.0, 680.0),
+        height: (h * 0.85).clamp(420.0, 690.0),
         decoration: BoxDecoration(
           color: AppTheme.bgOf(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -1181,13 +1220,33 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF4F46E5)]),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.smart_toy_rounded, color: Colors.white, size: 20),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF4F46E5)]),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(Icons.support_agent_rounded, color: Colors.white, size: 22),
+                        ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 11,
+                            height: 11,
+                            decoration: BoxDecoration(
+                              color: AppTheme.emerald,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppTheme.bgOf(context), width: 2),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1195,20 +1254,26 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'ABSNET AutoCare Bot',
-                            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: AppTheme.textOf(context)),
-                          ),
-                          Text(
-                            'Live Account • OLT Optical • Router • Session Check',
+                            _agentName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppTheme.textOf(context)),
+                          ),
+                          Text(
+                            _loading ? 'Checking your fiber signal & router live...' : _agentStatus,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _loading ? AppTheme.cyan : AppTheme.emerald,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Re-run Diagnostic',
+                      tooltip: 'Re-check line now',
                       onPressed: _loading ? null : () => _sendQuery(''),
                       icon: const Icon(Icons.refresh_rounded),
                     ),
@@ -1228,9 +1293,10 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   children: [
                     for (final q in const [
+                      'Mera internet nahi chal raha',
                       'Why is my internet not working?',
                       'Why is speed slow?',
-                      'Check pending bill & expiry',
+                      'Check bill & expiry',
                       'Wi-Fi & blocked devices',
                     ])
                       Padding(
@@ -1250,21 +1316,30 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                   itemCount: _entries.length + (_loading ? 1 : 0),
                   itemBuilder: (ctx, idx) {
                     if (_loading && idx == _entries.length) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      return Container(
+                        margin: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.cardOf(context),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppTheme.borderOf(context)),
+                        ),
                         child: Row(
                           children: [
-                            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                             const SizedBox(width: 10),
-                            Text(
-                              'Inspecting Plan, Fiber OLT, Router & Live Session...',
-                              style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                            Expanded(
+                              child: Text(
+                                'Checking your account, OLT optical port & router...',
+                                style: TextStyle(fontSize: 12, color: AppTheme.mutedOf(context)),
+                              ),
                             ),
                           ],
                         ),
                       );
                     }
                     final item = _entries[idx];
+                    final isLatestAgent = !item.isUser && idx == _entries.length - 1;
                     if (item.isUser) {
                       return Align(
                         alignment: Alignment.centerRight,
@@ -1296,56 +1371,91 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (item.rootCause != null) ...[
-                            Row(
-                              children: [
-                                Icon(Icons.radar_rounded, size: 15, color: healthColor),
-                                const SizedBox(width: 6),
+                          Row(
+                            children: [
+                              Text(
+                                'Care Desk',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.cyan,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                              if (item.rootCause != null) ...[
+                                const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(
-                                    item.rootCause!,
-                                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: healthColor),
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: healthColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        item.rootCause!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 10.5, color: healthColor),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          if (item.checks.isNotEmpty) ...[
-                            for (final chk in item.checks)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 5),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 3),
-                                      child: Icon(
-                                        chk.status == 'ok'
-                                            ? Icons.check_circle_rounded
-                                            : (chk.status == 'critical'
-                                                ? Icons.error_rounded
-                                                : Icons.warning_amber_rounded),
-                                        size: 14,
-                                        color: _statusColor(chk.status),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Expanded(
-                                      child: Text(
-                                        '${chk.layer}: ${chk.detail}',
-                                        style: TextStyle(fontSize: 11.5, color: AppTheme.textOf(context)),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            const SizedBox(height: 6),
-                          ],
+                            ],
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             item.text,
-                            style: TextStyle(fontSize: 13, height: 1.4, color: AppTheme.textOf(context)),
+                            style: TextStyle(fontSize: 13.2, height: 1.45, color: AppTheme.textOf(context)),
                           ),
+                          if (item.checks.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: AppTheme.bgOf(context).withValues(alpha: 0.65),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(color: AppTheme.borderOf(context)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (final chk in item.checks)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 3),
+                                            child: Icon(
+                                              chk.status == 'ok'
+                                                  ? Icons.check_circle_rounded
+                                                  : (chk.status == 'critical'
+                                                      ? Icons.error_rounded
+                                                      : (chk.status == 'info'
+                                                          ? Icons.info_outline_rounded
+                                                          : Icons.warning_amber_rounded)),
+                                              size: 13,
+                                              color: _statusColor(chk.status),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              '${chk.layer}: ${chk.detail}',
+                                              style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                           if (item.actions.isNotEmpty) ...[
                             const SizedBox(height: 10),
                             Wrap(
@@ -1368,10 +1478,28 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                                               ? Icons.bolt_rounded
                                               : (act.action == 'billing'
                                                   ? Icons.payment_rounded
-                                                  : Icons.build_circle_outlined)),
+                                                  : (act.action == 'create_ticket'
+                                                      ? Icons.engineering_rounded
+                                                      : Icons.wifi_rounded))),
                                       size: 15,
                                     ),
                                     label: Text(act.label),
+                                  ),
+                              ],
+                            ),
+                          ],
+                          if (isLatestAgent && item.followUps.isNotEmpty) ...[
+                            const SizedBox(height: 9),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final fq in item.followUps)
+                                  ActionChip(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    label: Text(fq, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                    onPressed: _loading ? null : () => _sendQuery(fq),
                                   ),
                               ],
                             ),
@@ -1399,7 +1527,7 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
                           if (v.trim().isNotEmpty) _sendQuery(v);
                         },
                         decoration: const InputDecoration(
-                          hintText: 'Ask why internet is down, slow speed, bill...',
+                          hintText: 'Write your message to ABSNET Care...',
                           isDense: true,
                         ),
                       ),

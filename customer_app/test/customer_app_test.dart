@@ -1077,6 +1077,7 @@ void main() {
             'hosts': [],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (path == '/api/customer/wifi/reboot') {
@@ -1085,6 +1086,7 @@ void main() {
         return http.Response(
           jsonEncode({'status': 'ok', 'message': 'Reboot command sent to router.'}),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       return http.Response(jsonEncode({'status': 'ok'}), 200);
@@ -1174,6 +1176,7 @@ void main() {
             ],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       return http.Response(jsonEncode({'status': 'ok'}), 200);
@@ -1240,6 +1243,7 @@ void main() {
             ],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (req.url.path == '/api/customer/wifi/block-host') {
@@ -1250,6 +1254,7 @@ void main() {
         return http.Response(
           jsonEncode({'status': 'ok', 'message': 'Host updated'}),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       return http.Response(jsonEncode({'status': 'ok'}), 200);
@@ -1393,6 +1398,7 @@ void main() {
             'url_count': 5,
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (host == 'api.fast.com' && path == '/netflix/speedtest/v2') {
@@ -1418,6 +1424,7 @@ void main() {
             ],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (host.endsWith('.oca.nflxvideo.net')) {
@@ -1479,6 +1486,7 @@ void main() {
             'daily_records': [],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (host == 'example.invalid' && path == '/api/customer/speed/live') {
@@ -1488,6 +1496,7 @@ void main() {
             'speed': {'status': 'online', 'download_mbps': 100, 'upload_mbps': 100, 'current_download': 24.5, 'current_upload': 8.2, 'ping_ms': 9, 'utilization_percent': 25},
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (host == 'example.invalid' && path == '/api/customer/speed/fast-config') {
@@ -1505,6 +1514,7 @@ void main() {
             ],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       if (host.endsWith('.oca.nflxvideo.net')) {
@@ -1542,7 +1552,7 @@ void main() {
     expect(find.textContaining('Fast.com • Mumbai, IN'), findsWidgets);
   });
 
-  testWidgets('SupportScreen AutoCare Bot diagnoses connection and answers queries cleanly', (tester) async {
+  testWidgets('SupportScreen Live Care Desk conducts human multi-turn troubleshooting cleanly', (tester) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -1550,6 +1560,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({});
     var lastMessage = '';
+    List<dynamic> lastHistory = const [];
     final client = MockClient((http.Request req) async {
       if (req.url.path == '/api/customer/tickets') {
         return http.Response(jsonEncode({'status': 'ok', 'tickets': []}), 200);
@@ -1557,16 +1568,19 @@ void main() {
       if (req.url.path == '/api/customer/support/assistant') {
         final body = jsonDecode(req.body) as Map<String, dynamic>;
         lastMessage = (body['message'] ?? '').toString();
+        lastHistory = (body['history'] as List?) ?? const [];
         final isSlowQuery = lastMessage.toLowerCase().contains('slow');
         return http.Response(
           jsonEncode({
             'status': 'ok',
-            'bot_name': 'ABSNET AutoCare Bot',
+            'bot_name': 'ABSNET Live Care Desk',
+            'agent_name': 'Aarav • ABSNET Care Desk',
+            'agent_status': 'Online • Checking your line live',
             'overall_health': isSlowQuery ? 'warning' : 'healthy',
-            'root_cause': isSlowQuery ? 'Weak Fiber Optical Power (-28.1 dBm)' : 'All Connection Layers Healthy',
+            'root_cause': isSlowQuery ? 'Weak Fiber Signal (-28.1 dBm)' : 'Line & Gateway Healthy',
             'reply': isSlowQuery
-                ? 'Your optical signal is weak (-28.1 dBm). Check patch cord bend.'
-                : 'Live check complete: Fiber & Router online.',
+                ? 'Hi Test, your optical power is currently -28.1 dBm. Please check your fiber patch cord bend.'
+                : 'Hi Test, welcome to ABSNET Care Desk! Your fiber & router look healthy right now.',
             'checks': [
               {'layer': 'Plan & Account', 'status': 'ok', 'detail': 'Fiber Super 100M Active'},
               {'layer': 'Fiber & Optical', 'status': isSlowQuery ? 'warning' : 'ok', 'detail': isSlowQuery ? '-28.1 dBm' : '-19.2 dBm'},
@@ -1574,8 +1588,12 @@ void main() {
             'suggested_actions': [
               {'action': 'speed_test', 'label': 'Run Fast.com Speed Test'},
             ],
+            'follow_up_prompts': isSlowQuery
+                ? ['Straightened cord, recheck']
+                : ['Why is speed slow?'],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       return http.Response(jsonEncode({'status': 'ok'}), 200);
@@ -1594,8 +1612,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('open_support_bot_btn')));
     await tester.pumpAndSettle();
 
-    expect(find.text('ABSNET AutoCare Bot'), findsOneWidget);
-    expect(find.text('All Connection Layers Healthy'), findsOneWidget);
+    expect(find.text('Aarav • ABSNET Care Desk'), findsOneWidget);
+    expect(find.text('Line & Gateway Healthy'), findsOneWidget);
     expect(find.textContaining('Plan & Account: Fiber Super 100M Active'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('support_bot_input')), 'Why is speed slow?');
@@ -1603,7 +1621,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastMessage, 'Why is speed slow?');
-    expect(find.text('Weak Fiber Optical Power (-28.1 dBm)'), findsOneWidget);
+    expect(lastHistory, isNotEmpty);
+    expect(find.text('Weak Fiber Signal (-28.1 dBm)'), findsOneWidget);
     expect(find.textContaining('-28.1 dBm'), findsWidgets);
+    expect(find.text('Straightened cord, recheck'), findsOneWidget);
   });
 }

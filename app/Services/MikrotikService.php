@@ -1220,8 +1220,10 @@ class MikrotikService
         $arpL2Dead = false;
         $foundQueue = false;
         $resolvedIp = '';
+        $mkConnected = false;
 
         if ($this->setupConnectionForSubscriber($subscriber)) {
+            $mkConnected = true;
             try {
                 $username  = strtolower(trim((string) ($subscriber->pppoe_username ?: $subscriber->username)));
                 $rawLogin  = strtolower(trim((string) ($subscriber->username ?? '')));
@@ -1464,6 +1466,9 @@ class MikrotikService
             'session_upload_bytes'   => $sessionUlBytes,
             'per_session_counter'    => (!$foundQueue && ($connType === 'pppoe' || $connType === 'hotspot')),
             'arp_l2_dead'            => $arpL2Dead,
+            'mikrotik_connected'     => $mkConnected,
+            'found_queue'            => $foundQueue,
+            'connection_type'        => (string) ($subscriber->connection_type ?: 'static'),
             'ping_ms'         => $pingMs,
             'max_download'    => $maxDl,
             'max_upload'      => $maxUl,

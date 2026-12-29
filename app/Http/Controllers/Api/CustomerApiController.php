@@ -1763,8 +1763,9 @@ class CustomerApiController extends Controller
     }
 
     /**
-     * Live automated troubleshooting & customer support assistant bot.
-     * Runs real checks across Plan/Billing, Fiber/OLT Optical, TR-069 Router, and Live Session.
+     * Live Customer Care Executive troubleshooting & Q&A assistant.
+     * Verifies real Plan/Billing, OLT Optical, TR-069 Router/WAN, and MikroTik NAS state
+     * so customers never receive inaccurate telemetry or false promises.
      */
     public function supportAssistant(Request $request): JsonResponse
     {
@@ -1774,10 +1775,22 @@ class CustomerApiController extends Controller
 
         $data = $request->validate([
             'message' => 'nullable|string|max:1000',
+            'history' => 'nullable|array|max:12',
+            'history.*.role' => 'nullable|string|max:20',
+            'history.*.text' => 'nullable|string|max:1000',
         ]);
-        $query = trim((string) ($data['message'] ?? ''));
-        $lower = strtolower($query);
 
+        $query = trim((string) ($data['message'] ?? ''));
+        $history = is_array($data['history'] ?? null) ? $data['history'] : [];
+
+        $diag = $this->collectSubscriberCareTelemetry($sub);
+        $payload = $this->buildCareExecutiveResponse($sub, $diag, $query, $history);
+
+        return response()->json($payload);
+    }
+
+    protected function collectSubscriberCareTelemetry(Subscriber $sub): array
+    {
         $sub->loadMissing(['plan', 'zone', 'oltOnus.olt', 'oltOnus.odb', 'mikrotikRouter']);
         $onu = $sub->oltOnus->where('removal_pending', false)->first();
 
@@ -1789,9 +1802,10 @@ class CustomerApiController extends Controller
         $unpaidTotal = round((float) Invoice::where('subscriber_id', $sub->id)->where('status', 'Unpaid')->sum('total_amount'), 2);
         $isExpired = ($daysLeft !== null && $daysLeft < 0);
         $isInactive = strtolower((string) ($sub->status ?: 'Active')) !== 'active';
+        $hasPlan = $sub->plan !== null;
         $planName = $sub->plan?->plan_name ?: ($sub->plan_name ?: 'ABSNET Broadband');
-        $dlMbps = (float) ($sub->plan?->download_mbps ?? 100);
-        $ulMbps = (float) ($sub->plan?->upload_mbps ?? 100);
+        $dlMbps = $hasPlan ? (float) ($sub->plan->download_mbps ?? 0) : null;
+        $ulMbps = $hasPlan ? (float) ($sub->plan->upload_mbps ?? 0) : null;
         $gstPct = $this->gstPercent($sub);
         $basePrice = (float) ($sub->monthly_price ?: ($sub->plan?->monthly_price ?? 0));
         $renewalTotal = round($basePrice + ($basePrice * $gstPct / 100), 2);
@@ -1800,13 +1814,42 @@ class CustomerApiController extends Controller
             ? 'critical'
             : (($unpaidTotal > 0 || ($daysLeft !== null && $daysLeft <= 3)) ? 'warning' : 'ok');
         $acctDetail = ($isExpired || $isInactive)
-            ? 'Plan ' . ($isExpired ? 'expired' : strtolower((string) $sub->status)) . ($unpaidTotal > 0 ? " (Dues ₹{$unpaidTotal})" : '')
+            ? 'Plan ' . ($isExpired ? 'expired' : strtolower((string) $sub->status)) . ($unpaidTotal > 0 ? " (Due ₹{$unpaidTotal})" : '')
             : "{$planName} Active" . ($daysLeft !== null ? " • {$daysLeft}d left" : '') . ($unpaidTotal > 0 ? " • Due ₹{$unpaidTotal}" : '');
 
-        // 2. Optical / Fiber Check (OLT)
-        $rxPower = ($onu && is_numeric($onu->rx_power)) ? (float) $onu->rx_power : null;
+        // 2. Router & Wi-Fi (TR-069 ACS) Telemetry
+        $wifiCtrl = app(PortalWifiController::class);
+        $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
+        $routerLive = $acsDevice ? $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub) : null;
+        $wifiDetails = $acsDevice ? $wifiCtrl->loadWifiDetails($acsDevice) : [];
+        $routerOnline = $routerLive ? (bool) ($routerLive['is_online'] ?? false) : false;
+        $routerLatencyMs = $routerLive['latency_ms'] ?? null;
+        $blockedCount = count(array_filter($wifiDetails['hosts'] ?? [], fn ($h) => !empty($h['blocked'])));
+
+        $deviceData = null;
+        $telemetry = null;
+        if ($acsDevice) {
+            try {
+                $deviceData = app(GenieAcsService::class)->getDeviceData($acsDevice->serial_number);
+                if (is_array($deviceData)) {
+                    $telemetry = app(GenieAcsService::class)->extractTelemetry($deviceData);
+                }
+            } catch (\Throwable $e) {
+                $telemetry = null;
+            }
+        }
+
+        // 3. Optical / Fiber Check (OLT + TR-069 Optical Fallback)
+        $rxPower = ($onu && is_numeric($onu->rx_power))
+            ? (float) $onu->rx_power
+            : ((isset($telemetry['optical_rx']) && is_numeric($telemetry['optical_rx'])) ? (float) $telemetry['optical_rx'] : null);
         $hasLos = (bool) ($onu?->los_alarm);
         $hasDyingGasp = (bool) ($onu?->dying_gasp);
+        $oltOffline = $onu && $onu->olt
+            && strtolower(trim((string) $onu->olt->status)) === 'offline'
+            && (int) ($onu->olt->consecutive_failures ?? 0) >= 2
+            && !$hasLos
+            && !$hasDyingGasp;
         $onuOffline = $onu && in_array(strtolower((string) $onu->oper_status), ['offline', 'down', 'los'], true);
         $fatDownCount = 0;
         if ($onu && $onu->odb_id && ($hasLos || $onuOffline)) {
@@ -1819,62 +1862,94 @@ class CustomerApiController extends Controller
         }
         $weakRx = $rxPower !== null && $rxPower < -27.0;
 
-        $fiberStatus = 'ok';
-        $fiberDetail = $onu
-            ? ('Optical Signal Healthy' . ($rxPower !== null ? " ({$rxPower} dBm)" : ''))
-            : (($sub->connection_type ?: 'Broadband') . ' link configured');
-        if ($hasDyingGasp) {
+        if ($oltOffline) {
             $fiberStatus = 'critical';
-            $fiberDetail = 'Router Power Off / Adapter Unplugged (Dying Gasp detected on OLT)';
+            $fiberDetail = 'Area OLT node (' . ($onu->olt?->name ?? 'Distribution OLT') . ') is currently offline';
+        } elseif ($hasDyingGasp) {
+            $fiberStatus = 'critical';
+            $fiberDetail = 'Power off detected on fiber router (Dying Gasp)';
         } elseif ($hasLos || $onuOffline) {
             $fiberStatus = 'critical';
             $fiberDetail = $fatDownCount >= 2
-                ? "Area/FAT Box Optical Outage ({$fatDownCount} neighbors affected on " . ($onu->odb?->name ?? 'FAT') . ')'
-                : 'Red Optical LOS Alarm (Fiber cable disconnected or damaged)';
+                ? "Area FAT box issue ({$fatDownCount} connections down on " . ($onu->odb?->name ?? 'FAT') . ')'
+                : 'Optical LOS alarm — fiber cable signal interrupted';
         } elseif ($weakRx) {
             $fiberStatus = 'warning';
-            $fiberDetail = "Weak Optical Power ({$rxPower} dBm, threshold -27 dBm) — check yellow patch cord bend";
+            $fiberDetail = "Weak optical RX ({$rxPower} dBm; ideal is stronger than -27 dBm)";
+        } elseif ($onu !== null || $rxPower !== null) {
+            $fiberStatus = 'ok';
+            $fiberDetail = 'Fiber optical signal steady' . ($rxPower !== null ? " ({$rxPower} dBm)" : '');
+        } else {
+            $fiberStatus = 'info';
+            $fiberDetail = 'Checked via gateway & router (OLT port telemetry not mapped)';
         }
 
-        // 3. Router & Wi-Fi (TR-069 ACS) Check
-        $wifiCtrl = app(PortalWifiController::class);
-        $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
-        $routerLive = $acsDevice ? $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub) : null;
-        $wifiDetails = $acsDevice ? $wifiCtrl->loadWifiDetails($acsDevice) : [];
-        $routerOnline = $routerLive ? (bool) ($routerLive['is_online'] ?? false) : false;
-        $blockedCount = count(array_filter($wifiDetails['hosts'] ?? [], fn ($h) => !empty($h['blocked'])));
+        // Router & WAN check synthesis (truthful whether ACS linked or standard router)
+        $wanStatus = trim((string) ($telemetry['wan_status'] ?? ''));
+        $wanIp = trim((string) ($telemetry['wan_ip'] ?? ''));
+        $wanExplicitlyDown = $acsDevice && $routerOnline && $wanStatus !== '' && !in_array(strtolower($wanStatus), ['connected', 'unknown'], true);
+        $activeHosts = $telemetry['active_hosts'] ?? null;
 
-        $routerStatus = 'ok';
-        $routerDetail = 'No cloud-managed router linked';
-        if ($acsDevice) {
-            if ($routerOnline) {
-                $routerStatus = 'ok';
-                $ssid2g = trim((string) data_get($wifiDetails, 'wifi_2g.ssid', ''));
-                $routerDetail = 'Router Online'
-                    . ($ssid2g !== '' ? " (Wi-Fi: {$ssid2g})" : '')
-                    . ($blockedCount > 0 ? " • {$blockedCount} blocked device(s)" : '');
-            } else {
-                $routerStatus = ($hasLos || $hasDyingGasp || $onuOffline) ? 'critical' : 'warning';
-                $routerDetail = 'Router unreachable on ACS (check power or remote management)';
-            }
+        if (!$acsDevice) {
+            $routerStatus = 'info';
+            $routerDetail = 'Standard router connected (direct gateway ping used)';
+        } elseif ($wanExplicitlyDown) {
+            $routerStatus = 'warning';
+            $routerDetail = "Router reachable, Internet WAN reports {$wanStatus}";
+        } elseif ($routerOnline) {
+            $routerStatus = 'ok';
+            $ssid2g = trim((string) data_get($wifiDetails, 'wifi_2g.ssid', ''));
+            $routerDetail = 'Router online'
+                . ($routerLatencyMs ? " ({$routerLatencyMs} ms)" : '')
+                . ($ssid2g !== '' ? " • {$ssid2g}" : '')
+                . ($blockedCount > 0 ? " • {$blockedCount} blocked" : '');
+        } else {
+            $routerStatus = ($hasLos || $hasDyingGasp || $onuOffline || $oltOffline) ? 'critical' : 'warning';
+            $routerDetail = 'Router offline or unreachable remotely';
         }
 
-        // 4. Live Session / Speed Check
+        // 4. Live MikroTik NAS / Gateway Reachability
         $sessionOnline = false;
+        $mkReachable = true;
+        $pingMs = 0;
+        $arpL2Dead = false;
         $liveDownload = 0.0;
         $liveUpload = 0.0;
+        $connType = strtolower((string) ($sub->connection_type ?: 'static'));
+        $staticIp = trim((string) ($sub->static_ip ?: $sub->public_ip ?: ''));
         try {
             $speedData = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
+            $mkReachable = array_key_exists('mikrotik_connected', $speedData) ? (bool) $speedData['mikrotik_connected'] : true;
             $sessionOnline = strtolower((string) ($speedData['status'] ?? '')) === 'online';
+            $pingMs = (int) ($speedData['ping_ms'] ?? 0);
+            $arpL2Dead = (bool) ($speedData['arp_l2_dead'] ?? false);
             $liveDownload = (float) ($speedData['current_download'] ?? 0);
             $liveUpload = (float) ($speedData['current_upload'] ?? 0);
+            if (!empty($speedData['connection_type'])) {
+                $connType = strtolower((string) $speedData['connection_type']);
+            }
+            if (!empty($speedData['static_ip']) && $speedData['static_ip'] !== 'Dynamic') {
+                $staticIp = (string) $speedData['static_ip'];
+            }
         } catch (\Throwable $e) {
+            $mkReachable = false;
             $sessionOnline = false;
         }
-        $sessionStatus = $sessionOnline ? 'ok' : (($isExpired || $isInactive || $hasLos || $hasDyingGasp) ? 'critical' : 'warning');
-        $sessionDetail = $sessionOnline
-            ? "Active Session Live (↓ {$liveDownload} / ↑ {$liveUpload} Mbps)"
-            : 'No active MikroTik session right now';
+        $isPppoe = $connType === 'pppoe';
+
+        if (!$mkReachable) {
+            $sessionStatus = 'info';
+            $sessionDetail = 'Gateway poll unavailable right now; checked OLT & router directly';
+        } elseif ($sessionOnline) {
+            $sessionStatus = 'ok';
+            $sessionDetail = ($pingMs > 0 ? "Gateway reachable ({$pingMs} ms) • " : 'Gateway active • ')
+                . "Live ↓ {$liveDownload} / ↑ {$liveUpload} Mbps";
+        } else {
+            $sessionStatus = ($isExpired || $isInactive || $hasLos || $hasDyingGasp || $oltOffline) ? 'critical' : 'warning';
+            $sessionDetail = $arpL2Dead
+                ? 'Router not replying on gateway (WAN/ARP unreachable)'
+                : ($isPppoe ? 'PPPoE session inactive at gateway' : 'Static IP gateway not reachable right now');
+        }
 
         // 5. Open Complaints / Tickets
         $openTickets = Ticket::with('assignee:id,full_name,username')
@@ -1883,52 +1958,168 @@ class CustomerApiController extends Controller
             ->orderByDesc('id')
             ->limit(3)
             ->get();
+
+        return [
+            'sub' => $sub,
+            'onu' => $onu,
+            'days_left' => $daysLeft,
+            'unpaid_total' => $unpaidTotal,
+            'is_expired' => $isExpired,
+            'is_inactive' => $isInactive,
+            'has_plan' => $hasPlan,
+            'plan_name' => $planName,
+            'dl_mbps' => $dlMbps,
+            'ul_mbps' => $ulMbps,
+            'gst_pct' => $gstPct,
+            'base_price' => $basePrice,
+            'renewal_total' => $renewalTotal,
+            'acct_status' => $acctStatus,
+            'acct_detail' => $acctDetail,
+            'olt_offline' => $oltOffline,
+            'rx_power' => $rxPower,
+            'has_los' => $hasLos,
+            'has_dying_gasp' => $hasDyingGasp,
+            'onu_offline' => $onuOffline,
+            'fat_down_count' => $fatDownCount,
+            'weak_rx' => $weakRx,
+            'fiber_status' => $fiberStatus,
+            'fiber_detail' => $fiberDetail,
+            'acs_device' => $acsDevice,
+            'wifi_details' => $wifiDetails,
+            'router_online' => $routerOnline,
+            'router_latency_ms' => $routerLatencyMs,
+            'wan_status' => $wanStatus,
+            'wan_ip' => $wanIp,
+            'wan_explicitly_down' => $wanExplicitlyDown,
+            'active_hosts' => $activeHosts,
+            'blocked_count' => $blockedCount,
+            'router_status' => $routerStatus,
+            'router_detail' => $routerDetail,
+            'mk_reachable' => $mkReachable,
+            'session_online' => $sessionOnline,
+            'ping_ms' => $pingMs,
+            'arp_l2_dead' => $arpL2Dead,
+            'live_dl' => $liveDownload,
+            'live_ul' => $liveUpload,
+            'is_pppoe' => $isPppoe,
+            'static_ip' => $staticIp,
+            'session_status' => $sessionStatus,
+            'session_detail' => $sessionDetail,
+            'open_tickets' => $openTickets,
+        ];
+    }
+
+    protected function buildCareExecutiveResponse(Subscriber $sub, array $d, string $query, array $history): array
+    {
+        $firstName = trim((string) explode(' ', trim((string) ($sub->full_name ?: $sub->username ?: 'there')))[0]);
+        if ($firstName === '') {
+            $firstName = 'there';
+        }
+
+        $lower = strtolower($query);
+        $hinglish = $this->careToneMatchesHinglish($query, $history);
+        $isFollowUpEscalation = $this->careFollowUpEscalation($lower, $history);
+        $openTickets = $d['open_tickets'];
         $firstOpen = $openTickets->first();
 
-        // Determine root cause & build helpful response + contextual actions
+        $diagNote = $this->formatVerifiedTelemetryNote($sub, $d);
         $overallHealth = 'healthy';
-        $rootCause = 'All Connection Layers Healthy';
+        $rootCause = 'Line & Gateway Healthy';
         $actions = [];
+        $followUps = [];
         $replyLines = [];
 
-        if ($isExpired || $isInactive) {
+        if ($d['is_expired'] || $d['is_inactive']) {
             $overallHealth = 'critical';
-            $rootCause = $isExpired ? 'Broadband Plan Expired' : 'Account Suspended / Inactive';
-            $replyLines[] = $isExpired
-                ? "Your {$planName} plan expired" . ($sub->expiry_date ? ' on ' . Carbon::parse($sub->expiry_date)->format('d M Y') : '') . ", which pauses internet access."
-                : "Your broadband account status is currently {$sub->status}.";
-            if ($unpaidTotal > 0) {
-                $replyLines[] = "Pending dues: ₹{$unpaidTotal}.";
+            $rootCause = $d['is_expired'] ? 'Broadband Plan Expired' : 'Account Suspended / Inactive';
+            $expDate = $sub->expiry_date ? Carbon::parse($sub->expiry_date)->format('d M Y') : '';
+            if ($hinglish) {
+                $replyLines[] = "Hi {$firstName}, maine aapka account abhi check kiya — aapka {$d['plan_name']} plan"
+                    . ($d['is_expired'] ? ($expDate ? " {$expDate} ko expire ho gaya hai" : ' expire ho gaya hai') : " abhi {$sub->status} status mein hai")
+                    . ', isi wajah se internet ruka hua hai.';
+                $replyLines[] = $d['unpaid_total'] > 0
+                    ? "Pending due amount ₹{$d['unpaid_total']} dikh raha hai. Niche 'Pay & Renew Now' par tap karte hi line auto-activate ho jayegi."
+                    : "Renewal amount ₹{$d['renewal_total']} (GST sahit) hai — 'Pay & Renew Now' par tap karke abhi chalu kar sakte hain.";
             } else {
-                $replyLines[] = "Renewal amount (incl. GST): ₹{$renewalTotal}.";
+                $replyLines[] = "Hi {$firstName}, I just checked your account — your {$d['plan_name']} plan"
+                    . ($d['is_expired'] ? ($expDate ? " expired on {$expDate}" : ' has expired') : " is currently marked {$sub->status}")
+                    . ', which is why browsing is paused.';
+                $replyLines[] = $d['unpaid_total'] > 0
+                    ? "There is a pending balance of ₹{$d['unpaid_total']}. Tap \"Pay & Renew Now\" below and your connection will resume automatically."
+                    : "Renewal total is ₹{$d['renewal_total']} (incl. GST). Tap \"Pay & Renew Now\" below to restore service right away.";
             }
-            $replyLines[] = 'Tap "Pay & Renew Now" below to restore your connection automatically.';
             $actions[] = ['action' => 'billing', 'label' => 'Pay & Renew Now'];
             $actions[] = ['action' => 'plans', 'label' => 'View Plans'];
-        } elseif ($hasDyingGasp) {
+            $followUps = $hinglish
+                ? ['Bill details dikhao', 'Plan upgrade options?']
+                : ['Show pending invoices', 'Can I change my plan?'];
+        } elseif ($d['has_dying_gasp']) {
             $overallHealth = 'critical';
             $rootCause = 'Router Power Off (Dying Gasp)';
-            $replyLines[] = 'Our OLT shows your ONT/router recently lost electrical power (Dying Gasp).';
-            $replyLines[] = 'Please check the 12V power adapter and wall switch on your fiber router, then wait 60 seconds for it to reconnect.';
+            if ($hinglish) {
+                $replyLines[] = "Hi {$firstName}, maine aapki OLT line live check ki hai — hamare system par 'Dying Gasp' alert aaya hai, iska matlab ghar par router ki light/adapter band hua hai.";
+                $replyLines[] = 'Please router ka power switch aur 12V adapter check karke on karein, phir 1 minute wait karein. Agar power lights sahi jal rahi hain par phir bhi online nahi aa raha, toh niche se complaint log kar dein.';
+            } else {
+                $replyLines[] = "Hi {$firstName}, I just checked your fiber port on our OLT — it recorded a 'Dying Gasp' alert, which means electrical power to your router/ONT was lost.";
+                $replyLines[] = 'Please check the wall switch and 12V power adapter on your router and allow ~60 seconds for it to boot back up.';
+            }
             if ($firstOpen) {
-                $replyLines[] = "Active Ticket #{$firstOpen->id} is already open.";
+                $replyLines[] = $hinglish
+                    ? "Aapki Ticket #{$firstOpen->id} pehle se open hai, team isey dekh rahi hai."
+                    : "Ticket #{$firstOpen->id} is already open with our team.";
             } else {
                 $actions[] = [
                     'action' => 'create_ticket',
-                    'label' => 'Still Offline? Raise Ticket',
-                    'payload' => ['subject' => 'ONT Power / Boot Issue After Checking Adapter', 'priority' => 'High'],
+                    'label' => 'Assign Technician',
+                    'payload' => [
+                        'subject' => 'Router power adapter checked — still offline',
+                        'priority' => 'High',
+                        'description' => "Customer checked power adapter & switch, router still offline.\n\n{$diagNote}",
+                    ],
                 ];
             }
-        } elseif ($hasLos || $onuOffline) {
+            $followUps = $hinglish
+                ? ['Light on kar di, dubara check karo', 'Power light jal hi nahi rahi']
+                : ['Power is on now, check again', 'Router lights are off'];
+        } elseif ($d['olt_offline']) {
             $overallHealth = 'critical';
-            if ($fatDownCount >= 2) {
-                $rootCause = 'Area / FAT Fiber Outage';
-                $replyLines[] = "We detected an optical outage affecting {$fatDownCount} connections on your distribution box (" . ($onu?->odb?->name ?? 'FAT') . ').';
-                $replyLines[] = 'Our field team is already alerted to restore the main fiber drop.';
+            $oltName = $d['onu']?->olt?->name ?: 'Area OLT';
+            $rootCause = "Area Distribution Node ({$oltName}) Offline";
+            $replyLines[] = $hinglish
+                ? "Hi {$firstName}, abhi {$oltName} node par temporary outage chal raha hai, isliye is area ke connections offline hain. Hamari NOC team already isko restore karne par kaam kar rahi hai."
+                : "Hi {$firstName}, our {$oltName} distribution node is experiencing a temporary outage right now, so connections in this area are offline. Our NOC team is actively working on restoration.";
+            if ($firstOpen) {
+                $replyLines[] = "Ticket #{$firstOpen->id} is active on your account.";
             } else {
-                $rootCause = 'Red LOS Light / Optical Fiber Disconnected';
-                $replyLines[] = 'Your fiber line shows LOS (Loss of Signal) on the OLT — this happens if the yellow fiber patch cord is loose, bent, or snapped.';
-                $replyLines[] = 'Quick check: gently re-seat the green/blue fiber connector under your router. Avoid sharp bends.';
+                $actions[] = [
+                    'action' => 'create_ticket',
+                    'label' => 'Get Outage Update Ticket',
+                    'payload' => [
+                        'subject' => "Area outage follow-up ({$oltName})",
+                        'priority' => 'High',
+                        'description' => "Subscriber requested outage update while {$oltName} reported offline.\n\n{$diagNote}",
+                    ],
+                ];
+            }
+            $followUps = $hinglish
+                ? ['Kitni der mein sahi hoga?', 'Check my line again']
+                : ['Recheck line status'];
+        } elseif ($d['has_los'] || $d['onu_offline']) {
+            $overallHealth = 'critical';
+            if ($d['fat_down_count'] >= 2) {
+                $boxName = $d['onu']?->odb?->name ?? 'FAT';
+                $rootCause = "Area Fiber Cut ({$boxName})";
+                $replyLines[] = $hinglish
+                    ? "Hi {$firstName}, maine OLT check kiya — aapke {$boxName} box par {$d['fat_down_count']} connections ek saath LOS mein hain, yaani main fiber drop mein cut aaya hai. Field team ko alert mil chuka hai."
+                    : "Hi {$firstName}, I checked the OLT — {$d['fat_down_count']} lines on your distribution box ({$boxName}) dropped together, so this is a main fiber outage in the area. Our field team is already alerted.";
+            } else {
+                $rootCause = 'Red LOS / Fiber Signal Interrupted';
+                $replyLines[] = $hinglish
+                    ? "Hi {$firstName}, maine abhi aapka fiber port check kiya — OLT par LOS (Loss of Signal) dikh raha hai. Aksar router ke niche laga peela fiber patch cord halka sa dheela ya mudne se aisa hota hai."
+                    : "Hi {$firstName}, I checked your fiber line on the OLT and it shows an optical LOS alarm (red blinking LOS light on your ONT).";
+                $replyLines[] = $hinglish
+                    ? 'Ek chhota check kar lein: fiber connector ko bina mode halka sa press karke dekhein. Agar red light phir bhi band na ho, toh turant engineer bhej dete hain.'
+                    : 'Quick check: gently re-seat the green/blue fiber connector under your router without bending the cable. If the red light remains, assign our field technician below.';
             }
             if ($firstOpen) {
                 $eng = $firstOpen->assignee?->full_name ?: $firstOpen->assignee?->username;
@@ -1936,94 +2127,337 @@ class CustomerApiController extends Controller
             } else {
                 $actions[] = [
                     'action' => 'create_ticket',
-                    'label' => 'Report Fiber LOS Cut',
-                    'payload' => ['subject' => "[AUTO-DIAG] Fiber LOS on ONT ({$fiberDetail})", 'priority' => 'High'],
+                    'label' => 'Send Field Technician',
+                    'payload' => [
+                        'subject' => "Optical LOS on fiber line ({$d['fiber_detail']})",
+                        'priority' => 'High',
+                        'description' => "Customer reports no internet; live OLT check shows optical LOS.\n\n{$diagNote}",
+                    ],
                 ];
             }
-        } elseif ($weakRx) {
+            $followUps = $hinglish
+                ? ['Wire check kar li, red light abhi bhi hai', 'Line dubara check karo']
+                : ['Checked fiber cord, red light stays on', 'Re-check my line now'];
+        } elseif ($d['weak_rx']) {
             $overallHealth = 'warning';
-            $rootCause = "Weak Fiber Optical Power ({$rxPower} dBm)";
-            $replyLines[] = "Your optical RX power is {$rxPower} dBm (recommended is stronger than -27 dBm), which causes packet loss, slow speeds, or frequent drops.";
-            $replyLines[] = 'Check that the thin fiber patch cord is not pinched or tightly coiled. If RX stays below -27 dBm, file a ticket for splicing inspection.';
-            $actions[] = ['action' => 'speed_test', 'label' => 'Run Fast.com Speed Test'];
+            $rootCause = "Weak Fiber Signal ({$d['rx_power']} dBm)";
+            $replyLines[] = $hinglish
+                ? "Hi {$firstName}, aapki fiber signal strength abhi {$d['rx_power']} dBm aa rahi hai (healthy range -15 se -26 dBm hoti hai). High optical loss ki wajah se speed drop aur bar-bar disconnect hota hai."
+                : "Hi {$firstName}, I checked your optical power and it is currently weak at {$d['rx_power']} dBm (healthy range is stronger than -27 dBm), which causes drops and slow browsing.";
+            $replyLines[] = $hinglish
+                ? 'Please dekhein ki peeli fiber cable kahin pinch ya sharp bend toh nahi hai — aur zaroorat ho toh technician book kar lein taaki hum splice theek kar sakein.'
+                : 'Check that the thin fiber patch cord is not tightly bent. Let me know if you want a technician to re-splice and strengthen the signal.';
+            $actions[] = ['action' => 'speed_test', 'label' => 'Check Speed Now'];
             $actions[] = [
                 'action' => 'create_ticket',
-                'label' => 'Book Fiber Signal Check',
-                'payload' => ['subject' => "[AUTO-DIAG] Weak Optical Power ({$rxPower} dBm)", 'priority' => 'High'],
+                'label' => 'Schedule Fiber Splice Check',
+                'payload' => [
+                    'subject' => "Weak optical RX ({$d['rx_power']} dBm) causing drops",
+                    'priority' => 'High',
+                    'description' => "Customer experiencing slow/dropping internet with weak optical RX power.\n\n{$diagNote}",
+                ],
             ];
-        } elseif (!$sessionOnline && $acsDevice && $routerOnline) {
+            $followUps = $hinglish
+                ? ['Wire seedhi ki, ab signal check karo', 'Technician bhej do']
+                : ['Straightened cord, recheck RX', 'Send a technician'];
+        } elseif ($d['wan_explicitly_down'] || ($d['mk_reachable'] && !$d['session_online'])) {
             $overallHealth = 'warning';
-            $rootCause = 'Router Online • Session Stalled';
-            $replyLines[] = 'Your fiber signal and router hardware look healthy, but your internet PPPoE/IP session is currently inactive.';
-            $replyLines[] = 'Try a 1-tap router reboot below to re-establish a clean session.';
-            $actions[] = ['action' => 'reboot_router', 'label' => 'Reboot Router Now'];
-            $actions[] = ['action' => 'create_ticket', 'label' => 'Raise Ticket', 'payload' => ['subject' => '[AUTO-DIAG] Session Stalled After Reboot', 'priority' => 'Medium']];
-        } elseif (!$sessionOnline && !$routerOnline && $acsDevice) {
-            $overallHealth = 'warning';
-            $rootCause = 'Router Offline / Reconnecting';
-            $replyLines[] = 'Your OLT optical link looks up, but your router is offline on ACS and has no active internet session.';
-            $replyLines[] = 'Ensure your Wi-Fi router is powered on and wait 1–2 minutes; if still unreachable, raise a ticket.';
-            $actions[] = ['action' => 'wifi', 'label' => 'Check Wi-Fi Status'];
-            $actions[] = ['action' => 'create_ticket', 'label' => 'Raise Support Ticket', 'payload' => ['subject' => '[AUTO-DIAG] Router Unreachable While Fiber Up', 'priority' => 'Medium']];
+            $rootCause = ($d['acs_device'] && $d['router_online'] && !$d['wan_explicitly_down'])
+                ? 'Optical OK • Router Link Interrupted'
+                : 'Optical OK • Gateway Unreachable';
+            if ($hinglish) {
+                $replyLines[] = "Hi {$firstName}, aapki fiber light OLT tak bilkul theek hai"
+                    . ($d['rx_power'] !== null ? " ({$d['rx_power']} dBm)" : '')
+                    . ', lekin hamare gateway par aapke router ka IP session respond nahi kar raha.';
+                $replyLines[] = $d['acs_device'] && $d['router_online']
+                    ? 'Aapke router ka WAN link refresh karne ke liye main ek safe restart kar sakta hoon — niche "Restart My Router" dabayein aur 1 minute wait karein.'
+                    : 'Ghar par check karein ki Wi-Fi router ON hai aur ONT se router mein jaane wali LAN/WAN wire tight lagi hai, phir router ko 15 second off karke wapas on karein.';
+            } else {
+                $replyLines[] = "Hi {$firstName}, your optical fiber link up to the ONT is healthy"
+                    . ($d['rx_power'] !== null ? " ({$d['rx_power']} dBm)" : '')
+                    . ', however your router is not responding on our internet gateway right now.';
+                $replyLines[] = $d['acs_device'] && $d['router_online']
+                    ? 'Let us refresh the router WAN link remotely — tap "Restart My Router" below and wait ~60 seconds.'
+                    : 'Please verify your router is powered on and the Ethernet cable between ONT and router WAN port is secure, then power-cycle it for 15 seconds.';
+            }
+            if ($d['acs_device'] && $d['router_online']) {
+                $actions[] = ['action' => 'reboot_router', 'label' => 'Restart My Router'];
+            }
+            $actions[] = [
+                'action' => 'create_ticket',
+                'label' => 'Assign Network Engineer',
+                'payload' => [
+                    'subject' => 'Optical OK but router gateway unreachable',
+                    'priority' => 'High',
+                    'description' => "Customer reports no internet. Optical link healthy but NAS/WAN session did not respond.\n\n{$diagNote}",
+                ],
+            ];
+            $followUps = $hinglish
+                ? ['Restart kar diya, ab check karo', 'Wire tight hai par net nahi chal raha']
+                : ['Restarted router, please recheck', 'Still not working after restart'];
         } else {
-            // Connection healthy — tailor answer directly to customer's query intent
-            if (preg_match('/bill|due|pay|recharg|expir|valid|gst|price|paisa|kitna|invoice/i', $lower)) {
-                $replyLines[] = "Your plan is {$planName} (₹{$basePrice} + {$gstPct}% GST = ₹{$renewalTotal}/cycle).";
-                $replyLines[] = ($daysLeft !== null ? "Validity remaining: {$daysLeft} day(s) (expires " . Carbon::parse($sub->expiry_date)->format('d M Y') . '). ' : '')
-                    . ($unpaidTotal > 0 ? "Pending unpaid bill: ₹{$unpaidTotal}." : 'All invoices are currently paid.');
-                $actions[] = ['action' => 'billing', 'label' => 'Open Billing & Pay'];
-                $actions[] = ['action' => 'plans', 'label' => 'Upgrade Plan'];
+            // Line, fiber, router, and gateway all look healthy — check query intent carefully
+            if (preg_match('/bill|due|pay|recharg|expir|valid|gst|price|paisa|kitna|invoice|plan/i', $lower)) {
+                $expStr = $sub->expiry_date ? Carbon::parse($sub->expiry_date)->format('d M Y') : '';
+                if ($hinglish) {
+                    $replyLines[] = "Hi {$firstName}, aap abhi **{$d['plan_name']}** plan par hain (₹{$d['base_price']} + {$d['gst_pct']}% GST = ₹{$d['renewal_total']}/cycle).";
+                    $replyLines[] = ($d['days_left'] !== null ? "Aapke plan mein abhi {$d['days_left']} din bache hain" . ($expStr ? " (expiry {$expStr})" : '') . '. ' : '')
+                        . ($d['unpaid_total'] > 0 ? "Pending bill ₹{$d['unpaid_total']} baaki hai." : 'Koi unpaid bill due nahi hai.');
+                } else {
+                    $replyLines[] = "Hi {$firstName}, you are currently on the {$d['plan_name']} plan (₹{$d['base_price']} + {$d['gst_pct']}% GST = ₹{$d['renewal_total']}/cycle).";
+                    $replyLines[] = ($d['days_left'] !== null ? "Validity remaining: {$d['days_left']} day(s)" . ($expStr ? " (expires {$expStr})" : '') . '. ' : '')
+                        . ($d['unpaid_total'] > 0 ? "Pending unpaid balance: ₹{$d['unpaid_total']}." : 'All invoices are paid.');
+                }
+                $actions[] = ['action' => 'billing', 'label' => 'Open Billing'];
+                $actions[] = ['action' => 'plans', 'label' => 'View / Upgrade Plan'];
             } elseif (preg_match('/wifi|wi-fi|pass|ssid|block|device|host/i', $lower)) {
-                $ssid2g = trim((string) data_get($wifiDetails, 'wifi_2g.ssid', 'Configured SSID'));
-                $ssid5g = trim((string) data_get($wifiDetails, 'wifi_5g.ssid', ''));
-                $replyLines[] = "Your Wi-Fi network 2.4 GHz ({$ssid2g})" . ($ssid5g !== '' ? " and 5 GHz ({$ssid5g})" : '') . ' can be edited anytime under Wi-Fi Controls.';
-                if ($blockedCount > 0) {
-                    $replyLines[] = "Note: {$blockedCount} device(s) are currently blocked on your router — make sure your own device was not blocked by mistake.";
+                $ssid2g = trim((string) data_get($d['wifi_details'], 'wifi_2g.ssid', ''));
+                $ssid5g = trim((string) data_get($d['wifi_details'], 'wifi_5g.ssid', ''));
+                if ($hinglish) {
+                    $replyLines[] = $ssid2g !== ''
+                        ? "Hi {$firstName}, aapka 2.4 GHz Wi-Fi '{$ssid2g}'" . ($ssid5g !== '' ? " aur 5 GHz '{$ssid5g}'" : '') . " active hai. Aap Wi-Fi Controls mein jaakar naam, password ya connected devices check kar sakte hain."
+                        : "Hi {$firstName}, aap Wi-Fi Controls se apna SSID, password aur connected devices check kar sakte hain.";
+                    if ($d['blocked_count'] > 0) {
+                        $replyLines[] = "Dhyaan dein: aapke router par {$d['blocked_count']} device(s) abhi blocked hain — kahin galti se aapka apna phone block toh nahi ho gaya.";
+                    }
+                } else {
+                    $replyLines[] = $ssid2g !== ''
+                        ? "Hi {$firstName}, your router Wi-Fi ({$ssid2g}" . ($ssid5g !== '' ? " / 5 GHz: {$ssid5g}" : '') . ') can be updated anytime under Wi-Fi Controls.'
+                        : "Hi {$firstName}, you can check and manage your router Wi-Fi and devices under Wi-Fi Controls.";
+                    if ($d['blocked_count'] > 0) {
+                        $replyLines[] = "Quick heads-up: {$d['blocked_count']} device(s) are currently blocked on your router — please confirm your phone is not in the blocked list.";
+                    }
                 }
                 $actions[] = ['action' => 'wifi', 'label' => 'Open Wi-Fi Controls'];
-                if ($acsDevice) {
-                    $actions[] = ['action' => 'reboot_router', 'label' => 'Reboot Router'];
+                if ($d['acs_device']) {
+                    $actions[] = ['action' => 'reboot_router', 'label' => 'Restart Router'];
                 }
             } elseif (preg_match('/ticket|complaint|engineer|happy|code|status/i', $lower)) {
                 if ($firstOpen) {
                     $eng = $firstOpen->assignee?->full_name ?: $firstOpen->assignee?->username;
-                    $replyLines[] = "You have " . $openTickets->count() . " open ticket(s). Latest: #{$firstOpen->id} ({$firstOpen->subject}) — Status: {$firstOpen->status}"
-                        . ($eng ? ", Assigned to: {$eng}" : '')
-                        . ($firstOpen->happy_code ? ", Happy Code: {$firstOpen->happy_code}" : '') . '.';
+                    $replyLines[] = "Hi {$firstName}, Ticket #{$firstOpen->id} ({$firstOpen->subject}) is currently {$firstOpen->status}"
+                        . ($eng ? " with {$eng}" : '')
+                        . ($firstOpen->happy_code ? " (Happy Code: {$firstOpen->happy_code})" : '') . '.';
                 } else {
-                    $replyLines[] = 'You have no open support tickets right now, and all connection layers look healthy!';
+                    $replyLines[] = $hinglish
+                        ? "Hi {$firstName}, abhi aapke account par koi open complaint nahi hai aur aapki fiber line aur gateway healthy dikh rahe hain."
+                        : "Hi {$firstName}, you do not have any open support tickets right now and your fiber line and gateway are responding normally.";
                 }
-                $actions[] = ['action' => 'create_ticket', 'label' => 'Raise New Ticket'];
-            } elseif (preg_match('/slow|speed|buffer|lag|ping|fast|mbps/i', $lower)) {
-                $replyLines[] = "Your {$planName} plan supports up to ↓ {$dlMbps} / ↑ {$ulMbps} Mbps, and your fiber & session layers are healthy" . ($rxPower !== null ? " ({$rxPower} dBm)" : '') . '.';
-                $replyLines[] = 'For full speed over Wi-Fi, connect to your 5 GHz SSID close to the router and run a Fast.com speed check below.';
-                $actions[] = ['action' => 'speed_test', 'label' => 'Run Fast.com Speed Test'];
-                $actions[] = ['action' => 'wifi', 'label' => 'Check Connected Devices'];
-                $actions[] = ['action' => 'plans', 'label' => 'Compare Higher Plans'];
+                $actions[] = [
+                    'action' => 'create_ticket',
+                    'label' => 'Log New Ticket',
+                    'payload' => [
+                        'subject' => 'Subscriber requested engineer follow-up',
+                        'priority' => 'Medium',
+                        'description' => $diagNote,
+                    ],
+                ];
+            } elseif (preg_match('/slow|speed|buffer|lag|ping|fast|mbps|dhima/i', $lower)) {
+                $capTxt = $d['dl_mbps'] ? "up to ↓ {$d['dl_mbps']} / ↑ {$d['ul_mbps']} Mbps" : '';
+                if ($hinglish) {
+                    $replyLines[] = "Hi {$firstName}, maine aapka {$d['plan_name']} line ({$capTxt}) check kiya — optical signal"
+                        . ($d['rx_power'] !== null ? " ({$d['rx_power']} dBm)" : '')
+                        . ($d['ping_ms'] > 0 ? " aur gateway latency ({$d['ping_ms']} ms)" : '')
+                        . ' normal dikh rahi hai.';
+                    $replyLines[] = 'Full speed ke liye router ke paas 5 GHz Wi-Fi use karein (agar supported ho) aur ek baar Fast.com speed check run karein. Agar wahan bhi speed kam aaye toh mujhe batayein, main port re-check karwaunga.';
+                } else {
+                    $replyLines[] = "Hi {$firstName}, I checked your {$d['plan_name']} line"
+                        . ($capTxt ? " ({$capTxt})" : '')
+                        . ' — your optical signal'
+                        . ($d['rx_power'] !== null ? " ({$d['rx_power']} dBm)" : '')
+                        . ($d['ping_ms'] > 0 ? " and gateway latency ({$d['ping_ms']} ms)" : '')
+                        . ' look clean right now.';
+                    $replyLines[] = 'Try switching to your 5 GHz Wi-Fi close to the router and running a live Fast.com test below. If throughput still stays low on Fast.com, let me know so I can escalate to L2 NOC.';
+                }
+                $actions[] = ['action' => 'speed_test', 'label' => 'Test Speed on Fast.com'];
+                if ($d['acs_device']) {
+                    $actions[] = ['action' => 'wifi', 'label' => 'Check Connected Devices'];
+                }
+                $actions[] = [
+                    'action' => 'create_ticket',
+                    'label' => 'Still Slow? Assign Engineer',
+                    'payload' => [
+                        'subject' => 'Slow speed despite healthy optical/NAS telemetry',
+                        'priority' => 'Medium',
+                        'description' => "Customer reports slow speeds after healthy initial check.\n\n{$diagNote}",
+                    ],
+                ];
+                $followUps = $hinglish
+                    ? ['Speed test par bhi kam aa rahi hai', 'Engineer check karwao']
+                    : ['Speed test is still below plan', 'Assign an engineer to inspect'];
             } else {
-                $replyLines[] = "Live check complete: Your plan ({$planName}), fiber optical link, and connection session all look healthy" . ($rxPower !== null ? " (RX {$rxPower} dBm)" : '') . '.';
-                $replyLines[] = 'If a single phone or app feels slow, test speed on Fast.com, reboot your router, or verify no devices are consuming/blocked on Wi-Fi.';
-                $actions[] = ['action' => 'speed_test', 'label' => 'Run Fast.com Speed Test'];
-                if ($acsDevice) {
-                    $actions[] = ['action' => 'reboot_router', 'label' => 'Reboot Router'];
+                // Core scenario from user: LINE IS OK YET CUSTOMER REPORTS NO INTERNET
+                $isTroubleQuery = preg_match('/not working|no net|no internet|internet|down|offline|nahi|band|chala|problem|issue|help|check/i', $lower);
+                $pingNote = $d['ping_ms'] > 0 ? "aur gateway {$d['ping_ms']} ms par online hai" : 'aur gateway connection active hai';
+                $pingEn = $d['ping_ms'] > 0 ? "and your router is responding at {$d['ping_ms']} ms" : 'and your gateway session is active';
+
+                if ($isFollowUpEscalation) {
+                    // Turn 2: Customer confirmed they checked/restarted — hand off warmly to L2 NOC with full verified telemetry!
+                    if ($firstOpen) {
+                        $eng = $firstOpen->assignee?->full_name ?: $firstOpen->assignee?->username;
+                        $replyLines[] = $hinglish
+                            ? "Dhanyavaad {$firstName} check karne ke liye. Aapki Ticket #{$firstOpen->id} pehle se active hai" . ($eng ? " ({$eng} ko assigned)" : '') . ($firstOpen->happy_code ? ", Happy Code: {$firstOpen->happy_code}" : '') . ' — maine fresh signal logs attach kar diye hain.'
+                            : "Thanks for confirming, {$firstName}. Your Ticket #{$firstOpen->id} is already active" . ($eng ? " with {$eng}" : '') . ($firstOpen->happy_code ? " (Happy Code: {$firstOpen->happy_code})" : '') . '.';
+                    } else {
+                        $replyLines[] = $hinglish
+                            ? "Samajh gaya {$firstName} — agar reboot aur device check ke baad bhi sites nahi khul rahi hain, toh main isey turant apne L2 Network Engineer ke paas bhej raha hoon taaki woh router ka DNS, NAT/route aur OLT port live check karein."
+                            : "Got it, {$firstName} — since browsing still is not working after checking the router and Wi-Fi, let us assign our L2 Network Engineer to inspect your router WAN/DNS and OLT bridge port directly.";
+                        $replyLines[] = $hinglish
+                            ? "Maine aapki live optical & gateway report tayyar kar li hai — bas niche 'Assign NOC Engineer' tap karein."
+                            : "I have prepared your live line report below — tap \"Assign NOC Engineer\" to send it directly to our NOC desk.";
+                        $actions[] = [
+                            'action' => 'create_ticket',
+                            'label' => 'Assign NOC Engineer',
+                            'payload' => [
+                                'subject' => 'Line OK on portal, no browsing after customer check',
+                                'priority' => 'High',
+                                'description' => "Customer still cannot browse after local Wi-Fi & router check.\n\n{$diagNote}",
+                            ],
+                        ];
+                    }
+                    $followUps = $hinglish ? ['Speed test check karoon?', 'Plan details dekhna hai'] : ['Check my plan details'];
+                } elseif ($isTroubleQuery) {
+                    // Turn 1: Line looks OK yet customer says internet isn't working
+                    if ($hinglish) {
+                        $replyLines[] = "Hi {$firstName}, maine abhi aapka {$d['plan_name']} connection live check kiya — piche se line bilkul active hai"
+                            . ($d['rx_power'] !== null ? " (optical signal {$d['rx_power']} dBm)" : '')
+                            . " {$pingNote}.";
+                        if ($d['blocked_count'] > 0) {
+                            $replyLines[] = "Ek important baat: aapke router mein abhi {$d['blocked_count']} device(s) blocked dikh rahe hain — ek baar check kar lein kahin aapka phone block na hua ho.";
+                        }
+                        if ($d['live_dl'] <= 0.01 && $d['live_ul'] <= 0.01 && $d['mk_reachable']) {
+                            $replyLines[] = 'Abhi router par koi traffic movement nahi aa raha, jo aksar phone/router ke stuck DNS ya Wi-Fi cache ki wajah se hota hai: please apne phone ka Wi-Fi off/on karke dekhein, aur '
+                                . ($d['acs_device']
+                                    ? 'niche "Restart Router for Me" dabakar router ek baar refresh kar lein.'
+                                    : 'router ka power plug 15 second band karke dubara on karein.');
+                        } else {
+                            $replyLines[] = 'Line par data movement normal dikh raha hai — agar kisi ek phone ya app mein dikkat ho toh Wi-Fi off/on karein ya '
+                                . ($d['acs_device'] ? '"Restart Router for Me" try karein.' : 'router 15 second off/on karke dekhein.');
+                        }
+                        $replyLines[] = 'Try karke batayein chala ya nahi — agar phir bhi problem rahe toh main turant L2 engineer assign kar dunga.';
+                    } else {
+                        $replyLines[] = "Hi {$firstName}, I just ran a live check on your {$d['plan_name']} line — your fiber connection is active from our end"
+                            . ($d['rx_power'] !== null ? " (optical power {$d['rx_power']} dBm)" : '')
+                            . " {$pingEn}.";
+                        if ($d['blocked_count'] > 0) {
+                            $replyLines[] = "Important notice: {$d['blocked_count']} device(s) are currently blocked in your router's device list — please check that your phone was not blocked accidentally.";
+                        }
+                        $replyLines[] = $d['acs_device']
+                            ? 'When the backend line is healthy like this, it is usually a stuck router DNS cache or single-device Wi-Fi glitch. Please toggle Wi-Fi off/on on your phone, or tap "Restart Router for Me" below (takes ~60–90 seconds).'
+                            : 'When the backend line is healthy like this, it is usually a stuck router DNS cache or local Wi-Fi glitch. Please toggle Wi-Fi off/on on your phone and power-cycle your router for 15 seconds.';
+                        $replyLines[] = 'Try that once and let me know — if it still does not browse, I will escalate it directly to our L2 engineer.';
+                    }
+                    if ($d['acs_device']) {
+                        $actions[] = ['action' => 'reboot_router', 'label' => 'Restart Router for Me'];
+                    }
+                    if ($d['blocked_count'] > 0) {
+                        $actions[] = ['action' => 'wifi', 'label' => 'Review Blocked Devices'];
+                    }
+                    $actions[] = ['action' => 'speed_test', 'label' => 'Run Speed Check'];
+                    $actions[] = [
+                        'action' => 'create_ticket',
+                        'label' => 'Still Not Working? Assign Engineer',
+                        'payload' => [
+                            'subject' => 'No internet despite healthy optical & gateway line',
+                            'priority' => 'High',
+                            'description' => "Customer reports no browsing while OLT optical & gateway ping succeeded.\n\n{$diagNote}",
+                        ],
+                    ];
+                    $followUps = $hinglish
+                        ? ['Restart kar liya, phir bhi nahi chala', 'Dusre phone par bhi nahi chal raha', 'Engineer bhej do']
+                        : ['I restarted, still not working', 'Not working on any device', 'Assign an engineer'];
+                } else {
+                    // Initial greeting / general check
+                    if ($hinglish) {
+                        $replyLines[] = "Hi {$firstName}, ABSNET Care Desk mein swagat hai! Maine aapki {$d['plan_name']} line abhi live check kar li hai — account active hai"
+                            . ($d['rx_power'] !== null ? ", optical signal {$d['rx_power']} dBm par healthy hai" : '')
+                            . ($d['ping_ms'] > 0 ? ", aur router {$d['ping_ms']} ms par online hai." : '.');
+                        $replyLines[] = 'Bataiye main aapki kis cheez mein madad karun — internet issue, slow speed, Wi-Fi ya billing?';
+                    } else {
+                        $replyLines[] = "Hi {$firstName}, welcome to ABSNET Care Desk! I have just checked your {$d['plan_name']} line — your account is active"
+                            . ($d['rx_power'] !== null ? ", fiber signal looks healthy ({$d['rx_power']} dBm)" : '')
+                            . ($d['ping_ms'] > 0 ? ", and your router is online ({$d['ping_ms']} ms)." : '.');
+                        $replyLines[] = 'How can I help you today — connectivity, slow speed, Wi-Fi settings, or billing?';
+                    }
+                    $actions[] = ['action' => 'speed_test', 'label' => 'Run Fast.com Speed Test'];
+                    if ($d['acs_device']) {
+                        $actions[] = ['action' => 'reboot_router', 'label' => 'Restart Router'];
+                    }
+                    $actions[] = [
+                        'action' => 'create_ticket',
+                        'label' => 'Raise Support Ticket',
+                        'payload' => [
+                            'subject' => 'Subscriber Support Request',
+                            'priority' => 'Medium',
+                            'description' => $diagNote,
+                        ],
+                    ];
+                    $followUps = $hinglish
+                        ? ['Mera internet nahi chal raha', 'Speed slow aa rahi hai', 'Plan kab expire hoga?']
+                        : ['Internet is not working', 'My speed is slow', 'Check bill & expiry'];
                 }
-                $actions[] = ['action' => 'create_ticket', 'label' => 'Still Having Issues? Raise Ticket'];
             }
         }
 
-        return response()->json([
+        return [
             'status' => 'ok',
-            'bot_name' => 'ABSNET AutoCare Bot',
+            'bot_name' => 'ABSNET Live Care Desk',
+            'agent_name' => 'Aarav • ABSNET Care Desk',
+            'agent_role' => 'Live Network Support Desk',
+            'agent_status' => 'Online • Checking your line live',
             'overall_health' => $overallHealth,
             'root_cause' => $rootCause,
             'reply' => implode("\n\n", $replyLines),
             'checks' => [
-                ['layer' => 'Plan & Account', 'status' => $acctStatus, 'detail' => $acctDetail],
-                ['layer' => 'Fiber & Optical', 'status' => $fiberStatus, 'detail' => $fiberDetail],
-                ['layer' => 'Router (TR-069)', 'status' => $routerStatus, 'detail' => $routerDetail],
-                ['layer' => 'Session & Speed', 'status' => $sessionStatus, 'detail' => $sessionDetail],
+                ['layer' => 'Plan & Account', 'status' => $d['acct_status'], 'detail' => $d['acct_detail']],
+                ['layer' => 'Fiber & Optical', 'status' => $d['fiber_status'], 'detail' => $d['fiber_detail']],
+                ['layer' => 'Router (TR-069)', 'status' => $d['router_status'], 'detail' => $d['router_detail']],
+                ['layer' => 'Gateway & Traffic', 'status' => $d['session_status'], 'detail' => $d['session_detail']],
             ],
             'suggested_actions' => $actions,
-        ]);
+            'follow_up_prompts' => $followUps,
+        ];
+    }
+
+    protected function careToneMatchesHinglish(string $query, array $history): bool
+    {
+        $combined = $query;
+        foreach ($history as $item) {
+            if (($item['role'] ?? '') === 'user' && !empty($item['text'])) {
+                $combined .= ' ' . $item['text'];
+            }
+        }
+        return (bool) preg_match('/[\x{0900}-\x{097F}]|\b(nahi|nhi|chal|raha|rahi|mera|meri|karo|kya|kyun|kab|kitna|batao|theek|sab|abhi|phir|bhejo|paisa|band|chalu|kaam|dhima|madad|bhai)\b/iu', $combined);
+    }
+
+    protected function careFollowUpEscalation(string $lowerQuery, array $history): bool
+    {
+        $escalateCue = (bool) preg_match('/\b(still not|not working after|restarted|rebooted|already tried|checked all|checked wire|same issue|send engineer|escalate|connect.*engineer|nahi chala|abhi bhi|restart kar|check kar li|bhej do|sab ok|saara kuch)\b/i', $lowerQuery);
+        if ($escalateCue) {
+            return true;
+        }
+        $hadAssistantTurn = false;
+        foreach ($history as $item) {
+            if (($item['role'] ?? '') === 'agent') {
+                $hadAssistantTurn = true;
+                break;
+            }
+        }
+        return $hadAssistantTurn && (bool) preg_match('/\b(tried|done|did|yes|haan|ok|nope|same)\b/i', $lowerQuery);
+    }
+
+    protected function formatVerifiedTelemetryNote(Subscriber $sub, array $d): string
+    {
+        $lines = [
+            '--- Live Care Telemetry Snapshot ---',
+            'Subscriber: ' . ($sub->username ?: "#{$sub->id}") . ' | Plan: ' . $d['plan_name'],
+            'Account: ' . $d['acct_detail'],
+            'Fiber/OLT: ' . $d['fiber_detail'],
+            'Router: ' . $d['router_detail'],
+            'Gateway: ' . $d['session_detail']
+                . ($d['static_ip'] !== '' ? " | IP: {$d['static_ip']}" : '')
+                . ($d['ping_ms'] > 0 ? " | Ping: {$d['ping_ms']} ms" : ''),
+        ];
+        return implode("\n", $lines);
     }
 }

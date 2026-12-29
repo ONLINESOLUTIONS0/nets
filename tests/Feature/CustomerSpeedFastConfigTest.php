@@ -137,6 +137,9 @@ class CustomerSpeedFastConfigTest extends TestCase
         $mockMikrotik = \Mockery::mock(\App\Services\MikrotikService::class);
         $mockMikrotik->shouldReceive('getSubscriberLiveSpeed')->andReturn([
             'status' => 'online',
+            'mikrotik_connected' => true,
+            'connection_type' => 'static',
+            'ping_ms' => 3,
             'current_download' => 18.4,
             'current_upload' => 4.2,
         ]);
@@ -149,5 +152,47 @@ class CustomerSpeedFastConfigTest extends TestCase
         $this->assertSame('healthy', $billResp['overall_health']);
         $this->assertStringContainsString('Fiber Pro 150M', (string) $billResp['reply']);
         $this->assertStringContainsString('20 day', (string) $billResp['reply']);
+        $this->assertSame('Aarav • ABSNET Care Desk', $billResp['agent_name']);
+
+        // Case 4: Line is healthy (-19.1 dBm, 3 ms ping) yet customer reports no internet -> human guidance + Turn-2 NOC escalation
+        $hinglishTurn1 = $this->withHeaders($headers)
+            ->postJson('/api/customer/support/assistant', ['message' => 'Mera internet nahi chal raha'])
+            ->assertOk()
+            ->json();
+        $this->assertSame('healthy', $hinglishTurn1['overall_health']);
+        $this->assertStringContainsString('-19.1 dBm', (string) $hinglishTurn1['reply']);
+        $this->assertStringContainsString('3 ms', (string) $hinglishTurn1['reply']);
+        $this->assertNotEmpty($hinglishTurn1['follow_up_prompts'] ?? []);
+
+        $hinglishTurn2 = $this->withHeaders($headers)
+            ->postJson('/api/customer/support/assistant', [
+                'message' => 'Restart kar liya, phir bhi nahi chala',
+                'history' => [
+                    ['role' => 'user', 'text' => 'Mera internet nahi chal raha'],
+                    ['role' => 'agent', 'text' => (string) $hinglishTurn1['reply']],
+                ],
+            ])
+            ->assertOk()
+            ->json();
+        $createAction = collect($hinglishTurn2['suggested_actions'] ?? [])->firstWhere('action', 'create_ticket');
+        $this->assertNotNull($createAction);
+        $this->assertStringContainsString('Live Care Telemetry Snapshot', (string) ($createAction['payload']['description'] ?? ''));
+
+        // Case 5: Truthfulness check when no OLT mapped and NAS poll unavailable -> honest 'info' statuses, zero fake alerts
+        $onu->delete();
+        $mockMikrotikDown = \Mockery::mock(\App\Services\MikrotikService::class);
+        $mockMikrotikDown->shouldReceive('getSubscriberLiveSpeed')->andReturn([
+            'status' => 'offline',
+            'mikrotik_connected' => false,
+            'ping_ms' => 0,
+        ]);
+        $this->app->instance(\App\Services\MikrotikService::class, $mockMikrotikDown);
+
+        $honestResp = $this->withHeaders($headers)
+            ->postJson('/api/customer/support/assistant', ['message' => 'Check my connection'])
+            ->assertOk()
+            ->json();
+        $this->assertSame('info', $honestResp['checks'][1]['status'] ?? null);
+        $this->assertSame('info', $honestResp['checks'][3]['status'] ?? null);
     }
 }
