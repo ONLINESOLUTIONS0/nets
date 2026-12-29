@@ -44,12 +44,14 @@ class UsageBarChart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showLegend) ...[
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              _LegendDot(color: AppTheme.cyan, label: 'Download (GB)'),
-              const SizedBox(width: 14),
-              _LegendDot(color: AppTheme.indigo, label: 'Upload (GB)'),
-              const Spacer(),
+              const _LegendDot(color: AppTheme.cyan, label: 'Download (GB)'),
+              const _LegendDot(color: AppTheme.indigo, label: 'Upload (GB)'),
               Text(
                 'Peak ${maxVal.toStringAsFixed(1)} GB',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.mutedOf(context)),
@@ -151,7 +153,14 @@ class _LegendDot extends StatelessWidget {
           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
         ),
         const SizedBox(width: 5),
-        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.mutedOf(context))),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.mutedOf(context)),
+          ),
+        ),
       ],
     );
   }

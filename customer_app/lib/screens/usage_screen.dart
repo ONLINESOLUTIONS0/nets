@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_theme.dart';
 import '../models/customer_models.dart';
 import '../services/customer_api_client.dart';
+import 'plans_screen.dart';
 import '../state/customer_app_state.dart';
 import '../widgets/native_ui.dart';
 import '../widgets/speedometer_gauge.dart';
@@ -17,6 +18,7 @@ class UsageScreen extends StatefulWidget {
 }
 
 class _UsageScreenState extends State<UsageScreen> {
+  String _sectionFilter = 'all'; // 'all' | 'speed' | 'analytics' | 'logs'
   String _period = 'daily';
   UsageReport? _report;
   bool _loading = true;
@@ -24,6 +26,7 @@ class _UsageScreenState extends State<UsageScreen> {
 
   bool _testingSpeed = false;
   String? _speedPhase;
+  SpeedTestProgress? _liveProgress;
   SpeedTestResult? _speedResult;
   CustomerSpeedData? _liveRouterSpeed;
 
@@ -75,7 +78,12 @@ class _UsageScreenState extends State<UsageScreen> {
     if (_testingSpeed) return;
     setState(() {
       _testingSpeed = true;
-      _speedPhase = 'Starting test...';
+      _speedPhase = 'Connecting to Fast.com...';
+      _liveProgress = const SpeedTestProgress(
+        phaseKey: 'connecting',
+        phaseLabel: 'Connecting to Fast.com...',
+        progress: 0.05,
+      );
     });
     try {
       final res = await widget.state.api.runSpeedTest(
@@ -83,11 +91,19 @@ class _UsageScreenState extends State<UsageScreen> {
           if (!mounted) return;
           setState(() => _speedPhase = phase);
         },
+        onProgress: (prog) {
+          if (!mounted) return;
+          setState(() {
+            _liveProgress = prog;
+            _speedPhase = prog.phaseLabel;
+          });
+        },
       );
       if (!mounted) return;
       setState(() {
         _testingSpeed = false;
         _speedPhase = null;
+        _liveProgress = null;
         _speedResult = res;
       });
     } catch (e) {
@@ -95,6 +111,7 @@ class _UsageScreenState extends State<UsageScreen> {
       setState(() {
         _testingSpeed = false;
         _speedPhase = null;
+        _liveProgress = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Speed test error: $e'), backgroundColor: AppTheme.crimson),
@@ -114,8 +131,52 @@ class _UsageScreenState extends State<UsageScreen> {
         ]);
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        key: const ValueKey('usage_scroll_view'),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
+          SectionOptionStrip(
+            key: const ValueKey('usage_section_strip'),
+            items: [
+              SectionOptionItem(
+                label: 'All',
+                icon: Icons.dashboard_customize_rounded,
+                color: AppTheme.indigo,
+                selected: _sectionFilter == 'all',
+                onTap: () => setState(() => _sectionFilter = 'all'),
+              ),
+              SectionOptionItem(
+                label: 'Fast.com Speed',
+                icon: Icons.bolt_rounded,
+                color: const Color(0xFFE11D48),
+                selected: _sectionFilter == 'speed',
+                onTap: () => setState(() => _sectionFilter = 'speed'),
+              ),
+              SectionOptionItem(
+                label: 'Data Graph',
+                icon: Icons.bar_chart_rounded,
+                color: AppTheme.cyan,
+                selected: _sectionFilter == 'analytics',
+                onTap: () => setState(() => _sectionFilter = 'analytics'),
+              ),
+              SectionOptionItem(
+                label: 'Daily Logs',
+                icon: Icons.receipt_long_rounded,
+                color: AppTheme.emerald,
+                selected: _sectionFilter == 'logs',
+                onTap: () => setState(() => _sectionFilter = 'logs'),
+              ),
+              SectionOptionItem(
+                label: 'Plans',
+                icon: Icons.layers_rounded,
+                color: AppTheme.violet,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_sectionFilter == 'all' || _sectionFilter == 'speed') ...[
           TactileCard(
             gradient: AppTheme.heroGradient,
             borderColor: AppTheme.cyan.withValues(alpha: 0.35),
@@ -127,10 +188,12 @@ class _UsageScreenState extends State<UsageScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppTheme.cyan.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFE11D48), Color(0xFF0EA5E9)],
+                        ),
+                        borderRadius: BorderRadius.circular(13),
                       ),
-                      child: const Icon(Icons.speed_rounded, color: AppTheme.cyan),
+                      child: const Icon(Icons.speed_rounded, color: Colors.white),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -146,10 +209,51 @@ class _UsageScreenState extends State<UsageScreen> {
                             ),
                           ),
                           Text(
-                            live != null
-                                ? 'Plan Line: ${live.downloadMbps.toStringAsFixed(0)} / ${live.uploadMbps.toStringAsFixed(0)} Mbps • ${live.status.toUpperCase()}'
-                                : 'Test your live connection throughput',
+                            _liveProgress?.serverLabel ??
+                                _speedResult?.serverLabel ??
+                                (live != null
+                                    ? 'Plan: ${live.downloadMbps.toStringAsFixed(0)}/${live.uploadMbps.toStringAsFixed(0)} Mbps • ${live.status.toUpperCase()}'
+                                    : 'Powered by Fast.com OCA Servers'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      key: const ValueKey('fastcom_server_badge'),
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: (_speedResult != null && !_speedResult!.usedFastCom)
+                            ? AppTheme.cyan.withValues(alpha: 0.22)
+                            : const Color(0xFFE11D48).withValues(alpha: 0.24),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: (_speedResult != null && !_speedResult!.usedFastCom)
+                              ? AppTheme.cyan.withValues(alpha: 0.55)
+                              : const Color(0xFFFB7185).withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.bolt_rounded,
+                            size: 13,
+                            color: (_speedResult != null && !_speedResult!.usedFastCom)
+                                ? const Color(0xFF38BDF8)
+                                : const Color(0xFFFDA4AF),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            (_speedResult != null && !_speedResult!.usedFastCom) ? 'EDGE' : 'FAST.COM',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                         ],
                       ),
@@ -204,21 +308,29 @@ class _UsageScreenState extends State<UsageScreen> {
                         child: CarSpeedometerGauge(
                           key: const ValueKey('download_speedometer_gauge'),
                           title: 'Download',
-                          valueMbps: _speedResult != null
-                              ? _speedResult!.downloadMbps
-                              : (live?.currentDownload ?? 0),
-                          valueBps: _speedResult != null
+                          valueMbps: _testingSpeed
+                              ? (_liveProgress?.liveDownloadMbps ?? 0)
+                              : (_speedResult != null
+                                  ? _speedResult!.downloadMbps
+                                  : (live?.currentDownload ?? 0)),
+                          valueBps: (_testingSpeed || _speedResult != null)
                               ? 0
                               : (live?.currentDownloadBps ?? 0),
                           maxScaleMbps: live != null && live.maxDownload > 0
                               ? live.maxDownload
                               : (widget.state.customer?.downloadMbps ?? 100),
                           gradientColors: const [
-                            AppTheme.cyan,
+                            Color(0xFF38BDF8),
                             Color(0xFF34D399),
                           ],
                           icon: Icons.arrow_downward_rounded,
                           darkSurface: true,
+                          isActive: _testingSpeed &&
+                              (_liveProgress?.phaseKey == 'download' ||
+                                  _liveProgress?.phaseKey == 'connecting' ||
+                                  _liveProgress?.phaseKey == 'ping'),
+                          animateFast: _testingSpeed,
+                          dialHeight: 132,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -226,10 +338,12 @@ class _UsageScreenState extends State<UsageScreen> {
                         child: CarSpeedometerGauge(
                           key: const ValueKey('upload_speedometer_gauge'),
                           title: 'Upload',
-                          valueMbps: _speedResult != null
-                              ? _speedResult!.uploadMbps
-                              : (live?.currentUpload ?? 0),
-                          valueBps: _speedResult != null
+                          valueMbps: _testingSpeed
+                              ? (_liveProgress?.liveUploadMbps ?? 0)
+                              : (_speedResult != null
+                                  ? _speedResult!.uploadMbps
+                                  : (live?.currentUpload ?? 0)),
+                          valueBps: (_testingSpeed || _speedResult != null)
                               ? 0
                               : (live?.currentUploadBps ?? 0),
                           maxScaleMbps: live != null && live.maxUpload > 0
@@ -237,65 +351,156 @@ class _UsageScreenState extends State<UsageScreen> {
                               : (widget.state.customer?.uploadMbps ?? 100),
                           gradientColors: const [
                             Color(0xFF34D399),
-                            AppTheme.indigo,
+                            Color(0xFF818CF8),
                           ],
                           icon: Icons.arrow_upward_rounded,
                           darkSurface: true,
+                          isActive: _testingSpeed && _liveProgress?.phaseKey == 'upload',
+                          animateFast: _testingSpeed,
+                          dialHeight: 132,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                if (_testingSpeed && (_liveProgress?.progress ?? 0) > 0) ...[
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: _liveProgress!.progress.clamp(0.05, 1.0),
+                      minHeight: 5,
+                      backgroundColor: Colors.white.withValues(alpha: 0.12),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        _liveProgress!.phaseKey == 'upload'
+                            ? const Color(0xFF34D399)
+                            : const Color(0xFF38BDF8),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_testingSpeed && (_liveProgress?.samples.isNotEmpty ?? false)) ...[
+                  const SizedBox(height: 10),
+                  SpeedWaveformChart(
+                    samples: _liveProgress!.samples,
+                    lineColor: _liveProgress!.phaseKey == 'upload'
+                        ? const Color(0xFF34D399)
+                        : const Color(0xFF38BDF8),
+                    label: _liveProgress!.phaseKey == 'upload'
+                        ? 'Live Fast.com Upload Wave'
+                        : 'Live Fast.com Download Wave',
+                  ),
+                ] else if (!_testingSpeed &&
+                    _speedResult != null &&
+                    _speedResult!.downloadSamples.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SpeedWaveformChart(
+                    samples: _speedResult!.downloadSamples,
+                    lineColor: const Color(0xFF38BDF8),
+                    label: 'Download Stability Curve (${_speedResult!.serverLabel})',
+                  ),
+                ],
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: _SpeedMetricBox(
                         label: 'Latency',
-                        value: _speedResult != null
-                            ? '${_speedResult!.pingMs} ms'
-                            : (live != null && live.pingMs > 0 ? '${live.pingMs} ms' : '--'),
-                        color: AppTheme.emerald,
+                        value: _testingSpeed && (_liveProgress?.pingMs ?? 0) > 0
+                            ? '${_liveProgress!.pingMs} ms'
+                            : (_speedResult != null
+                                ? '${_speedResult!.pingMs} ms'
+                                : (live != null && live.pingMs > 0 ? '${live.pingMs} ms' : '--')),
+                        color: const Color(0xFF34D399),
                         icon: Icons.network_ping_rounded,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _SpeedMetricBox(
+                        label: (_speedResult?.loadedPingMs ?? 0) > 0 ? 'Loaded' : 'Jitter',
+                        value: (_speedResult?.loadedPingMs ?? 0) > 0
+                            ? '${_speedResult!.loadedPingMs} ms'
+                            : (_testingSpeed && (_liveProgress?.jitterMs ?? 0) > 0
+                                ? '${_liveProgress!.jitterMs} ms'
+                                : (_speedResult != null ? '${_speedResult!.jitterMs} ms' : '--')),
+                        color: const Color(0xFF38BDF8),
+                        icon: Icons.graphic_eq_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _SpeedMetricBox(
                         label: 'Plan Cap',
                         value:
                             '${(live?.maxDownload ?? widget.state.customer?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
                         color: AppTheme.amber,
-                        icon: Icons.speed_rounded,
+                        icon: Icons.bolt_rounded,
                       ),
                     ),
                   ],
                 ),
-                if (_speedResult != null && _speedResult!.jitterMs > 0) ...[
+                if (_speedResult != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Jitter: ${_speedResult!.jitterMs} ms • Multi-stream TCP test over ABSNET Edge',
+                    'Server: ${_speedResult!.serverLabel}'
+                    '${_speedResult!.clientIp.isNotEmpty ? ' • IP ${_speedResult!.clientIp}' : ''}'
+                    ' • Jitter ${_speedResult!.jitterMs} ms',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white60, fontSize: 11),
                   ),
                 ],
                 const SizedBox(height: 14),
-                ElevatedButton.icon(
-                  key: const ValueKey('run_speed_test_btn'),
-                  onPressed: _testingSpeed ? null : _startSpeedTest,
-                  icon: _testingSpeed
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.play_arrow_rounded),
-                  label: Text(_testingSpeed ? (_speedPhase ?? 'Testing...') : 'Run Live Speed Test'),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: _testingSpeed
+                        ? null
+                        : const LinearGradient(
+                            colors: [Color(0xFF0284C7), Color(0xFF4F46E5)],
+                          ),
+                    color: _testingSpeed ? Colors.white.withValues(alpha: 0.14) : null,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: _testingSpeed
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: const Color(0xFF0284C7).withValues(alpha: 0.35),
+                              blurRadius: 14,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                  ),
+                  child: ElevatedButton.icon(
+                    key: const ValueKey('run_speed_test_btn'),
+                    onPressed: _testingSpeed ? null : _startSpeedTest,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      disabledForegroundColor: Colors.white70,
+                      disabledBackgroundColor: Colors.transparent,
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: _testingSpeed
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                          )
+                        : const Icon(Icons.bolt_rounded),
+                    label: Text(
+                      _testingSpeed ? (_speedPhase ?? 'Testing via Fast.com...') : 'Run Fast.com Speed Test',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
+          ],
+          if (_sectionFilter == 'all' || _sectionFilter == 'analytics') ...[
           TactileCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,6 +508,17 @@ class _UsageScreenState extends State<UsageScreen> {
                 SectionEyebrow(
                   title: 'Data Consumption Analytics',
                   badge: report?.month.isNotEmpty == true ? report!.month : null,
+                  trailing: TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                    ),
+                    child: const Text('Plans →', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SingleChildScrollView(
@@ -380,12 +596,16 @@ class _UsageScreenState extends State<UsageScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          if (report != null) ...[
+          ],
+          if ((_sectionFilter == 'all' || _sectionFilter == 'logs') && report != null) ...[
             TactileCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SectionEyebrow(title: 'Daily Session Ledger'),
+                  SectionEyebrow(
+                    title: 'Daily Session Ledger',
+                    badge: '${report.dailyRecords.length}',
+                  ),
                   const SizedBox(height: 12),
                   if (report.dailyRecords.isEmpty)
                     Padding(
@@ -465,9 +685,9 @@ class _SpeedMetricBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        color: Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,16 +696,29 @@ class _SpeedMetricBox extends StatelessWidget {
             children: [
               Icon(icon, size: 13, color: color),
               const SizedBox(width: 4),
-              Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w600),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-              fontSize: 14,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

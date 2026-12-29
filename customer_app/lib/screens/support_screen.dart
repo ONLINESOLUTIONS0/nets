@@ -4,13 +4,16 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 import '../models/customer_models.dart';
+import '../services/customer_api_client.dart';
 import '../state/customer_app_state.dart';
 import '../widgets/native_ui.dart';
+import 'plans_screen.dart';
 
 class SupportScreen extends StatefulWidget {
   final CustomerAppState state;
+  final ValueChanged<int>? onNavigateTab;
 
-  const SupportScreen({super.key, required this.state});
+  const SupportScreen({super.key, required this.state, this.onNavigateTab});
 
   @override
   State<SupportScreen> createState() => _SupportScreenState();
@@ -40,11 +43,15 @@ class _SupportScreenState extends State<SupportScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _openCreateSheet() async {
+  Future<void> _openCreateSheet({String? initialSubject, String initialPriority = 'Medium'}) async {
     final created = await showModalBottomSheet<CustomerTicket>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _CreateTicketSheet(state: widget.state),
+      builder: (_) => _CreateTicketSheet(
+        state: widget.state,
+        initialSubject: initialSubject,
+        initialPriority: initialPriority,
+      ),
     );
     if (!mounted || created == null) return;
     await _load();
@@ -70,6 +77,22 @@ class _SupportScreenState extends State<SupportScreen> {
     if (mounted) _load();
   }
 
+  Future<void> _openSupportBot([String initialPrompt = '']) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SupportBotSheet(
+        state: widget.state,
+        initialPrompt: initialPrompt,
+        onNavigateTab: widget.onNavigateTab,
+        onRequestTicket: (subject, priority) {
+          _openCreateSheet(initialSubject: subject, initialPriority: priority);
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final all = widget.state.tickets;
@@ -79,33 +102,187 @@ class _SupportScreenState extends State<SupportScreen> {
             ? all.where((t) => !t.isClosed && t.status.toLowerCase() != 'resolved').toList()
             : all.where((t) => t.isClosed || t.status.toLowerCase() == 'resolved').toList());
 
+    final c = widget.state.customer;
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
           children: [
-            Row(
-              children: [
-                for (final f in const ['All', 'Open', 'Closed'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(f),
-                      selected: _filter == f,
-                      onSelected: (_) => setState(() => _filter = f),
-                    ),
+            TactileCard(
+              gradient: AppTheme.heroGradient,
+              borderColor: AppTheme.cyan.withValues(alpha: 0.35),
+              padding: const EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'ABSNET Care & Quick Help',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15.5,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Choose an issue category or connect directly with our NOC team.',
+                              style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        key: const ValueKey('new_ticket_btn'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF1E1B4B),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => _openCreateSheet(),
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        label: const Text('New Ticket', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                      ),
+                    ],
                   ),
-                const Spacer(),
-                ElevatedButton.icon(
-                  key: const ValueKey('new_ticket_btn'),
-                  onPressed: _openCreateSheet,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('New Ticket'),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF0284C7), Color(0xFF4F46E5)],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: ElevatedButton.icon(
+                            key: const ValueKey('open_support_bot_btn'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(42),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () => _openSupportBot(''),
+                            icon: const Icon(Icons.smart_toy_rounded, size: 18),
+                            label: const Text(
+                              'Auto-Troubleshoot Bot',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0x55FFFFFF)),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                          ),
+                          onPressed: () async {
+                            final tel = (c?.supportPhone ?? '7006706169').replaceAll(RegExp(r'[^0-9+]'), '');
+                            await launchUrl(Uri.parse('tel:$tel'), mode: LaunchMode.externalApplication);
+                          },
+                          icon: const Icon(Icons.call_rounded, size: 15),
+                          label: const Text('Call Care', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF6EE7B7),
+                            side: const BorderSide(color: Color(0x6634D399)),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                          ),
+                          onPressed: () async {
+                            final rawPhone = (c?.whatsappPhone ?? c?.supportPhone ?? '7006706169')
+                                .replaceAll(RegExp(r'[^0-9]'), '');
+                            final num10 = rawPhone.length >= 10 ? rawPhone.substring(rawPhone.length - 10) : rawPhone;
+                            final uri = Uri.parse(
+                              'https://wa.me/91$num10?text=${Uri.encodeComponent('Hi ABSNET Support (${c?.username ?? ''}), I need assistance.')}',
+                            );
+                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          },
+                          icon: const Icon(Icons.chat_rounded, size: 15),
+                          label: const Text('WhatsApp NOC', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            SectionOptionStrip(
+              key: const ValueKey('support_section_strip'),
+              items: [
+                SectionOptionItem(
+                  label: 'No Internet Check',
+                  icon: Icons.smart_toy_rounded,
+                  color: AppTheme.cyan,
+                  onTap: () => _openSupportBot('Why is my internet not working?'),
+                ),
+                SectionOptionItem(
+                  label: 'Slow Speed',
+                  icon: Icons.speed_rounded,
+                  color: AppTheme.amber,
+                  onTap: () => _openSupportBot('Why is my speed slow?'),
+                ),
+                SectionOptionItem(
+                  label: 'Red LOS / Down',
+                  icon: Icons.report_problem_rounded,
+                  color: AppTheme.crimson,
+                  onTap: () => _openCreateSheet(
+                    initialSubject: 'Red LOS Light / Fiber Disconnected',
+                    initialPriority: 'High',
+                  ),
+                ),
+                SectionOptionItem(
+                  label: 'Wi-Fi Help',
+                  icon: Icons.wifi_password_rounded,
+                  color: AppTheme.emerald,
+                  onTap: () => _openSupportBot('Help with my Wi-Fi password'),
+                ),
+                SectionOptionItem(
+                  label: 'Billing Query',
+                  icon: Icons.receipt_long_rounded,
+                  color: AppTheme.indigo,
+                  onTap: () => _openSupportBot('Check my plan validity and pending bill'),
                 ),
               ],
             ),
             const SizedBox(height: 14),
+            SectionEyebrow(title: 'My Support Tickets', badge: '${all.length}'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final f in const ['All', 'Open', 'Closed'])
+                  ChoiceChip(
+                    label: Text(f),
+                    selected: _filter == f,
+                    onSelected: (_) => setState(() => _filter = f),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
             if (_loading && all.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -199,8 +376,14 @@ class _SupportScreenState extends State<SupportScreen> {
 
 class _CreateTicketSheet extends StatefulWidget {
   final CustomerAppState state;
+  final String? initialSubject;
+  final String initialPriority;
 
-  const _CreateTicketSheet({required this.state});
+  const _CreateTicketSheet({
+    required this.state,
+    this.initialSubject,
+    this.initialPriority = 'Medium',
+  });
 
   @override
   State<_CreateTicketSheet> createState() => _CreateTicketSheetState();
@@ -211,6 +394,15 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
   final _subjectCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   String _priority = 'Medium';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialSubject != null && widget.initialSubject!.isNotEmpty) {
+      _subjectCtrl.text = widget.initialSubject!;
+    }
+    _priority = widget.initialPriority;
+  }
   String? _attachmentBase64;
   String? _attachmentName;
   bool _submitting = false;
@@ -794,6 +986,443 @@ class _ReopenTicketDialogState extends State<_ReopenTicketDialog> {
           child: const Text('Reopen Ticket'),
         ),
       ],
+    );
+  }
+}
+
+class _BotEntry {
+  final bool isUser;
+  final String text;
+  final String? rootCause;
+  final String? overallHealth;
+  final List<SupportBotCheck> checks;
+  final List<SupportBotAction> actions;
+
+  const _BotEntry({
+    required this.isUser,
+    required this.text,
+    this.rootCause,
+    this.overallHealth,
+    this.checks = const [],
+    this.actions = const [],
+  });
+}
+
+class _SupportBotSheet extends StatefulWidget {
+  final CustomerAppState state;
+  final String initialPrompt;
+  final ValueChanged<int>? onNavigateTab;
+  final void Function(String subject, String priority) onRequestTicket;
+
+  const _SupportBotSheet({
+    required this.state,
+    required this.initialPrompt,
+    required this.onNavigateTab,
+    required this.onRequestTicket,
+  });
+
+  @override
+  State<_SupportBotSheet> createState() => _SupportBotSheetState();
+}
+
+class _SupportBotSheetState extends State<_SupportBotSheet> {
+  final _inputCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  final List<_BotEntry> _entries = [];
+  bool _loading = false;
+  bool _rebooting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() => _sendQuery(widget.initialPrompt));
+  }
+
+  @override
+  void dispose() {
+    _inputCtrl.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendQuery(String raw) async {
+    if (_loading) return;
+    final trimmed = raw.trim();
+    setState(() {
+      if (trimmed.isNotEmpty) {
+        _entries.add(_BotEntry(isUser: true, text: trimmed));
+      } else if (_entries.isEmpty) {
+        _entries.add(const _BotEntry(isUser: true, text: 'Run full live connection diagnostic'));
+      }
+      _loading = true;
+      _inputCtrl.clear();
+    });
+    _scrollToBottom();
+
+    try {
+      final res = await widget.state.api.askSupportBot(trimmed);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _entries.add(_BotEntry(
+          isUser: false,
+          text: res.reply,
+          rootCause: res.rootCause,
+          overallHealth: res.overallHealth,
+          checks: res.checks,
+          actions: res.suggestedActions,
+        ));
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _entries.add(_BotEntry(
+          isUser: false,
+          text: 'Could not run live check right now ($e). You can still raise a Support Ticket below.',
+          actions: const [
+            SupportBotAction(
+              action: 'create_ticket',
+              label: 'Raise Support Ticket',
+              payload: {'subject': 'Internet / Connectivity Support Needed', 'priority': 'Medium'},
+            ),
+          ],
+        ));
+      });
+    }
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollCtrl.hasClients) return;
+      _scrollCtrl.animateTo(
+        _scrollCtrl.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  Future<void> _handleAction(SupportBotAction act) async {
+    switch (act.action) {
+      case 'speed_test':
+        Navigator.of(context).pop();
+        widget.onNavigateTab?.call(1);
+        return;
+      case 'billing':
+        Navigator.of(context).pop();
+        widget.onNavigateTab?.call(2);
+        return;
+      case 'wifi':
+        Navigator.of(context).pop();
+        widget.onNavigateTab?.call(3);
+        return;
+      case 'plans':
+        Navigator.of(context).pop();
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)));
+        return;
+      case 'create_ticket':
+        final subj = (act.payload['subject'] ?? 'Broadband Support Request').toString();
+        final prio = (act.payload['priority'] ?? 'Medium').toString();
+        Navigator.of(context).pop();
+        widget.onRequestTicket(subj, prio);
+        return;
+      case 'reboot_router':
+        if (_rebooting) return;
+        setState(() => _rebooting = true);
+        try {
+          final msg = await widget.state.api.rebootRouter();
+          if (!mounted) return;
+          setState(() {
+            _entries.add(_BotEntry(
+              isUser: false,
+              text: 'Router reboot sent ($msg). Please wait ~60–90 seconds while Wi-Fi reconnects cleanly.',
+            ));
+          });
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _entries.add(_BotEntry(isUser: false, text: 'Router reboot could not start: $e'));
+          });
+        } finally {
+          if (mounted) setState(() => _rebooting = false);
+          _scrollToBottom();
+        }
+        return;
+    }
+  }
+
+  Color _statusColor(String status) {
+    final s = status.toLowerCase();
+    if (s == 'critical') return AppTheme.crimson;
+    if (s == 'warning') return AppTheme.amber;
+    return AppTheme.emerald;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final h = MediaQuery.sizeOf(context).height;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Container(
+        height: (h * 0.84).clamp(420.0, 680.0),
+        decoration: BoxDecoration(
+          color: AppTheme.bgOf(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: AppTheme.borderOf(context)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF4F46E5)]),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.smart_toy_rounded, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ABSNET AutoCare Bot',
+                            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: AppTheme.textOf(context)),
+                          ),
+                          Text(
+                            'Live Account • OLT Optical • Router • Session Check',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: AppTheme.mutedOf(context)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Re-run Diagnostic',
+                      onPressed: _loading ? null : () => _sendQuery(''),
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Container(height: 1, color: AppTheme.borderOf(context)),
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  children: [
+                    for (final q in const [
+                      'Why is my internet not working?',
+                      'Why is speed slow?',
+                      'Check pending bill & expiry',
+                      'Wi-Fi & blocked devices',
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ActionChip(
+                          label: Text(q, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                          onPressed: _loading ? null : () => _sendQuery(q),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  controller: _scrollCtrl,
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                  itemCount: _entries.length + (_loading ? 1 : 0),
+                  itemBuilder: (ctx, idx) {
+                    if (_loading && idx == _entries.length) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Inspecting Plan, Fiber OLT, Router & Live Session...',
+                              style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    final item = _entries[idx];
+                    if (item.isUser) {
+                      return Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: AppTheme.indigo,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            item.text,
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      );
+                    }
+                    final healthColor = item.overallHealth == 'critical'
+                        ? AppTheme.crimson
+                        : (item.overallHealth == 'warning' ? AppTheme.amber : AppTheme.emerald);
+                    return Container(
+                      margin: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardOf(context),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.borderOf(context)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (item.rootCause != null) ...[
+                            Row(
+                              children: [
+                                Icon(Icons.radar_rounded, size: 15, color: healthColor),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    item.rootCause!,
+                                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: healthColor),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          if (item.checks.isNotEmpty) ...[
+                            for (final chk in item.checks)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 5),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 3),
+                                      child: Icon(
+                                        chk.status == 'ok'
+                                            ? Icons.check_circle_rounded
+                                            : (chk.status == 'critical'
+                                                ? Icons.error_rounded
+                                                : Icons.warning_amber_rounded),
+                                        size: 14,
+                                        color: _statusColor(chk.status),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        '${chk.layer}: ${chk.detail}',
+                                        style: TextStyle(fontSize: 11.5, color: AppTheme.textOf(context)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            const SizedBox(height: 6),
+                          ],
+                          Text(
+                            item.text,
+                            style: TextStyle(fontSize: 13, height: 1.4, color: AppTheme.textOf(context)),
+                          ),
+                          if (item.actions.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                for (final act in item.actions)
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                    ),
+                                    onPressed: _rebooting ? null : () => _handleAction(act),
+                                    icon: Icon(
+                                      act.action == 'reboot_router'
+                                          ? Icons.restart_alt_rounded
+                                          : (act.action == 'speed_test'
+                                              ? Icons.bolt_rounded
+                                              : (act.action == 'billing'
+                                                  ? Icons.payment_rounded
+                                                  : Icons.build_circle_outlined)),
+                                      size: 15,
+                                    ),
+                                    label: Text(act.label),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOf(context),
+                  border: Border(top: BorderSide(color: AppTheme.borderOf(context))),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('support_bot_input'),
+                        controller: _inputCtrl,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (v) {
+                          if (v.trim().isNotEmpty) _sendQuery(v);
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'Ask why internet is down, slow speed, bill...',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      key: const ValueKey('support_bot_send_btn'),
+                      onPressed: _loading
+                          ? null
+                          : () {
+                              if (_inputCtrl.text.trim().isNotEmpty) {
+                                _sendQuery(_inputCtrl.text);
+                              }
+                            },
+                      icon: const Icon(Icons.send_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

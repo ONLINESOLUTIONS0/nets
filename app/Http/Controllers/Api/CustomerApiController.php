@@ -697,6 +697,51 @@ class CustomerApiController extends Controller
         ]);
     }
 
+    /**
+     * Provide cached Fast.com (Netflix OCA) client token and discovery endpoint so the
+     * mobile app tests directly against the nearest Fast.com servers from the customer's IP.
+     */
+    public function speedTestFastConfig(Request $request): JsonResponse
+    {
+        if (!$this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $fallbackToken = 'YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm';
+        $token = Cache::remember('absnet:fastcom_public_token', 21600, function () use ($fallbackToken) {
+            try {
+                $htmlResp = Http::timeout(4)
+                    ->withHeaders(['User-Agent' => 'Mozilla/5.0'])
+                    ->get('https://fast.com/');
+                if ($htmlResp->successful() && preg_match('/app-[a-z0-9]+\.js/i', $htmlResp->body(), $jsMatch)) {
+                    $jsResp = Http::timeout(4)
+                        ->withHeaders(['User-Agent' => 'Mozilla/5.0'])
+                        ->get('https://fast.com/' . $jsMatch[0]);
+                    if ($jsResp->successful() && preg_match('/token\s*:\s*["\']([^"\']+)["\']/', $jsResp->body(), $tokMatch)) {
+                        $found = trim($tokMatch[1]);
+                        if ($found !== '') {
+                            return $found;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Fall back to default public Fast.com web client token
+            }
+
+            return $fallbackToken;
+        });
+
+        return response()->json([
+            'status' => 'ok',
+            'provider' => 'fast.com',
+            'token' => $token ?: $fallbackToken,
+            'api_url' => 'https://api.fast.com/netflix/speedtest/v2',
+            'url_count' => 5,
+        ], 200, [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+        ]);
+    }
+
     public function speedTestDownload(Request $request)
     {
         if (!$this->authenticate($request)) {
@@ -1714,6 +1759,271 @@ class CustomerApiController extends Controller
                 'time' => $comment->created_at?->format('g:i A'),
                 'date_chip' => $comment->created_at?->format('M d, Y'),
             ],
+        ]);
+    }
+
+    /**
+     * Live automated troubleshooting & customer support assistant bot.
+     * Runs real checks across Plan/Billing, Fiber/OLT Optical, TR-069 Router, and Live Session.
+     */
+    public function supportAssistant(Request $request): JsonResponse
+    {
+        if (!$sub = $this->authenticate($request)) {
+            return $this->unauthorized();
+        }
+
+        $data = $request->validate([
+            'message' => 'nullable|string|max:1000',
+        ]);
+        $query = trim((string) ($data['message'] ?? ''));
+        $lower = strtolower($query);
+
+        $sub->loadMissing(['plan', 'zone', 'oltOnus.olt', 'oltOnus.odb', 'mikrotikRouter']);
+        $onu = $sub->oltOnus->where('removal_pending', false)->first();
+
+        // 1. Account & Billing Check
+        $daysLeft = null;
+        if (!empty($sub->expiry_date)) {
+            $daysLeft = (int) now()->startOfDay()->diffInDays(Carbon::parse($sub->expiry_date)->startOfDay(), false);
+        }
+        $unpaidTotal = round((float) Invoice::where('subscriber_id', $sub->id)->where('status', 'Unpaid')->sum('total_amount'), 2);
+        $isExpired = ($daysLeft !== null && $daysLeft < 0);
+        $isInactive = strtolower((string) ($sub->status ?: 'Active')) !== 'active';
+        $planName = $sub->plan?->plan_name ?: ($sub->plan_name ?: 'ABSNET Broadband');
+        $dlMbps = (float) ($sub->plan?->download_mbps ?? 100);
+        $ulMbps = (float) ($sub->plan?->upload_mbps ?? 100);
+        $gstPct = $this->gstPercent($sub);
+        $basePrice = (float) ($sub->monthly_price ?: ($sub->plan?->monthly_price ?? 0));
+        $renewalTotal = round($basePrice + ($basePrice * $gstPct / 100), 2);
+
+        $acctStatus = ($isExpired || $isInactive)
+            ? 'critical'
+            : (($unpaidTotal > 0 || ($daysLeft !== null && $daysLeft <= 3)) ? 'warning' : 'ok');
+        $acctDetail = ($isExpired || $isInactive)
+            ? 'Plan ' . ($isExpired ? 'expired' : strtolower((string) $sub->status)) . ($unpaidTotal > 0 ? " (Dues ₹{$unpaidTotal})" : '')
+            : "{$planName} Active" . ($daysLeft !== null ? " • {$daysLeft}d left" : '') . ($unpaidTotal > 0 ? " • Due ₹{$unpaidTotal}" : '');
+
+        // 2. Optical / Fiber Check (OLT)
+        $rxPower = ($onu && is_numeric($onu->rx_power)) ? (float) $onu->rx_power : null;
+        $hasLos = (bool) ($onu?->los_alarm);
+        $hasDyingGasp = (bool) ($onu?->dying_gasp);
+        $onuOffline = $onu && in_array(strtolower((string) $onu->oper_status), ['offline', 'down', 'los'], true);
+        $fatDownCount = 0;
+        if ($onu && $onu->odb_id && ($hasLos || $onuOffline)) {
+            $fatDownCount = \App\Models\OltDiscoveredOnu::where('odb_id', $onu->odb_id)
+                ->where('removal_pending', false)
+                ->where(function ($q) {
+                    $q->where('los_alarm', true)->orWhereIn('oper_status', ['offline', 'down']);
+                })
+                ->count();
+        }
+        $weakRx = $rxPower !== null && $rxPower < -27.0;
+
+        $fiberStatus = 'ok';
+        $fiberDetail = $onu
+            ? ('Optical Signal Healthy' . ($rxPower !== null ? " ({$rxPower} dBm)" : ''))
+            : (($sub->connection_type ?: 'Broadband') . ' link configured');
+        if ($hasDyingGasp) {
+            $fiberStatus = 'critical';
+            $fiberDetail = 'Router Power Off / Adapter Unplugged (Dying Gasp detected on OLT)';
+        } elseif ($hasLos || $onuOffline) {
+            $fiberStatus = 'critical';
+            $fiberDetail = $fatDownCount >= 2
+                ? "Area/FAT Box Optical Outage ({$fatDownCount} neighbors affected on " . ($onu->odb?->name ?? 'FAT') . ')'
+                : 'Red Optical LOS Alarm (Fiber cable disconnected or damaged)';
+        } elseif ($weakRx) {
+            $fiberStatus = 'warning';
+            $fiberDetail = "Weak Optical Power ({$rxPower} dBm, threshold -27 dBm) — check yellow patch cord bend";
+        }
+
+        // 3. Router & Wi-Fi (TR-069 ACS) Check
+        $wifiCtrl = app(PortalWifiController::class);
+        $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
+        $routerLive = $acsDevice ? $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub) : null;
+        $wifiDetails = $acsDevice ? $wifiCtrl->loadWifiDetails($acsDevice) : [];
+        $routerOnline = $routerLive ? (bool) ($routerLive['is_online'] ?? false) : false;
+        $blockedCount = count(array_filter($wifiDetails['hosts'] ?? [], fn ($h) => !empty($h['blocked'])));
+
+        $routerStatus = 'ok';
+        $routerDetail = 'No cloud-managed router linked';
+        if ($acsDevice) {
+            if ($routerOnline) {
+                $routerStatus = 'ok';
+                $ssid2g = trim((string) data_get($wifiDetails, 'wifi_2g.ssid', ''));
+                $routerDetail = 'Router Online'
+                    . ($ssid2g !== '' ? " (Wi-Fi: {$ssid2g})" : '')
+                    . ($blockedCount > 0 ? " • {$blockedCount} blocked device(s)" : '');
+            } else {
+                $routerStatus = ($hasLos || $hasDyingGasp || $onuOffline) ? 'critical' : 'warning';
+                $routerDetail = 'Router unreachable on ACS (check power or remote management)';
+            }
+        }
+
+        // 4. Live Session / Speed Check
+        $sessionOnline = false;
+        $liveDownload = 0.0;
+        $liveUpload = 0.0;
+        try {
+            $speedData = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
+            $sessionOnline = strtolower((string) ($speedData['status'] ?? '')) === 'online';
+            $liveDownload = (float) ($speedData['current_download'] ?? 0);
+            $liveUpload = (float) ($speedData['current_upload'] ?? 0);
+        } catch (\Throwable $e) {
+            $sessionOnline = false;
+        }
+        $sessionStatus = $sessionOnline ? 'ok' : (($isExpired || $isInactive || $hasLos || $hasDyingGasp) ? 'critical' : 'warning');
+        $sessionDetail = $sessionOnline
+            ? "Active Session Live (↓ {$liveDownload} / ↑ {$liveUpload} Mbps)"
+            : 'No active MikroTik session right now';
+
+        // 5. Open Complaints / Tickets
+        $openTickets = Ticket::with('assignee:id,full_name,username')
+            ->where('subscriber_id', $sub->id)
+            ->whereNotIn('status', ['Closed', 'Resolved', 'closed', 'resolved'])
+            ->orderByDesc('id')
+            ->limit(3)
+            ->get();
+        $firstOpen = $openTickets->first();
+
+        // Determine root cause & build helpful response + contextual actions
+        $overallHealth = 'healthy';
+        $rootCause = 'All Connection Layers Healthy';
+        $actions = [];
+        $replyLines = [];
+
+        if ($isExpired || $isInactive) {
+            $overallHealth = 'critical';
+            $rootCause = $isExpired ? 'Broadband Plan Expired' : 'Account Suspended / Inactive';
+            $replyLines[] = $isExpired
+                ? "Your {$planName} plan expired" . ($sub->expiry_date ? ' on ' . Carbon::parse($sub->expiry_date)->format('d M Y') : '') . ", which pauses internet access."
+                : "Your broadband account status is currently {$sub->status}.";
+            if ($unpaidTotal > 0) {
+                $replyLines[] = "Pending dues: ₹{$unpaidTotal}.";
+            } else {
+                $replyLines[] = "Renewal amount (incl. GST): ₹{$renewalTotal}.";
+            }
+            $replyLines[] = 'Tap "Pay & Renew Now" below to restore your connection automatically.';
+            $actions[] = ['action' => 'billing', 'label' => 'Pay & Renew Now'];
+            $actions[] = ['action' => 'plans', 'label' => 'View Plans'];
+        } elseif ($hasDyingGasp) {
+            $overallHealth = 'critical';
+            $rootCause = 'Router Power Off (Dying Gasp)';
+            $replyLines[] = 'Our OLT shows your ONT/router recently lost electrical power (Dying Gasp).';
+            $replyLines[] = 'Please check the 12V power adapter and wall switch on your fiber router, then wait 60 seconds for it to reconnect.';
+            if ($firstOpen) {
+                $replyLines[] = "Active Ticket #{$firstOpen->id} is already open.";
+            } else {
+                $actions[] = [
+                    'action' => 'create_ticket',
+                    'label' => 'Still Offline? Raise Ticket',
+                    'payload' => ['subject' => 'ONT Power / Boot Issue After Checking Adapter', 'priority' => 'High'],
+                ];
+            }
+        } elseif ($hasLos || $onuOffline) {
+            $overallHealth = 'critical';
+            if ($fatDownCount >= 2) {
+                $rootCause = 'Area / FAT Fiber Outage';
+                $replyLines[] = "We detected an optical outage affecting {$fatDownCount} connections on your distribution box (" . ($onu?->odb?->name ?? 'FAT') . ').';
+                $replyLines[] = 'Our field team is already alerted to restore the main fiber drop.';
+            } else {
+                $rootCause = 'Red LOS Light / Optical Fiber Disconnected';
+                $replyLines[] = 'Your fiber line shows LOS (Loss of Signal) on the OLT — this happens if the yellow fiber patch cord is loose, bent, or snapped.';
+                $replyLines[] = 'Quick check: gently re-seat the green/blue fiber connector under your router. Avoid sharp bends.';
+            }
+            if ($firstOpen) {
+                $eng = $firstOpen->assignee?->full_name ?: $firstOpen->assignee?->username;
+                $replyLines[] = "Ticket #{$firstOpen->id} is already assigned" . ($eng ? " to {$eng}" : '') . ($firstOpen->happy_code ? " (Happy Code: {$firstOpen->happy_code})." : '.');
+            } else {
+                $actions[] = [
+                    'action' => 'create_ticket',
+                    'label' => 'Report Fiber LOS Cut',
+                    'payload' => ['subject' => "[AUTO-DIAG] Fiber LOS on ONT ({$fiberDetail})", 'priority' => 'High'],
+                ];
+            }
+        } elseif ($weakRx) {
+            $overallHealth = 'warning';
+            $rootCause = "Weak Fiber Optical Power ({$rxPower} dBm)";
+            $replyLines[] = "Your optical RX power is {$rxPower} dBm (recommended is stronger than -27 dBm), which causes packet loss, slow speeds, or frequent drops.";
+            $replyLines[] = 'Check that the thin fiber patch cord is not pinched or tightly coiled. If RX stays below -27 dBm, file a ticket for splicing inspection.';
+            $actions[] = ['action' => 'speed_test', 'label' => 'Run Fast.com Speed Test'];
+            $actions[] = [
+                'action' => 'create_ticket',
+                'label' => 'Book Fiber Signal Check',
+                'payload' => ['subject' => "[AUTO-DIAG] Weak Optical Power ({$rxPower} dBm)", 'priority' => 'High'],
+            ];
+        } elseif (!$sessionOnline && $acsDevice && $routerOnline) {
+            $overallHealth = 'warning';
+            $rootCause = 'Router Online • Session Stalled';
+            $replyLines[] = 'Your fiber signal and router hardware look healthy, but your internet PPPoE/IP session is currently inactive.';
+            $replyLines[] = 'Try a 1-tap router reboot below to re-establish a clean session.';
+            $actions[] = ['action' => 'reboot_router', 'label' => 'Reboot Router Now'];
+            $actions[] = ['action' => 'create_ticket', 'label' => 'Raise Ticket', 'payload' => ['subject' => '[AUTO-DIAG] Session Stalled After Reboot', 'priority' => 'Medium']];
+        } elseif (!$sessionOnline && !$routerOnline && $acsDevice) {
+            $overallHealth = 'warning';
+            $rootCause = 'Router Offline / Reconnecting';
+            $replyLines[] = 'Your OLT optical link looks up, but your router is offline on ACS and has no active internet session.';
+            $replyLines[] = 'Ensure your Wi-Fi router is powered on and wait 1–2 minutes; if still unreachable, raise a ticket.';
+            $actions[] = ['action' => 'wifi', 'label' => 'Check Wi-Fi Status'];
+            $actions[] = ['action' => 'create_ticket', 'label' => 'Raise Support Ticket', 'payload' => ['subject' => '[AUTO-DIAG] Router Unreachable While Fiber Up', 'priority' => 'Medium']];
+        } else {
+            // Connection healthy — tailor answer directly to customer's query intent
+            if (preg_match('/bill|due|pay|recharg|expir|valid|gst|price|paisa|kitna|invoice/i', $lower)) {
+                $replyLines[] = "Your plan is {$planName} (₹{$basePrice} + {$gstPct}% GST = ₹{$renewalTotal}/cycle).";
+                $replyLines[] = ($daysLeft !== null ? "Validity remaining: {$daysLeft} day(s) (expires " . Carbon::parse($sub->expiry_date)->format('d M Y') . '). ' : '')
+                    . ($unpaidTotal > 0 ? "Pending unpaid bill: ₹{$unpaidTotal}." : 'All invoices are currently paid.');
+                $actions[] = ['action' => 'billing', 'label' => 'Open Billing & Pay'];
+                $actions[] = ['action' => 'plans', 'label' => 'Upgrade Plan'];
+            } elseif (preg_match('/wifi|wi-fi|pass|ssid|block|device|host/i', $lower)) {
+                $ssid2g = trim((string) data_get($wifiDetails, 'wifi_2g.ssid', 'Configured SSID'));
+                $ssid5g = trim((string) data_get($wifiDetails, 'wifi_5g.ssid', ''));
+                $replyLines[] = "Your Wi-Fi network 2.4 GHz ({$ssid2g})" . ($ssid5g !== '' ? " and 5 GHz ({$ssid5g})" : '') . ' can be edited anytime under Wi-Fi Controls.';
+                if ($blockedCount > 0) {
+                    $replyLines[] = "Note: {$blockedCount} device(s) are currently blocked on your router — make sure your own device was not blocked by mistake.";
+                }
+                $actions[] = ['action' => 'wifi', 'label' => 'Open Wi-Fi Controls'];
+                if ($acsDevice) {
+                    $actions[] = ['action' => 'reboot_router', 'label' => 'Reboot Router'];
+                }
+            } elseif (preg_match('/ticket|complaint|engineer|happy|code|status/i', $lower)) {
+                if ($firstOpen) {
+                    $eng = $firstOpen->assignee?->full_name ?: $firstOpen->assignee?->username;
+                    $replyLines[] = "You have " . $openTickets->count() . " open ticket(s). Latest: #{$firstOpen->id} ({$firstOpen->subject}) — Status: {$firstOpen->status}"
+                        . ($eng ? ", Assigned to: {$eng}" : '')
+                        . ($firstOpen->happy_code ? ", Happy Code: {$firstOpen->happy_code}" : '') . '.';
+                } else {
+                    $replyLines[] = 'You have no open support tickets right now, and all connection layers look healthy!';
+                }
+                $actions[] = ['action' => 'create_ticket', 'label' => 'Raise New Ticket'];
+            } elseif (preg_match('/slow|speed|buffer|lag|ping|fast|mbps/i', $lower)) {
+                $replyLines[] = "Your {$planName} plan supports up to ↓ {$dlMbps} / ↑ {$ulMbps} Mbps, and your fiber & session layers are healthy" . ($rxPower !== null ? " ({$rxPower} dBm)" : '') . '.';
+                $replyLines[] = 'For full speed over Wi-Fi, connect to your 5 GHz SSID close to the router and run a Fast.com speed check below.';
+                $actions[] = ['action' => 'speed_test', 'label' => 'Run Fast.com Speed Test'];
+                $actions[] = ['action' => 'wifi', 'label' => 'Check Connected Devices'];
+                $actions[] = ['action' => 'plans', 'label' => 'Compare Higher Plans'];
+            } else {
+                $replyLines[] = "Live check complete: Your plan ({$planName}), fiber optical link, and connection session all look healthy" . ($rxPower !== null ? " (RX {$rxPower} dBm)" : '') . '.';
+                $replyLines[] = 'If a single phone or app feels slow, test speed on Fast.com, reboot your router, or verify no devices are consuming/blocked on Wi-Fi.';
+                $actions[] = ['action' => 'speed_test', 'label' => 'Run Fast.com Speed Test'];
+                if ($acsDevice) {
+                    $actions[] = ['action' => 'reboot_router', 'label' => 'Reboot Router'];
+                }
+                $actions[] = ['action' => 'create_ticket', 'label' => 'Still Having Issues? Raise Ticket'];
+            }
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'bot_name' => 'ABSNET AutoCare Bot',
+            'overall_health' => $overallHealth,
+            'root_cause' => $rootCause,
+            'reply' => implode("\n\n", $replyLines),
+            'checks' => [
+                ['layer' => 'Plan & Account', 'status' => $acctStatus, 'detail' => $acctDetail],
+                ['layer' => 'Fiber & Optical', 'status' => $fiberStatus, 'detail' => $fiberDetail],
+                ['layer' => 'Router (TR-069)', 'status' => $routerStatus, 'detail' => $routerDetail],
+                ['layer' => 'Session & Speed', 'status' => $sessionStatus, 'detail' => $sessionDetail],
+            ],
+            'suggested_actions' => $actions,
         ]);
     }
 }

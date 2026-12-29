@@ -76,13 +76,17 @@ class SectionEyebrow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
-              Text(
-                title.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.75,
-                  color: AppTheme.mutedOf(context),
+              Flexible(
+                child: Text(
+                  title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.75,
+                    color: AppTheme.mutedOf(context),
+                  ),
                 ),
               ),
               if (badge != null) ...[
@@ -370,6 +374,106 @@ class _TechTile extends StatelessWidget {
             if (active) Icon(Icons.check_circle_rounded, color: accent, size: 17),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class SectionOptionItem {
+  final Key? key;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final String? badge;
+  final VoidCallback onTap;
+
+  const SectionOptionItem({
+    this.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+    this.selected = false,
+    this.badge,
+    required this.onTap,
+  });
+}
+
+/// Reusable horizontal quick-option strip for section-wise actions across all tabs.
+class SectionOptionStrip extends StatelessWidget {
+  final List<SectionOptionItem> items;
+
+  const SectionOptionStrip({super.key, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (ctx, i) {
+          final item = items[i];
+          final active = item.selected;
+          final fg = active
+              ? Colors.white
+              : (isDark ? item.color : (Color.lerp(item.color, Colors.black, 0.24) ?? item.color));
+          return Material(
+            key: item.key,
+            color: active ? item.color : AppTheme.cardOf(context),
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: item.onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: active ? item.color : item.color.withValues(alpha: isDark ? 0.35 : 0.28),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(item.icon, size: 15, color: fg),
+                    const SizedBox(width: 6),
+                    Text(
+                      item.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: active ? Colors.white : AppTheme.textOf(context),
+                      ),
+                    ),
+                    if (item.badge != null && item.badge!.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? Colors.white.withValues(alpha: 0.24)
+                              : item.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          item.badge!,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: active ? Colors.white : fg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

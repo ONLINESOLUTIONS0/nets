@@ -318,7 +318,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                     UsageScreen(state: widget.state),
                     BillingScreen(state: widget.state),
                     WifiScreen(state: widget.state),
-                    SupportScreen(state: widget.state),
+                    SupportScreen(state: widget.state, onNavigateTab: _selectTab),
                   ],
                 ),
                 if (showPopup)
@@ -512,6 +512,60 @@ class _HomeDashboardBody extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          SectionOptionStrip(
+            key: const ValueKey('home_section_strip'),
+            items: [
+              SectionOptionItem(
+                label: 'Fast.com Speed',
+                icon: Icons.bolt_rounded,
+                color: const Color(0xFFE11D48),
+                onTap: () => onNavigateTab(1),
+              ),
+              SectionOptionItem(
+                label: 'Data Usage',
+                icon: Icons.bar_chart_rounded,
+                color: AppTheme.cyan,
+                onTap: () => onNavigateTab(1),
+              ),
+              SectionOptionItem(
+                label: 'Pay & Bills',
+                icon: Icons.receipt_long_rounded,
+                color: AppTheme.amber,
+                badge: unpaid > 0 ? '₹${unpaid.toStringAsFixed(0)}' : null,
+                onTap: () => onNavigateTab(2),
+              ),
+              SectionOptionItem(
+                label: 'Wi-Fi Controls',
+                icon: Icons.wifi_rounded,
+                color: AppTheme.indigo,
+                onTap: () => onNavigateTab(3),
+              ),
+              SectionOptionItem(
+                label: 'Support',
+                icon: Icons.support_agent_rounded,
+                color: AppTheme.emerald,
+                badge: (dash?.openTicketsCount ?? 0) > 0 ? '${dash!.openTicketsCount}' : null,
+                onTap: () => onNavigateTab(4),
+              ),
+              SectionOptionItem(
+                label: 'All Plans',
+                icon: Icons.layers_rounded,
+                color: AppTheme.violet,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
+                ),
+              ),
+              SectionOptionItem(
+                label: 'Settings',
+                icon: Icons.tune_rounded,
+                color: AppTheme.mutedOf(context),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => SettingsScreen(state: state)),
+                ),
+              ),
+            ],
           ),
           if (showDueBanner) ...[
             const SizedBox(height: 12),
@@ -733,8 +787,9 @@ class _HomeDashboardBody extends StatelessWidget {
                           maxScaleMbps: speed != null && speed.maxDownload > 0
                               ? speed.maxDownload
                               : (c?.downloadMbps ?? 100),
-                          gradientColors: const [AppTheme.indigo, AppTheme.cyan],
+                          gradientColors: const [Color(0xFF38BDF8), AppTheme.indigo],
                           icon: Icons.arrow_downward_rounded,
+                          dialHeight: 136,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -748,29 +803,67 @@ class _HomeDashboardBody extends StatelessWidget {
                               : (c?.uploadMbps ?? 100),
                           gradientColors: const [AppTheme.emerald, Color(0xFF0D9488)],
                           icon: Icons.arrow_upward_rounded,
+                          dialHeight: 136,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        c?.routerName ?? 'ABSNET Core',
-                        style: TextStyle(
-                          color: AppTheme.mutedOf(context),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          c?.routerName ?? 'ABSNET Core',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppTheme.mutedOf(context),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                      Text(
-                        'Live: ↓ ${speed?.formattedDownload ?? '0 Kbps'}  •  ↑ ${speed?.formattedUpload ?? '0 Kbps'}'
-                        '${(speed?.pingMs ?? 0) > 0 ? '  •  ${speed!.pingMs} ms' : ''}',
-                        style: TextStyle(
-                          color: AppTheme.isDark(context) ? const Color(0xFF38BDF8) : AppTheme.indigo,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Live: ↓ ${speed?.formattedDownload ?? '0 Kbps'}  •  ↑ ${speed?.formattedUpload ?? '0 Kbps'}'
+                          '${(speed?.pingMs ?? 0) > 0 ? '  •  ${speed!.pingMs} ms' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            color: AppTheme.isDark(context) ? const Color(0xFF38BDF8) : AppTheme.indigo,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            side: BorderSide(color: AppTheme.cyan.withValues(alpha: 0.45)),
+                          ),
+                          onPressed: () => onNavigateTab(1),
+                          icon: const Icon(Icons.bolt_rounded, size: 16),
+                          label: const Text('Fast.com Test', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            side: BorderSide(color: AppTheme.indigo.withValues(alpha: 0.45)),
+                          ),
+                          onPressed: () => onNavigateTab(3),
+                          icon: const Icon(Icons.wifi_rounded, size: 16),
+                          label: const Text('Router Setup', style: TextStyle(fontSize: 12)),
                         ),
                       ),
                     ],
@@ -893,6 +986,28 @@ class _HomeDashboardBody extends StatelessWidget {
                         label: 'RX: ${c!.ontRxPower!}',
                         color: AppTheme.opticalColor(c.ontRxPower),
                       ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
+                        onPressed: () => onNavigateTab(3),
+                        icon: const Icon(Icons.devices_rounded, size: 16),
+                        label: const Text('Manage Devices', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
+                        onPressed: () => onNavigateTab(4),
+                        icon: const Icon(Icons.support_agent_rounded, size: 16),
+                        label: const Text('Get Support', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
                   ],
                 ),
               ],

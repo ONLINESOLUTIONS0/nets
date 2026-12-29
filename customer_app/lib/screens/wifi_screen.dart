@@ -23,6 +23,8 @@ class _WifiScreenState extends State<WifiScreen> {
   String? _diagnosticBanner;
   bool _show2gPass = false;
   bool _show5gPass = false;
+  String _section = 'all'; // 'all' | '2g' | '5g' | 'hosts'
+  String _hostFilter = 'all'; // 'all' | 'active' | 'blocked'
 
   @override
   void initState() {
@@ -888,7 +890,51 @@ class _WifiScreenState extends State<WifiScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          SectionOptionStrip(
+            key: const ValueKey('wifi_section_strip'),
+            items: [
+              SectionOptionItem(
+                label: 'All Controls',
+                icon: Icons.tune_rounded,
+                color: AppTheme.indigo,
+                selected: _section == 'all',
+                onTap: () => setState(() => _section = 'all'),
+              ),
+              if (wifi?.wifi2g != null)
+                SectionOptionItem(
+                  label: '2.4 GHz',
+                  icon: Icons.wifi_rounded,
+                  color: AppTheme.cyan,
+                  selected: _section == '2g',
+                  onTap: () => setState(() => _section = '2g'),
+                ),
+              if (wifi?.wifi5g != null)
+                SectionOptionItem(
+                  label: '5 GHz',
+                  icon: Icons.wifi_tethering_rounded,
+                  color: AppTheme.emerald,
+                  selected: _section == '5g',
+                  onTap: () => setState(() => _section = '5g'),
+                ),
+              SectionOptionItem(
+                label: 'Devices',
+                icon: Icons.devices_rounded,
+                color: AppTheme.amber,
+                badge: '${wifi?.hosts.length ?? 0}',
+                selected: _section == 'hosts',
+                onTap: () => setState(() => _section = 'hosts'),
+              ),
+              if (wifi?.hasRouter == true)
+                SectionOptionItem(
+                  label: 'Sync Bands',
+                  icon: Icons.refresh_rounded,
+                  color: AppTheme.violet,
+                  onTap: _refreshRouterBands,
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
           if (_loading && wifi == null)
             const Padding(
               padding: EdgeInsets.all(36),
@@ -920,7 +966,7 @@ class _WifiScreenState extends State<WifiScreen> {
               ),
             )
           else ...[
-            if (wifi.wifi2g != null)
+            if (wifi.wifi2g != null && (_section == 'all' || _section == '2g'))
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _BandSummaryCard(
@@ -932,7 +978,7 @@ class _WifiScreenState extends State<WifiScreen> {
                   onShare: () => _shareBand('2.4 GHz', wifi.wifi2g!),
                 ),
               ),
-            if (wifi.wifi5g != null)
+            if (wifi.wifi5g != null && (_section == 'all' || _section == '5g'))
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: _BandSummaryCard(
@@ -944,7 +990,7 @@ class _WifiScreenState extends State<WifiScreen> {
                   onShare: () => _shareBand('5 GHz', wifi.wifi5g!),
                 ),
               ),
-            SmoothReveal(
+            if (_section == 'all' || _section == 'hosts') SmoothReveal(
               child: TactileCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -965,17 +1011,41 @@ class _WifiScreenState extends State<WifiScreen> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    if (wifi.hosts.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: Text(
-                          'No connected LAN/Wi-Fi devices reported right now.',
-                          style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
-                        ),
-                      )
-                    else
-                      for (final host in wifi.hosts)
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final hf in const [('all', 'All Devices'), ('active', 'Active'), ('blocked', 'Blocked Only')])
+                          ChoiceChip(
+                            label: Text(hf.$2, style: const TextStyle(fontSize: 12)),
+                            selected: _hostFilter == hf.$1,
+                            onSelected: (_) => setState(() => _hostFilter = hf.$1),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Builder(
+                      builder: (context) {
+                        final visibleHosts = wifi.hosts.where((h) {
+                          if (_hostFilter == 'active') return h.active && !h.blocked;
+                          if (_hostFilter == 'blocked') return h.blocked;
+                          return true;
+                        }).toList();
+                        if (visibleHosts.isEmpty) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Text(
+                              wifi.hosts.isEmpty
+                                  ? 'No connected LAN/Wi-Fi devices reported right now.'
+                                  : 'No devices match the selected filter.',
+                              style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                            ),
+                          );
+                        }
+                        return Column(
+                          children: [
+                            for (final host in visibleHosts)
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 220),
                           padding: const EdgeInsets.symmetric(vertical: 10),
@@ -1073,6 +1143,10 @@ class _WifiScreenState extends State<WifiScreen> {
                             ],
                           ),
                         ),
+                          ],
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),

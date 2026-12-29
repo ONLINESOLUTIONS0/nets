@@ -20,6 +20,7 @@ class _BillingScreenState extends State<BillingScreen> {
   bool _loading = false;
   String? _error;
   int _subTab = 0; // 0 = Invoices, 1 = Receipts
+  String _invoiceStatusFilter = 'all'; // 'all' | 'unpaid' | 'paid'
   String? _selectedGateway;
 
   @override
@@ -230,7 +231,45 @@ class _BillingScreenState extends State<BillingScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          SectionOptionStrip(
+            key: const ValueKey('billing_section_strip'),
+            items: [
+              SectionOptionItem(
+                label: 'Invoices',
+                icon: Icons.receipt_long_rounded,
+                color: AppTheme.indigo,
+                badge: '${billing?.invoices.length ?? 0}',
+                selected: _subTab == 0,
+                onTap: () => setState(() => _subTab = 0),
+              ),
+              SectionOptionItem(
+                label: 'Receipts',
+                icon: Icons.verified_rounded,
+                color: AppTheme.emerald,
+                badge: '${billing?.payments.length ?? 0}',
+                selected: _subTab == 1,
+                onTap: () => setState(() => _subTab = 1),
+              ),
+              SectionOptionItem(
+                label: 'Browse Plans',
+                icon: Icons.layers_rounded,
+                color: AppTheme.cyan,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                ),
+              ),
+              if ((summary?.unpaidTotal ?? 0) > 0)
+                SectionOptionItem(
+                  label: 'Pay Pending',
+                  icon: Icons.bolt_rounded,
+                  color: AppTheme.amber,
+                  badge: '₹${summary!.unpaidTotal.toStringAsFixed(0)}',
+                  onTap: () => _startPayment(mode: 'all_outstanding'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -254,6 +293,21 @@ class _BillingScreenState extends State<BillingScreen> {
               ),
             ],
           ),
+          if (_subTab == 0 && (billing?.invoices.isNotEmpty ?? false)) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final f in const [('all', 'All Invoices'), ('unpaid', 'Unpaid Only'), ('paid', 'Paid Only')])
+                  ChoiceChip(
+                    label: Text(f.$2, style: const TextStyle(fontSize: 12)),
+                    selected: _invoiceStatusFilter == f.$1,
+                    onSelected: (_) => setState(() => _invoiceStatusFilter = f.$1),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           if (_loading && billing == null)
             const Padding(
@@ -265,69 +319,87 @@ class _BillingScreenState extends State<BillingScreen> {
               child: Text(_error!, style: const TextStyle(color: AppTheme.crimson)),
             )
           else if (_subTab == 0) ...[
-            if (billing == null || billing.invoices.isEmpty)
-              const TactileCard(
-                child: Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Text('No invoices issued yet.', textAlign: TextAlign.center),
-                ),
-              )
-            else
-              for (final inv in billing.invoices)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TactileCard(
-                    onTap: () => _openInvoiceDetail(inv),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppTheme.statusColor(inv.status).withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.receipt_long_rounded,
-                            color: AppTheme.statusColor(inv.status),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+            Builder(
+              builder: (context) {
+                final invoices = (billing?.invoices ?? const <InvoiceItem>[]).where((inv) {
+                  if (_invoiceStatusFilter == 'unpaid') return !inv.isPaid;
+                  if (_invoiceStatusFilter == 'paid') return inv.isPaid;
+                  return true;
+                }).toList();
+                if (invoices.isEmpty) {
+                  return const TactileCard(
+                    child: Padding(
+                      padding: EdgeInsets.all(22),
+                      child: Text('No invoices match this filter.', textAlign: TextAlign.center),
+                    ),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final inv in invoices)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: TactileCard(
+                          onTap: () => _openInvoiceDetail(inv),
+                          child: Row(
                             children: [
-                              Text(
-                                inv.invoiceNumber,
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.statusColor(inv.status).withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.receipt_long_rounded,
+                                  color: AppTheme.statusColor(inv.status),
+                                ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Issued ${inv.issueDate} • Due ${inv.dueDate}',
-                                style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      inv.invoiceNumber,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Issued ${inv.issueDate} • Due ${inv.dueDate}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '₹${inv.totalAmount.toStringAsFixed(0)}',
+                                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  inv.isPaid
+                                      ? const StatusPill(label: 'Paid', color: AppTheme.emerald)
+                                      : GestureDetector(
+                                          onTap: () => _startPayment(mode: 'invoice', invoiceId: inv.id),
+                                          child: const StatusPill(label: 'Pay Now', color: AppTheme.amber),
+                                        ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '₹${inv.totalAmount.toStringAsFixed(0)}',
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                            ),
-                            const SizedBox(height: 4),
-                            inv.isPaid
-                                ? const StatusPill(label: 'Paid', color: AppTheme.emerald)
-                                : GestureDetector(
-                                    onTap: () => _startPayment(mode: 'invoice', invoiceId: inv.id),
-                                    child: const StatusPill(label: 'Pay Now', color: AppTheme.amber),
-                                  ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ] else ...[
             if (billing == null || billing.payments.isEmpty)
               const TactileCard(

@@ -582,21 +582,31 @@ void main() {
     await tester.tap(find.text('Usage').last);
     await tester.pumpAndSettle();
     expect(find.text('Real-Time Speed Diagnostic'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('run_speed_test_btn')));
+    final speedBtn = find.byKey(const ValueKey('run_speed_test_btn'));
+    await tester.ensureVisible(speedBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(speedBtn);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Monthly'),
       200,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last,
     );
     expect(find.text('Monthly'), findsOneWidget);
 
     // Navigate to Billing tab
     await tester.tap(find.text('Billing').last);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('ABS/26-27/0501'),
+      150,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last,
+    );
     expect(find.text('ABS/26-27/0501'), findsOneWidget);
 
     // Open Plans from Billing ("Change Plan")
+    await tester.ensureVisible(find.text('Change Plan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Change Plan'));
     await tester.pumpAndSettle();
     expect(find.text('Fiber Ultra 300M'), findsOneWidget);
@@ -613,12 +623,14 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Pixel-Phone'),
       250,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last,
     );
     expect(find.text('Pixel-Phone'), findsOneWidget);
 
     // Navigate to Support tab & send a reply
     await tester.tap(find.text('Support').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('#401 • ONT Optical Check'));
     await tester.pumpAndSettle();
     expect(find.text('#401 • ONT Optical Check'), findsOneWidget);
     expect(find.text('Code 654321'), findsOneWidget);
@@ -935,6 +947,8 @@ void main() {
     expect(find.text('••••••••'), findsOneWidget);
 
     // Share 5G band renders real QrImageView AND keeps password masked until eye toggle clicked
+    await tester.ensureVisible(find.text('Share').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Share').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('wifi_qr_image_1')), findsOneWidget);
@@ -951,6 +965,8 @@ void main() {
 
     // Share 2.4G band (router-masked) prompts for password instead of showing '(Open Network)',
     // and generates QrImageView live once password is entered
+    await tester.ensureVisible(find.text('Share').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Share').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('Open Network'), findsNothing);
@@ -1255,7 +1271,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final blockBtn = find.byKey(const ValueKey('block_host_btn_62:D6:3A:19:7A:7D'));
-    await tester.scrollUntilVisible(blockBtn, 200, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      blockBtn,
+      200,
+      scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last,
+    );
     await tester.pumpAndSettle();
     expect(blockBtn, findsOneWidget);
 
@@ -1269,6 +1289,8 @@ void main() {
     expect(recordedActions, ['block:62:D6:3A:19:7A:7D']);
     expect(find.text('Blocked'), findsOneWidget);
     final unblockBtn = find.byKey(const ValueKey('unblock_host_btn_62:D6:3A:19:7A:7D'));
+    await tester.ensureVisible(unblockBtn);
+    await tester.pumpAndSettle();
     expect(unblockBtn, findsOneWidget);
 
     await tester.tap(unblockBtn);
@@ -1350,5 +1372,238 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Complaint #45 • Open'), findsNothing);
+  });
+
+  test('CustomerApiClient uses Fast.com OCA v2 servers and reports live progress', () async {
+    var ocaPingHits = 0;
+    var ocaDownloadHits = 0;
+    var ocaUploadHits = 0;
+
+    final client = MockClient((http.Request req) async {
+      final host = req.url.host;
+      final path = req.url.path;
+
+      if (host == 'example.invalid' && path == '/api/customer/speed/fast-config') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'provider': 'fast.com',
+            'token': 'FASTTOK123',
+            'api_url': 'https://api.fast.com/netflix/speedtest/v2',
+            'url_count': 5,
+          }),
+          200,
+        );
+      }
+      if (host == 'api.fast.com' && path == '/netflix/speedtest/v2') {
+        expect(req.url.queryParameters['token'], 'FASTTOK123');
+        return http.Response(
+          jsonEncode({
+            'client': {
+              'ip': '43.251.214.206',
+              'asn': '18002',
+              'location': {'city': 'New Delhi', 'country': 'IN'},
+            },
+            'targets': [
+              {
+                'name': 'del001',
+                'url': 'https://ipv4-c001-del001-ix.1.oca.nflxvideo.net/speedtest?c=in&t=abc1',
+                'location': {'city': 'New Delhi', 'country': 'IN'},
+              },
+              {
+                'name': 'del002',
+                'url': 'https://ipv4-c002-del002-ix.1.oca.nflxvideo.net/speedtest?c=in&t=abc2',
+                'location': {'city': 'New Delhi', 'country': 'IN'},
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      if (host.endsWith('.oca.nflxvideo.net')) {
+        if (req.method == 'GET' && path.endsWith('/speedtest/range/0-0')) {
+          ocaPingHits++;
+          return http.Response.bytes([65], 200);
+        }
+        if (req.method == 'GET' && path.contains('/speedtest/range/')) {
+          ocaDownloadHits++;
+          return http.Response.bytes(List<int>.filled(128 * 1024, 65), 200);
+        }
+        if (req.method == 'POST' && path == '/speedtest') {
+          ocaUploadHits++;
+          return http.Response('', 200);
+        }
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final api = CustomerApiClient(
+      baseUrl: 'https://example.invalid',
+      token: 'tok_fast',
+      httpClient: client,
+    );
+    final progressEvents = <SpeedTestProgress>[];
+    final res = await api.runSpeedTest(onProgress: progressEvents.add);
+
+    expect(res.usedFastCom, isTrue);
+    expect(res.serverLabel, 'Fast.com • New Delhi, IN');
+    expect(res.clientIp, '43.251.214.206');
+    expect(res.downloadMbps, greaterThan(0));
+    expect(res.uploadMbps, greaterThan(0));
+    expect(res.downloadSamples, isNotEmpty);
+    expect(ocaPingHits, greaterThanOrEqualTo(5));
+    expect(ocaDownloadHits, greaterThanOrEqualTo(3));
+    expect(ocaUploadHits, greaterThanOrEqualTo(3));
+    expect(progressEvents.any((p) => p.phaseKey == 'connecting'), isTrue);
+    expect(progressEvents.any((p) => p.phaseKey == 'download'), isTrue);
+  });
+
+  testWidgets('UsageScreen renders redesigned Fast.com cockpit, waveform, and compact precision gauges without overflow', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((http.Request req) async {
+      final host = req.url.host;
+      final path = req.url.path;
+      if (host == 'example.invalid' && path == '/api/customer/usage') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'period': 'daily',
+            'month': '2026-12',
+            'chart': {'labels': ['Mon'], 'download': [10.0], 'upload': [2.0]},
+            'month_totals': {'download_gb': 10, 'upload_gb': 2, 'total_gb': 12},
+            'daily_records': [],
+          }),
+          200,
+        );
+      }
+      if (host == 'example.invalid' && path == '/api/customer/speed/live') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'speed': {'status': 'online', 'download_mbps': 100, 'upload_mbps': 100, 'current_download': 24.5, 'current_upload': 8.2, 'ping_ms': 9, 'utilization_percent': 25},
+          }),
+          200,
+        );
+      }
+      if (host == 'example.invalid' && path == '/api/customer/speed/fast-config') {
+        return http.Response(jsonEncode({'status': 'ok', 'token': 'FASTLIVE'}), 200);
+      }
+      if (host == 'api.fast.com' && path == '/netflix/speedtest/v2') {
+        return http.Response(
+          jsonEncode({
+            'client': {'ip': '103.55.1.10', 'asn': '18002'},
+            'targets': [
+              {
+                'url': 'https://ipv4-c010-bom001-ix.1.oca.nflxvideo.net/speedtest?c=in&t=x1',
+                'location': {'city': 'Mumbai', 'country': 'IN'},
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      if (host.endsWith('.oca.nflxvideo.net')) {
+        if (req.method == 'GET' && path.endsWith('/range/0-0')) {
+          return http.Response.bytes([1], 200);
+        }
+        if (req.method == 'GET') {
+          return http.Response.bytes(List<int>.filled(64 * 1024, 65), 200);
+        }
+        if (req.method == 'POST') {
+          return http.Response('', 200);
+        }
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_fast_ui';
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: UsageScreen(state: state))));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('fastcom_server_badge')), findsOneWidget);
+    expect(find.text('FAST.COM'), findsOneWidget);
+    expect(find.text('Run Fast.com Speed Test'), findsOneWidget);
+    expect(find.byType(CarSpeedometerGauge), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('run_speed_test_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SpeedWaveformChart), findsOneWidget);
+    expect(find.textContaining('Fast.com • Mumbai, IN'), findsWidgets);
+  });
+
+  testWidgets('SupportScreen AutoCare Bot diagnoses connection and answers queries cleanly', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+    var lastMessage = '';
+    final client = MockClient((http.Request req) async {
+      if (req.url.path == '/api/customer/tickets') {
+        return http.Response(jsonEncode({'status': 'ok', 'tickets': []}), 200);
+      }
+      if (req.url.path == '/api/customer/support/assistant') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        lastMessage = (body['message'] ?? '').toString();
+        final isSlowQuery = lastMessage.toLowerCase().contains('slow');
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'bot_name': 'ABSNET AutoCare Bot',
+            'overall_health': isSlowQuery ? 'warning' : 'healthy',
+            'root_cause': isSlowQuery ? 'Weak Fiber Optical Power (-28.1 dBm)' : 'All Connection Layers Healthy',
+            'reply': isSlowQuery
+                ? 'Your optical signal is weak (-28.1 dBm). Check patch cord bend.'
+                : 'Live check complete: Fiber & Router online.',
+            'checks': [
+              {'layer': 'Plan & Account', 'status': 'ok', 'detail': 'Fiber Super 100M Active'},
+              {'layer': 'Fiber & Optical', 'status': isSlowQuery ? 'warning' : 'ok', 'detail': isSlowQuery ? '-28.1 dBm' : '-19.2 dBm'},
+            ],
+            'suggested_actions': [
+              {'action': 'speed_test', 'label': 'Run Fast.com Speed Test'},
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'cust_bot_ui';
+
+    await tester.pumpWidget(MaterialApp(home: SupportScreen(state: state)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('support_section_strip')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('open_support_bot_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ABSNET AutoCare Bot'), findsOneWidget);
+    expect(find.text('All Connection Layers Healthy'), findsOneWidget);
+    expect(find.textContaining('Plan & Account: Fiber Super 100M Active'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('support_bot_input')), 'Why is speed slow?');
+    await tester.tap(find.byKey(const ValueKey('support_bot_send_btn')));
+    await tester.pumpAndSettle();
+
+    expect(lastMessage, 'Why is speed slow?');
+    expect(find.text('Weak Fiber Optical Power (-28.1 dBm)'), findsOneWidget);
+    expect(find.textContaining('-28.1 dBm'), findsWidgets);
   });
 }

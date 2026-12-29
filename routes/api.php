@@ -169,6 +169,8 @@ Route::prefix('customer')->group(function () {
         ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
     Route::get('/speed/ping', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedPing'])
         ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
+    Route::get('/speed/fast-config', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestFastConfig'])
+        ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
     Route::get('/speed/download', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestDownload'])
         ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
     Route::post('/speed/upload', [\App\Http\Controllers\Api\CustomerApiController::class, 'speedTestUpload'])
@@ -191,6 +193,7 @@ Route::prefix('customer')->group(function () {
 
     Route::get('/tickets', [\App\Http\Controllers\Api\CustomerApiController::class, 'tickets']);
     Route::post('/tickets', [\App\Http\Controllers\Api\CustomerApiController::class, 'createTicket']);
+    Route::post('/support/assistant', [\App\Http\Controllers\Api\CustomerApiController::class, 'supportAssistant']);
     Route::get('/tickets/{ticket}/messages', [\App\Http\Controllers\Api\CustomerApiController::class, 'ticketMessages']);
     Route::post('/tickets/{ticket}/reply', [\App\Http\Controllers\Api\CustomerApiController::class, 'replyTicket']);
     Route::post('/tickets/{ticket}/reopen', [\App\Http\Controllers\Api\CustomerApiController::class, 'reopenTicket']);
