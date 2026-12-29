@@ -43,6 +43,17 @@ class Subscriber extends Authenticatable
                 }
             }
         });
+
+        static::saved(function ($subscriber) {
+            if (empty($subscriber->mac_address) || (!$subscriber->wasRecentlyCreated && !$subscriber->wasChanged('mac_address'))) {
+                return;
+            }
+            try {
+                app(\App\Services\OltService::class)->assignUnassignedOnusForSubscriber($subscriber);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Auto-assigning OLT ONUs for subscriber MAC failed: ' . $e->getMessage());
+            }
+        });
     }
 
     public function mikrotikRouter()

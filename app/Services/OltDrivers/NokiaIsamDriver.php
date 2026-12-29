@@ -61,6 +61,7 @@ class NokiaIsamDriver extends AbstractOltDriver
             'unprovisioned'  => 'show pon unprovision-onu',
             'alarms'         => 'show alarm current ont-ploam',
             'vlans'          => 'info configure bridge port',
+            'fdb'            => 'show vlan bridge-port-fdb',
             'ont_admin'      => 'info configure equipment ont interface flat',
         ];
     }
@@ -426,19 +427,80 @@ class NokiaIsamDriver extends AbstractOltDriver
         ];
     }
 
+    public function parseOntFdbMacs(string $raw): array
+    {
+        $byOnt = [];
+        foreach ($this->parseBridgePortFdbLines($raw) as $entry) {
+            $byOnt[$entry['ont_idx']][] = [
+                'port' => $entry['port'],
+                'vlan' => $entry['vlan'],
+                'mac'  => $entry['mac'],
+            ];
+        }
+        return $byOnt;
+    }
+
+    /**
+     * Parse Nokia "show vlan bridge-port-fdb" lines across real and mock CLI formats.
+     *
+     * @return list<array{ont_idx: string, port: string, vlan: int, mac: string}>
+     */
+    private function parseBridgePortFdbLines(string $raw, ?string $filterOntIdx = null): array
+    {
+        $entries = [];
+        foreach (explode("\n", $this->cleanAnsi($raw)) as $line) {
+            $trimmed = trim($line);
+            $port = null;
+            $vlan = null;
+            $mac = null;
+
+            // Real Nokia FP-4.6.2 format: 1/1/1/1/4/14/1  4002  4c:06:17:8a:a0:54  4002  learned  00:00:00:00:00:00
+            if (preg_match('/^(\d+\/\d+\/\d+\/\d+\/\d+\/\S+)\s+(\d+)\s+([0-9a-fA-F:]{17})\b/', $trimmed, $m)) {
+                $port = $m[1];
+                $vlan = (int) $m[2];
+                $mac = $m[3];
+            } elseif (preg_match('/^(\d+)\s+([0-9a-fA-F:]{17})\s+(\d+\/\d+\/\d+\/\d+\/\d+\/\S+)/', $trimmed, $m)) {
+                // Mock format: 4002  AA:BB:CC:11:22:33  1/1/1/1/1/14/1
+                $vlan = (int) $m[1];
+                $mac = $m[2];
+                $port = $m[3];
+            } else {
+                continue;
+            }
+
+            if (!preg_match('/^(\d+\/\d+\/\d+\/\d+\/\d+)\//', $port, $pm)) {
+                continue;
+            }
+            $ontIdx = $pm[1];
+            if ($filterOntIdx && $ontIdx !== $filterOntIdx) {
+                continue;
+            }
+            $normMac = \App\Services\BuiltinAcsService::normalizeMac($mac);
+            if ($normMac === null) {
+                continue;
+            }
+
+            $entries[] = [
+                'ont_idx' => $ontIdx,
+                'port'    => $port,
+                'vlan'    => $vlan,
+                'mac'     => $normMac,
+            ];
+        }
+        return $entries;
+    }
+
     public function parseOnuDiagnostics(array $raw, ?string $ontIdx = null): array
     {
         $ethPorts = [];
         $macTable = [];
 
-        foreach (explode("\n", $this->cleanAnsi($raw['fdb'] ?? '')) as $line) {
-            // 1/1/1/1/4/14/1  4002  4c:06:17:8a:a0:54  4002  learned  00:00:00:00:00:00
-            if (preg_match('/^(\d+\/\d+\/\d+\/\d+\/\d+\/\S+)\s+(\d+)\s+([0-9a-fA-F:]{17})\s+\d+\s+(\S+)/', trim($line), $m)) {
-                if ($ontIdx && !str_starts_with($m[1], $ontIdx . '/')) {
-                    continue;
-                }
-                $macTable[] = ['port' => $m[1], 'vlan' => $m[2], 'mac' => strtoupper($m[3])];
-            }
+        foreach ($this->parseBridgePortFdbLines($raw['fdb'] ?? '', $ontIdx) as $entry) {
+            $macTable[] = [
+                'port' => $entry['port'],
+                'vlan' => (string) $entry['vlan'],
+                'mac'  => $entry['mac'],
+            ];
         }
 
         $detail = $this->cleanAnsi($raw['detail'] ?? '');

@@ -128,5 +128,10 @@ abstract class AbstractOltDriver implements OltDriverInterface
         return [];
     }
 
+    public function parseOntFdbMacs(string $raw): array
+    {
+        return [];
+    }
+
     abstract protected function getBackupCommand(): string;
 }

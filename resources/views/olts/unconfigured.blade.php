@@ -51,7 +51,7 @@
                     <th>Serial Number</th>
                     <th>Detected Model / Vendor</th>
                     <th>Rx Signal</th>
-                    <th>ACS Match</th>
+                    <th>Matched Subscriber</th>
                     <th style="text-align:right;">Action</th>
                 </tr>
             </thead>
@@ -59,7 +59,9 @@
                 @forelse($unconfiguredOnus as $onu)
                 @php
                     $matchingAcs = $acsDevices->firstWhere('serial_number', $onu->serial_number);
-                    $matchedSubId = $matchingAcs ? $matchingAcs->subscriber_id : null;
+                    $matchedSub = $onu->subscriber ?: ($matchingAcs?->subscriber);
+                    $matchedSubId = $matchedSub?->id ?? $onu->subscriber_id ?? ($matchingAcs?->subscriber_id);
+                    $matchedName = $onu->name ?: ($matchedSub?->full_name ?? '');
                 @endphp
                 <tr>
                     <td>
@@ -81,8 +83,8 @@
                     </td>
                     <td><span style="font-family:monospace;color:var(--accent-amber);">{{ $onu->signal_strength ?? 'N/A' }}</span></td>
                     <td>
-                        @if($matchingAcs && $matchingAcs->subscriber)
-                            <span class="solt-pill g"><i class="fas fa-link"></i> {{ $matchingAcs->subscriber->full_name }}</span>
+                        @if($matchedSub)
+                            <a href="{{ route('subscribers.view', $matchedSub->id) }}" class="solt-pill g" style="text-decoration:none;"><i class="fas fa-link"></i> {{ $matchedSub->full_name }}</a>
                         @elseif($matchingAcs)
                             <span class="solt-pill b"><i class="fas fa-satellite-dish"></i> Found in ACS</span>
                         @else
@@ -98,6 +100,7 @@
                             data-pon-port="{{ $onu->pon_port }}"
                             data-serial="{{ $onu->serial_number }}"
                             data-sub-id="{{ $matchedSubId }}"
+                            data-name="{{ $matchedName }}"
                             data-type-id="{{ $onu->onu_type_id }}"
                             onclick="openSmartAuthWizard(this)">
                             <i class="fas fa-magic"></i> Authorize

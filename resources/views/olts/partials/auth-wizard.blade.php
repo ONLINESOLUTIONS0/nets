@@ -175,6 +175,8 @@ function openSmartAuthWizard(btnOrData) {
     document.getElementById('wiz-subtitle').textContent = (d.oltName || 'OLT') + ' • ' + (d.ponPort || '') + ' • SN: ' + (d.serial || '');
     if (d.subId) document.getElementById('wiz-subscriber').value = d.subId;
     else document.getElementById('wiz-subscriber').value = '';
+    var nameInput = document.getElementById('wiz-name');
+    if (nameInput) nameInput.value = d.name || '';
     if (d.typeId) document.getElementById('wiz-onu-type').value = d.typeId;
     // only offer the splitters that belong to this ONU's OLT and PON port (plus unassigned ones)
     var sel = document.getElementById('wiz-odb');

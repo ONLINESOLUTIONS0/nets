@@ -527,19 +527,29 @@
             <button onclick="syncOnus(this)" class="solt-btn bl"><i class="fas fa-sync-alt"></i> Rescan PON Ports</button>
         </div>
         <table class="solt-table">
-            <thead><tr><th>PON Port</th><th>Serial Number</th><th>Model / Vendor</th><th>Signal</th><th>ACS Match</th><th style="text-align:right;">Authorize</th></tr></thead>
+            <thead><tr><th>PON Port</th><th>Serial Number</th><th>Model / Vendor</th><th>Signal</th><th>Matched Subscriber</th><th style="text-align:right;">Authorize</th></tr></thead>
             <tbody>
                 @forelse($pendingOnusList as $onu)
                     @php
                         $matchingAcs = $acsDevices->firstWhere('serial_number', $onu->serial_number);
-                        $matchedSubId = $matchingAcs ? $matchingAcs->subscriber_id : null;
+                        $matchedSub = $onu->subscriber ?: ($matchingAcs?->subscriber);
+                        $matchedSubId = $matchedSub?->id ?? $onu->subscriber_id ?? ($matchingAcs?->subscriber_id);
+                        $matchedName = $onu->name ?: ($matchedSub?->full_name ?? '');
                     @endphp
                     <tr>
                         <td style="font-family:monospace;color:var(--accent-blue);font-weight:700;">{{ $onu->pon_port }}</td>
                         <td style="font-family:monospace;font-weight:800;">{{ $onu->serial_number }}</td>
                         <td>{{ $onu->onuType->name ?? $onu->onu_model ?? $onu->vendor }}</td>
                         <td style="font-family:monospace;color:var(--accent-amber);">{{ $onu->signal_strength }}</td>
-                        <td>{{ $matchingAcs && $matchingAcs->subscriber ? $matchingAcs->subscriber->full_name : '—' }}</td>
+                        <td>
+                            @if($matchedSub)
+                                <a href="{{ route('subscribers.view', $matchedSub->id) }}" class="solt-pill g" style="text-decoration:none;"><i class="fas fa-link"></i> {{ $matchedSub->full_name }}</a>
+                            @elseif($matchingAcs)
+                                <span class="solt-pill b"><i class="fas fa-satellite-dish"></i> Found in ACS</span>
+                            @else
+                                —
+                            @endif
+                        </td>
                         <td style="text-align:right;">
                             <button type="button" class="solt-btn gn"
                                 data-olt-id="{{ $olt->id }}"
@@ -548,6 +558,7 @@
                                 data-pon-port="{{ $onu->pon_port }}"
                                 data-serial="{{ $onu->serial_number }}"
                                 data-sub-id="{{ $matchedSubId }}"
+                                data-name="{{ $matchedName }}"
                                 data-type-id="{{ $onu->onu_type_id }}"
                                 onclick="openSmartAuthWizard(this)">
                                 <i class="fas fa-magic"></i> Authorize Wizard

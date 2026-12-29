@@ -357,7 +357,7 @@ class OltController extends Controller
 
     public function unconfigured(Request $request)
     {
-        $query = OltDiscoveredOnu::with(['olt', 'onuType'])->where('status', 'unauthorized');
+        $query = OltDiscoveredOnu::with(['olt', 'onuType', 'subscriber'])->where('status', 'unauthorized');
 
         if ($request->filled('olt_id')) {
             $query->where('olt_id', $request->integer('olt_id'));
@@ -948,10 +948,18 @@ class OltController extends Controller
             $cli = ['warnings' => []];
         }
 
+        $matchedSub = !$onu->removal_pending
+            ? $this->oltService->resolveSubscriberForMacOrSerial($onu->mac_address, (string) $onu->serial_number, $onu->vendor)
+            : null;
+        $resolvedName = trim((string) ($onu->name ?? '')) !== ''
+            ? $onu->name
+            : ($matchedSub ? \Illuminate\Support\Str::limit((string) ($matchedSub->full_name ?: $matchedSub->username), 120, '') : null);
+
         $onu->update([
             'status'         => 'unauthorized',
             'oper_status'    => 'unconfigured',
-            'subscriber_id'  => null,
+            'subscriber_id'  => $matchedSub?->id,
+            'name'           => $resolvedName,
             'ont_id'         => null,
             'odb_id'         => null,
             'odb_port'       => null,
@@ -1426,8 +1434,21 @@ class OltController extends Controller
             return back()->with('error', 'This ONU is queued for removal from the OLT; it cannot be linked to a subscriber.');
         }
         $data = $request->validate(['subscriber_id' => 'nullable|exists:subscribers,id']);
-        $onu->update(['subscriber_id' => $data['subscriber_id'] ?: null]);
         $sub = $data['subscriber_id'] ? Subscriber::find($data['subscriber_id']) : null;
+        $updates = ['subscriber_id' => $sub?->id];
+        if ($sub && trim((string) ($onu->name ?? '')) === '') {
+            $updates['name'] = \Illuminate\Support\Str::limit((string) ($sub->full_name ?: $sub->username), 120, '');
+        }
+        $onu->update($updates);
+
+        if ($sub && \App\Services\BuiltinAcsService::normalizeMac($sub->mac_address) === null) {
+            $synthetic = $this->oltService->generateMacFromSerial((string) $onu->serial_number, $onu->vendor);
+            $realOnuMac = \App\Services\BuiltinAcsService::normalizeMac($onu->mac_address);
+            if ($realOnuMac && strcasecmp($realOnuMac, $synthetic) !== 0) {
+                $sub->update(['mac_address' => $realOnuMac]);
+            }
+        }
+
         AuditLog::log('OLT', 'Link ONU', "ONU {$onu->serial_number} " . ($sub ? "linked to subscriber '{$sub->full_name}'." : 'unlinked from its subscriber.'));
         return back()->with('success', $sub ? "ONU '{$onu->serial_number}' linked to {$sub->full_name}. If that subscriber is deleted, this ONT will be removed from the OLT." : "ONU '{$onu->serial_number}' unlinked.");
     }

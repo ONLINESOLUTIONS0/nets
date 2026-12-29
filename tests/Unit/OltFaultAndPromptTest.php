@@ -182,4 +182,26 @@ class OltFaultAndPromptTest extends TestCase
         $this->assertSame('192.168.66.217', $id['ips'][0] ?? null);
         $this->assertContains('AC:37:28:71:FA:47', $id['macs']);
     }
+
+    public function test_nokia_fdb_parser_extracts_customer_and_mgmt_macs_ignoring_uplink(): void
+    {
+        $driver = new NokiaIsamDriver();
+        $raw = implode("\n", [
+            'port               |vlan-id          |mac              |fdb-id           |status |vmac',
+            'nt:xfp:1            4002              18:fd:74:7e:de:44 4002              learned 00:00:00:00:00:00',
+            '1/1/1/1/4/14/1      100               4c:06:17:8a:a0:57 100               learned 00:00:00:00:00:00',
+            '1/1/1/1/4/14/1      4002              4c:06:17:8a:a0:54 4002              learned 00:00:00:00:00:00',
+            '1/1/1/3/3/14/1      4002              b8:19:04:d9:9e:f6 4002              learned 00:00:00:00:00:00',
+        ]);
+
+        $fdb = $driver->parseOntFdbMacs($raw);
+        $this->assertArrayHasKey('1/1/1/1/4', $fdb);
+        $this->assertCount(2, $fdb['1/1/1/1/4']);
+        $this->assertSame(100, $fdb['1/1/1/1/4'][0]['vlan']);
+        $this->assertSame('4C:06:17:8A:A0:57', $fdb['1/1/1/1/4'][0]['mac']);
+        $this->assertSame(4002, $fdb['1/1/1/1/4'][1]['vlan']);
+        $this->assertSame('4C:06:17:8A:A0:54', $fdb['1/1/1/1/4'][1]['mac']);
+        $this->assertSame('B8:19:04:D9:9E:F6', $fdb['1/1/1/3/3'][0]['mac'] ?? null);
+        $this->assertCount(2, $fdb);
+    }
 }

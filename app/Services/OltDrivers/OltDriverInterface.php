@@ -34,6 +34,9 @@ interface OltDriverInterface
 
     public function parseOntVlans(string $raw): array;
 
+    /** @return array<string, list<array{port: string, vlan: int, mac: string}>> ont_idx => learned FDB entries */
+    public function parseOntFdbMacs(string $raw): array;
+
     /** @return array<string, string> */
     public function buildAuthorizeCommands(string $ponPort, int $ontId, string $serial, array $options = []): array;
 

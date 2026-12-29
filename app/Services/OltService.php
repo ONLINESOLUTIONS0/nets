@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\MikrotikRouter;
 use App\Models\Olt;
 use App\Models\OltDiscoveredOnu;
+use App\Models\Subscriber;
 use App\Services\OltDrivers\NokiaIsamDriver;
 use App\Services\OltDrivers\OltDriverFactory;
 use App\Services\OltDrivers\OltDriverInterface;
@@ -11,7 +13,10 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 use phpseclib3\Net\SSH2;
+use RouterOS\Client as RouterOsClient;
+use RouterOS\Query as RouterOsQuery;
 
 /**
  * Unified OLT communication, telemetry polling, provisioning, and sync service.
@@ -391,6 +396,7 @@ class OltService
         $discovered = $driver->parseDiscoveredOnus($out['unprovisioned'] ?? '');
         $alarms = $driver->parseOntAlarms($out['alarms'] ?? '');
         $vlans = $driver->parseOntVlans($out['vlans'] ?? '');
+        $fdbByOnt = $driver->parseOntFdbMacs($out['fdb'] ?? '');
         $adminStates = $driver->parseOntAdminStates($out['ont_admin'] ?? '');
 
         $now = now();
@@ -439,8 +445,10 @@ class OltService
         $seenSerials = [];
         $defaultZoneId = DB::table('olt_zones')->value('id');
         $onuTypes = DB::table('olt_onu_types')->get();
+        $maps = $this->loadSubscriberSyncMaps($olt->id);
 
         $onlineSerials = [];
+        $neededMikrotikMacs = [];
         foreach ($interfaces as $ontIdx => $iface) {
             $opt = $optics[$ontIdx] ?? null;
             $alarm = $alarms[$ontIdx] ?? null;
@@ -452,6 +460,21 @@ class OltService
             if (!$adminDisabled && !$inactiveAlarm && !$dyingGasp && !($alarm && !empty($alarm['loss_sig'])) && ($hasRx || $hasOltRx)) {
                 $onlineSerials[$iface['serial_number']] = true;
             }
+            foreach ($fdbByOnt[$ontIdx] ?? [] as $entry) {
+                $fMac = $entry['mac'] ?? null;
+                if ($fMac && !isset($maps['subsByMac'][$fMac])) {
+                    $neededMikrotikMacs[$fMac] = true;
+                }
+            }
+        }
+        foreach ($discovered as $disc) {
+            $dMac = BuiltinAcsService::normalizeMac($disc['mac_address'] ?? null);
+            if ($dMac && !isset($maps['subsByMac'][$dMac])) {
+                $neededMikrotikMacs[$dMac] = true;
+            }
+        }
+        if (!empty($neededMikrotikMacs) && empty($batch['simulated'])) {
+            $this->enrichSubsByMacFromMikroTik(array_keys($neededMikrotikMacs), $maps);
         }
 
         foreach ($interfaces as $ontIdx => $iface) {
@@ -516,48 +539,94 @@ class OltService
 
             $syntheticMac = $this->generateMacFromSerial($serial, $iface['vendor'] ?? $olt->vendor);
             $existingMac = $existing->mac_address ?? null;
-            $isSynthetic = empty($existingMac) || strcasecmp((string) $existingMac, $syntheticMac) === 0;
-            $acsMatch = DB::table('acs_devices')->where('serial_number', $serial)->first(['id', 'subscriber_id', 'mac_address']);
-            $resolvedSubId = $existing->subscriber_id ?? null;
+            $normExistingMac = BuiltinAcsService::normalizeMac($existingMac);
+            $isSynthetic = $normExistingMac === null || strcasecmp($normExistingMac, $syntheticMac) === 0;
+            $acsMatch = $maps['acsBySerial'][strtoupper($serial)] ?? null;
 
-            // Link unassigned non-stale ONUs via ACS device serial or real CPE MAC when no online duplicate supersedes this slot.
+            $ontVlan = is_numeric($vlans[$ontIdx] ?? null) ? (int) $vlans[$ontIdx] : (is_numeric($existing->vlan ?? null) ? (int) $existing->vlan : null);
+            $orderedFdb = $this->orderFdbEntries($fdbByOnt[$ontIdx] ?? [], $ontVlan);
+            $fdbCustomerMacs = array_values(array_map(fn ($e) => $e['mac'], array_filter($orderedFdb, fn ($e) => (int) $e['vlan'] !== 100)));
+            $fdbAllMacs = array_values(array_map(fn ($e) => $e['mac'], $orderedFdb));
+            $mgmtVlan100Macs = array_values(array_map(fn ($e) => $e['mac'], array_filter($orderedFdb, fn ($e) => (int) $e['vlan'] === 100)));
+            $existingIsMgmt100 = $normExistingMac !== null && in_array($normExistingMac, $mgmtVlan100Macs, true) && !empty($fdbCustomerMacs) && !in_array($normExistingMac, $fdbCustomerMacs, true);
+
+            $resolvedSubId = $existing->subscriber_id ?? null;
+            $matchedMacFromSub = null;
+            $newlyAssigned = false;
+
+            // Link unassigned non-stale ONUs via live OLT FDB MAC -> Subscriber MAC/ARP, ACS serial, or real CPE MAC.
             if (empty($resolvedSubId) && empty($existing->removal_pending) && ($operStatus === 'online' || empty($onlineSerials[$serial]))) {
-                if ($acsMatch && !empty($acsMatch->subscriber_id) && DB::table('subscribers')->where('id', $acsMatch->subscriber_id)->exists()) {
+                $fdbMatch = $this->matchSubscriberFromMacs($fdbCustomerMacs ?: $fdbAllMacs, $maps['subsByMac'], $maps['claimedSubIds']);
+                if ($fdbMatch) {
+                    $resolvedSubId = (int) $fdbMatch['sub']->id;
+                    $matchedMacFromSub = $fdbMatch['mac'];
+                } elseif ($acsMatch && !empty($acsMatch->subscriber_id) && isset($maps['subsById'][(int) $acsMatch->subscriber_id])) {
                     $resolvedSubId = (int) $acsMatch->subscriber_id;
-                } elseif (!$isSynthetic) {
-                    $normExistingMac = strtoupper(str_replace('-', ':', (string) $existingMac));
-                    $subByMac = DB::table('subscribers')->whereRaw("UPPER(REPLACE(COALESCE(mac_address, ''), '-', ':')) = ?", [$normExistingMac])->value('id');
-                    if ($subByMac) {
-                        $resolvedSubId = (int) $subByMac;
+                } else {
+                    $fallbackMacs = array_filter([
+                        $isSynthetic ? null : $normExistingMac,
+                        BuiltinAcsService::normalizeMac($acsMatch->mac_address ?? null),
+                    ]);
+                    $fbMatch = $this->matchSubscriberFromMacs($fallbackMacs, $maps['subsByMac'], $maps['claimedSubIds']);
+                    if ($fbMatch) {
+                        $resolvedSubId = (int) $fbMatch['sub']->id;
+                        $matchedMacFromSub = $fbMatch['mac'];
                     }
+                }
+                if ($resolvedSubId) {
+                    $newlyAssigned = true;
+                    $maps['claimedSubIds'][$resolvedSubId] = true;
                 }
             }
 
+            $resolvedSub = $resolvedSubId ? ($maps['subsById'][(int) $resolvedSubId] ?? null) : null;
             $realMac = null;
-            if ($isSynthetic) {
-                $candidateMacs = [
-                    $resolvedSubId ? DB::table('subscribers')->where('id', $resolvedSubId)->value('mac_address') : null,
-                    $acsMatch->mac_address ?? null,
-                ];
+            if ($isSynthetic || $existingIsMgmt100 || $newlyAssigned) {
+                $candidateMacs = array_merge(
+                    $matchedMacFromSub ? [$matchedMacFromSub] : [],
+                    $fdbCustomerMacs,
+                    [
+                        $resolvedSub?->mac_address,
+                        $acsMatch->mac_address ?? null,
+                    ],
+                    $fdbAllMacs
+                );
                 foreach ($candidateMacs as $cand) {
-                    if ($norm = BuiltinAcsService::normalizeMac($cand)) {
+                    $norm = BuiltinAcsService::normalizeMac($cand);
+                    if ($norm && strcasecmp($norm, $syntheticMac) !== 0 && (empty($fdbCustomerMacs) || !in_array($norm, $mgmtVlan100Macs, true) || in_array($norm, $fdbCustomerMacs, true))) {
                         $realMac = $norm;
                         break;
                     }
                 }
             }
 
+            $finalMac = $realMac ?? ($isSynthetic ? $syntheticMac : $normExistingMac) ?? $syntheticMac;
+            $bestCustomerMac = $fdbCustomerMacs[0] ?? $matchedMacFromSub ?? $realMac;
+            if ($resolvedSub && BuiltinAcsService::normalizeMac($resolvedSub->mac_address) === null && $bestCustomerMac && strcasecmp($bestCustomerMac, $syntheticMac) !== 0 && !in_array($bestCustomerMac, $mgmtVlan100Macs, true)) {
+                DB::table('subscribers')->where('id', $resolvedSub->id)->update(['mac_address' => $bestCustomerMac]);
+                $resolvedSub->mac_address = $bestCustomerMac;
+                $maps['subsByMac'][$bestCustomerMac] = $resolvedSub;
+            }
+
+            $existingName = trim((string) ($existing->name ?? ''));
+            $resolvedName = $existingName !== ''
+                ? $existing->name
+                : ($newlyAssigned && $resolvedSub ? Str::limit((string) ($resolvedSub->full_name ?: $resolvedSub->username), 120, '') : ($existing->name ?? null));
+
             $payload = [
                 'olt_id'            => $olt->id,
                 'pon_port'          => $iface['pon_port'],
                 'serial_number'     => $serial,
-                'mac_address'       => $realMac ?? $existingMac ?? $syntheticMac,
+                'mac_address'       => $finalMac,
                 'vendor'            => $iface['vendor'] ?? 'Unknown',
                 'signal_strength'   => $opt['rx_power'] ?? 'N/A',
                 'rx_power'          => $opt['rx_power'] ?? 'N/A',
                 'tx_power'          => $opt['tx_power'] ?? 'N/A',
                 'olt_rx_power'      => $opt['olt_rx_power'] ?? 'N/A',
                 'ont_temperature'   => $opt['ont_temperature'] ?? 'N/A',
+                'mac_table_json'    => !empty($orderedFdb)
+                    ? json_encode(array_map(fn ($e) => ['port' => $e['port'], 'vlan' => (string) $e['vlan'], 'mac' => $e['mac']], $orderedFdb))
+                    : ($existing->mac_table_json ?? null),
                 'status'            => 'authorized',
                 'oper_status'       => $operStatus,
                 'offline_reason'    => $offlineReason,
@@ -577,6 +646,7 @@ class OltService
                 'zone_id'           => $existing->zone_id ?? $defaultZoneId,
                 'onu_type_id'       => $existing->onu_type_id ?? ($matchedType->id ?? null),
                 'onu_model'         => $existing->onu_model ?? ($matchedType->name ?? null),
+                'name'              => $resolvedName,
                 'los_alarm'         => $losAlarm,
                 'dying_gasp'        => $dyingGasp,
                 'authorized_at'     => $existing->authorized_at ?? $now,
@@ -607,22 +677,68 @@ class OltService
                 ->where('serial_number', $serial)
                 ->first();
 
+            $syntheticDiscMac = $this->generateMacFromSerial($serial, $disc['vendor'] ?? $olt->vendor);
+            $acsMatch = $maps['acsBySerial'][strtoupper($serial)] ?? null;
+            $candMacs = array_values(array_filter([
+                BuiltinAcsService::normalizeMac($disc['mac_address'] ?? null),
+                ($exists && strcasecmp((string) $exists->mac_address, $syntheticDiscMac) !== 0)
+                    ? BuiltinAcsService::normalizeMac($exists->mac_address)
+                    : null,
+                BuiltinAcsService::normalizeMac($acsMatch->mac_address ?? null),
+            ]));
+
+            $resolvedSubId = $exists && !empty($exists->subscriber_id) && isset($maps['subsById'][(int) $exists->subscriber_id])
+                ? (int) $exists->subscriber_id
+                : null;
+            $matchedMac = null;
+
+            if (!$resolvedSubId && (!$exists || empty($exists->removal_pending))) {
+                $macMatch = $this->matchSubscriberFromMacs($candMacs, $maps['subsByMac']);
+                if ($macMatch) {
+                    $resolvedSubId = (int) $macMatch['sub']->id;
+                    $matchedMac = $macMatch['mac'];
+                } elseif ($acsMatch && !empty($acsMatch->subscriber_id) && isset($maps['subsById'][(int) $acsMatch->subscriber_id])) {
+                    $resolvedSubId = (int) $acsMatch->subscriber_id;
+                }
+            }
+
+            $matchedSub = $resolvedSubId ? ($maps['subsById'][$resolvedSubId] ?? null) : null;
+            $realDiscMac = $candMacs[0] ?? $matchedMac ?? BuiltinAcsService::normalizeMac($matchedSub?->mac_address) ?? null;
+
             if (!$exists) {
                 $matchedType = $onuTypes->first(fn ($t) => $t->default_profile_hint && str_starts_with($serial, $t->default_profile_hint));
                 DB::table('olt_discovered_onus')->insert([
                     'olt_id'          => $olt->id,
                     'pon_port'        => $disc['pon_port'],
                     'serial_number'   => $serial,
-                    'mac_address'     => $this->generateMacFromSerial($serial, $disc['vendor'] ?? $olt->vendor),
+                    'mac_address'     => $realDiscMac ?? $syntheticDiscMac,
                     'vendor'          => $disc['vendor'] ?? 'Generic',
                     'onu_type_id'     => $matchedType->id ?? null,
                     'onu_model'       => $matchedType->name ?? null,
+                    'name'            => $matchedSub ? Str::limit((string) ($matchedSub->full_name ?: $matchedSub->username), 120, '') : null,
+                    'subscriber_id'   => $resolvedSubId,
                     'signal_strength' => $disc['signal_strength'] ?? 'N/A',
                     'status'          => 'unauthorized',
                     'oper_status'     => 'unconfigured',
                     'created_at'      => $now,
                     'updated_at'      => $now,
                 ]);
+            } elseif ($exists->status === 'unauthorized' && empty($exists->removal_pending)) {
+                $updates = [
+                    'pon_port'        => $disc['pon_port'],
+                    'signal_strength' => $disc['signal_strength'] ?? $exists->signal_strength,
+                    'updated_at'      => $now,
+                ];
+                if ($realDiscMac && (empty($exists->mac_address) || strcasecmp((string) $exists->mac_address, $syntheticDiscMac) === 0)) {
+                    $updates['mac_address'] = $realDiscMac;
+                }
+                if (empty($exists->subscriber_id) && $resolvedSubId) {
+                    $updates['subscriber_id'] = $resolvedSubId;
+                    if (trim((string) ($exists->name ?? '')) === '' && $matchedSub) {
+                        $updates['name'] = Str::limit((string) ($matchedSub->full_name ?: $matchedSub->username), 120, '');
+                    }
+                }
+                DB::table('olt_discovered_onus')->where('id', $exists->id)->update($updates);
             }
         }
 
@@ -808,6 +924,212 @@ class OltService
         $cleanSer = preg_replace('/[^0-9A-F]/', '', $sUpper) ?: $sUpper;
         $suffix = substr(md5($cleanSer), 0, 6);
         return $prefix . ':' . implode(':', str_split($suffix, 2));
+    }
+
+    /**
+     * Resolve subscriber by an ONU's real (non-synthetic) MAC or linked ACS serial.
+     */
+    public function resolveSubscriberForMacOrSerial(?string $mac, ?string $serial, ?string $vendor = null): ?Subscriber
+    {
+        $synthetic = $serial ? $this->generateMacFromSerial($serial, $vendor) : null;
+        $normMac = BuiltinAcsService::normalizeMac($mac);
+        if ($normMac && (!$synthetic || strcasecmp($normMac, $synthetic) !== 0)) {
+            $maps = $this->loadSubscriberSyncMaps();
+            $match = $this->matchSubscriberFromMacs([$normMac], $maps['subsByMac']);
+            if ($match) {
+                return Subscriber::find($match['sub']->id);
+            }
+        }
+        if ($serial) {
+            $acsSubId = DB::table('acs_devices')->where('serial_number', strtoupper(trim($serial)))->value('subscriber_id');
+            if ($acsSubId) {
+                return Subscriber::find($acsSubId);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Link any unassigned (registered or unregistered) OLT ONUs whose MAC already matches this subscriber.
+     */
+    public function assignUnassignedOnusForSubscriber(Subscriber $subscriber): int
+    {
+        $normMac = BuiltinAcsService::normalizeMac($subscriber->mac_address);
+        if (!$normMac) {
+            return 0;
+        }
+
+        $unassigned = OltDiscoveredOnu::whereNull('subscriber_id')
+            ->where('removal_pending', false)
+            ->get();
+
+        $onlineSerials = OltDiscoveredOnu::where('status', 'authorized')
+            ->where('oper_status', 'online')
+            ->pluck('serial_number')
+            ->map(fn ($s) => strtoupper((string) $s))
+            ->flip()
+            ->all();
+
+        $assigned = 0;
+        $displayName = Str::limit((string) ($subscriber->full_name ?: $subscriber->username), 120, '');
+
+        foreach ($unassigned as $onu) {
+            if ($onu->status === 'authorized' && $onu->oper_status !== 'online' && isset($onlineSerials[strtoupper((string) $onu->serial_number)])) {
+                continue;
+            }
+            $matchesOnuMac = BuiltinAcsService::normalizeMac($onu->mac_address) === $normMac;
+            $matchesFdb = false;
+            if (!$matchesOnuMac && is_array($onu->mac_table_json)) {
+                foreach ($onu->mac_table_json as $entry) {
+                    if (BuiltinAcsService::normalizeMac($entry['mac'] ?? null) === $normMac) {
+                        $matchesFdb = true;
+                        break;
+                    }
+                }
+            }
+            if (!$matchesOnuMac && !$matchesFdb) {
+                continue;
+            }
+
+            $onu->subscriber_id = $subscriber->id;
+            if ($matchesFdb && !$matchesOnuMac) {
+                $onu->mac_address = $normMac;
+            }
+            if (trim((string) ($onu->name ?? '')) === '' && $displayName !== '') {
+                $onu->name = $displayName;
+            }
+            $onu->save();
+            $assigned++;
+        }
+
+        return $assigned;
+    }
+
+    private function loadSubscriberSyncMaps(?int $oltId = null): array
+    {
+        $subs = DB::table('subscribers')
+            ->select(['id', 'full_name', 'username', 'status', 'static_ip', 'public_ip', 'pppoe_username', 'mac_address'])
+            ->orderByRaw("CASE WHEN status = 'Active' THEN 0 WHEN status = 'Suspended' THEN 1 ELSE 2 END")
+            ->orderBy('id')
+            ->get();
+
+        $subsById = [];
+        $subsByMac = [];
+        foreach ($subs as $s) {
+            $subsById[(int) $s->id] = $s;
+            if ($norm = BuiltinAcsService::normalizeMac($s->mac_address)) {
+                $subsByMac[$norm] ??= $s;
+            }
+        }
+
+        $acsBySerial = [];
+        foreach (DB::table('acs_devices')->select(['id', 'serial_number', 'subscriber_id', 'mac_address'])->get() as $d) {
+            $acsBySerial[strtoupper((string) $d->serial_number)] = $d;
+        }
+
+        $claimedSubIds = [];
+        if ($oltId !== null) {
+            $linked = DB::table('olt_discovered_onus')
+                ->where('olt_id', $oltId)
+                ->where('status', 'authorized')
+                ->where('removal_pending', false)
+                ->whereNotNull('subscriber_id')
+                ->pluck('subscriber_id');
+            foreach ($linked as $sid) {
+                $claimedSubIds[(int) $sid] = true;
+            }
+        }
+
+        return [
+            'subsById'      => $subsById,
+            'subsByMac'     => $subsByMac,
+            'acsBySerial'   => $acsBySerial,
+            'claimedSubIds' => $claimedSubIds,
+        ];
+    }
+
+    private function orderFdbEntries(array $entries, ?int $preferredVlan): array
+    {
+        usort($entries, static function (array $a, array $b) use ($preferredVlan): int {
+            $rank = static function (array $e) use ($preferredVlan): int {
+                $v = (int) ($e['vlan'] ?? 0);
+                if ($preferredVlan && $v === $preferredVlan) {
+                    return 0;
+                }
+                return $v !== 100 ? 1 : 2;
+            };
+            return $rank($a) <=> $rank($b);
+        });
+        return $entries;
+    }
+
+    private function matchSubscriberFromMacs(array $macs, array $subsByMac, array $claimedSubIds = []): ?array
+    {
+        $fallback = null;
+        foreach ($macs as $cand) {
+            $norm = BuiltinAcsService::normalizeMac($cand);
+            if (!$norm || !isset($subsByMac[$norm])) {
+                continue;
+            }
+            $sub = $subsByMac[$norm];
+            if (!isset($claimedSubIds[(int) $sub->id])) {
+                return ['sub' => $sub, 'mac' => $norm];
+            }
+            $fallback ??= ['sub' => $sub, 'mac' => $norm];
+        }
+        return $fallback;
+    }
+
+    private function enrichSubsByMacFromMikroTik(array $neededMacs, array &$maps): void
+    {
+        $neededSet = array_flip($neededMacs);
+        $subsByIp = [];
+        $subsByPpp = [];
+        foreach ($maps['subsById'] as $s) {
+            foreach ([$s->static_ip ?? null, $s->public_ip ?? null] as $ip) {
+                $ip = trim((string) $ip);
+                if ($ip !== '') {
+                    $subsByIp[$ip] ??= $s;
+                }
+            }
+            $ppp = trim((string) ($s->pppoe_username ?? ''));
+            if ($ppp !== '') {
+                $subsByPpp[strtolower($ppp)] ??= $s;
+            }
+        }
+
+        foreach (MikrotikRouter::all() as $router) {
+            if (empty($router->ip_address) || empty($router->username)) {
+                continue;
+            }
+            try {
+                $client = new RouterOsClient([
+                    'host'    => $router->ip_address,
+                    'user'    => $router->username,
+                    'pass'    => $router->password,
+                    'port'    => (int) ($router->port ?: 8728),
+                    'timeout' => 3,
+                ]);
+
+                foreach ($client->query((new RouterOsQuery('/ip/arp/print')))->read() as $arp) {
+                    $mac = BuiltinAcsService::normalizeMac($arp['mac-address'] ?? null);
+                    $ip = trim((string) ($arp['address'] ?? ''));
+                    if ($mac && isset($neededSet[$mac]) && $ip !== '' && isset($subsByIp[$ip]) && !isset($maps['subsByMac'][$mac])) {
+                        $maps['subsByMac'][$mac] = $subsByIp[$ip];
+                    }
+                }
+
+                foreach ($client->query((new RouterOsQuery('/ppp/active/print')))->read() as $ppp) {
+                    $mac = BuiltinAcsService::normalizeMac($ppp['caller-id'] ?? null);
+                    $name = strtolower(trim((string) ($ppp['name'] ?? '')));
+                    if ($mac && isset($neededSet[$mac]) && $name !== '' && isset($subsByPpp[$name]) && !isset($maps['subsByMac'][$mac])) {
+                        $maps['subsByMac'][$mac] = $subsByPpp[$name];
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::debug("MikroTik ARP lookup skipped for {$router->name}: " . $e->getMessage());
+            }
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────
