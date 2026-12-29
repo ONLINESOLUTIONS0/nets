@@ -308,18 +308,73 @@ class BuiltinAcsService
         if (!in_array('8 DIAGNOSTICS COMPLETE', $events, true)) {
             return;
         }
-        $names = $root === 'Device'
-            ? ['Device.IP.Diagnostics.']
-            : [
-                'InternetGatewayDevice.IPPingDiagnostics.',
-                'InternetGatewayDevice.TraceRouteDiagnostics.',
-                'InternetGatewayDevice.DownloadDiagnostics.',
-                'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic.',
-                'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic.',
-            ];
+        if ($root === 'Device') {
+            $targets = ['Device.IP.Diagnostics.'];
+        } else {
+            $recentTasks = DB::table('acs_tasks')
+                ->where('device_id', $device->id)
+                ->where('created_at', '>=', now()->subMinutes(10))
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get(['command', 'value', 'status']);
+
+            $targets = [];
+            foreach ($recentTasks as $t) {
+                $cmd = strtolower((string) $t->command);
+                if (!in_array($cmd, ['runping', 'pingdiagnostics', 'runtraceroute', 'setparametervalues'], true)) {
+                    continue;
+                }
+                $val = (string) $t->value;
+                if ($cmd === 'runping' || $cmd === 'pingdiagnostics' || str_contains($val, 'IPPingDiagnostics')) {
+                    $targets[] = 'InternetGatewayDevice.IPPingDiagnostics.';
+                    break;
+                }
+                if ($cmd === 'runtraceroute' || str_contains($val, 'TraceRouteDiagnostics')) {
+                    $targets[] = 'InternetGatewayDevice.TraceRouteDiagnostics.';
+                    break;
+                }
+                if (str_contains($val, 'DownloadDiagnostics')) {
+                    $targets[] = 'InternetGatewayDevice.DownloadDiagnostics.';
+                    break;
+                }
+                if (str_contains($val, 'X_ALU-COM_NeighboringWiFiDiagnostic')) {
+                    $targets[] = 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic.';
+                    break;
+                }
+                if (str_contains($val, 'NeighboringWiFiDiagnostic')) {
+                    $targets[] = 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic.';
+                    break;
+                }
+            }
+
+            if (!$targets) {
+                $isNokia = str_starts_with(strtoupper((string) $device->serial_number), 'ALCL')
+                    || str_contains(strtoupper((string) $device->manufacturer), 'ALCATEL')
+                    || str_contains(strtoupper((string) $device->manufacturer), 'NOKIA');
+                $targets = [
+                    'InternetGatewayDevice.IPPingDiagnostics.',
+                    'InternetGatewayDevice.TraceRouteDiagnostics.',
+                    'InternetGatewayDevice.DownloadDiagnostics.',
+                    $isNokia
+                        ? 'InternetGatewayDevice.X_ALU-COM_NeighboringWiFiDiagnostic.'
+                        : 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.NeighboringWiFiDiagnostic.',
+                ];
+            }
+        }
 
         if (!$this->hasOpenTaggedTask($device->id, 'diag_refresh')) {
-            $this->queueTask($device, 'GetParameterValues', ['tag' => 'diag_refresh', 'names' => $names], [], false);
+            foreach ($targets as $name) {
+                $alreadyFresh = DB::table('acs_tasks')
+                    ->where('device_id', $device->id)
+                    ->whereIn('command', ['GetParameterValues', 'getParameterValues'])
+                    ->whereIn('status', ['pending', 'processing'])
+                    ->where('created_at', '>=', now()->subSeconds(10))
+                    ->where('value', 'like', '%' . $name . '%')
+                    ->exists();
+                if (!$alreadyFresh) {
+                    $this->queueTask($device, 'GetParameterValues', ['tag' => 'diag_refresh', 'names' => [$name]], [], false);
+                }
+            }
         }
     }
 

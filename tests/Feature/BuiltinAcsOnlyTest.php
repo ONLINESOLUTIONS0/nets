@@ -404,5 +404,23 @@ class BuiltinAcsOnlyTest extends TestCase
         $followUpTask = DB::table('acs_tasks')->where('id', $pingStatusJson['followup_task_id'])->first();
         $this->assertSame('GetParameterValues', $followUpTask->command);
         $this->assertStringContainsString('InternetGatewayDevice.IPPingDiagnostics.', (string) $followUpTask->value);
+
+        // 8 DIAGNOSTICS COMPLETE after RunPing on Nokia must queue ONLY targeted IPPingDiagnostics refresh (never poison batch with WLANConfiguration.1.NeighboringWiFiDiagnostic.)
+        DB::table('acs_tasks')->where('device_id', $cpe->id)->update(['status' => 'completed']);
+        DB::table('acs_tasks')->insert([
+            'device_id'  => $cpe->id,
+            'command'    => 'RunPing',
+            'value'      => json_encode(['host' => '8.8.8.8', 'count' => 4]),
+            'status'     => 'completed',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $diagCompleteMethod = new \ReflectionMethod(app(\App\Services\BuiltinAcsService::class), 'maybeQueueDiagnosticsRefresh');
+        $diagCompleteMethod->setAccessible(true);
+        $diagCompleteMethod->invoke(app(\App\Services\BuiltinAcsService::class), $cpe, ['8 DIAGNOSTICS COMPLETE'], 'InternetGatewayDevice');
+        $diagRefresh = DB::table('acs_tasks')->where('device_id', $cpe->id)->where('value', 'like', '%"tag":"diag_refresh"%')->orderByDesc('id')->first();
+        $this->assertNotNull($diagRefresh);
+        $this->assertStringContainsString('InternetGatewayDevice.IPPingDiagnostics.', (string) $diagRefresh->value);
+        $this->assertStringNotContainsString('WLANConfiguration.1.NeighboringWiFiDiagnostic', (string) $diagRefresh->value);
     }
 }
