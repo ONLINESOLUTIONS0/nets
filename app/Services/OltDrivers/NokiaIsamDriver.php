@@ -288,15 +288,17 @@ class NokiaIsamDriver extends AbstractOltDriver
         $qos = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($options['qos_profile'] ?? 'HSI')) ?: 'HSI';
 
         // Route and Bridge HGUs are both provisioned as VEIP on the OLT; the WAN mode itself is set over TR-069.
+        // Nokia ISAM rejects `bridge port ... vlan-id` (VLAN MGT error 277) unless queue/upstream-queue QoS is bound first.
         $cmds = [
             'create_ont'  => "configure equipment ont interface {$idx} sw-ver-pland disabled sernum {$sn} subslocid WILDCARD fec-up enable sw-dnload-version disabled enable-aes enable planned-us-rate nominal-line-rate",
             'admin_up'    => "configure equipment ont interface {$idx} admin-state up",
             'slot_veip'   => "configure equipment ont slot {$idx}/14 planned-card-type veip plndnumdataports 1 plndnumvoiceports 0",
             'uni_up'      => "configure interface port uni:{$idx}/14/1 admin-up",
             'br_mac'      => "configure bridge port {$idx}/14/1 max-unicast-mac 10",
-            'br_vlan'     => "configure bridge port {$idx}/14/1 vlan-id {$vlan} tag single-tagged",
             'qos_shaper'  => "configure qos interface {$idx}/14/1 queue 0 shaper-profile name:{$qos}",
             'qos_up'      => "configure qos interface {$idx}/14/1 upstream-queue 0 bandwidth-profile name:{$qos}",
+            'br_vlan'     => "configure bridge port {$idx}/14/1 vlan-id {$vlan} tag single-tagged",
+            'vp_user'     => "configure interface port vlan-port:{$idx}/14/1:{$vlan} admin-up",
         ];
         if (!empty($options['tr069_enabled'])) {
             $tr069Vlan = (int) ($options['tr069_vlan'] ?? 100);
@@ -310,7 +312,8 @@ class NokiaIsamDriver extends AbstractOltDriver
             $cmds['tr069_reset'] = "configure tr069serv ont {$idx}/14/1 admin-state down";
             $cmds['tr069_serv'] = "configure tr069serv ont {$idx}/14/1 vlan {$tr069Vlan} pbit 0 admin-state up";
         }
-        $cmds['save'] = 'admin save';
+        // Nokia ISAM FP-4.6.2 auto-commits `configure` changes (no `admin save` command exists); exit all returns to root cleanly.
+        $cmds['save'] = 'exit all';
 
         return $cmds;
     }
@@ -326,7 +329,7 @@ class NokiaIsamDriver extends AbstractOltDriver
             'del_bridge' => "configure bridge no port {$idx}/14/1",
             'del_slot'   => "configure equipment ont no slot {$idx}/14",
             'del_ont'    => "configure equipment ont no interface {$idx}",
-            'save'       => 'admin save',
+            'save'       => 'exit all',
         ];
     }
 
@@ -352,7 +355,7 @@ class NokiaIsamDriver extends AbstractOltDriver
         $idx = $this->buildOntIndex($ponPort, $ontId);
         return [
             'admin_state' => "configure equipment ont interface {$idx} admin-state " . ($enable ? 'up' : 'down'),
-            'save'        => 'admin save',
+            'save'        => 'exit all',
         ];
     }
 
@@ -370,7 +373,8 @@ class NokiaIsamDriver extends AbstractOltDriver
             $cmds['del_old_vlan'] = "configure bridge port {$idx}/14/1 no vlan-id {$oldVlan}";
         }
         $cmds['set_vlan'] = "configure bridge port {$idx}/14/1 vlan-id {$vlan} tag single-tagged";
-        $cmds['save'] = 'admin save';
+        $cmds['set_vp'] = "configure interface port vlan-port:{$idx}/14/1:{$vlan} admin-up";
+        $cmds['save'] = 'exit all';
         return $cmds;
     }
 
@@ -386,7 +390,7 @@ class NokiaIsamDriver extends AbstractOltDriver
         if (!$enable) {
             return [
                 'tr069_serv' => "configure tr069serv ont {$idx}/14/1 admin-state down",
-                'save'       => 'admin save',
+                'save'       => 'exit all',
             ];
         }
 
@@ -397,7 +401,7 @@ class NokiaIsamDriver extends AbstractOltDriver
             'tr069_vp'      => "configure interface port vlan-port:{$idx}/14/1:{$vlan} admin-up",
             'tr069_reset'   => "configure tr069serv ont {$idx}/14/1 admin-state down",
             'tr069_serv'    => "configure tr069serv ont {$idx}/14/1 vlan {$vlan} pbit 0 admin-state up",
-            'save'          => 'admin save',
+            'save'          => 'exit all',
         ];
     }
 
@@ -416,7 +420,7 @@ class NokiaIsamDriver extends AbstractOltDriver
         return [
             'set_up_bw'   => "configure qos interface {$idx}/14/1 upstream-queue 0 bandwidth-profile name:{$up}",
             'set_down_bw' => "configure qos interface {$idx}/14/1 queue 0 shaper-profile name:{$down}",
-            'save'        => 'admin save',
+            'save'        => 'exit all',
         ];
     }
 
@@ -533,7 +537,7 @@ class NokiaIsamDriver extends AbstractOltDriver
 
     public function buildSaveConfigCommands(): array
     {
-        return ['save' => 'admin save'];
+        return ['save' => 'exit all'];
     }
 
     public function buildRebootChassisCommands(): array

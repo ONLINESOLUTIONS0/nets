@@ -851,6 +851,15 @@ class OltController extends Controller
         ]);
 
         $cli = $this->runWrite($olt, $cmds);
+        if (empty($cli['dry_run']) && empty($cli['success']) && empty($cli['simulated']) && $presence === 'absent') {
+            $rollbackCmds = $driver->buildDeauthorizeCommands((string) $onu->pon_port, $nextOntId, (string) $onu->serial_number);
+            if (!empty($rollbackCmds)) {
+                $this->runWrite($olt, $rollbackCmds, 'ui-rollback');
+                if ($this->readOntPresence($olt, (string) $onu->pon_port, $nextOntId, (string) $onu->serial_number) === 'absent') {
+                    return back()->with('error', "Authorize {$onu->serial_number} on {$onu->pon_port} (ONT {$nextOntId}, VLAN {$vlan}) failed and partial OLT changes were rolled back cleanly so you can retry: {$cli['error']}");
+                }
+            }
+        }
         if ($gate = $this->writeGate($cli, "Authorize {$onu->serial_number} on {$onu->pon_port} (ONT {$nextOntId}, VLAN {$vlan})")) {
             return $gate;
         }

@@ -116,7 +116,14 @@ class OltFaultAndPromptTest extends TestCase
             'configure tr069serv ont 1/1/1/1/12/14/1 vlan 100 pbit 0 admin-state up',
             $authWithTr069['tr069_serv'] ?? null
         );
-        $this->assertSame('admin save', end($authWithTr069));
+        $this->assertSame(
+            'configure interface port vlan-port:1/1/1/1/12/14/1:4002 admin-up',
+            $authWithTr069['vp_user'] ?? null
+        );
+        $authKeys = array_keys($authWithTr069);
+        $this->assertLessThan(array_search('br_vlan', $authKeys, true), array_search('qos_shaper', $authKeys, true));
+        $this->assertLessThan(array_search('br_vlan', $authKeys, true), array_search('qos_up', $authKeys, true));
+        $this->assertSame('exit all', end($authWithTr069));
 
         $authWithoutTr069 = $driver->buildAuthorizeCommands('GPON 1/1/1/1', 12, 'ALCLB2D1DB1D', [
             'vlan' => 4002,
@@ -129,14 +136,14 @@ class OltFaultAndPromptTest extends TestCase
             'tr069_vp'      => 'configure interface port vlan-port:1/1/1/2/5/14/1:100 admin-up',
             'tr069_reset'   => 'configure tr069serv ont 1/1/1/2/5/14/1 admin-state down',
             'tr069_serv'    => 'configure tr069serv ont 1/1/1/2/5/14/1 vlan 100 pbit 0 admin-state up',
-            'save'          => 'admin save',
+            'save'          => 'exit all',
         ], $enableCmds);
         $this->assertSame('write', OltCommandGuard::batchRisk($enableCmds));
 
         $disableCmds = $driver->buildConfigureTr069Commands('GPON 1/1/1/2', 5, 100, false);
         $this->assertSame([
             'tr069_serv' => 'configure tr069serv ont 1/1/1/2/5/14/1 admin-state down',
-            'save'       => 'admin save',
+            'save'       => 'exit all',
         ], $disableCmds);
         $this->assertSame('write', OltCommandGuard::batchRisk($disableCmds));
         $this->assertSame([], $driver->buildConfigureTr069Commands('GPON 1/1/1/2', null, 100, true));

@@ -118,4 +118,78 @@ class OltAuthorizeDryRunFeedbackTest extends TestCase
             ->assertSee('Authorize &amp; Provision on OLT', false)
             ->assertDontSee('Preview Authorize (Dry-Run)', false);
     }
+
+    public function test_unconfigured_authorize_rolls_back_partial_ont_creation_on_cli_error(): void
+    {
+        $zone = OltZone::create(['name' => 'Pulwama Rollback', 'code' => 'PULR']);
+        $admin = User::create([
+            'username'  => 'olt_admin_rb_' . rand(100, 999),
+            'full_name' => 'OLT Admin',
+            'password'  => Hash::make('secret123'),
+            'role'      => 'Admin',
+            'is_admin'  => true,
+            'is_active' => true,
+        ]);
+        $olt = Olt::create([
+            'zone_id'    => $zone->id,
+            'name'       => 'ABSNET PULWAMA 16PORT OLT',
+            'ip_address' => '192.168.77.250',
+            'vendor'     => 'Nokia',
+            'status'     => 'online',
+            'protocol'   => 'ssh',
+        ]);
+        $onu = OltDiscoveredOnu::create([
+            'olt_id'        => $olt->id,
+            'pon_port'      => 'GPON 1/1/1/1',
+            'serial_number' => 'ALCLFBCDE554',
+            'vendor'        => 'ALCL',
+            'status'        => 'unauthorized',
+            'oper_status'   => 'online',
+        ]);
+
+        Setting::updateOrCreate(['key' => 'olt_write_mode'], ['value' => 'live', 'group' => 'olt_automation']);
+
+        $seenBatches = [];
+        $this->partialMock(OltService::class, function ($mock) use (&$seenBatches) {
+            $mock->shouldAllowMockingProtectedMethods();
+            $mock->shouldReceive('executeBatchRaw')
+                ->andReturnUsing(function (Olt $olt, array $commands, bool $isWrite = false) use (&$seenBatches) {
+                    $seenBatches[] = array_keys($commands);
+                    if (array_key_exists('chk', $commands)) {
+                        return ['success' => true, 'simulated' => false, 'transport' => 'python-ssh', 'outputs' => ['chk' => 'Error : instance does not exist'], 'error' => null];
+                    }
+                    if (array_key_exists('qos', $commands)) {
+                        return ['success' => true, 'simulated' => false, 'transport' => 'python-ssh', 'outputs' => ['qos' => 'configure qos profiles bandwidth HSI committed-info-rate 0'], 'error' => null];
+                    }
+                    if (array_key_exists('create_ont', $commands)) {
+                        return ['success' => true, 'simulated' => false, 'transport' => 'python-ssh', 'outputs' => ['br_vlan' => 'Error : VLAN MGT error 277'], 'error' => null];
+                    }
+                    if (array_key_exists('del_ont', $commands)) {
+                        return ['success' => true, 'simulated' => false, 'transport' => 'python-ssh', 'outputs' => ['del_ont' => ''], 'error' => null];
+                    }
+                    return ['success' => true, 'simulated' => false, 'transport' => 'python-ssh', 'outputs' => [], 'error' => null];
+                });
+        });
+
+        $resp = $this->actingAs($admin)
+            ->from(route('olts.unconfigured'))
+            ->followingRedirects()
+            ->post(route('olts.authorize-onu', [$olt->id, $onu->id]), [
+                'vlan'             => 4002,
+                'connection_mode'  => 'Route',
+                'wan_mode'         => 'pppoe',
+                'download_profile' => 'HSI',
+                'upload_profile'   => 'HSI',
+                'tr069_enabled'    => '1',
+            ]);
+
+        $resp->assertOk()
+            ->assertSee('partial OLT changes were rolled back cleanly', false);
+
+        $this->assertTrue(collect($seenBatches)->contains(fn ($keys) => in_array('del_ont', $keys, true)));
+        $this->assertDatabaseHas('olt_discovered_onus', [
+            'id'     => $onu->id,
+            'status' => 'unauthorized',
+        ]);
+    }
 }
