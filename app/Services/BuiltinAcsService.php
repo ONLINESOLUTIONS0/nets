@@ -1518,7 +1518,7 @@ class BuiltinAcsService
             if ($subUpd) {
                 $sub->update($subUpd);
             }
-            if ($macUpdated && !app()->runningUnitTests() && !empty($sub->router_id)) {
+            if ($macUpdated && !app()->runningUnitTests() && (!empty($sub->mikrotik_id) || !empty($sub->router_id) || !empty($sub->static_ip) || !empty($sub->public_ip))) {
                 try {
                     app(MikrotikService::class)->syncArpBinding($sub->fresh());
                 } catch (\Throwable $e) {

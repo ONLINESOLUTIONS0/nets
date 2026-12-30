@@ -185,7 +185,7 @@ class SubscriberRouterProvisioningService
             $sub->update($subUpdates);
         }
 
-        if ($macChanged && ($options['sync_mikrotik_arp'] ?? true) && !app()->runningUnitTests() && !empty($sub->router_id)) {
+        if ($macChanged && ($options['sync_mikrotik_arp'] ?? true) && !app()->runningUnitTests() && (!empty($sub->mikrotik_id) || !empty($sub->router_id) || !empty($sub->static_ip) || !empty($sub->public_ip))) {
             try {
                 $this->mikrotikService->syncArpBinding($sub->fresh());
             } catch (\Throwable $e) {
@@ -354,7 +354,7 @@ class SubscriberRouterProvisioningService
             $sub->update($subUpdates);
         }
 
-        if ($macChanged && !app()->runningUnitTests() && !empty($sub->router_id)) {
+        if ($macChanged && !app()->runningUnitTests() && (!empty($sub->mikrotik_id) || !empty($sub->router_id) || !empty($sub->static_ip) || !empty($sub->public_ip))) {
             try {
                 $this->mikrotikService->syncArpBinding($sub->fresh());
             } catch (\Throwable $e) {
