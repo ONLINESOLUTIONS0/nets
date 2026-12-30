@@ -326,7 +326,9 @@ class NokiaIsamDriver extends AbstractOltDriver
         $idx = $this->buildOntIndex($ponPort, $ontId);
         return [
             'admin_down' => "configure equipment ont interface {$idx} admin-state down",
+            'tr069_down' => "configure tr069serv ont {$idx}/14/1 admin-state down",
             'del_bridge' => "configure bridge no port {$idx}/14/1",
+            'uni_down'   => "configure interface port uni:{$idx}/14/1 admin-down",
             'del_slot'   => "configure equipment ont no slot {$idx}/14",
             'del_ont'    => "configure equipment ont no interface {$idx}",
             'save'       => 'exit all',
