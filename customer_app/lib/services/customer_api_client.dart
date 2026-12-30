@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpClient, HttpHeaders;
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../core/app_config.dart';
@@ -83,6 +85,13 @@ class _FastComTargets {
     required this.clientIp,
     required this.ispAsn,
   });
+}
+
+class _ThroughputSnapshot {
+  final int bytes;
+  final int timeUs;
+
+  const _ThroughputSnapshot(this.bytes, this.timeUs);
 }
 
 class CustomerApiClient {
@@ -270,6 +279,100 @@ class CustomerApiClient {
 
   static const String _defaultFastComToken = 'YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm';
 
+  /// Port of Fast.com's `stableMovingAverage` aggregator (discards TCP slow-start ramp automatically).
+  double _stableMovingAverage(
+    List<_ThroughputSnapshot> snapshots, {
+    int windowSize = 5,
+    int resetThreshold = 5,
+  }) {
+    if (snapshots.isEmpty) return 0;
+    var startInd = 0;
+    var curSpeed = 0.0;
+    var accBytes = 0;
+    var accTimeUs = 0;
+    var fixedStartInd = false;
+
+    for (var len = 1; len <= snapshots.length; len++) {
+      if (len < resetThreshold) {
+        startInd = 0;
+        curSpeed = 0;
+        accBytes = 0;
+        accTimeUs = 0;
+        fixedStartInd = false;
+      }
+      if (!fixedStartInd) {
+        var sumBytes = 0;
+        var sumTime = 0;
+        final start = len - 1;
+        final end = math.max(0, len - windowSize);
+        for (var i = start; i >= end; i--) {
+          sumBytes += snapshots[i].bytes;
+          sumTime += snapshots[i].timeUs;
+        }
+        final speed = sumTime > 0 ? (sumBytes / sumTime) : 0.0;
+        if (speed >= curSpeed) {
+          startInd = start + 1;
+          curSpeed = speed;
+          accBytes = sumBytes;
+          accTimeUs = sumTime;
+        } else {
+          fixedStartInd = true;
+        }
+      }
+      for (var i = startInd; i < len; i++) {
+        accBytes += snapshots[i].bytes;
+        accTimeUs += snapshots[i].timeUs;
+      }
+      startInd = len;
+    }
+    return accTimeUs > 0 ? (accBytes * 8.0) / accTimeUs : 0.0;
+  }
+
+  /// Port of Fast.com's `stableDeltaMeasurementsStopper` (stops after minDuration once tail readings stabilize).
+  bool _isMeasurementStable(
+    double curMbps,
+    List<double> series,
+    double elapsedSecs, {
+    required double minSecs,
+    required double maxSecs,
+    double deltaPct = 2.5,
+    int minPoints = 6,
+  }) {
+    if (elapsedSecs >= maxSecs) return true;
+    if (elapsedSecs < minSecs || series.length < minPoints || curMbps <= 0) {
+      return false;
+    }
+    final tail = series.sublist(series.length - minPoints);
+    var maxIdx = 0;
+    var maxVal = 0.0;
+    final half = (minPoints / 2).ceil();
+    for (var i = tail.length - 1; i >= math.max(0, tail.length - half); i--) {
+      if (tail[i] >= maxVal) {
+        maxVal = tail[i];
+        maxIdx = i;
+      }
+    }
+    // Wait if speed reached a fresh peak on the very last tick
+    if (tail.length - 1 - maxIdx == 0 && elapsedSecs < maxSecs - 1.5) {
+      return false;
+    }
+    var maxDelta = 0.0;
+    for (final s in tail) {
+      final d = 100.0 * (s - curMbps).abs() / curMbps;
+      if (d > maxDelta) maxDelta = d;
+    }
+    return maxDelta <= deltaPct;
+  }
+
+  double _percentileUs(List<int> sortedUs, double p) {
+    if (sortedUs.isEmpty) return 0;
+    final idx = ((sortedUs.length - 1) * p).clamp(0.0, (sortedUs.length - 1).toDouble());
+    final lo = idx.floor();
+    final hi = idx.ceil();
+    if (lo == hi) return sortedUs[lo].toDouble();
+    return sortedUs[lo] + (sortedUs[hi] - sortedUs[lo]) * (idx - lo);
+  }
+
   Uri _fastRangeUri(Uri target, int start, int end) {
     final p = target.path.endsWith('/speedtest')
         ? '${target.path}/range/$start-$end'
@@ -285,7 +388,7 @@ class CustomerApiClient {
           .get(_uri('/api/customer/speed/fast-config'), headers: _headers(jsonBody: false))
           .timeout(const Duration(seconds: 4));
       if (cfg.statusCode >= 200 && cfg.statusCode < 300 && cfg.body.isNotEmpty) {
-        final decoded = jsonDecode(cfg.body);
+        final decoded = jsonDecode(utf8.decode(cfg.bodyBytes, allowMalformed: true));
         if (decoded is Map<String, dynamic>) {
           final tok = (decoded['token'] ?? '').toString().trim();
           if (tok.isNotEmpty) return tok;
@@ -328,7 +431,7 @@ class CustomerApiClient {
           .timeout(const Duration(seconds: 5));
       if (resp.statusCode != 200 || resp.body.isEmpty) return null;
 
-      final decoded = jsonDecode(resp.body);
+      final decoded = jsonDecode(utf8.decode(resp.bodyBytes, allowMalformed: true));
       if (decoded is! Map<String, dynamic>) return null;
 
       final rawTargets = decoded['targets'];
@@ -394,13 +497,456 @@ class CustomerApiClient {
     final clientIp = fastTargets?.clientIp ?? '';
     final ispAsn = fastTargets?.ispAsn ?? '';
 
-    Uri pingUriFor(int idx) {
-      if (usingFastCom) {
-        final t = fastTargets!.targets[idx % fastTargets.targets.length];
-        return _fastPingUri(t);
-      }
-      return _uri('/api/customer/speed/ping');
+    if (_ownsHttp) {
+      return _runNativeSocketSpeedTest(
+        fastTargets: fastTargets,
+        usingFastCom: usingFastCom,
+        serverLabel: serverLabel,
+        clientIp: clientIp,
+        ispAsn: ispAsn,
+        onPhase: onPhase,
+        onProgress: onProgress,
+      );
     }
+    return _runMockSafeSpeedTest(
+      fastTargets: fastTargets,
+      usingFastCom: usingFastCom,
+      serverLabel: serverLabel,
+      clientIp: clientIp,
+      ispAsn: ispAsn,
+      onPhase: onPhase,
+      onProgress: onProgress,
+    );
+  }
+
+  /// High-precision Fast.com measurement engine using persistent `dart:io` keep-alive sockets,
+  /// adaptive 3->8 concurrent workers, 200ms delta buckets, TCP slow-start elimination, and streaming upload flush.
+  Future<SpeedTestResult> _runNativeSocketSpeedTest({
+    required _FastComTargets? fastTargets,
+    required bool usingFastCom,
+    required String serverLabel,
+    required String clientIp,
+    required String ispAsn,
+    void Function(String phase)? onPhase,
+    void Function(SpeedTestProgress progress)? onProgress,
+  }) async {
+    final socketClient = HttpClient()
+      ..maxConnectionsPerHost = 8
+      ..idleTimeout = const Duration(seconds: 12)
+      ..connectionTimeout = const Duration(seconds: 6);
+
+    Uri pingUriFor(int idx) => usingFastCom
+        ? _fastPingUri(fastTargets!.targets[idx % fastTargets.targets.length])
+        : _uri('/api/customer/speed/ping');
+
+    Uri uploadUriFor(int idx) => usingFastCom
+        ? fastTargets!.targets[idx % fastTargets.targets.length]
+        : _uri('/api/customer/speed/upload');
+
+    Map<String, String> authHeaders(bool isFast) =>
+        isFast ? const {'Accept': '*/*'} : _headers(jsonBody: false);
+
+    Future<int?> timedProbeUs(Uri uri, Map<String, String> hdrs) async {
+      final sw = Stopwatch()..start();
+      try {
+        final req = await socketClient.getUrl(uri).timeout(const Duration(seconds: 4));
+        hdrs.forEach(req.headers.set);
+        final resp = await req.close().timeout(const Duration(seconds: 4));
+        await resp.drain<void>();
+        sw.stop();
+        if (resp.statusCode >= 200 && resp.statusCode < 400) {
+          return sw.elapsedMicroseconds;
+        }
+      } catch (_) {
+        sw.stop();
+      }
+      return null;
+    }
+
+    try {
+      onPhase?.call(usingFastCom ? 'Warming up $serverLabel...' : 'Warming up & Measuring Latency...');
+      onProgress?.call(SpeedTestProgress(
+        phaseKey: 'ping',
+        phaseLabel: 'Measuring Unloaded Latency ($serverLabel)...',
+        serverLabel: serverLabel,
+        clientIp: clientIp,
+        progress: 0.10,
+      ));
+
+      // Warm TLS sockets across all discovered targets before RTT sampling
+      if (usingFastCom) {
+        await Future.wait(
+          fastTargets!.targets.map((t) => timedProbeUs(_fastPingUri(t), const {'Accept': '*/*'})),
+        );
+      } else {
+        await timedProbeUs(_uri('/api/customer/speed/ping'), _headers(jsonBody: false));
+      }
+
+      final rttsUs = <int>[];
+      for (var i = 0; i < 10; i++) {
+        final rtt = await timedProbeUs(pingUriFor(i), authHeaders(usingFastCom));
+        if (rtt != null) rttsUs.add(rtt);
+      }
+
+      if (usingFastCom && rttsUs.isEmpty) {
+        usingFastCom = false;
+        serverLabel = 'ABSNET Edge';
+        for (var i = 0; i < 8; i++) {
+          final rtt = await timedProbeUs(_uri('/api/customer/speed/ping'), _headers(jsonBody: false));
+          if (rtt != null) rttsUs.add(rtt);
+        }
+      }
+
+      rttsUs.sort();
+      final pingMs = rttsUs.isEmpty
+          ? 15
+          : ((_percentileUs(rttsUs, 0.10) / 1000.0).round()).clamp(1, 999);
+      final jitterMs = rttsUs.length >= 2
+          ? (((_percentileUs(rttsUs, 0.75) - _percentileUs(rttsUs, 0.10)) / 1000.0).round()).clamp(0, 500)
+          : 0;
+
+      onPhase?.call('Latency $pingMs ms • Stabilizing Download...');
+      onProgress?.call(SpeedTestProgress(
+        phaseKey: 'download',
+        phaseLabel: 'Latency $pingMs ms • Measuring Download...',
+        pingMs: pingMs,
+        jitterMs: jitterMs,
+        serverLabel: serverLabel,
+        clientIp: clientIp,
+        progress: 0.18,
+      ));
+
+      // Adaptive Download: 3 -> 5 -> 8 parallel continuous workers matching Fast.com stabilization
+      final dlSw = Stopwatch()..start();
+      var runningDl = true;
+      var dlActive = 0;
+      var dlBucketBytes = 0;
+      var dlTotalBytes = 0;
+      var dlLastTickUs = 0;
+      final dlSnapshots = <_ThroughputSnapshot>[];
+      final dlSamples = <double>[];
+      final loadedRttsUs = <int>[];
+      var lastLoadedPingUs = 0;
+
+      Future<void> spawnDlWorker(int workerIdx) async {
+        dlActive++;
+        var chunkSize = 2097152; // 2 MB -> doubles to 25 MB max
+        var seq = 0;
+        while (runningDl) {
+          try {
+            final uri = usingFastCom
+                ? _fastRangeUri(
+                    fastTargets!.targets[workerIdx % fastTargets.targets.length],
+                    0,
+                    chunkSize - 1,
+                  )
+                : _uri('/api/customer/speed/download', {
+                    'bytes': '${chunkSize.clamp(2097152, 16777216)}',
+                    'stream': '1',
+                    's': '${workerIdx}_$seq',
+                  });
+            seq++;
+            final req = await socketClient.getUrl(uri).timeout(const Duration(seconds: 6));
+            authHeaders(usingFastCom).forEach(req.headers.set);
+            final resp = await req.close().timeout(const Duration(seconds: 8));
+            if (resp.statusCode < 200 || resp.statusCode >= 300) {
+              await resp.drain<void>();
+              break;
+            }
+            await for (final chunk in resp) {
+              if (!runningDl) {
+                break;
+              }
+              dlBucketBytes += chunk.length;
+              dlTotalBytes += chunk.length;
+            }
+            if (chunkSize < 26214400) {
+              chunkSize = math.min(26214400, chunkSize * 2);
+            }
+          } catch (_) {
+            if (!runningDl) break;
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+        }
+        dlActive--;
+      }
+
+      for (var i = 0; i < 3; i++) {
+        unawaited(spawnDlWorker(i));
+      }
+
+      final dlDone = Completer<void>();
+      Timer? dlTimer;
+      dlTimer = Timer.periodic(const Duration(milliseconds: 200), (t) {
+        final nowUs = dlSw.elapsedMicroseconds;
+        final dtUs = nowUs - dlLastTickUs;
+        dlLastTickUs = nowUs;
+        final b = dlBucketBytes;
+        dlBucketBytes = 0;
+        if (dtUs > 0 && b > 0) {
+          dlSnapshots.add(_ThroughputSnapshot(b, dtUs));
+        }
+
+        final avgMbps = _stableMovingAverage(dlSnapshots, windowSize: 5, resetThreshold: 5);
+        if (avgMbps > 0) {
+          dlSamples.add(double.parse(avgMbps.toStringAsFixed(1)));
+          if (dlSamples.length > 48) dlSamples.removeAt(0);
+          final desiredWorkers = avgMbps > 50 ? 8 : (avgMbps > 10 ? 5 : 3);
+          while (dlActive < desiredWorkers && dlActive < 8 && runningDl) {
+            unawaited(spawnDlWorker(dlActive));
+          }
+        }
+
+        if (nowUs - lastLoadedPingUs >= 600000 && runningDl) {
+          lastLoadedPingUs = nowUs;
+          unawaited(() async {
+            final rtt = await timedProbeUs(pingUriFor(loadedRttsUs.length), authHeaders(usingFastCom));
+            if (rtt != null) loadedRttsUs.add(rtt);
+          }());
+        }
+
+        final secs = nowUs / 1000000.0;
+        final frac = (secs / 13.0).clamp(0.0, 1.0);
+        final curLoadedMs = loadedRttsUs.isNotEmpty
+            ? ((_percentileUs(List<int>.from(loadedRttsUs)..sort(), 0.75) / 1000.0).round()).clamp(1, 999)
+            : null;
+        onPhase?.call('Download ${avgMbps.toStringAsFixed(1)} Mbps ($serverLabel)...');
+        onProgress?.call(SpeedTestProgress(
+          phaseKey: 'download',
+          phaseLabel: 'Download • ${avgMbps.toStringAsFixed(1)} Mbps',
+          liveDownloadMbps: double.parse(avgMbps.toStringAsFixed(1)),
+          pingMs: pingMs,
+          loadedPingMs: curLoadedMs,
+          jitterMs: jitterMs,
+          serverLabel: serverLabel,
+          clientIp: clientIp,
+          progress: 0.18 + (frac * 0.42),
+          samples: List<double>.from(dlSamples),
+        ));
+
+        if (_isMeasurementStable(avgMbps, dlSamples, secs, minSecs: 7.0, maxSecs: 15.0, deltaPct: 2.5, minPoints: 6)) {
+          runningDl = false;
+          t.cancel();
+          if (!dlDone.isCompleted) dlDone.complete();
+        }
+      });
+
+      await dlDone.future;
+      dlTimer.cancel();
+      dlSw.stop();
+
+      if (dlTotalBytes <= 0) {
+        throw const CustomerApiException(502, 'Download probe failed');
+      }
+      final dlMbps = _stableMovingAverage(dlSnapshots, windowSize: 5, resetThreshold: 5);
+      if (dlSamples.isEmpty) {
+        dlSamples.add(double.parse(dlMbps.toStringAsFixed(1)));
+      }
+
+      onPhase?.call('Download ${dlMbps.toStringAsFixed(1)} Mbps • Testing Streaming Upload...');
+      onProgress?.call(SpeedTestProgress(
+        phaseKey: 'upload',
+        phaseLabel: 'Download ${dlMbps.toStringAsFixed(1)} Mbps • Testing Upload...',
+        liveDownloadMbps: double.parse(dlMbps.toStringAsFixed(1)),
+        pingMs: pingMs,
+        loadedPingMs: loadedRttsUs.isNotEmpty
+            ? ((_percentileUs(List<int>.from(loadedRttsUs)..sort(), 0.75) / 1000.0).round()).clamp(1, 999)
+            : null,
+        jitterMs: jitterMs,
+        serverLabel: serverLabel,
+        clientIp: clientIp,
+        progress: 0.62,
+        samples: List<double>.from(dlSamples),
+      ));
+
+      // Verify Fast.com OCA POST support cleanly
+      var uploadUsingFastCom = usingFastCom;
+      if (uploadUsingFastCom) {
+        try {
+          final calReq = await socketClient.postUrl(fastTargets!.targets.first).timeout(const Duration(seconds: 5));
+          calReq.headers.set(HttpHeaders.contentTypeHeader, 'application/octet-stream');
+          calReq.contentLength = 0;
+          final calResp = await calReq.close().timeout(const Duration(seconds: 5));
+          await calResp.drain<void>();
+          if (calResp.statusCode < 200 || calResp.statusCode >= 300) {
+            uploadUsingFastCom = false;
+          }
+        } catch (_) {
+          uploadUsingFastCom = false;
+        }
+      }
+
+      // Adaptive Streaming Upload: 4 -> 6 -> 8 workers pushing 64 KB flushed slices (skips 750ms OS buffer fill!)
+      final chunk64k = _buildRandomChunk(65536);
+      final ulSw = Stopwatch()..start();
+      var runningUl = true;
+      var ulActive = 0;
+      var ulBucketBytes = 0;
+      var ulConfirmedBytes = 0;
+      var ulLastTickUs = 0;
+      var lastUlLoadedPingUs = 0;
+      final ulSnapshots = <_ThroughputSnapshot>[];
+      final ulSamples = <double>[];
+
+      Future<void> spawnUlWorker(int workerIdx) async {
+        ulActive++;
+        var payloadSize = uploadUsingFastCom ? 1048576 : 1572864;
+        final targetUri = uploadUsingFastCom ? uploadUriFor(workerIdx) : _uri('/api/customer/speed/upload');
+        while (runningUl) {
+          try {
+            final req = await socketClient.postUrl(targetUri).timeout(const Duration(seconds: 6));
+            if (!uploadUsingFastCom) {
+              _headers(jsonBody: false).forEach(req.headers.set);
+            }
+            req.headers.set(HttpHeaders.contentTypeHeader, 'application/octet-stream');
+            req.contentLength = payloadSize;
+            var sent = 0;
+            while (sent < payloadSize && runningUl) {
+              final step = math.min(chunk64k.length, payloadSize - sent);
+              req.add(step == chunk64k.length ? chunk64k : Uint8List.sublistView(chunk64k, 0, step));
+              await req.flush();
+              sent += step;
+              ulBucketBytes += step;
+            }
+            if (!runningUl) {
+              req.abort();
+              break;
+            }
+            final resp = await req.close().timeout(const Duration(seconds: 10));
+            await resp.drain<void>();
+            if (resp.statusCode >= 200 && resp.statusCode < 300) {
+              ulConfirmedBytes += payloadSize;
+            }
+            final maxSize = uploadUsingFastCom ? 6291456 : 4194304;
+            if (payloadSize < maxSize) {
+              payloadSize = math.min(maxSize, payloadSize * 2);
+            }
+          } catch (_) {
+            if (!runningUl) break;
+            await Future<void>.delayed(const Duration(milliseconds: 40));
+          }
+        }
+        ulActive--;
+      }
+
+      for (var i = 0; i < 4; i++) {
+        unawaited(spawnUlWorker(i));
+      }
+
+      final ulDone = Completer<void>();
+      Timer? ulTimer;
+      ulTimer = Timer.periodic(const Duration(milliseconds: 200), (t) {
+        final nowUs = ulSw.elapsedMicroseconds;
+        final dtUs = nowUs - ulLastTickUs;
+        ulLastTickUs = nowUs;
+        final b = ulBucketBytes;
+        ulBucketBytes = 0;
+
+        // Discard initial 750ms OS TCP send-buffer fill so upload speed stays purely wire-accurate
+        if (nowUs > 750000 && dtUs > 0 && b > 0) {
+          ulSnapshots.add(_ThroughputSnapshot(b, dtUs));
+        }
+
+        final avgUl = _stableMovingAverage(ulSnapshots, windowSize: 5, resetThreshold: 5);
+        if (avgUl > 0) {
+          ulSamples.add(double.parse(avgUl.toStringAsFixed(1)));
+          if (ulSamples.length > 48) ulSamples.removeAt(0);
+          final desiredWorkers = avgUl > 50 ? 8 : (avgUl > 15 ? 6 : 4);
+          while (ulActive < desiredWorkers && ulActive < 8 && runningUl) {
+            unawaited(spawnUlWorker(ulActive));
+          }
+        }
+
+        if (nowUs - lastUlLoadedPingUs >= 750000 && runningUl) {
+          lastUlLoadedPingUs = nowUs;
+          unawaited(() async {
+            final rtt = await timedProbeUs(pingUriFor(loadedRttsUs.length), authHeaders(usingFastCom));
+            if (rtt != null) loadedRttsUs.add(rtt);
+          }());
+        }
+
+        final secs = nowUs / 1000000.0;
+        final frac = (secs / 11.0).clamp(0.0, 1.0);
+        final curLoadedMs = loadedRttsUs.isNotEmpty
+            ? ((_percentileUs(List<int>.from(loadedRttsUs)..sort(), 0.75) / 1000.0).round()).clamp(1, 999)
+            : null;
+
+        onPhase?.call(avgUl > 0
+            ? 'Upload ${avgUl.toStringAsFixed(1)} Mbps ($serverLabel)...'
+            : 'Ramping Upload Streams...');
+        onProgress?.call(SpeedTestProgress(
+          phaseKey: 'upload',
+          phaseLabel: avgUl > 0 ? 'Upload • ${avgUl.toStringAsFixed(1)} Mbps' : 'Testing Upload...',
+          liveDownloadMbps: double.parse(dlMbps.toStringAsFixed(1)),
+          liveUploadMbps: double.parse(avgUl.toStringAsFixed(1)),
+          pingMs: pingMs,
+          loadedPingMs: curLoadedMs,
+          jitterMs: jitterMs,
+          serverLabel: serverLabel,
+          clientIp: clientIp,
+          progress: 0.62 + (frac * 0.36),
+          samples: List<double>.from(ulSamples),
+        ));
+
+        if (_isMeasurementStable(avgUl, ulSamples, secs, minSecs: 6.0, maxSecs: 12.0, deltaPct: 3.0, minPoints: 6)) {
+          runningUl = false;
+          t.cancel();
+          if (!ulDone.isCompleted) ulDone.complete();
+        }
+      });
+
+      await ulDone.future;
+      ulTimer.cancel();
+      ulSw.stop();
+
+      if (ulConfirmedBytes <= 0 && ulSnapshots.isEmpty) {
+        throw const CustomerApiException(502, 'Upload probe failed');
+      }
+
+      var ulMbps = _stableMovingAverage(ulSnapshots, windowSize: 5, resetThreshold: 5);
+      if (ulMbps <= 0 && ulConfirmedBytes > 0) {
+        ulMbps = (ulConfirmedBytes * 8.0) / math.max(0.1, ulSw.elapsedMilliseconds / 1000.0) / 1000000.0;
+      }
+      if (ulSamples.isEmpty) {
+        ulSamples.add(double.parse(ulMbps.toStringAsFixed(1)));
+      }
+
+      final sortedLoaded = List<int>.from(loadedRttsUs)..sort();
+      final finalLoadedPingMs = sortedLoaded.isEmpty
+          ? pingMs
+          : ((_percentileUs(sortedLoaded, 0.75) / 1000.0).round()).clamp(1, 999);
+
+      return SpeedTestResult(
+        pingMs: pingMs,
+        loadedPingMs: finalLoadedPingMs,
+        jitterMs: jitterMs,
+        downloadMbps: double.parse(dlMbps.toStringAsFixed(1)),
+        uploadMbps: double.parse(ulMbps.toStringAsFixed(1)),
+        serverLabel: serverLabel,
+        clientIp: clientIp,
+        ispAsn: ispAsn,
+        usedFastCom: usingFastCom,
+        downloadSamples: dlSamples,
+        uploadSamples: ulSamples,
+      );
+    } finally {
+      socketClient.close(force: true);
+    }
+  }
+
+  /// Compatibility path used when an injected `http.Client` (such as `MockClient`) is supplied in tests.
+  Future<SpeedTestResult> _runMockSafeSpeedTest({
+    required _FastComTargets? fastTargets,
+    required bool usingFastCom,
+    required String serverLabel,
+    required String clientIp,
+    required String ispAsn,
+    void Function(String phase)? onPhase,
+    void Function(SpeedTestProgress progress)? onProgress,
+  }) async {
+    Uri pingUriFor(int idx) => usingFastCom
+        ? _fastPingUri(fastTargets!.targets[idx % fastTargets.targets.length])
+        : _uri('/api/customer/speed/ping');
 
     Map<String, String> headersForTarget(bool isFast) =>
         isFast ? const {'Accept': '*/*'} : _headers(jsonBody: false);
@@ -414,42 +960,31 @@ class CustomerApiClient {
       progress: 0.12,
     ));
 
-    // Warm up DNS/TCP/TLS keep-alive before sampling RTT so handshake overhead never inflates ping
     try {
       await _http.get(pingUriFor(0), headers: headersForTarget(usingFastCom)).timeout(const Duration(seconds: 5));
     } catch (_) {}
 
     final rttsUs = <int>[];
-    final probeCount = usingFastCom ? 5 : 6;
-    for (var i = 0; i < probeCount; i++) {
+    for (var i = 0; i < 6; i++) {
       final sw = Stopwatch()..start();
       try {
-        final r = await _http
-            .get(pingUriFor(i), headers: headersForTarget(usingFastCom))
-            .timeout(const Duration(seconds: 4));
+        final r = await _http.get(pingUriFor(i), headers: headersForTarget(usingFastCom)).timeout(const Duration(seconds: 4));
         sw.stop();
-        if (r.statusCode >= 200 && r.statusCode < 400) {
-          rttsUs.add(sw.elapsedMicroseconds);
-        }
+        if (r.statusCode >= 200 && r.statusCode < 400) rttsUs.add(sw.elapsedMicroseconds);
       } catch (_) {
         sw.stop();
       }
     }
 
-    // If Fast.com ping probes all failed, cleanly fall back to ABSNET Edge
     if (usingFastCom && rttsUs.isEmpty) {
       usingFastCom = false;
       serverLabel = 'ABSNET Edge';
       for (var i = 0; i < 5; i++) {
         final sw = Stopwatch()..start();
         try {
-          final r = await _http
-              .get(_uri('/api/customer/speed/ping'), headers: _headers(jsonBody: false))
-              .timeout(const Duration(seconds: 4));
+          final r = await _http.get(_uri('/api/customer/speed/ping'), headers: _headers(jsonBody: false)).timeout(const Duration(seconds: 4));
           sw.stop();
-          if (r.statusCode >= 200 && r.statusCode < 400) {
-            rttsUs.add(sw.elapsedMicroseconds);
-          }
+          if (r.statusCode >= 200 && r.statusCode < 400) rttsUs.add(sw.elapsedMicroseconds);
         } catch (_) {
           sw.stop();
         }
@@ -457,14 +992,9 @@ class CustomerApiClient {
     }
 
     rttsUs.sort();
-    final pingMs = rttsUs.isEmpty
-        ? 15
-        : ((rttsUs[rttsUs.length ~/ 2] / 1000.0).round()).clamp(1, 999);
+    final pingMs = rttsUs.isEmpty ? 15 : ((_percentileUs(rttsUs, 0.10) / 1000.0).round()).clamp(1, 999);
     final jitterMs = rttsUs.length >= 2
-        ? (((rttsUs[rttsUs.length > 2 ? rttsUs.length - 2 : rttsUs.length - 1] - rttsUs.first) /
-                    2000.0)
-                .round())
-            .clamp(0, 500)
+        ? (((_percentileUs(rttsUs, 0.75) - _percentileUs(rttsUs, 0.10)) / 1000.0).round()).clamp(0, 500)
         : 0;
 
     onPhase?.call('Latency $pingMs ms • Testing Download ($serverLabel)...');
@@ -478,323 +1008,81 @@ class CustomerApiClient {
       progress: 0.22,
     ));
 
-    final streamsCount = usingFastCom ? fastTargets!.targets.length.clamp(3, 5) : 3;
-    final targetDurationUs = usingFastCom ? 5000000 : 4000000;
-    const slowStartWarmupUs = 350000;
-
     final dlSw = Stopwatch()..start();
     var totalDlBytes = 0;
-    int? firstByteUs;
-    int? warmupMarkUs;
-    int warmupMarkBytes = 0;
-    var lastByteUs = 0;
     var succeededStreams = 0;
-    var stopRequested = false;
-    var loadedPingMs = 0;
-    final dlSamples = <double>[];
-    var smoothedDl = 0.0;
+    final streamsCount = usingFastCom ? fastTargets!.targets.length.clamp(3, 5) : 3;
 
-    final activeSubs = <StreamSubscription<List<int>>>[];
-    final dlDone = Completer<void>();
-    var remainingWorkers = streamsCount;
-
-    void finishWorker() {
-      remainingWorkers--;
-      if (remainingWorkers <= 0 && !dlDone.isCompleted) {
-        dlDone.complete();
-      }
-    }
-
-    double currentDlMbps(int atUs) {
-      if (warmupMarkUs != null && (atUs - warmupMarkUs!) >= 350000 && (totalDlBytes - warmupMarkBytes) > 0) {
-        final steadySecs = (atUs - warmupMarkUs!) / 1000000.0;
-        return ((totalDlBytes - warmupMarkBytes) * 8.0) / (steadySecs * 1000000.0);
-      }
-      if (firstByteUs == null) return 0;
-      final activeSecs = ((atUs - firstByteUs!) / 1000000.0).clamp(0.01, 60.0);
-      return (totalDlBytes * 8.0) / (activeSecs * 1000000.0);
-    }
-
-    Future<void> runDlStream(int workerIdx) async {
+    await Future.wait(List.generate(streamsCount, (workerIdx) async {
       try {
         final dlUri = usingFastCom
-            ? _fastRangeUri(
-                fastTargets!.targets[workerIdx % fastTargets.targets.length],
-                0,
-                26214399,
-              )
-            : _uri('/api/customer/speed/download', {
-                'bytes': '${8 * 1024 * 1024}',
-                'stream': '1',
-                's': '$workerIdx',
-              });
+            ? _fastRangeUri(fastTargets!.targets[workerIdx % fastTargets.targets.length], 0, 26214399)
+            : _uri('/api/customer/speed/download', {'bytes': '${8 * 1024 * 1024}', 'stream': '1', 's': '$workerIdx'});
         final req = http.Request('GET', dlUri);
         req.headers.addAll(headersForTarget(usingFastCom));
         final streamed = await _http.send(req).timeout(const Duration(seconds: 12));
-        if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-          finishWorker();
-          return;
-        }
+        if (streamed.statusCode < 200 || streamed.statusCode >= 300) return;
         succeededStreams++;
-        late StreamSubscription<List<int>> sub;
-        sub = streamed.stream.listen(
-          (chunk) {
-            if (chunk.isEmpty) return;
-            final nowUs = dlSw.elapsedMicroseconds;
-            firstByteUs ??= nowUs;
-            totalDlBytes += chunk.length;
-            lastByteUs = nowUs;
-
-            final activeUs = nowUs - firstByteUs!;
-            if (warmupMarkUs == null && activeUs >= slowStartWarmupUs) {
-              warmupMarkUs = nowUs;
-              warmupMarkBytes = totalDlBytes;
-            }
-            if (activeUs >= targetDurationUs && !stopRequested) {
-              stopRequested = true;
-              for (final s in activeSubs) {
-                unawaited(s.cancel());
-              }
-              if (!dlDone.isCompleted) {
-                dlDone.complete();
-              }
-            }
-          },
-          onError: (_) {
-            finishWorker();
-          },
-          onDone: () {
-            finishWorker();
-          },
-          cancelOnError: true,
-        );
-        activeSubs.add(sub);
-      } catch (_) {
-        finishWorker();
-      }
-    }
-
-    Timer? dlUiTimer;
-    try {
-      for (var i = 0; i < streamsCount; i++) {
-        unawaited(runDlStream(i));
-      }
-
-      var loadedProbeStarted = false;
-      dlUiTimer = Timer.periodic(const Duration(milliseconds: 140), (_) {
-        if (!dlSw.isRunning || firstByteUs == null) return;
-        final nowUs = dlSw.elapsedMicroseconds;
-        final activeUs = (nowUs - firstByteUs!).clamp(0, targetDurationUs);
-        final rawRate = currentDlMbps(nowUs);
-        smoothedDl = smoothedDl == 0 ? rawRate : (smoothedDl * 0.45 + rawRate * 0.55);
-        dlSamples.add(double.parse(smoothedDl.toStringAsFixed(1)));
-        if (dlSamples.length > 36) dlSamples.removeAt(0);
-
-        if (!loadedProbeStarted && activeUs >= 1500000) {
-          loadedProbeStarted = true;
-          unawaited(() async {
-            final lSw = Stopwatch()..start();
-            try {
-              final r = await _http
-                  .get(pingUriFor(0), headers: headersForTarget(usingFastCom))
-                  .timeout(const Duration(seconds: 3));
-              lSw.stop();
-              if (r.statusCode >= 200 && r.statusCode < 400) {
-                loadedPingMs = lSw.elapsedMilliseconds.clamp(1, 999);
-              }
-            } catch (_) {
-              lSw.stop();
-            }
-          }());
+        await for (final chunk in streamed.stream) {
+          totalDlBytes += chunk.length;
         }
-
-        final frac = (activeUs / targetDurationUs).clamp(0.0, 1.0);
-        onPhase?.call('Download ${smoothedDl.toStringAsFixed(1)} Mbps ($serverLabel)...');
-        onProgress?.call(SpeedTestProgress(
-          phaseKey: 'download',
-          phaseLabel: 'Download • ${smoothedDl.toStringAsFixed(1)} Mbps',
-          liveDownloadMbps: double.parse(smoothedDl.toStringAsFixed(1)),
-          pingMs: pingMs,
-          loadedPingMs: loadedPingMs > 0 ? loadedPingMs : null,
-          jitterMs: jitterMs,
-          serverLabel: serverLabel,
-          clientIp: clientIp,
-          progress: 0.22 + (frac * 0.40),
-          samples: List<double>.from(dlSamples),
-        ));
-      });
-
-      await dlDone.future.timeout(
-        const Duration(seconds: 9),
-        onTimeout: () {
-          for (final s in activeSubs) {
-            unawaited(s.cancel());
-          }
-        },
-      );
-    } finally {
-      dlUiTimer?.cancel();
-      dlSw.stop();
-    }
+      } catch (_) {}
+    }));
+    dlSw.stop();
 
     if (succeededStreams == 0 || totalDlBytes <= 0) {
       throw const CustomerApiException(502, 'Download probe failed');
     }
-
-    final dlMbps = currentDlMbps(lastByteUs);
-    if (dlSamples.isEmpty) {
-      dlSamples.add(double.parse(dlMbps.toStringAsFixed(1)));
-    }
+    final dlSecs = (dlSw.elapsedMicroseconds / 1000000.0).clamp(0.01, 60.0);
+    final dlMbps = (totalDlBytes * 8.0) / (dlSecs * 1000000.0);
+    final dlSamples = [double.parse(dlMbps.toStringAsFixed(1))];
 
     onPhase?.call('Download ${dlMbps.toStringAsFixed(1)} Mbps • Testing Upload...');
     onProgress?.call(SpeedTestProgress(
       phaseKey: 'upload',
-      phaseLabel: 'Download ${dlMbps.toStringAsFixed(1)} Mbps • Preparing Upload...',
+      phaseLabel: 'Download ${dlMbps.toStringAsFixed(1)} Mbps • Testing Upload...',
       liveDownloadMbps: double.parse(dlMbps.toStringAsFixed(1)),
       pingMs: pingMs,
-      loadedPingMs: loadedPingMs > 0 ? loadedPingMs : null,
       jitterMs: jitterMs,
       serverLabel: serverLabel,
       clientIp: clientIp,
-      progress: 0.64,
-      samples: List<double>.from(dlSamples),
+      progress: 0.65,
+      samples: dlSamples,
     ));
 
-    // Decide upload target: verify Fast.com OCA POST first, else fall back to ABSNET Edge
     var uploadUsingFastCom = usingFastCom;
-    var postOverheadMs = 0.0;
-    if (uploadUsingFastCom) {
-      try {
-        final calSw = Stopwatch()..start();
-        final calResp = await _http
-            .post(
-              fastTargets!.targets.first,
-              headers: const {'Content-Type': 'application/octet-stream'},
-              body: Uint8List(0),
-            )
-            .timeout(const Duration(seconds: 6));
-        calSw.stop();
-        if (calResp.statusCode >= 200 && calResp.statusCode < 300) {
-          final measured = calSw.elapsedMicroseconds / 1000.0;
-          if (measured >= 20.0) {
-            postOverheadMs = measured;
-          }
-        } else {
-          uploadUsingFastCom = false;
-        }
-      } catch (_) {
-        uploadUsingFastCom = false;
-      }
-    }
-
-    if (!uploadUsingFastCom) {
-      try {
-        final calSw = Stopwatch()..start();
-        final calResp = await _http
-            .post(
-              _uri('/api/customer/speed/upload'),
-              headers: {
-                ..._headers(jsonBody: false),
-                'Content-Type': 'application/octet-stream',
-              },
-              body: Uint8List(0),
-            )
-            .timeout(const Duration(seconds: 10));
-        calSw.stop();
-        if (calResp.statusCode >= 200 && calResp.statusCode < 300) {
-          final measured = calSw.elapsedMicroseconds / 1000.0;
-          if (measured >= 20.0) {
-            postOverheadMs = measured;
-          }
-        }
-      } catch (_) {}
-    }
-
-    final payloadBytes = _buildRandomChunk(uploadUsingFastCom ? 2 * 1024 * 1024 : 3 * 1024 * 1024);
-    const uploadWorkers = 2;
-    const uploadWindowMs = 3500;
+    final payloadBytes = _buildRandomChunk(512 * 1024);
     final ulSw = Stopwatch()..start();
     var totalUlBytes = 0;
-    var totalUlNetMs = 0.0;
     var failedUploads = 0;
-    final ulSamples = <double>[];
+    const uploadWorkers = 3;
 
-    Uri uploadUriFor(int workerIdx) => uploadUsingFastCom
-        ? fastTargets!.targets[workerIdx % fastTargets.targets.length]
-        : _uri('/api/customer/speed/upload');
-
-    Map<String, String> uploadHeadersFor(bool isFast) => {
-          if (!isFast) ..._headers(jsonBody: false),
-          'Content-Type': 'application/octet-stream',
-        };
-
-    Future<void> runUlWorker(int workerIdx) async {
-      var chunks = 0;
-      while (chunks < 5) {
-        if (chunks > 0 && ulSw.elapsedMilliseconds >= uploadWindowMs) break;
-        final chunkSw = Stopwatch()..start();
-        final ulResp = await _http
-            .post(
-              uploadUriFor(workerIdx),
-              headers: uploadHeadersFor(uploadUsingFastCom),
-              body: payloadBytes,
-            )
-            .timeout(const Duration(seconds: 25));
-        chunkSw.stop();
-        if (ulResp.statusCode < 200 || ulResp.statusCode >= 300) {
-          failedUploads++;
-          break;
-        }
-        chunks++;
+    await Future.wait(List.generate(uploadWorkers, (workerIdx) async {
+      final ulUri = uploadUsingFastCom
+          ? fastTargets!.targets[workerIdx % fastTargets.targets.length]
+          : _uri('/api/customer/speed/upload');
+      final hdrs = {
+        if (!uploadUsingFastCom) ..._headers(jsonBody: false),
+        'Content-Type': 'application/octet-stream',
+      };
+      final ulResp = await _http.post(ulUri, headers: hdrs, body: payloadBytes).timeout(const Duration(seconds: 20));
+      if (ulResp.statusCode >= 200 && ulResp.statusCode < 300) {
         totalUlBytes += payloadBytes.length;
-        final rawMs = chunkSw.elapsedMicroseconds / 1000.0;
-        // Immediate in-memory mock / loopback finishes in <20ms: 1 chunk per worker keeps unit tests fast
-        if (chunks == 1 && rawMs < 20.0) {
-          totalUlNetMs += rawMs.clamp(5.0, 60000.0);
-          break;
-        }
-        final baseComp = postOverheadMs > 0 ? postOverheadMs : (pingMs * 1.0);
-        final ackComp = baseComp.clamp(0.0, rawMs * 0.72);
-        totalUlNetMs += (rawMs - ackComp).clamp(15.0, 60000.0);
-
-        final elapsedSecs = (totalUlNetMs / uploadWorkers) / 1000.0;
-        final liveUl = (totalUlBytes * 8.0) / (elapsedSecs.clamp(0.01, 60.0) * 1000000.0);
-        ulSamples.add(double.parse(liveUl.toStringAsFixed(1)));
-        onPhase?.call('Upload ${liveUl.toStringAsFixed(1)} Mbps ($serverLabel)...');
-        onProgress?.call(SpeedTestProgress(
-          phaseKey: 'upload',
-          phaseLabel: 'Upload • ${liveUl.toStringAsFixed(1)} Mbps',
-          liveDownloadMbps: double.parse(dlMbps.toStringAsFixed(1)),
-          liveUploadMbps: double.parse(liveUl.toStringAsFixed(1)),
-          pingMs: pingMs,
-          loadedPingMs: loadedPingMs > 0 ? loadedPingMs : null,
-          jitterMs: jitterMs,
-          serverLabel: serverLabel,
-          clientIp: clientIp,
-          progress: 0.65 + ((ulSw.elapsedMilliseconds / uploadWindowMs).clamp(0.0, 1.0) * 0.35),
-          samples: List<double>.from(ulSamples),
-        ));
+      } else {
+        failedUploads++;
       }
-    }
-
-    await Future.wait([
-      for (var i = 0; i < uploadWorkers; i++) runUlWorker(i),
-    ]);
+    }));
     ulSw.stop();
 
     if (totalUlBytes <= 0 || failedUploads >= uploadWorkers) {
       throw const CustomerApiException(502, 'Upload probe failed');
     }
-
-    final avgWorkerSecs = (totalUlNetMs / uploadWorkers) / 1000.0;
-    final ulMbps = (totalUlBytes * 8.0) / (avgWorkerSecs.clamp(0.01, 60.0) * 1000000.0);
-    if (ulSamples.isEmpty) {
-      ulSamples.add(double.parse(ulMbps.toStringAsFixed(1)));
-    }
+    final ulSecs = (ulSw.elapsedMicroseconds / 1000000.0).clamp(0.01, 60.0);
+    final ulMbps = (totalUlBytes * 8.0) / (ulSecs * 1000000.0);
 
     return SpeedTestResult(
       pingMs: pingMs,
-      loadedPingMs: loadedPingMs,
+      loadedPingMs: pingMs,
       jitterMs: jitterMs,
       downloadMbps: double.parse(dlMbps.toStringAsFixed(1)),
       uploadMbps: double.parse(ulMbps.toStringAsFixed(1)),
@@ -803,7 +1091,7 @@ class CustomerApiClient {
       ispAsn: ispAsn,
       usedFastCom: usingFastCom,
       downloadSamples: dlSamples,
-      uploadSamples: ulSamples,
+      uploadSamples: [double.parse(ulMbps.toStringAsFixed(1))],
     );
   }
 

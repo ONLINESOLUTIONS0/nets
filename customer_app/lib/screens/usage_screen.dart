@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../core/app_theme.dart';
 import '../models/customer_models.dart';
 import '../services/customer_api_client.dart';
@@ -117,6 +120,15 @@ class _UsageScreenState extends State<UsageScreen> {
         SnackBar(content: Text('Speed test error: $e'), backgroundColor: AppTheme.crimson),
       );
     }
+  }
+
+  Future<void> _openFastComWebModal() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _FastComWebSheet(),
+    );
   }
 
   @override
@@ -416,12 +428,17 @@ class _UsageScreenState extends State<UsageScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: _SpeedMetricBox(
-                        label: (_speedResult?.loadedPingMs ?? 0) > 0 ? 'Loaded' : 'Jitter',
-                        value: (_speedResult?.loadedPingMs ?? 0) > 0
-                            ? '${_speedResult!.loadedPingMs} ms'
-                            : (_testingSpeed && (_liveProgress?.jitterMs ?? 0) > 0
-                                ? '${_liveProgress!.jitterMs} ms'
-                                : (_speedResult != null ? '${_speedResult!.jitterMs} ms' : '--')),
+                        label: ((_testingSpeed && (_liveProgress?.loadedPingMs ?? 0) > 0) ||
+                                (_speedResult?.loadedPingMs ?? 0) > 0)
+                            ? 'Loaded'
+                            : 'Jitter',
+                        value: _testingSpeed && (_liveProgress?.loadedPingMs ?? 0) > 0
+                            ? '${_liveProgress!.loadedPingMs} ms'
+                            : ((_speedResult?.loadedPingMs ?? 0) > 0
+                                ? '${_speedResult!.loadedPingMs} ms'
+                                : (_testingSpeed && (_liveProgress?.jitterMs ?? 0) > 0
+                                    ? '${_liveProgress!.jitterMs} ms'
+                                    : (_speedResult != null ? '${_speedResult!.jitterMs} ms' : '--'))),
                         color: const Color(0xFF38BDF8),
                         icon: Icons.graphic_eq_rounded,
                       ),
@@ -454,7 +471,7 @@ class _UsageScreenState extends State<UsageScreen> {
                     gradient: _testingSpeed
                         ? null
                         : const LinearGradient(
-                            colors: [Color(0xFF0284C7), Color(0xFF4F46E5)],
+                            colors: [Color(0xFF0EA5E9), Color(0xFF2563EB)],
                           ),
                     color: _testingSpeed ? Colors.white.withValues(alpha: 0.14) : null,
                     borderRadius: BorderRadius.circular(14),
@@ -462,7 +479,7 @@ class _UsageScreenState extends State<UsageScreen> {
                         ? null
                         : [
                             BoxShadow(
-                              color: const Color(0xFF0284C7).withValues(alpha: 0.35),
+                              color: const Color(0xFF0EA5E9).withValues(alpha: 0.32),
                               blurRadius: 14,
                               offset: const Offset(0, 5),
                             ),
@@ -488,9 +505,25 @@ class _UsageScreenState extends State<UsageScreen> {
                           )
                         : const Icon(Icons.bolt_rounded),
                     label: Text(
-                      _testingSpeed ? (_speedPhase ?? 'Testing via Fast.com...') : 'Run Fast.com Speed Test',
+                      _testingSpeed ? (_speedPhase ?? 'Stabilizing Fast.com Test...') : 'Run Fast.com Speed Test',
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey('verify_fastcom_web_btn'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF93C5FD),
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                    minimumSize: const Size.fromHeight(40),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: _openFastComWebModal,
+                  icon: const Icon(Icons.open_in_browser_rounded, size: 16),
+                  label: const Text(
+                    'Verify Directly on Fast.com Web',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -755,6 +788,120 @@ class _UsageTotalTile extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: color),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FastComWebSheet extends StatefulWidget {
+  const _FastComWebSheet();
+
+  @override
+  State<_FastComWebSheet> createState() => _FastComWebSheetState();
+}
+
+class _FastComWebSheetState extends State<_FastComWebSheet> {
+  WebViewController? _ctrl;
+  bool _loading = true;
+
+  bool get _supportsWebView =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_supportsWebView) {
+      try {
+        _ctrl = WebViewController()
+          ..setJavaScriptMode(JavaScriptMode.unrestricted)
+          ..setNavigationDelegate(
+            NavigationDelegate(
+              onPageStarted: (_) {
+                if (mounted) setState(() => _loading = true);
+              },
+              onPageFinished: (_) {
+                if (mounted) setState(() => _loading = false);
+              },
+            ),
+          )
+          ..loadRequest(Uri.parse('https://fast.com/'));
+      } catch (_) {
+        _ctrl = null;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    return Container(
+      height: (h * 0.84).clamp(420.0, 720.0),
+      decoration: BoxDecoration(
+        color: AppTheme.bgOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: AppTheme.borderOf(context)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.speed_rounded, color: AppTheme.cyan),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Fast.com Live Verification',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.textOf(context)),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh',
+                    onPressed: _ctrl == null ? null : () => _ctrl!.reload(),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            if (_loading && _ctrl != null) const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: _ctrl != null
+                  ? WebViewWidget(controller: _ctrl!)
+                  : Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Live browser preview runs on Android/iOS devices.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton.icon(
+                              onPressed: () => launchUrl(
+                                Uri.parse('https://fast.com/'),
+                                mode: LaunchMode.externalApplication,
+                              ),
+                              icon: const Icon(Icons.open_in_new_rounded),
+                              label: const Text('Open Fast.com in Browser'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
