@@ -123,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             'assets/branding/absnet_icon.png',
                             height: 62,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const Icon(
+                            errorBuilder: (_, _, _) => Icon(
                               Icons.cell_tower_rounded,
                               color: AppTheme.indigo,
                               size: 40,
@@ -256,8 +256,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               children: [
                                 TextButton.icon(
                                   onPressed: _submitting ? null : () => _openForgotSheet(initialTab: 0),
-                                  icon: const Icon(Icons.person_search_rounded, size: 17, color: AppTheme.cyan),
-                                  label: const Text(
+                                  icon: Icon(Icons.person_search_rounded, size: 17, color: AppTheme.cyan),
+                                  label: Text(
                                     'Forgot Username?',
                                     style: TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w600, fontSize: 12.5),
                                   ),
@@ -466,7 +466,7 @@ class _ForgotCredentialsSheetState extends State<_ForgotCredentialsSheet> {
           children: [
             Row(
               children: [
-                const Icon(Icons.security_rounded, color: AppTheme.cyan),
+                Icon(Icons.security_rounded, color: AppTheme.cyan),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(

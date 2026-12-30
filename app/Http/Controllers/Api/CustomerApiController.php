@@ -630,12 +630,24 @@ class CustomerApiController extends Controller
             'status' => 'ok',
             'token' => $plain,
             'customer' => $this->serializeSubscriber($subscriber),
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('customer'),
             'settings' => [
                 'company_name' => config('app.name', 'ABSNET Broadband'),
                 'currency' => 'INR',
                 'gst_percent' => $this->gstPercent($subscriber),
                 'active_gateways' => $pg['active'],
             ],
+        ]);
+    }
+
+    public function appTheme(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'ok',
+            'app' => 'customer',
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('customer'),
+        ], 200, [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
         ]);
     }
 
@@ -807,6 +819,7 @@ class CustomerApiController extends Controller
         return response()->json([
             'status' => 'ok',
             'customer' => $this->serializeSubscriber($sub),
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('customer'),
             'settings' => [
                 'company_name' => config('app.name', 'ABSNET Broadband'),
                 'currency' => 'INR',
@@ -988,6 +1001,7 @@ class CustomerApiController extends Controller
             'open_tickets_count' => $openTicketsCount,
             'active_complaints' => $activeComplaints,
             'advertisements' => $ads,
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('customer'),
         ]);
     }
 

@@ -763,7 +763,7 @@ class _TicketChatScreenState extends State<TicketChatScreen> {
                         if (_ticket.opmDbm != null)
                           Text(
                             'Engineer Optical Reading: ${_ticket.opmDbm!.toStringAsFixed(2)} dBm',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.cyan,

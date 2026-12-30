@@ -104,7 +104,7 @@ class _HrScreenState extends State<HrScreen> {
     );
     if (res != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Live location updated on HRMS portal!'),
           backgroundColor: AppTheme.cyan,
         ),
@@ -253,7 +253,7 @@ class _HrScreenState extends State<HrScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                 child: Text(
                                   'Casual Leave Left: ${leaveBalance['casual_remaining'] ?? 0}/${leaveBalance['casual_quota'] ?? 12}',
-                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: AppTheme.cyan),
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: AppTheme.cyan),
                                 ),
                               ),
                             ),

@@ -451,7 +451,7 @@ class _CustomerDetailSheetState extends State<CustomerDetailSheet> {
             const SizedBox(height: 4),
             Text(
               '${c.connectionType ?? 'Optical Fiber'} • ${c.phone}${c.cafNumber != null ? ' • ${c.cafNumber}' : ''}',
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 12.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 14),
 
@@ -493,7 +493,7 @@ class _CustomerDetailSheetState extends State<CustomerDetailSheet> {
                               const SizedBox(height: 2),
                               Text(
                                 '${c.dataUsedGb.toStringAsFixed(2)} GB',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.cyan),
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.cyan),
                               ),
                               Text(
                                 c.dataCapGb != null
@@ -680,7 +680,7 @@ class _CustomerDetailSheetState extends State<CustomerDetailSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Live Line & Wi-Fi Diagnostics', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.cyan)),
+                    Text('Live Line & Wi-Fi Diagnostics', style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.cyan)),
                     const SizedBox(height: 4),
                     if (_diag!['onu'] is Map) ...[
                       Text('ONT Rx Power: ${(_diag!['onu'] as Map)['rx_power'] ?? 'N/A'} • Tx: ${(_diag!['onu'] as Map)['tx_power'] ?? 'N/A'}'),

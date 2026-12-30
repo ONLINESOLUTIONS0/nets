@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../core/app_config.dart';
+import '../core/app_theme.dart';
 import '../models/engineer_models.dart';
 import '../services/abs_tune_service.dart';
 import '../services/api_client.dart';
@@ -28,13 +30,48 @@ class AppState extends ChangeNotifier {
   final Set<String> _announcedAlertKeys = {};
   List<OntAlertItem> pendingAlertBanners = const [];
 
+  int remoteThemeRevision = 0;
+
   AppState({
     EngineerApiClient? apiClient,
     AppUpdateService? updateClient,
     this.locationService,
     this.enableAutoDutySync = false,
   })  : api = apiClient ?? EngineerApiClient(baseUrl: AppConfig.defaultBaseUrl),
-        updateService = updateClient ?? AppUpdateService();
+        updateService = updateClient ?? AppUpdateService() {
+    api.onAppThemeReceived = applyRemoteTheme;
+  }
+
+  ThemeMode get resolvedThemeMode {
+    switch (AppTheme.defaultMode) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return isDark ? ThemeMode.dark : ThemeMode.light;
+    }
+  }
+
+  void applyRemoteTheme(Map<String, dynamic> themeMap) {
+    final changed = AppTheme.applyRemoteConfig(themeMap);
+    try {
+      AppConfig.setRemoteThemeJson(jsonEncode(themeMap));
+    } catch (_) {}
+    if (changed) {
+      remoteThemeRevision++;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshRemoteThemeSilently() async {
+    try {
+      final map = await api.fetchAppTheme();
+      if (map != null) {
+        applyRemoteTheme(map);
+      }
+    } catch (_) {}
+  }
 
   bool get isAuthenticated => user != null && (api.token?.isNotEmpty ?? false);
 
@@ -56,7 +93,19 @@ class AppState extends ChangeNotifier {
     isDark = await AppConfig.getDarkTheme();
     biometricEnabled = await AppConfig.getBiometricEnabled();
     absTuneEnabled = await AppConfig.getAbsTuneEnabled();
-    api = EngineerApiClient(baseUrl: baseUrl, token: savedToken);
+
+    try {
+      final cachedThemeRaw = await AppConfig.getRemoteThemeJson();
+      if (cachedThemeRaw != null) {
+        final decoded = jsonDecode(cachedThemeRaw);
+        if (decoded is Map<String, dynamic>) {
+          AppTheme.applyRemoteConfig(decoded);
+        }
+      }
+    } catch (_) {}
+
+    api = EngineerApiClient(baseUrl: baseUrl, token: savedToken)
+      ..onAppThemeReceived = applyRemoteTheme;
 
     if (savedToken != null && savedToken.isNotEmpty) {
       try {
@@ -70,9 +119,12 @@ class AppState extends ChangeNotifier {
         user = null;
         biometricLocked = false;
       }
+    } else {
+      await refreshRemoteThemeSilently();
     }
     initialized = true;
     notifyListeners();
+    refreshRemoteThemeSilently();
   }
 
   Future<void> toggleTheme() async {

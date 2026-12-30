@@ -190,7 +190,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.payments_outlined, size: 48, color: AppTheme.cyan),
+                            Icon(Icons.payments_outlined, size: 48, color: AppTheme.cyan),
                             const SizedBox(height: 12),
                             Text(
                               '₹${_currentOrder.amount.toStringAsFixed(2)} • ${_currentOrder.planName}',
@@ -214,7 +214,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ),
                 if (_loadingPage)
-                  const LinearProgressIndicator(minHeight: 3, color: AppTheme.cyan),
+                  LinearProgressIndicator(minHeight: 3, color: AppTheme.cyan),
               ],
             ),
     );

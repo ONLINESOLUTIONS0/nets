@@ -1,39 +1,131 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
-  static const Color cyan = Color(0xFF0284C7);
-  static const Color skyDeep = Color(0xFF4F46E5);
-  static const Color indigo = Color(0xFF4F46E5);
-  static const Color violet = Color(0xFF7C3AED);
+  static const Color _defaultCyan = Color(0xFF0284C7);
+  static const Color _defaultSkyDeep = Color(0xFF4F46E5);
+  static const Color _defaultIndigo = Color(0xFF4F46E5);
+  static const Color _defaultViolet = Color(0xFF7C3AED);
+  static const Color _defaultHeroStart = Color(0xFF1E1B4B);
+  static const Color _defaultHeroMid = Color(0xFF312E81);
+  static const Color _defaultHeroEnd = Color(0xFF4338CA);
+  static const Color _defaultDarkBg = Color(0xFF09090B);
+  static const Color _defaultLightBg = Color(0xFFF6F8FB);
+
+  static Color _cyan = _defaultCyan;
+  static Color _skyDeep = _defaultSkyDeep;
+  static Color _indigo = _defaultIndigo;
+  static Color _violet = _defaultViolet;
+  static Color _heroStart = _defaultHeroStart;
+  static Color _heroMid = _defaultHeroMid;
+  static Color _heroEnd = _defaultHeroEnd;
+  static Color _darkBg = _defaultDarkBg;
+  static Color _lightBg = _defaultLightBg;
+  static String _defaultMode = 'user_choice';
+  static String _signature = '';
+
+  static Color get cyan => _cyan;
+  static Color get skyDeep => _skyDeep;
+  static Color get indigo => _indigo;
+  static Color get violet => _violet;
+  static Color get darkBg => _darkBg;
+  static Color get lightBg => _lightBg;
+  static String get defaultMode => _defaultMode;
+
   static const Color emerald = Color(0xFF059669);
   static const Color amber = Color(0xFFD97706);
   static const Color crimson = Color(0xFFDC2626);
 
   // Obsidian Dark tokens (secondary toggle)
-  static const Color darkBg = Color(0xFF09090B);
   static const Color darkSurface = Color(0xFF111115);
   static const Color darkCard = Color(0xFF18181B);
   static const Color darkBorder = Color(0xFF27272A);
   static const Color darkMuted = Color(0xFFCBD5E1);
 
   // Stripe Daylight Pearl tokens (Primary Default - WCAG AAA Ink)
-  static const Color lightBg = Color(0xFFF6F8FB);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
   static const Color lightBorder = Color(0xFFE2E8F0);
   static const Color lightMuted = Color(0xFF334155);
 
-  static const LinearGradient heroGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4338CA)],
-  );
+  static LinearGradient get heroGradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [_heroStart, _heroMid, _heroEnd],
+      );
 
-  static const LinearGradient accentGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF4F46E5), Color(0xFF0284C7)],
-  );
+  static LinearGradient get accentGradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [_indigo, _cyan],
+      );
+
+  static Color _parseHex(dynamic raw, Color fallback) {
+    final s = (raw ?? '').toString().trim().toUpperCase();
+    final m = RegExp(r'^#?([0-9A-F]{6})$').firstMatch(s);
+    if (m == null) return fallback;
+    final val = int.tryParse('FF${m.group(1)!}', radix: 16);
+    return val != null ? Color(val) : fallback;
+  }
+
+  /// Apply remote theme JSON from Admin Portal. Returns true if visual palette changed.
+  static bool applyRemoteConfig(Map<String, dynamic>? cfg) {
+    if (cfg == null || cfg.isEmpty) return false;
+    final nextPrimary = _parseHex(cfg['primary_color'], _defaultIndigo);
+    final nextSecondary = _parseHex(cfg['secondary_color'], _defaultCyan);
+    final nextDeep = _parseHex(cfg['accent_deep_color'], _defaultSkyDeep);
+    final nextTeal = _parseHex(cfg['teal_color'], _defaultViolet);
+    final nextHeroStart = _parseHex(cfg['hero_start'], _defaultHeroStart);
+    final nextHeroMid = _parseHex(cfg['hero_mid'], _defaultHeroMid);
+    final nextHeroEnd = _parseHex(cfg['hero_end'], _defaultHeroEnd);
+    final nextLightBg = _parseHex(cfg['light_bg'], _defaultLightBg);
+    final nextDarkBg = _parseHex(cfg['dark_bg'], _defaultDarkBg);
+    final rawMode = (cfg['default_mode'] ?? 'user_choice').toString().trim().toLowerCase();
+    final nextMode = (rawMode == 'light' || rawMode == 'dark') ? rawMode : 'user_choice';
+
+    final nextSig = [
+      nextPrimary.toARGB32(),
+      nextSecondary.toARGB32(),
+      nextDeep.toARGB32(),
+      nextTeal.toARGB32(),
+      nextHeroStart.toARGB32(),
+      nextHeroMid.toARGB32(),
+      nextHeroEnd.toARGB32(),
+      nextLightBg.toARGB32(),
+      nextDarkBg.toARGB32(),
+      nextMode,
+    ].join(':');
+
+    if (nextSig == _signature) {
+      return false;
+    }
+
+    _indigo = nextPrimary;
+    _cyan = nextSecondary;
+    _skyDeep = nextDeep;
+    _violet = nextTeal;
+    _heroStart = nextHeroStart;
+    _heroMid = nextHeroMid;
+    _heroEnd = nextHeroEnd;
+    _lightBg = nextLightBg;
+    _darkBg = nextDarkBg;
+    _defaultMode = nextMode;
+    _signature = nextSig;
+    return true;
+  }
+
+  static void resetToDefaults() {
+    _indigo = _defaultIndigo;
+    _cyan = _defaultCyan;
+    _skyDeep = _defaultSkyDeep;
+    _violet = _defaultViolet;
+    _heroStart = _defaultHeroStart;
+    _heroMid = _defaultHeroMid;
+    _heroEnd = _defaultHeroEnd;
+    _lightBg = _defaultLightBg;
+    _darkBg = _defaultDarkBg;
+    _defaultMode = 'user_choice';
+    _signature = '';
+  }
 
   static bool isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 
@@ -64,19 +156,19 @@ class AppTheme {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
       scaffoldBackgroundColor: darkBg,
-      colorScheme: const ColorScheme.dark(
+      colorScheme: ColorScheme.dark(
         primary: cyan,
         secondary: indigo,
         surface: darkSurface,
         error: crimson,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: darkBg,
         surfaceTintColor: Colors.transparent,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.2),
+        titleTextStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.2),
       ),
       cardTheme: CardThemeData(
         color: darkCard,
@@ -124,7 +216,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: cyan, width: 1.5),
+          borderSide: BorderSide(color: cyan, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -153,7 +245,7 @@ class AppTheme {
     final base = ThemeData.light(useMaterial3: true);
     return base.copyWith(
       scaffoldBackgroundColor: lightBg,
-      colorScheme: const ColorScheme.light(
+      colorScheme: ColorScheme.light(
         primary: skyDeep,
         secondary: indigo,
         surface: lightSurface,
@@ -180,7 +272,7 @@ class AppTheme {
         backgroundColor: lightSurface,
         surfaceTintColor: Colors.transparent,
         height: 64,
-        indicatorColor: const Color(0xFFE0E7FF),
+        indicatorColor: indigo.withValues(alpha: 0.14),
         indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
@@ -215,7 +307,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: skyDeep, width: 1.6),
+          borderSide: BorderSide(color: skyDeep, width: 1.6),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(

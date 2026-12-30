@@ -1,5 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
 import '../core/app_config.dart';
+import '../core/app_theme.dart';
 import '../models/customer_models.dart';
 import '../services/abs_tune_service.dart';
 import '../services/app_update_service.dart';
@@ -29,8 +31,43 @@ class CustomerAppState extends ChangeNotifier {
   bool promoPopupDismissed = false;
   final Set<int> dismissedAdIds = <int>{};
 
+  int remoteThemeRevision = 0;
+
   CustomerAppState({CustomerApiClient? apiClient})
-      : api = apiClient ?? CustomerApiClient(baseUrl: AppConfig.defaultBaseUrl);
+      : api = apiClient ?? CustomerApiClient(baseUrl: AppConfig.defaultBaseUrl) {
+    api.onAppThemeReceived = applyRemoteTheme;
+  }
+
+  ThemeMode get resolvedThemeMode {
+    switch (AppTheme.defaultMode) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return darkMode ? ThemeMode.dark : ThemeMode.light;
+    }
+  }
+
+  void applyRemoteTheme(Map<String, dynamic> themeMap) {
+    final changed = AppTheme.applyRemoteConfig(themeMap);
+    try {
+      AppConfig.setRemoteThemeJson(jsonEncode(themeMap));
+    } catch (_) {}
+    if (changed) {
+      remoteThemeRevision++;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshRemoteThemeSilently() async {
+    try {
+      final map = await api.fetchAppTheme();
+      if (map != null) {
+        applyRemoteTheme(map);
+      }
+    } catch (_) {}
+  }
 
   bool get isLoggedIn => (api.token != null && api.token!.isNotEmpty) && customer != null;
 
@@ -48,6 +85,16 @@ class CustomerAppState extends ChangeNotifier {
     biometricEnabled = await AppConfig.getBiometricEnabled();
     absTuneEnabled = await AppConfig.getAbsTuneEnabled();
     biometricAvailable = await BiometricService.canAuthenticate();
+
+    try {
+      final cachedThemeRaw = await AppConfig.getRemoteThemeJson();
+      if (cachedThemeRaw != null) {
+        final decoded = jsonDecode(cachedThemeRaw);
+        if (decoded is Map<String, dynamic>) {
+          AppTheme.applyRemoteConfig(decoded);
+        }
+      }
+    } catch (_) {}
 
     api.baseUrl = baseUrl;
     api.token = savedToken;
@@ -68,6 +115,8 @@ class CustomerAppState extends ChangeNotifier {
           dashboard = null;
         }
       } catch (_) {}
+    } else {
+      await refreshRemoteThemeSilently();
     }
 
     initialized = true;
@@ -76,6 +125,7 @@ class CustomerAppState extends ChangeNotifier {
     if (checkUpdates) {
       checkForUpdates(silent: true);
     }
+    refreshRemoteThemeSilently();
   }
 
   Future<bool> login(String username, String password) async {

@@ -14,10 +14,79 @@ class SettingController extends Controller{
         return view('settings.index', compact('items'));
     }
 
-    public function uiThemes()
+    public function uiThemes(Request $request)
     {
         $settings = Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
-        return view('settings.ui_themes', compact('settings'));
+        $customerTheme = \App\Services\MobileAppThemeService::getTheme('customer');
+        $engineerTheme = \App\Services\MobileAppThemeService::getTheme('engineer');
+        $appThemePresets = \App\Services\MobileAppThemeService::presets();
+        $advertisements = \App\Models\Advertisement::orderBy('sort_order', 'asc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $activeTab = strtolower(trim((string) $request->query('tab', 'apps')));
+        if (!in_array($activeTab, ['apps', 'ads', 'portal'], true)) {
+            $activeTab = 'apps';
+        }
+        $activeSubApp = strtolower(trim((string) $request->query('app', 'customer')));
+        if (!in_array($activeSubApp, ['customer', 'engineer'], true)) {
+            $activeSubApp = 'customer';
+        }
+
+        return view('settings.ui_themes', compact(
+            'settings',
+            'customerTheme',
+            'engineerTheme',
+            'appThemePresets',
+            'advertisements',
+            'activeTab',
+            'activeSubApp'
+        ));
+    }
+
+    public function updateMobileAppThemes(Request $request)
+    {
+        $hexRule = ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'];
+        $validated = $request->validate([
+            'target_app' => ['required', 'string', \Illuminate\Validation\Rule::in(['customer', 'engineer', 'both'])],
+            'action' => ['nullable', 'string', \Illuminate\Validation\Rule::in(['save', 'reset'])],
+            'active_sub_app' => ['nullable', 'string', \Illuminate\Validation\Rule::in(['customer', 'engineer'])],
+            'preset' => ['nullable', 'string', 'max:40'],
+            'default_mode' => ['nullable', 'string', \Illuminate\Validation\Rule::in(['user_choice', 'light', 'dark'])],
+            'primary_color' => $hexRule,
+            'secondary_color' => $hexRule,
+            'accent_deep_color' => $hexRule,
+            'teal_color' => $hexRule,
+            'hero_start' => $hexRule,
+            'hero_mid' => $hexRule,
+            'hero_end' => $hexRule,
+            'light_bg' => $hexRule,
+            'dark_bg' => $hexRule,
+        ]);
+
+        $targets = $validated['target_app'] === 'both'
+            ? ['customer', 'engineer']
+            : [$validated['target_app']];
+        $subApp = $validated['active_sub_app'] ?? ($targets[0] ?? 'customer');
+
+        if (($validated['action'] ?? 'save') === 'reset') {
+            foreach ($targets as $app) {
+                \App\Services\MobileAppThemeService::resetTheme($app);
+            }
+            $label = count($targets) === 2 ? 'Customer & Engineer Apps' : ucfirst($subApp) . ' App';
+            return redirect()
+                ->route('settings.ui-themes', ['tab' => 'apps', 'app' => $subApp])
+                ->with('success', "{$label} theme reset to default palette and published live!");
+        }
+
+        foreach ($targets as $app) {
+            \App\Services\MobileAppThemeService::saveTheme($app, $validated);
+        }
+
+        $label = count($targets) === 2 ? 'Customer & Engineer Apps' : ucfirst($subApp) . ' App';
+        return redirect()
+            ->route('settings.ui-themes', ['tab' => 'apps', 'app' => $subApp])
+            ->with('success', "{$label} color theme saved & pushed live to mobile apps!");
     }
 
     public function updateUiThemes(Request $request)

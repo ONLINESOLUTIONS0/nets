@@ -145,7 +145,7 @@ class OntProbeCard extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.person_rounded, color: AppTheme.cyan, size: 20),
+                        Icon(Icons.person_rounded, color: AppTheme.cyan, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -155,14 +155,14 @@ class OntProbeCard extends StatelessWidget {
                                 result!.detectedOnt!['subscriber_name']?.toString() ?? 'Provisioned Customer',
                                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
                               ),
-                              const Text(
+                              Text(
                                 'Tap to inspect Full Usage, Data Limit & Live Speed',
                                 style: TextStyle(fontSize: 11, color: AppTheme.cyan, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
                         ),
-                        const Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.cyan, size: 14),
+                        Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.cyan, size: 14),
                       ],
                     ),
                   ),

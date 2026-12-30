@@ -134,7 +134,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               '${t.category.toUpperCase()} • ${t.priority} • ${t.zoneName ?? ''}',
-                                              style: const TextStyle(fontSize: 11.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
+                                              style: TextStyle(fontSize: 11.5, color: AppTheme.cyan, fontWeight: FontWeight.w700),
                                             ),
                                             if (t.ontStatusLabel != null || t.ontRxPower != null) ...[
                                               const SizedBox(height: 3),
@@ -263,7 +263,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   'ONT ${t.ontSerial} • FAT ${t.odbCode ?? ''}:${t.odbPort ?? ''} • Rx ${t.ontRxPower ?? '-'}',
-                  style: const TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  style: TextStyle(color: AppTheme.cyan, fontWeight: FontWeight.w700, fontSize: 12.5),
                 ),
               ),
             if (t.ontStatusLabel != null || t.isAutoFault) ...[

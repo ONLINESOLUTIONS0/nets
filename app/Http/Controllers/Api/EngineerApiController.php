@@ -306,12 +306,24 @@ class EngineerApiController extends Controller
             'status' => 'ok',
             'token' => $plain,
             'user' => $this->serializeUser($user),
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('engineer'),
             'settings' => [
                 'company_name' => config('app.name', 'ABSNET Broadband'),
                 'currency' => 'INR',
                 'olt_write_mode' => OltSettings::isLive() ? 'live' : 'dry_run',
                 'active_gateways' => $pg['active'],
             ],
+        ]);
+    }
+
+    public function appTheme(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'ok',
+            'app' => 'engineer',
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('engineer'),
+        ], 200, [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
         ]);
     }
 
@@ -624,6 +636,7 @@ class EngineerApiController extends Controller
         return response()->json([
             'status' => 'ok',
             'user' => $this->serializeUser($user),
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('engineer'),
             'settings' => [
                 'company_name' => config('app.name', 'ABSNET Broadband'),
                 'currency' => 'INR',
@@ -917,6 +930,7 @@ class EngineerApiController extends Controller
             'urgent_tickets' => $urgentTickets,
             'urgent_alerts' => array_slice($ontAlertData['alerts'], 0, 12),
             'urgent_recoveries' => array_slice($recoveryData['recoveries'], 0, 8),
+            'app_theme' => \App\Services\MobileAppThemeService::getTheme('engineer'),
             'today_attendance' => $todayAtt ? [
                 'status' => $todayAtt->status,
                 'check_in_at' => $todayAtt->check_in_at?->toIso8601String(),

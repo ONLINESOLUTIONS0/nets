@@ -345,7 +345,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
                                             if (l.planName != null) 'Plan: ${l.planName}',
                                             if (l.notes != null && l.notes!.isNotEmpty) l.notes!,
                                           ].join(' • '),
-                                          style: const TextStyle(fontSize: 11.5, color: AppTheme.cyan),
+                                          style: TextStyle(fontSize: 11.5, color: AppTheme.cyan),
                                         ),
                                       ],
                                       const SizedBox(height: 12),

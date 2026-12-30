@@ -314,7 +314,7 @@ class _QrScannerSheetState extends State<QrScannerSheet> {
         children: [
           Row(
             children: [
-              const Icon(Icons.qr_code_scanner, color: AppTheme.cyan),
+              Icon(Icons.qr_code_scanner, color: AppTheme.cyan),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

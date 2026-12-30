@@ -218,7 +218,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
                     color: AppTheme.cyan.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.my_location_rounded, color: AppTheme.cyan, size: 22),
+                  child: Icon(Icons.my_location_rounded, color: AppTheme.cyan, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -329,7 +329,7 @@ class _PrecisionGpsSheetState<T> extends State<PrecisionGpsSheet<T>> {
                         IconButton(
                           tooltip: 'Preview on Google Maps',
                           onPressed: () => _openMapsPreview(r.latitude!, r.longitude!),
-                          icon: const Icon(Icons.map_rounded, color: AppTheme.cyan),
+                          icon: Icon(Icons.map_rounded, color: AppTheme.cyan),
                         ),
                       ],
                     ),

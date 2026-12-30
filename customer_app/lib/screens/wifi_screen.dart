@@ -54,7 +54,7 @@ class _WifiScreenState extends State<WifiScreen> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text('Router refresh command synced.'),
           backgroundColor: AppTheme.cyan,
         ),
@@ -693,7 +693,7 @@ class _WifiScreenState extends State<WifiScreen> {
                           color: AppTheme.cyan.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.router_rounded, color: AppTheme.cyan),
+                        child: Icon(Icons.router_rounded, color: AppTheme.cyan),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1056,7 +1056,7 @@ class _WifiScreenState extends State<WifiScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.info_outline_rounded, size: 20, color: AppTheme.cyan),
+                        Icon(Icons.info_outline_rounded, size: 20, color: AppTheme.cyan),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -1344,7 +1344,7 @@ class _BandSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.wifi_rounded, color: AppTheme.cyan, size: 20),
+              Icon(Icons.wifi_rounded, color: AppTheme.cyan, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),

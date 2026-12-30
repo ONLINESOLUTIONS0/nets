@@ -187,7 +187,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
                 child: const Icon(Icons.system_update_rounded, color: Colors.white, size: 22),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -232,7 +232,7 @@ class _AppUpdateSheetState extends State<AppUpdateSheet> with WidgetsBindingObse
                           sub: 'Build #${info.currentBuildNumber}',
                         ),
                       ),
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(horizontal: 8),
                         child: Icon(Icons.arrow_forward_rounded, color: AppTheme.cyan, size: 18),
                       ),

@@ -137,7 +137,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.qr_code_2_rounded, size: 54, color: AppTheme.cyan),
+                            Icon(Icons.qr_code_2_rounded, size: 54, color: AppTheme.cyan),
                             const SizedBox(height: 12),
                             Text('Pay ₹${widget.order.amount.toStringAsFixed(2)} Online', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 8),

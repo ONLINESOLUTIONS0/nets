@@ -50,8 +50,8 @@ class UsageBarChart extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              const _LegendDot(color: AppTheme.cyan, label: 'Download (GB)'),
-              const _LegendDot(color: AppTheme.indigo, label: 'Upload (GB)'),
+              _LegendDot(color: AppTheme.cyan, label: 'Download (GB)'),
+              _LegendDot(color: AppTheme.indigo, label: 'Upload (GB)'),
               Text(
                 'Peak ${maxVal.toStringAsFixed(1)} GB',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.mutedOf(context)),
@@ -89,10 +89,10 @@ class UsageBarChart extends StatelessWidget {
                                     width: count > 12 ? 5 : 9,
                                     height: math.max(3, barMaxH * dlFrac),
                                     decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
+                                      gradient: LinearGradient(
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
-                                        colors: [AppTheme.cyan, Color(0xFF0284C7)],
+                                        colors: [AppTheme.cyan, AppTheme.skyDeep],
                                       ),
                                       borderRadius: BorderRadius.circular(4),
                                     ),

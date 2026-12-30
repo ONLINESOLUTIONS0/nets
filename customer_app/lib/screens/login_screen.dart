@@ -96,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Image.asset(
                           'assets/branding/absnet_icon.png',
                           fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => const Icon(
+                          errorBuilder: (_, _, _) => Icon(
                             Icons.wifi_tethering_rounded,
                             size: 40,
                             color: AppTheme.skyDeep,

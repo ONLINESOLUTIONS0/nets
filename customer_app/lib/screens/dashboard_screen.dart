@@ -172,7 +172,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                 ),
               if (tickets > 0)
                 ListTile(
-                  leading: const Icon(Icons.support_agent_rounded, color: AppTheme.cyan),
+                  leading: Icon(Icons.support_agent_rounded, color: AppTheme.cyan),
                   title: Text('$tickets Open Support Ticket(s)'),
                   subtitle: const Text('Tap to view staff replies and live status.'),
                   onTap: () {
@@ -352,27 +352,27 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
               onDestinationSelected: _selectTab,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               destinations: [
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.home_outlined),
                   selectedIcon: Icon(Icons.home_rounded, color: AppTheme.indigo),
                   label: 'Home',
                 ),
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.bar_chart_outlined),
                   selectedIcon: Icon(Icons.bar_chart_rounded, color: AppTheme.indigo),
                   label: 'Usage',
                 ),
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.layers_outlined),
                   selectedIcon: Icon(Icons.layers_rounded, color: AppTheme.indigo),
                   label: 'Plan',
                 ),
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.receipt_long_outlined),
                   selectedIcon: Icon(Icons.receipt_long_rounded, color: AppTheme.indigo),
                   label: 'Billing',
                 ),
-                const NavigationDestination(
+                NavigationDestination(
                   icon: Icon(Icons.wifi_outlined),
                   selectedIcon: Icon(Icons.wifi_rounded, color: AppTheme.indigo),
                   label: 'Wi-Fi',
@@ -386,7 +386,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   selectedIcon: Badge(
                     isLabelVisible: openTickets > 0,
                     label: Text('$openTickets'),
-                    child: const Icon(Icons.support_agent_rounded, color: AppTheme.indigo),
+                    child: Icon(Icons.support_agent_rounded, color: AppTheme.indigo),
                   ),
                   label: 'Support',
                 ),
@@ -992,7 +992,7 @@ class _HomeDashboardBody extends StatelessWidget {
                           maxScaleMbps: speed != null && speed.maxDownload > 0
                               ? speed.maxDownload
                               : (c?.downloadMbps ?? 100),
-                          gradientColors: const [Color(0xFF38BDF8), AppTheme.indigo],
+                          gradientColors: [Color(0xFF38BDF8), AppTheme.indigo],
                           icon: Icons.arrow_downward_rounded,
                           dialHeight: 136,
                         ),
@@ -1332,15 +1332,15 @@ class _HomeDashboardBody extends StatelessWidget {
                                                     progress == null
                                                         ? child
                                                         : Container(
-                                                            decoration: const BoxDecoration(
+                                                            decoration: BoxDecoration(
                                                               gradient: AppTheme.heroGradient,
                                                             ),
                                                           ),
                                                 errorBuilder: (_, _, _) => Container(
-                                                  decoration: const BoxDecoration(
+                                                  decoration: BoxDecoration(
                                                     gradient: AppTheme.heroGradient,
                                                   ),
-                                                  child: const Center(
+                                                  child: Center(
                                                     child: Icon(
                                                       Icons.campaign_rounded,
                                                       color: AppTheme.cyan,

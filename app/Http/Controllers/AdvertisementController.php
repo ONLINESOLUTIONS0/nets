@@ -8,10 +8,37 @@ use Illuminate\Support\Facades\File;
 
 class AdvertisementController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $advertisements = Advertisement::orderBy('sort_order', 'asc')->orderBy('id', 'desc')->paginate(15);
-        return view('advertisements.index', compact('advertisements'));
+        $settings = \App\Models\Setting::where('group', 'ui_theme')->pluck('value', 'key')->toArray();
+        $customerTheme = \App\Services\MobileAppThemeService::getTheme('customer');
+        $engineerTheme = \App\Services\MobileAppThemeService::getTheme('engineer');
+        $appThemePresets = \App\Services\MobileAppThemeService::presets();
+        $advertisements = Advertisement::orderBy('sort_order', 'asc')->orderBy('id', 'desc')->get();
+        $activeTab = 'ads';
+        $activeSubApp = strtolower(trim((string) $request->query('app', 'customer')));
+        if (!in_array($activeSubApp, ['customer', 'engineer'], true)) {
+            $activeSubApp = 'customer';
+        }
+
+        return view('settings.ui_themes', compact(
+            'settings',
+            'customerTheme',
+            'engineerTheme',
+            'appThemePresets',
+            'advertisements',
+            'activeTab',
+            'activeSubApp'
+        ));
+    }
+
+    private function redirectToAdsManager(Request $request, string $message)
+    {
+        $dest = trim((string) $request->input('redirect_to', ''));
+        if ($dest === 'ui_themes') {
+            return redirect()->route('settings.ui-themes', ['tab' => 'ads'])->with('success', $message);
+        }
+        return redirect()->route('advertisements.index')->with('success', $message);
     }
 
     public function store(Request $request)
@@ -22,6 +49,7 @@ class AdvertisementController extends Controller
             'image' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
             'target_url' => 'nullable|string|max:500',
             'position' => 'nullable|string|max:50',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -44,10 +72,10 @@ class AdvertisementController extends Controller
             'target_url' => $request->target_url,
             'position' => $request->position ?? 'dashboard',
             'is_active' => $request->has('is_active') ? (bool)$request->is_active : true,
-            'sort_order' => $request->sort_order ?? 0,
+            'sort_order' => (int) ($request->sort_order ?? 0),
         ]);
 
-        return redirect()->route('advertisements.index')->with('success', 'Advertisement banner uploaded successfully.');
+        return $this->redirectToAdsManager($request, 'Advertisement banner uploaded successfully.');
     }
 
     public function update(Request $request, $id)
@@ -60,6 +88,7 @@ class AdvertisementController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
             'target_url' => 'nullable|string|max:500',
             'position' => 'nullable|string|max:50',
+            'sort_order' => 'nullable|integer|min:0|max:9999',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -84,13 +113,13 @@ class AdvertisementController extends Controller
         $ad->target_url = $request->target_url;
         $ad->position = $request->position ?? 'dashboard';
         $ad->is_active = $request->has('is_active') ? (bool)$request->is_active : false;
-        $ad->sort_order = $request->sort_order ?? 0;
+        $ad->sort_order = (int) ($request->sort_order ?? 0);
         $ad->save();
 
-        return redirect()->route('advertisements.index')->with('success', 'Advertisement updated successfully.');
+        return $this->redirectToAdsManager($request, 'Advertisement updated successfully.');
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         $ad = Advertisement::findOrFail($id);
         if ($ad->image_path && File::exists(public_path($ad->image_path))) {
@@ -98,15 +127,15 @@ class AdvertisementController extends Controller
         }
         $ad->delete();
 
-        return redirect()->route('advertisements.index')->with('success', 'Advertisement deleted successfully.');
+        return $this->redirectToAdsManager($request, 'Advertisement deleted successfully.');
     }
 
-    public function toggleStatus($id)
+    public function toggleStatus(Request $request, $id)
     {
         $ad = Advertisement::findOrFail($id);
         $ad->is_active = !$ad->is_active;
         $ad->save();
 
-        return redirect()->route('advertisements.index')->with('success', 'Advertisement status updated.');
+        return $this->redirectToAdsManager($request, 'Advertisement status updated.');
     }
 }

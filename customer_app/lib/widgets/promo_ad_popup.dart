@@ -115,7 +115,7 @@ class _PromoAdPopupOverlayState extends State<PromoAdPopupOverlay> {
                                   color: AppTheme.cyan.withValues(alpha: 0.45),
                                 ),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
@@ -271,13 +271,13 @@ class _AdImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(gradient: AppTheme.heroGradient),
+      decoration: BoxDecoration(gradient: AppTheme.heroGradient),
       alignment: Alignment.center,
       padding: const EdgeInsets.all(16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.local_offer_rounded, color: AppTheme.cyan, size: 34),
+          Icon(Icons.local_offer_rounded, color: AppTheme.cyan, size: 34),
           const SizedBox(height: 8),
           Text(
             title,

@@ -1224,7 +1224,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                         },
                         child: Text(
                           _includeAllOlts ? 'Showing All OLTs' : 'Show All OLTs',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.cyan),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.cyan),
                         ),
                       )
                     : null,
@@ -1708,7 +1708,7 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                   '${_oltResult!['pon_port'] ?? ''} • ONT #${_oltResult!['ont_id'] ?? '?'} • '
                   'VLAN ${_oltResult!['vlan'] ?? ''}'
                   '${_oltResult!['dry_run'] == true ? ' (Dry-Run)' : ''}',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.cyan),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.cyan),
                 ),
               ],
               if (_credentials?['pppoe_username'] != null) ...[
@@ -1733,10 +1733,10 @@ class _ActivationWizardScreenState extends State<ActivationWizardScreen> {
                         Expanded(
                           child: Text(
                             'PPPoE: ${_credentials!['pppoe_username']} / ${_credentials!['pppoe_password'] ?? ''}',
-                            style: const TextStyle(fontFamily: 'monospace', color: AppTheme.cyan, fontWeight: FontWeight.w800),
+                            style: TextStyle(fontFamily: 'monospace', color: AppTheme.cyan, fontWeight: FontWeight.w800),
                           ),
                         ),
-                        const Icon(Icons.copy_rounded, size: 16, color: AppTheme.cyan),
+                        Icon(Icons.copy_rounded, size: 16, color: AppTheme.cyan),
                       ],
                     ),
                   ),

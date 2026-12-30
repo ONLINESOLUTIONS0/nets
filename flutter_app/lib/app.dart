@@ -13,13 +13,14 @@ class AbsnetEngineerApp extends StatefulWidget {
   State<AbsnetEngineerApp> createState() => _AbsnetEngineerAppState();
 }
 
-class _AbsnetEngineerAppState extends State<AbsnetEngineerApp> {
+class _AbsnetEngineerAppState extends State<AbsnetEngineerApp> with WidgetsBindingObserver {
   late final AppState _appState;
   late bool _showBrandSplash;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _appState = widget.appStateOverride ?? AppState(enableAutoDutySync: true);
     _showBrandSplash = widget.appStateOverride == null;
     if (!_appState.initialized) {
@@ -35,6 +36,19 @@ class _AbsnetEngineerAppState extends State<AbsnetEngineerApp> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _appState.refreshRemoteThemeSilently();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _appState,
@@ -44,7 +58,7 @@ class _AbsnetEngineerAppState extends State<AbsnetEngineerApp> {
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
-          themeMode: _appState.isDark ? ThemeMode.dark : ThemeMode.light,
+          themeMode: _appState.resolvedThemeMode,
           home: (_showBrandSplash || !_appState.initialized)
               ? const _BrandedSplashScreen()
               : (!_appState.isAuthenticated
@@ -95,7 +109,7 @@ class _BrandedSplashScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-            const SizedBox(
+            SizedBox(
               width: 26,
               height: 26,
               child: CircularProgressIndicator(
@@ -188,7 +202,7 @@ class _BiometricLockScreenState extends State<_BiometricLockScreen> {
                         color: AppTheme.cyan.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.fingerprint_rounded,
                         size: 46,
                         color: AppTheme.cyan,

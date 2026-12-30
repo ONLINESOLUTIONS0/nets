@@ -117,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             backgroundColor: AppTheme.cyan.withValues(alpha: 0.2),
                             child: Text(
                               c.displayInitials,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.cyan,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 18,
@@ -218,7 +218,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(Icons.fingerprint_rounded, color: AppTheme.cyan),
+                      secondary: Icon(Icons.fingerprint_rounded, color: AppTheme.cyan),
                       title: const Text('Fingerprint / Screen Unlock'),
                       subtitle: Text(
                         widget.state.biometricAvailable
@@ -250,7 +250,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(Icons.music_note_rounded, color: AppTheme.indigo),
+                      secondary: Icon(Icons.music_note_rounded, color: AppTheme.indigo),
                       title: const Text('ABS Alert Notification Tune'),
                       subtitle: const Text('Play custom ABS alert chime on due & expiry notices'),
                       value: widget.state.absTuneEnabled,
@@ -329,7 +329,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (c?.supportPhone != null && c!.supportPhone!.isNotEmpty)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.call_rounded, color: AppTheme.cyan),
+                        leading: Icon(Icons.call_rounded, color: AppTheme.cyan),
                         title: const Text('Call Customer Helpline'),
                         subtitle: Text(c.supportPhone!),
                         trailing: const Icon(Icons.open_in_new_rounded, size: 18),

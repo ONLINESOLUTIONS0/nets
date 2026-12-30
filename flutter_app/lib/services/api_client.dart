@@ -15,6 +15,8 @@ class ApiException implements Exception {
 class EngineerApiClient {
   String baseUrl;
   String? token;
+  Map<String, dynamic>? latestAppTheme;
+  void Function(Map<String, dynamic>)? onAppThemeReceived;
   final http.Client _http;
 
   EngineerApiClient({
@@ -46,6 +48,10 @@ class EngineerApiClient {
     } catch (_) {}
 
     if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      if (body['app_theme'] is Map<String, dynamic>) {
+        latestAppTheme = Map<String, dynamic>.from(body['app_theme'] as Map<String, dynamic>);
+        onAppThemeReceived?.call(latestAppTheme!);
+      }
       return body;
     }
 
@@ -128,6 +134,19 @@ class EngineerApiClient {
         )
         .timeout(const Duration(seconds: 20));
     return _decode(resp);
+  }
+
+  Future<Map<String, dynamic>?> fetchAppTheme() async {
+    try {
+      final resp = await _http
+          .get(_uri('/api/engineer/app-theme'), headers: _headers())
+          .timeout(const Duration(seconds: 6));
+      final body = _decode(resp);
+      if (body['app_theme'] is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(body['app_theme'] as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<EngineerUser> me() async {

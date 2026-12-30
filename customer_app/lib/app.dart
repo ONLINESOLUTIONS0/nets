@@ -4,25 +4,49 @@ import 'screens/dashboard_screen.dart';
 import 'screens/login_screen.dart';
 import 'state/customer_app_state.dart';
 
-class AbsnetCustomerApp extends StatelessWidget {
+class AbsnetCustomerApp extends StatefulWidget {
   final CustomerAppState state;
 
   const AbsnetCustomerApp({super.key, required this.state});
 
   @override
+  State<AbsnetCustomerApp> createState() => _AbsnetCustomerAppState();
+}
+
+class _AbsnetCustomerAppState extends State<AbsnetCustomerApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.state.refreshRemoteThemeSilently();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: state,
+      animation: widget.state,
       builder: (context, _) {
         return MaterialApp(
           title: 'ABSNET Customer',
           debugShowCheckedModeBanner: false,
-          themeMode: state.darkMode ? ThemeMode.dark : ThemeMode.light,
+          themeMode: widget.state.resolvedThemeMode,
           darkTheme: AppTheme.dark(),
           theme: AppTheme.light(),
           builder: (context, child) {
-            if (state.initialized && state.isLoggedIn && state.biometricLocked) {
-              return _BiometricLockScreen(state: state);
+            if (widget.state.initialized && widget.state.isLoggedIn && widget.state.biometricLocked) {
+              return _BiometricLockScreen(state: widget.state);
             }
             return child ?? const SizedBox.shrink();
           },
@@ -33,13 +57,13 @@ class AbsnetCustomerApp extends StatelessWidget {
   }
 
   Widget _buildHome() {
-    if (!state.initialized) {
+    if (!widget.state.initialized) {
       return const _BrandedSplashScreen();
     }
-    if (!state.isLoggedIn) {
-      return LoginScreen(state: state);
+    if (!widget.state.isLoggedIn) {
+      return LoginScreen(state: widget.state);
     }
-    return CustomerShellScreen(state: state);
+    return CustomerShellScreen(state: widget.state);
   }
 }
 
@@ -50,7 +74,7 @@ class _BrandedSplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: AppTheme.heroGradient),
+        decoration: BoxDecoration(gradient: AppTheme.heroGradient),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -66,7 +90,7 @@ class _BrandedSplashScreen extends StatelessWidget {
                 child: Image.asset(
                   'assets/branding/absnet_icon.png',
                   fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.wifi_tethering_rounded,
                     size: 42,
                     color: AppTheme.skyDeep,
@@ -83,7 +107,7 @@ class _BrandedSplashScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const SizedBox(
+              SizedBox(
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(strokeWidth: 2.4, color: AppTheme.cyan),
@@ -126,7 +150,7 @@ class _BiometricLockScreenState extends State<_BiometricLockScreen> {
     final name = widget.state.customer?.fullName ?? 'Subscriber';
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: AppTheme.heroGradient),
+        decoration: BoxDecoration(gradient: AppTheme.heroGradient),
         child: SafeArea(
           child: Center(
             child: Padding(
@@ -143,7 +167,7 @@ class _BiometricLockScreenState extends State<_BiometricLockScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: AppTheme.cyan.withValues(alpha: 0.45)),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.fingerprint_rounded,
                         color: AppTheme.cyan,
                         size: 56,

@@ -584,7 +584,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.account_tree_rounded, color: AppTheme.indigo, size: 18),
+                                  Icon(Icons.account_tree_rounded, color: AppTheme.indigo, size: 18),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -595,7 +595,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                   ),
                                   Text(
                                     '${activeGroup.fats.length} FATs • ${activeGroup.connectedCustomersCount} Customers',
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppTheme.cyan),
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: AppTheme.cyan),
                                   ),
                                 ],
                               ),
@@ -682,7 +682,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                                     ),
                                                     child: Text(
                                                       'Leg #${fat.parentPort}',
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                         fontSize: 10,
                                                         fontWeight: FontWeight.w800,
                                                         color: AppTheme.indigo,
@@ -723,7 +723,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                           color: AppTheme.cyan.withValues(alpha: 0.14),
                                           borderRadius: BorderRadius.circular(999),
                                         ),
-                                        child: const Row(
+                                        child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Text(
@@ -734,7 +734,7 @@ class _OdnCheckerScreenState extends State<OdnCheckerScreen> {
                                                 fontSize: 11.5,
                                               ),
                                             ),
-                                            SizedBox(width: 2),
+                                            const SizedBox(width: 2),
                                             Icon(Icons.chevron_right_rounded, color: AppTheme.cyan, size: 16),
                                           ],
                                         ),
@@ -1038,7 +1038,7 @@ class _FatPortsInspectorScreenState extends State<FatPortsInspectorScreen> {
                       itemBuilder: (ctx, i) {
                         final c = filtered[i];
                         return ListTile(
-                          leading: const Icon(Icons.person_outline_rounded, color: AppTheme.cyan),
+                          leading: Icon(Icons.person_outline_rounded, color: AppTheme.cyan),
                           title: Text(c.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text('${c.phone} • ${c.planName ?? 'No Plan'} • ${c.status}'),
                           onTap: () => Navigator.pop(ctx, c),

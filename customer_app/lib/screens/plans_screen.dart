@@ -311,7 +311,7 @@ class _PlansScreenState extends State<PlansScreen> {
                               children: [
                                 Text(
                                   '₹${p.monthlyPrice.toStringAsFixed(0)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w900,
                                     color: AppTheme.cyan,

@@ -104,6 +104,8 @@ Route::match(['get', 'post'], '/public/track-booking/{booking_code?}', [\App\Htt
 
 // Mobile Field Engineer & Worker App API (Flutter App — Airtel Work / HomeApp style)
 Route::prefix('engineer')->group(function () {
+    Route::get('/app-theme', [\App\Http\Controllers\Api\EngineerApiController::class, 'appTheme'])
+        ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
     Route::post('/login', [\App\Http\Controllers\Api\EngineerApiController::class, 'login'])->middleware('throttle:20,1');
     Route::post('/forgot/username', [\App\Http\Controllers\Api\EngineerApiController::class, 'forgotUsername'])->middleware('throttle:15,1');
     Route::post('/forgot/send-otp', [\App\Http\Controllers\Api\EngineerApiController::class, 'forgotSendOtp'])->middleware('throttle:15,1');
@@ -156,6 +158,8 @@ Route::prefix('engineer')->group(function () {
 
 // Mobile Customer Self-Care App API (Flutter App — Airtel Thanks / JioHome style)
 Route::prefix('customer')->group(function () {
+    Route::get('/app-theme', [\App\Http\Controllers\Api\CustomerApiController::class, 'appTheme'])
+        ->withoutMiddleware([\Illuminate\Cookie\Middleware\EncryptCookies::class, \Illuminate\Session\Middleware\StartSession::class]);
     Route::post('/login', [\App\Http\Controllers\Api\CustomerApiController::class, 'login'])->middleware('throttle:20,1');
     Route::post('/forgot/send-otp', [\App\Http\Controllers\Api\CustomerApiController::class, 'forgotSendOtp'])->middleware('throttle:15,1');
     Route::post('/forgot/reset', [\App\Http\Controllers\Api\CustomerApiController::class, 'forgotResetPassword'])->middleware('throttle:15,1');

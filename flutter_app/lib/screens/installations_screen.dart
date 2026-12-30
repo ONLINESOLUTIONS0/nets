@@ -176,7 +176,7 @@ class _InstallationsScreenState extends State<InstallationsScreen> {
                                       const SizedBox(height: 8),
                                       Text(
                                         '${job.connectionType} • ${job.zoneName ?? job.area ?? 'Area'} • CAF ${job.cafNumber ?? '-'}',
-                                        style: const TextStyle(color: AppTheme.cyan, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                        style: TextStyle(color: AppTheme.cyan, fontSize: 12.5, fontWeight: FontWeight.w700),
                                       ),
                                       const SizedBox(height: 4),
                                       Text(

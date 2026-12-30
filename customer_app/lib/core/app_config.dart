@@ -6,6 +6,7 @@ class AppConfig {
   static const String _keyDarkTheme = 'absnet_customer_dark_theme';
   static const String _keyBiometricEnabled = 'absnet_customer_biometric_enabled';
   static const String _keyAbsTuneEnabled = 'absnet_customer_abs_tune_enabled';
+  static const String _keyRemoteThemeJson = 'absnet_customer_remote_theme_v1';
 
   static const String defaultBaseUrl = 'https://user.absnet.in';
 
@@ -84,5 +85,20 @@ class AppConfig {
   static Future<void> setAbsTuneEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyAbsTuneEnabled, enabled);
+  }
+
+  static Future<String?> getRemoteThemeJson() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyRemoteThemeJson);
+    return (raw == null || raw.isEmpty) ? null : raw;
+  }
+
+  static Future<void> setRemoteThemeJson(String? jsonStr) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (jsonStr == null || jsonStr.isEmpty) {
+      await prefs.remove(_keyRemoteThemeJson);
+    } else {
+      await prefs.setString(_keyRemoteThemeJson, jsonStr);
+    }
   }
 }

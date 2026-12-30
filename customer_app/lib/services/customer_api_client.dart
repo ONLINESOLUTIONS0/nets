@@ -97,6 +97,8 @@ class _ThroughputSnapshot {
 class CustomerApiClient {
   String baseUrl;
   String? token;
+  Map<String, dynamic>? latestAppTheme;
+  void Function(Map<String, dynamic>)? onAppThemeReceived;
   final http.Client _http;
   final bool _ownsHttp;
 
@@ -143,6 +145,10 @@ class CustomerApiClient {
           resp.statusCode,
           (map['message'] ?? 'Request rejected').toString(),
         );
+      }
+      if (map['app_theme'] is Map<String, dynamic>) {
+        latestAppTheme = Map<String, dynamic>.from(map['app_theme'] as Map<String, dynamic>);
+        onAppThemeReceived?.call(latestAppTheme!);
       }
       return map;
     }
@@ -228,6 +234,19 @@ class CustomerApiClient {
       await _post('/api/customer/logout', {});
     } catch (_) {}
     token = null;
+  }
+
+  Future<Map<String, dynamic>?> fetchAppTheme() async {
+    try {
+      final resp = await _http
+          .get(_uri('/api/customer/app-theme'), headers: _headers(jsonBody: false))
+          .timeout(const Duration(seconds: 6));
+      final map = _decodeResponse(resp);
+      if (map['app_theme'] is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(map['app_theme'] as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<CustomerProfile> fetchMe() async {

@@ -301,7 +301,7 @@ class _UsageScreenState extends State<UsageScreen> {
                         ),
                         Text(
                           '${live.utilizationPercent.toStringAsFixed(0)}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.cyan,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
@@ -674,14 +674,14 @@ class _UsageScreenState extends State<UsageScreen> {
                               flex: 2,
                               child: Text(
                                 '↓ ${row.downloadGb.toStringAsFixed(2)} GB',
-                                style: const TextStyle(color: AppTheme.cyan, fontSize: 12, fontWeight: FontWeight.w700),
+                                style: TextStyle(color: AppTheme.cyan, fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
                             Expanded(
                               flex: 2,
                               child: Text(
                                 '↑ ${row.uploadGb.toStringAsFixed(2)} GB',
-                                style: const TextStyle(color: AppTheme.indigo, fontSize: 12, fontWeight: FontWeight.w700),
+                                style: TextStyle(color: AppTheme.indigo, fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
                             Expanded(
@@ -858,7 +858,7 @@ class _FastComWebSheetState extends State<_FastComWebSheet> {
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
               child: Row(
                 children: [
-                  const Icon(Icons.speed_rounded, color: AppTheme.cyan),
+                  Icon(Icons.speed_rounded, color: AppTheme.cyan),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

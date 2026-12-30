@@ -762,7 +762,7 @@ class _HomeCommandTab extends StatelessWidget {
                               color: AppTheme.cyan.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(13),
                             ),
-                            child: const Icon(Icons.bolt_rounded, color: AppTheme.cyan),
+                            child: Icon(Icons.bolt_rounded, color: AppTheme.cyan),
                           ),
                           const SizedBox(width: 12),
                           Expanded(

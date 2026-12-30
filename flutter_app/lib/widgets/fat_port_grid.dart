@@ -194,7 +194,7 @@ class _FatPortGridState extends State<FatPortGrid> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.person_rounded, color: AppTheme.cyan, size: 22),
+                      Icon(Icons.person_rounded, color: AppTheme.cyan, size: 22),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -204,14 +204,14 @@ class _FatPortGridState extends State<FatPortGrid> {
                               slot.subscriberName ?? 'Assigned Customer',
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                             ),
-                            const Text(
+                            Text(
                               'Tap Customer Name for Full Usage, Data Limit & Live Speed',
                               style: TextStyle(fontSize: 11, color: AppTheme.cyan, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.cyan, size: 15),
+                      Icon(Icons.arrow_forward_ios_rounded, color: AppTheme.cyan, size: 15),
                     ],
                   ),
                 ),
@@ -668,7 +668,7 @@ class _FatPortGridState extends State<FatPortGrid> {
                   color: AppTheme.cyan.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.hub_outlined, color: AppTheme.cyan, size: 17),
+                child: Icon(Icons.hub_outlined, color: AppTheme.cyan, size: 17),
               ),
               const SizedBox(width: 10),
               Expanded(

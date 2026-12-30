@@ -550,7 +550,7 @@ class _CompleteRecoverySheetState extends State<_CompleteRecoverySheet> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   'Additional Requested: ${r.otherAccessories}',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.cyan),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.cyan),
                 ),
               ),
             TextField(
