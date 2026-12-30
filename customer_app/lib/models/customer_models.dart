@@ -216,6 +216,42 @@ class CustomerProfile {
   }
 }
 
+class ConnectionStateInfo {
+  final bool isOnline;
+  final String statusKey;
+  final String reasonCode;
+  final String reasonLabel;
+  final String badgeLabel;
+  final String reasonDetail;
+  final String severity;
+
+  const ConnectionStateInfo({
+    required this.isOnline,
+    this.statusKey = 'offline',
+    this.reasonCode = 'router_offline',
+    this.reasonLabel = 'Offline',
+    this.badgeLabel = 'OFFLINE',
+    this.reasonDetail = '',
+    this.severity = 'danger',
+  });
+
+  bool get isFault =>
+      statusKey == 'fiber_los' ||
+      statusKey == 'power_issue' ||
+      statusKey == 'power_high' ||
+      statusKey == 'ap_offline';
+
+  factory ConnectionStateInfo.fromJson(Map<String, dynamic> j) => ConnectionStateInfo(
+        isOnline: _asBool(j['is_online']),
+        statusKey: _asString(j['status_key'], 'offline'),
+        reasonCode: _asString(j['reason_code'], 'router_offline'),
+        reasonLabel: _asString(j['reason_label'], 'Offline'),
+        badgeLabel: _asString(j['badge_label'], 'OFFLINE'),
+        reasonDetail: _asString(j['reason_detail']),
+        severity: _asString(j['severity'], 'danger'),
+      );
+}
+
 class CustomerSpeedData {
   final String status;
   final double downloadMbps;
@@ -230,6 +266,7 @@ class CustomerSpeedData {
   final double maxDownload;
   final double maxUpload;
   final double utilizationPercent;
+  final ConnectionStateInfo? connectionState;
 
   const CustomerSpeedData({
     required this.status,
@@ -245,6 +282,7 @@ class CustomerSpeedData {
     required this.maxDownload,
     required this.maxUpload,
     required this.utilizationPercent,
+    this.connectionState,
   });
 
   bool get isOnline => status.toLowerCase() == 'online';
@@ -287,6 +325,9 @@ class CustomerSpeedData {
       maxDownload: _asDouble(j['max_download'], _asDouble(j['download_mbps'], 100)),
       maxUpload: _asDouble(j['max_upload'], _asDouble(j['upload_mbps'], 100)),
       utilizationPercent: _asDouble(j['utilization_percent']),
+      connectionState: j['connection_state'] is Map<String, dynamic>
+          ? ConnectionStateInfo.fromJson(j['connection_state'] as Map<String, dynamic>)
+          : null,
     );
   }
 }
@@ -690,7 +731,10 @@ class AcsDeviceSummary {
     this.lastInformHuman,
   });
 
-  bool get isOnline => status.toLowerCase() == 'online';
+  bool get isOnline {
+    final s = status.toLowerCase();
+    return s == 'online' || s == 'power_high';
+  }
   bool get isRebooting => status.toLowerCase() == 'rebooting';
   bool get isOffline => !isOnline && !isRebooting;
 
@@ -946,6 +990,7 @@ class WirelessApInfo {
 class WifiOverview {
   final bool hasRouter;
   final bool hasOnt;
+  final ConnectionStateInfo? connectionState;
   final AssignedOntInfo? assignedOnt;
   final WirelessApInfo? wirelessAp;
   final AcsDeviceSummary? device;
@@ -956,6 +1001,7 @@ class WifiOverview {
   const WifiOverview({
     required this.hasRouter,
     this.hasOnt = false,
+    this.connectionState,
     this.assignedOnt,
     this.wirelessAp,
     this.device,
@@ -974,9 +1020,13 @@ class WifiOverview {
     final dev = j['device'] is Map<String, dynamic>
         ? AcsDeviceSummary.fromJson(j['device'] as Map<String, dynamic>)
         : null;
+    final conn = j['connection_state'] is Map<String, dynamic>
+        ? ConnectionStateInfo.fromJson(j['connection_state'] as Map<String, dynamic>)
+        : null;
     return WifiOverview(
       hasRouter: _asBool(j['has_router']),
       hasOnt: j.containsKey('has_ont') ? _asBool(j['has_ont']) : (ont != null || dev != null),
+      connectionState: conn,
       assignedOnt: ont,
       wirelessAp: ap,
       device: dev,
@@ -1153,6 +1203,7 @@ class CustomerActiveComplaint {
 class DashboardPayload {
   final CustomerProfile customer;
   final bool isOnline;
+  final ConnectionStateInfo? connectionState;
   final AcsDeviceSummary? router;
   final AssignedOntInfo? assignedOnt;
   final WirelessApInfo? wirelessAp;
@@ -1167,6 +1218,7 @@ class DashboardPayload {
   const DashboardPayload({
     required this.customer,
     required this.isOnline,
+    this.connectionState,
     this.router,
     this.assignedOnt,
     this.wirelessAp,
@@ -1182,6 +1234,9 @@ class DashboardPayload {
   factory DashboardPayload.fromJson(Map<String, dynamic> j) => DashboardPayload(
         customer: CustomerProfile.fromJson((j['customer'] as Map<String, dynamic>?) ?? const {}),
         isOnline: _asBool(j['is_online']),
+        connectionState: j['connection_state'] is Map<String, dynamic>
+            ? ConnectionStateInfo.fromJson(j['connection_state'] as Map<String, dynamic>)
+            : null,
         router: j['router'] is Map<String, dynamic>
             ? AcsDeviceSummary.fromJson(j['router'] as Map<String, dynamic>)
             : null,

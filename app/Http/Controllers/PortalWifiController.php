@@ -591,12 +591,23 @@ class PortalWifiController extends Controller
             return ['status' => 'rebooting', 'is_online' => false, 'latency_ms' => null];
         }
 
+        $sub = $subscriber ?: ($acsDevice->subscriber_id ? \App\Models\Subscriber::find($acsDevice->subscriber_id) : null);
+        $onu = $sub ? $sub->oltOnus()->where('removal_pending', false)->first() : null;
+        if ($onu) {
+            $op = strtolower(trim((string) ($onu->oper_status ?? '')));
+            if ($onu->los_alarm || $op === 'los') {
+                return ['status' => 'fiber_los', 'is_online' => false, 'latency_ms' => null];
+            }
+            if ($onu->dying_gasp || in_array($op, ['power_fail', 'dying_gasp', 'power_off'], true)) {
+                return ['status' => 'power_issue', 'is_online' => false, 'latency_ms' => null];
+            }
+        }
+
         $resolvedStatus = $dbStatus === 'online' ? 'online' : 'offline';
         $latencyMs = null;
         $probedViaNetwork = false;
 
         if (!app()->runningUnitTests()) {
-            $sub = $subscriber ?: ($acsDevice->subscriber_id ? \App\Models\Subscriber::find($acsDevice->subscriber_id) : null);
             $flat = [];
             try {
                 $flat = \Illuminate\Support\Facades\DB::table('acs_parameters')
@@ -624,7 +635,18 @@ class PortalWifiController extends Controller
                 ? (string) $acsDevice->ip_address
                 : (filter_var($crHost, FILTER_VALIDATE_IP) ? $crHost : '');
 
-            // 1. Live MikroTik ICMP / PPPoE check gives sub-second offline detection even behind CGNAT/LAN
+            $subInternetIp = '';
+            if ($sub) {
+                $candStatic = trim((string) ($sub->static_ip ?? ''));
+                $candPub = trim((string) ($sub->public_ip ?? ''));
+                $subInternetIp = filter_var($candStatic, FILTER_VALIDATE_IP)
+                    ? $candStatic
+                    : (filter_var($candPub, FILTER_VALIDATE_IP) ? $candPub : '');
+            }
+            $isIsolatedMgmtIp = $probeIp !== ''
+                && (str_starts_with($probeIp, '10.100.') || ($subInternetIp !== '' && $probeIp !== $subInternetIp));
+
+            // 1. Live MikroTik ICMP check gives sub-second offline detection on routable WAN IPs
             if ($sub && $probeIp !== '') {
                 try {
                     $mk = app(\App\Services\MikrotikService::class);
@@ -642,6 +664,22 @@ class PortalWifiController extends Controller
                                     ->equal('interval', '200ms')
                             )->read();
                             $loss = (int) ($pingRes[0]['packet-loss'] ?? 100);
+
+                            // If VLAN 100 mgmt IP (10.100.x.x) blocks ICMP from gateway, verify subscriber's internet WAN IP too
+                            if ($loss !== 0 && $isIsolatedMgmtIp && $subInternetIp !== '') {
+                                $wanPing = $client->query(
+                                    (new \RouterOS\Query('/ping'))
+                                        ->equal('address', $subInternetIp)
+                                        ->equal('count', '1')
+                                        ->equal('interval', '200ms')
+                                )->read();
+                                $wanLoss = (int) ($wanPing[0]['packet-loss'] ?? 100);
+                                if ($wanLoss === 0) {
+                                    $loss = 0;
+                                    $pingRes = $wanPing;
+                                }
+                            }
+
                             if ($loss === 0) {
                                 $resolvedStatus = 'online';
                                 $rttRaw = (string) ($pingRes[0]['avg-rtt'] ?? $pingRes[0]['time'] ?? '');
@@ -650,6 +688,9 @@ class PortalWifiController extends Controller
                                 } elseif (preg_match('/(\d+)\s*us/i', $rttRaw, $m)) {
                                     $latencyMs = 1;
                                 }
+                            } elseif ($isIsolatedMgmtIp) {
+                                // Management VLAN (10.100.100.x) frequently isolates ICMP; reconcile with OLT ONT + fresh CWMP Inform
+                                $probedViaNetwork = false;
                             } else {
                                 $resolvedStatus = 'offline';
                             }
@@ -676,18 +717,26 @@ class PortalWifiController extends Controller
                 }
             }
 
-            // 3. Fallback: Evaluate last_inform freshness against inform interval
+            // 3. Fallback: Evaluate last_inform freshness + OLT ONT operational state
             if (!$probedViaNetwork) {
                 $staleAfter = max(120, (int) ceil($informInterval * 1.5));
-                if ($acsDevice->last_inform && $acsDevice->last_inform->diffInSeconds(now()) <= $staleAfter) {
+                $informFresh = $acsDevice->last_inform && $acsDevice->last_inform->diffInSeconds(now()) <= $staleAfter;
+                $ontOp = $onu ? strtolower(trim((string) ($onu->oper_status ?? ''))) : '';
+                $ontExplicitlyOnline = $onu && in_array($ontOp, ['online', 'up', 'active', 'working'], true) && !$onu->los_alarm && !$onu->dying_gasp;
+                $ontExplicitlyOffline = $onu && !$ontExplicitlyOnline && in_array($ontOp, ['offline', 'down', 'los', 'power_fail', 'dying_gasp', 'inactive'], true);
+
+                if ($ontExplicitlyOffline) {
+                    $resolvedStatus = 'offline';
+                } elseif ($informFresh || ($ontExplicitlyOnline && $dbStatus === 'online')) {
                     $resolvedStatus = 'online';
                 } else {
                     $resolvedStatus = 'offline';
                 }
             }
 
-            if ($acsDevice->status !== $resolvedStatus && $dbStatus !== 'rebooting') {
-                $acsDevice->update(['status' => $resolvedStatus]);
+            $persistStatus = in_array($resolvedStatus, ['online', 'offline'], true) ? $resolvedStatus : 'offline';
+            if ($acsDevice->status !== $persistStatus && $dbStatus !== 'rebooting') {
+                $acsDevice->update(['status' => $persistStatus]);
             }
         }
 

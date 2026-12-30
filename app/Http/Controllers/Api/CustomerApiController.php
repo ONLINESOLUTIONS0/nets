@@ -364,6 +364,221 @@ class CustomerApiController extends Controller
         ];
     }
 
+    protected function getLiveSpeedForCustomer(Subscriber $sub, bool $useShortCache = false): array
+    {
+        $cacheKey = "cust_live_speed:{$sub->id}";
+        if ($useShortCache && !app()->runningUnitTests()) {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached) && !empty($cached)) {
+                return $cached;
+            }
+        }
+
+        try {
+            $speedData = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
+        } catch (\Throwable $e) {
+            $maxDl = (float) ($sub->plan?->download_mbps ?? 100);
+            $maxUl = (float) ($sub->plan?->upload_mbps ?? 100);
+            $speedData = [
+                'status' => 'offline',
+                'download_mbps' => $maxDl,
+                'upload_mbps' => $maxUl,
+                'current_download' => 0.0,
+                'current_upload' => 0.0,
+                'current_download_bps' => 0,
+                'current_upload_bps' => 0,
+                'session_download_bytes' => 0,
+                'session_upload_bytes' => 0,
+                'ping_ms' => 0,
+                'max_download' => $maxDl,
+                'max_upload' => $maxUl,
+                'utilization_percent' => 0.0,
+                'mikrotik_connected' => false,
+            ];
+        }
+
+        if (!app()->runningUnitTests()) {
+            Cache::put($cacheKey, $speedData, now()->addSeconds(3));
+        }
+
+        return $speedData;
+    }
+
+    /**
+     * Reconcile MikroTik, OLT ONT, ACS Router, and Wireless AP signals into one
+     * authoritative status and consumer-friendly fault reason (no NOC jargon).
+     */
+    protected function resolveCustomerConnectionState(
+        Subscriber $sub,
+        $onu,
+        ?\App\Models\AcsDevice $acsDevice,
+        ?array $routerLive,
+        ?array $speedData,
+        ?array $wirelessAp
+    ): array {
+        $subStatus = strtolower(trim((string) ($sub->status ?? 'active')));
+        $routerStatusRaw = strtolower(trim((string) ($routerLive['status'] ?? $acsDevice?->status ?? '')));
+        $isRebooting = $routerStatusRaw === 'rebooting';
+
+        $ontOp = strtolower(trim((string) ($onu?->oper_status ?? '')));
+        $offReason = strtolower(trim((string) ($onu?->offline_reason ?? '')));
+        $isLos = $onu !== null && (
+            (bool) ($onu->los_alarm ?? false)
+            || $ontOp === 'los'
+            || str_contains($offReason, 'los')
+            || str_contains($offReason, 'signal')
+        );
+        $isPowerFail = $onu !== null && !$isLos && (
+            (bool) ($onu->dying_gasp ?? false)
+            || in_array($ontOp, ['power_fail', 'dying_gasp', 'power_off'], true)
+            || str_contains($offReason, 'dying')
+            || str_contains($offReason, 'power')
+        );
+
+        $rxDbm = $onu !== null
+            ? \App\Services\OntFaultTicketService::parseRxDbm($onu->rx_power ?: $onu->signal_strength)
+            : null;
+        $isPowerHigh = $onu !== null && !$isLos && !$isPowerFail
+            && $rxDbm !== null
+            && $rxDbm <= \App\Services\OntFaultTicketService::WEAK_RX_THRESHOLD_DBM;
+
+        $apAssigned = is_array($wirelessAp) && !empty($wirelessAp['assigned']);
+        $apAvailable = !is_array($wirelessAp) || !empty($wirelessAp['available']);
+        $apOffline = $apAssigned && !$apAvailable;
+
+        $mkAvailable = is_array($speedData);
+        $mkConnected = (bool) ($speedData['mikrotik_connected'] ?? false);
+        $mkOnline = $mkAvailable ? (strtolower((string) ($speedData['status'] ?? 'offline')) === 'online') : null;
+        $routerOnline = $acsDevice ? (bool) ($routerLive['is_online'] ?? ($routerStatusRaw === 'online')) : null;
+        $ontOnline = $onu ? (!$isLos && !$isPowerFail && in_array($ontOp, ['online', 'up', 'active', 'working'], true)) : null;
+
+        if ($isRebooting || $isLos || $isPowerFail) {
+            $isOnline = false;
+        } elseif ($mkAvailable && $mkConnected) {
+            $isOnline = (bool) $mkOnline;
+        } elseif ($routerOnline !== null) {
+            $isOnline = $routerOnline;
+        } elseif ($ontOnline !== null) {
+            $isOnline = $ontOnline;
+        } elseif ($apAssigned) {
+            $isOnline = $apAvailable;
+        } else {
+            $isOnline = (bool) ($mkOnline ?? false);
+        }
+
+        if ($subStatus === 'expired' || $subStatus === 'suspended' || $subStatus === 'disabled') {
+            $isOnline = false;
+        }
+
+        if ($isRebooting) {
+            return [
+                'is_online' => false,
+                'status_key' => 'rebooting',
+                'reason_code' => 'rebooting',
+                'reason_label' => 'Rebooting',
+                'badge_label' => 'REBOOTING',
+                'reason_detail' => 'Router is restarting — Wi-Fi & internet will reconnect in ~60 seconds.',
+                'severity' => 'warning',
+            ];
+        }
+
+        if ($isLos) {
+            return [
+                'is_online' => false,
+                'status_key' => 'fiber_los',
+                'reason_code' => 'fiber_los',
+                'reason_label' => 'Fiber LOS',
+                'badge_label' => 'FIBER LOS',
+                'reason_detail' => 'Fiber LOS detected — check fiber patch cord or raise a support ticket.',
+                'severity' => 'danger',
+            ];
+        }
+
+        if ($isPowerFail) {
+            return [
+                'is_online' => false,
+                'status_key' => 'power_issue',
+                'reason_code' => 'power_issue',
+                'reason_label' => 'Power Issue',
+                'badge_label' => 'POWER ISSUE',
+                'reason_detail' => 'Power Issue detected — check router power adapter and wall switch.',
+                'severity' => 'danger',
+            ];
+        }
+
+        if (!$isOnline && $apOffline) {
+            return [
+                'is_online' => false,
+                'status_key' => 'ap_offline',
+                'reason_code' => 'ap_offline',
+                'reason_label' => 'AP Offline',
+                'badge_label' => 'AP OFFLINE',
+                'reason_detail' => 'Wireless AP is currently offline — service will resume automatically once restored.',
+                'severity' => 'danger',
+            ];
+        }
+
+        if ($isPowerHigh) {
+            return [
+                'is_online' => $isOnline,
+                'status_key' => 'power_high',
+                'reason_code' => 'power_high',
+                'reason_label' => $isOnline ? 'Power High' : 'Offline • Power High',
+                'badge_label' => 'POWER HIGH',
+                'reason_detail' => 'Power High (weak optical signal) — check fiber bend or book a technician check.',
+                'severity' => $isOnline ? 'warning' : 'danger',
+            ];
+        }
+
+        if ($isOnline) {
+            return [
+                'is_online' => true,
+                'status_key' => 'online',
+                'reason_code' => 'online',
+                'reason_label' => 'Online',
+                'badge_label' => 'ONLINE',
+                'reason_detail' => 'Connected & active — router and internet link are healthy.',
+                'severity' => 'healthy',
+            ];
+        }
+
+        if ($subStatus === 'expired' || $subStatus === 'suspended' || $subStatus === 'disabled') {
+            return [
+                'is_online' => false,
+                'status_key' => 'offline',
+                'reason_code' => $subStatus,
+                'reason_label' => $subStatus === 'expired' ? 'Plan Expired' : 'Account ' . ucfirst($subStatus),
+                'badge_label' => strtoupper($subStatus),
+                'reason_detail' => $subStatus === 'expired'
+                    ? 'Your broadband plan has expired — recharge now to restore internet.'
+                    : 'Your broadband account is currently ' . $subStatus . '.',
+                'severity' => 'danger',
+            ];
+        }
+
+        if (!$acsDevice && !$onu && !$apAssigned) {
+            return [
+                'is_online' => false,
+                'status_key' => 'unlinked',
+                'reason_code' => 'unlinked',
+                'reason_label' => 'Offline',
+                'badge_label' => 'OFFLINE',
+                'reason_detail' => 'Router offline or setup pending — check power & cable connections.',
+                'severity' => 'danger',
+            ];
+        }
+
+        return [
+            'is_online' => false,
+            'status_key' => 'offline',
+            'reason_code' => 'router_offline',
+            'reason_label' => 'Router Offline',
+            'badge_label' => 'OFFLINE',
+            'reason_detail' => 'Router offline — check power adapter, WAN cable, or fiber patch cord.',
+            'severity' => 'danger',
+        ];
+    }
+
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -710,27 +925,7 @@ class CustomerApiController extends Controller
                 'position' => (string) ($a->position ?: 'dashboard'),
             ])->values();
 
-        try {
-            $speedData = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
-        } catch (\Throwable $e) {
-            $maxDl = (float) ($sub->plan?->download_mbps ?? 100);
-            $maxUl = (float) ($sub->plan?->upload_mbps ?? 100);
-            $speedData = [
-                'status' => 'offline',
-                'download_mbps' => $maxDl,
-                'upload_mbps' => $maxUl,
-                'current_download' => 0.0,
-                'current_upload' => 0.0,
-                'current_download_bps' => 0,
-                'current_upload_bps' => 0,
-                'session_download_bytes' => 0,
-                'session_upload_bytes' => 0,
-                'ping_ms' => 0,
-                'max_download' => $maxDl,
-                'max_upload' => $maxUl,
-                'utilization_percent' => 0.0,
-            ];
-        }
+        $speedData = $this->getLiveSpeedForCustomer($sub, false);
 
         $gstPct = $this->gstPercent($sub);
         $basePrice = (float) ($sub->monthly_price ?: ($sub->plan?->monthly_price ?? 0));
@@ -744,24 +939,34 @@ class CustomerApiController extends Controller
         $routerLive = $acsDevice ? $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub) : null;
         $assignedOnt = $this->serializeAssignedOnt($onu, $acsDevice, $sub, $routerLive);
         $wirelessAp = $this->serializeWirelessAp($sub);
+        $connState = $this->resolveCustomerConnectionState($sub, $onu, $acsDevice, $routerLive, $speedData, $wirelessAp);
+        $routerDisplayStatus = $connState['status_key'] === 'rebooting'
+            ? 'rebooting'
+            : ($connState['status_key'] === 'power_high'
+                ? 'power_high'
+                : ($connState['is_online'] ? 'online' : ($connState['status_key'] === 'unlinked' ? ($routerLive['status'] ?? 'offline') : $connState['status_key'])));
 
         return response()->json([
             'status' => 'ok',
             'customer' => $this->serializeSubscriber($sub),
-            'is_online' => ($routerLive ? $routerLive['is_online'] : (($speedData['status'] ?? 'offline') === 'online')),
+            'is_online' => $connState['is_online'],
+            'connection_state' => $connState,
             'router' => $acsDevice ? [
                 'id' => (int) $acsDevice->id,
                 'serial_number' => $acsDevice->serial_number,
                 'model' => $acsDevice->product_class ?: $acsDevice->model_name,
                 'manufacturer' => $acsDevice->manufacturer,
-                'status' => $routerLive['status'] ?? $acsDevice->status,
-                'is_online' => $routerLive['is_online'] ?? (strtolower((string) $acsDevice->status) === 'online'),
+                'status' => $routerDisplayStatus,
+                'is_online' => $connState['is_online'],
                 'latency_ms' => $routerLive['latency_ms'] ?? null,
                 'ip_address' => $acsDevice->ip_address,
             ] : null,
             'assigned_ont' => $assignedOnt,
             'wireless_ap' => $wirelessAp,
-            'speed' => $speedData,
+            'speed' => array_merge($speedData, [
+                'status' => $connState['is_online'] ? 'online' : 'offline',
+                'connection_state' => $connState,
+            ]),
             'usage_month' => [
                 'month' => $currentMonth,
                 'download_bytes' => $totalDl,
@@ -831,28 +1036,24 @@ class CustomerApiController extends Controller
         if (!$sub = $this->authenticate($request)) {
             return $this->unauthorized();
         }
-        try {
-            $speedData = app(MikrotikService::class)->getSubscriberLiveSpeed($sub);
-        } catch (\Throwable $e) {
-            $maxDl = (float) ($sub->plan?->download_mbps ?? 100);
-            $maxUl = (float) ($sub->plan?->upload_mbps ?? 100);
-            $speedData = [
-                'status' => 'offline',
-                'download_mbps' => $maxDl,
-                'upload_mbps' => $maxUl,
-                'current_download' => 0.0,
-                'current_upload' => 0.0,
-                'current_download_bps' => 0,
-                'current_upload_bps' => 0,
-                'session_download_bytes' => 0,
-                'session_upload_bytes' => 0,
-                'ping_ms' => 0,
-                'max_download' => $maxDl,
-                'max_upload' => $maxUl,
-                'utilization_percent' => 0.0,
-            ];
-        }
-        return response()->json(['status' => 'ok', 'speed' => $speedData]);
+        $speedData = $this->getLiveSpeedForCustomer($sub, false);
+        $sub->loadMissing(['oltOnus.olt', 'oltOnus.odb', 'wirelessAp']);
+        $onu = $sub->oltOnus->where('removal_pending', false)->first();
+        $wifiCtrl = app(PortalWifiController::class);
+        $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
+        $routerLive = $acsDevice ? $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub) : null;
+        $wirelessAp = $this->serializeWirelessAp($sub);
+        $connState = $this->resolveCustomerConnectionState($sub, $onu, $acsDevice, $routerLive, $speedData, $wirelessAp);
+
+        return response()->json([
+            'status' => 'ok',
+            'is_online' => $connState['is_online'],
+            'connection_state' => $connState,
+            'speed' => array_merge($speedData, [
+                'status' => $connState['is_online'] ? 'online' : 'offline',
+                'connection_state' => $connState,
+            ]),
+        ]);
     }
 
     public function speedPing(Request $request): JsonResponse
@@ -1583,9 +1784,18 @@ class CustomerApiController extends Controller
         $extracted = $wifiCtrl->loadWifiDetails($acsDevice);
         $assignedOnt = $this->serializeAssignedOnt($onu, $acsDevice, $sub, $liveStatus);
         $wirelessAp = $this->serializeWirelessAp($sub);
+        $speedData = $this->getLiveSpeedForCustomer($sub, true);
+        $connState = $this->resolveCustomerConnectionState($sub, $onu, $acsDevice, $liveStatus, $speedData, $wirelessAp);
+        $deviceDisplayStatus = $connState['status_key'] === 'rebooting'
+            ? 'rebooting'
+            : ($connState['status_key'] === 'power_high'
+                ? 'power_high'
+                : ($connState['is_online'] ? 'online' : ($connState['status_key'] === 'unlinked' ? 'offline' : $connState['status_key'])));
 
         return response()->json([
             'status' => 'ok',
+            'is_online' => $connState['is_online'],
+            'connection_state' => $connState,
             'has_router' => $acsDevice !== null,
             'has_ont' => $assignedOnt !== null,
             'assigned_ont' => $assignedOnt,
@@ -1595,8 +1805,8 @@ class CustomerApiController extends Controller
                 'serial_number' => $acsDevice->serial_number,
                 'model' => $acsDevice->product_class ?: $acsDevice->model_name,
                 'manufacturer' => $acsDevice->manufacturer,
-                'status' => $liveStatus['status'],
-                'is_online' => $liveStatus['is_online'],
+                'status' => $deviceDisplayStatus,
+                'is_online' => $connState['is_online'],
                 'latency_ms' => $liveStatus['latency_ms'],
                 'last_inform_human' => $acsDevice->last_inform ? $acsDevice->last_inform->diffForHumans() : null,
                 'ip_address' => $acsDevice->ip_address,

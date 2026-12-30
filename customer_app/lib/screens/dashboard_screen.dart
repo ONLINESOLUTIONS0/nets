@@ -429,20 +429,45 @@ class _HomeDashboardBody extends StatelessWidget {
     final ont = dash?.assignedOnt ?? wifi?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
     final ap = dash?.wirelessAp ?? wifi?.wirelessAp ?? WirelessApInfo.fromProfileFallback(c);
     final routerDev = dash?.router ?? wifi?.device;
+    final connState = dash?.connectionState ?? wifi?.connectionState;
     final isWireless = (c?.isWireless ?? false) || ap != null;
     final isOnline = dash?.isOnline ?? false;
     final rxPower = ont?.rxPower ?? c?.ontRxPower;
-    final routerBadgeStatus = routerDev?.status ?? ont?.badgeStatus ?? 'unlinked';
+    final fallbackRouterBadgeStatus = routerDev?.status ?? ont?.badgeStatus ?? 'unlinked';
+    final routerBadgeStatus = (connState != null &&
+            (connState.statusKey != 'unlinked' || fallbackRouterBadgeStatus == 'unlinked'))
+        ? connState.statusKey
+        : fallbackRouterBadgeStatus;
+    final routerReasonLabel = connState?.reasonLabel ??
+        switch (routerBadgeStatus.toLowerCase()) {
+          'fiber_los' || 'los' => 'Fiber LOS',
+          'power_issue' || 'power_fail' || 'dying_gasp' => 'Power Issue',
+          'power_high' || 'weak_signal' => 'Power High',
+          'ap_offline' => 'AP Offline',
+          'rebooting' => 'Rebooting',
+          'unlinked' => 'Not Linked',
+          'online' || 'available' || 'connected' => 'Online & Active',
+          _ => 'Router Offline',
+        };
+    final routerStatusColor = (routerBadgeStatus == 'power_high' ||
+            routerBadgeStatus == 'rebooting' ||
+            routerBadgeStatus == 'unlinked')
+        ? AppTheme.amber
+        : (isOnline && routerBadgeStatus != 'fiber_los' && routerBadgeStatus != 'power_issue'
+            ? AppTheme.emerald
+            : AppTheme.crimson);
     final friendlyRouterName = (routerDev?.model?.isNotEmpty == true)
         ? routerDev!.model!
         : (ont?.model?.isNotEmpty == true
             ? ont!.model!
             : (isWireless ? (ap?.name ?? 'Wireless CPE') : 'ABSNET Wi-Fi Router'));
-    final routerSubtitle = routerDev != null
-        ? (routerDev.isOnline ? '$friendlyRouterName Online' : '$friendlyRouterName Offline')
-        : (ont != null
-            ? (ont.isOnline ? '$friendlyRouterName Connected' : '$friendlyRouterName Offline')
-            : 'Router Setup Pending');
+    final routerSubtitle = connState != null
+        ? '$friendlyRouterName • ${connState.reasonLabel}'
+        : (routerDev != null
+            ? (routerDev.isOnline ? '$friendlyRouterName Online' : '$friendlyRouterName Offline')
+            : (ont != null
+                ? (ont.isOnline ? '$friendlyRouterName Connected' : '$friendlyRouterName Offline')
+                : 'Router Setup Pending'));
     final activeHostCount = wifi?.hosts.where((h) => h.active && !h.blocked).length ?? 0;
     final fiberHealthLabel = (rxPower != null && rxPower.isNotEmpty)
         ? '${AppTheme.opticalLabel(rxPower)} Signal'
@@ -543,9 +568,9 @@ class _HomeDashboardBody extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              routerBadgeStatus == 'unlinked'
+                              routerBadgeStatus == 'unlinked' && connState == null
                                   ? 'Not Linked'
-                                  : (routerDev?.isOnline == true || ont?.isOnline == true ? 'Online & Active' : 'Offline'),
+                                  : routerReasonLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -597,6 +622,57 @@ class _HomeDashboardBody extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (!isOnline || (connState?.isFault == true)) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    key: const ValueKey('home_router_reason_banner'),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: (routerBadgeStatus == 'power_high' || routerBadgeStatus == 'rebooting'
+                              ? AppTheme.amber
+                              : AppTheme.crimson)
+                          .withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: (routerBadgeStatus == 'power_high' || routerBadgeStatus == 'rebooting'
+                                ? AppTheme.amber
+                                : AppTheme.crimson)
+                            .withValues(alpha: 0.52),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          routerBadgeStatus == 'power_issue'
+                              ? Icons.power_off_rounded
+                              : (routerBadgeStatus == 'power_high' || routerBadgeStatus == 'fiber_los'
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.wifi_off_rounded),
+                          size: 16,
+                          color: routerBadgeStatus == 'power_high' || routerBadgeStatus == 'rebooting'
+                              ? const Color(0xFFFCD34D)
+                              : const Color(0xFFFCA5A5),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            connState?.reasonDetail.isNotEmpty == true
+                                ? '$routerReasonLabel: ${connState!.reasonDetail}'
+                                : '$routerReasonLabel: Check power adapter & fiber patch cord.',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -1094,10 +1170,20 @@ class _HomeDashboardBody extends StatelessWidget {
               children: [
                 SectionEyebrow(
                   title: isWireless ? 'My Wireless Hub' : 'My Wi-Fi & Device Health',
-                  badge: (routerDev?.isOnline == true || ont?.isOnline == true || ap?.available == true)
-                      ? 'HEALTHY'
-                      : null,
-                  badgeColor: AppTheme.emerald,
+                  badge: routerBadgeStatus == 'power_high'
+                      ? 'POWER HIGH'
+                      : (routerBadgeStatus == 'fiber_los'
+                          ? 'FIBER LOS'
+                          : (routerBadgeStatus == 'power_issue'
+                              ? 'POWER ISSUE'
+                              : ((routerDev?.isOnline == true || ont?.isOnline == true || ap?.available == true || isOnline)
+                                  ? 'HEALTHY'
+                                  : 'OFFLINE'))),
+                  badgeColor: routerBadgeStatus == 'power_high'
+                      ? AppTheme.amber
+                      : ((routerBadgeStatus == 'fiber_los' || routerBadgeStatus == 'power_issue' || !isOnline)
+                          ? AppTheme.crimson
+                          : AppTheme.emerald),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -1106,15 +1192,17 @@ class _HomeDashboardBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  isWireless
-                      ? (ap?.available == true
-                          ? 'Connected to ${ap?.name ?? 'Wireless AP'} • Internet Ready'
-                          : 'Sector connection offline — run self-help or contact care.')
-                      : (routerBadgeStatus == 'unlinked'
-                          ? 'Manage Wi-Fi name, password, and connected devices from Wi-Fi Hub.'
-                          : (routerDev?.isOnline == true || ont?.isOnline == true
-                              ? 'Your home broadband router is active and serving Wi-Fi.'
-                              : 'Router is offline — check power adapter or fiber patch cord.')),
+                  connState?.reasonDetail.isNotEmpty == true
+                      ? connState!.reasonDetail
+                      : (isWireless
+                          ? (ap?.available == true
+                              ? 'Connected to ${ap?.name ?? 'Wireless AP'} • Internet Ready'
+                              : 'Sector connection offline — run self-help or contact care.')
+                          : (routerBadgeStatus == 'unlinked'
+                              ? 'Manage Wi-Fi name, password, and connected devices from Wi-Fi Hub.'
+                              : (routerDev?.isOnline == true || ont?.isOnline == true
+                                  ? 'Your home broadband router is active and serving Wi-Fi.'
+                                  : 'Router is offline — check power adapter or fiber patch cord.'))),
                   style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
                 ),
                 const SizedBox(height: 10),
@@ -1123,15 +1211,16 @@ class _HomeDashboardBody extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     StatusPill(
-                      label: routerBadgeStatus == 'unlinked'
+                      key: const ValueKey('home_device_health_router_pill'),
+                      label: routerBadgeStatus == 'unlinked' && connState == null
                           ? 'Router: Sync Pending'
-                          : ((routerDev?.isOnline == true || ont?.isOnline == true)
-                              ? 'Router: Online'
-                              : 'Router: Offline'),
-                      color: (routerDev?.isOnline == true || ont?.isOnline == true)
-                          ? AppTheme.emerald
-                          : (routerBadgeStatus == 'unlinked' ? AppTheme.amber : AppTheme.crimson),
-                      icon: Icons.router_rounded,
+                          : 'Router: $routerReasonLabel',
+                      color: routerStatusColor,
+                      icon: routerBadgeStatus == 'power_issue'
+                          ? Icons.power_off_rounded
+                          : (routerBadgeStatus == 'fiber_los' || routerBadgeStatus == 'power_high'
+                              ? Icons.warning_amber_rounded
+                              : Icons.router_rounded),
                     ),
                     if (isWireless)
                       StatusPill(

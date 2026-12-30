@@ -634,16 +634,21 @@ class _WifiScreenState extends State<WifiScreen> {
     final dev = wifi?.device ?? dash?.router;
     final ont = wifi?.assignedOnt ?? dash?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
     final ap = wifi?.wirelessAp ?? dash?.wirelessAp ?? WirelessApInfo.fromProfileFallback(c);
+    final connState = wifi?.connectionState ?? dash?.connectionState;
     final hasAnyDevice = dev != null || ont != null || (wifi?.hasRouter == true);
     final isSyncingInitial = _loading && wifi == null && !hasAnyDevice && ap == null;
     final hasTransientErrorOnly = _error != null && wifi == null && !hasAnyDevice && ap == null;
-    final effectiveStatus = dev != null
-        ? dev.status
-        : (ont != null
-            ? ont.badgeStatus
-            : (ap != null
-                ? (ap.available ? 'available' : 'offline')
-                : 'unlinked'));
+    final effectiveStatus = dev?.isRebooting == true
+        ? 'rebooting'
+        : (connState != null && (hasAnyDevice || ap != null)
+            ? connState.statusKey
+            : (dev != null
+                ? dev.status
+                : (ont != null
+                    ? ont.badgeStatus
+                    : (ap != null
+                        ? (ap.available ? 'available' : 'offline')
+                        : 'unlinked'))));
     final badgeStatus = hasAnyDevice || ap != null
         ? effectiveStatus
         : (isSyncingInitial ? 'syncing' : (hasTransientErrorOnly ? 'retry' : 'unlinked'));
@@ -652,17 +657,21 @@ class _WifiScreenState extends State<WifiScreen> {
         : (ont?.model?.isNotEmpty == true
             ? ont!.model!
             : (ap != null ? (ap.name ?? 'Wireless Broadband Hub') : 'Home Wi-Fi Gateway'));
-    final displaySub = dev != null
-        ? 'Home Wi-Fi Router • ${dev.isOnline ? 'Connected & Ready' : 'Currently Offline'}'
-        : (ont != null
-            ? 'Home Fiber Gateway • ${ont.isOnline ? 'Connected & Healthy' : 'Line Attention Needed'}'
-            : (ap != null
-                ? '${ap.statusLabel}${ap.ssid != null ? ' • ${ap.ssid}' : ''}'
-                : (isSyncingInitial
-                    ? 'Checking your home router...'
-                    : (hasTransientErrorOnly
-                        ? 'Unable to reach server — pull to retry'
-                        : 'Cloud Wi-Fi control pending router sync'))));
+    final displaySub = dev?.isRebooting == true
+        ? 'Home Wi-Fi Router • Rebooting'
+        : connState != null && (hasAnyDevice || ap != null)
+            ? 'Home Wi-Fi Router • ${connState.reasonLabel}'
+            : dev != null
+                ? 'Home Wi-Fi Router • ${dev.isOnline ? 'Connected & Ready' : 'Currently Offline'}'
+                : ont != null
+                    ? 'Home Fiber Gateway • ${ont.isOnline ? 'Connected & Healthy' : 'Line Attention Needed'}'
+                    : ap != null
+                        ? '${ap.statusLabel}${ap.ssid != null ? ' • ${ap.ssid}' : ''}'
+                        : isSyncingInitial
+                            ? 'Checking your home router...'
+                            : hasTransientErrorOnly
+                                ? 'Unable to reach server — pull to retry'
+                                : 'Cloud Wi-Fi control pending router sync';
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -789,12 +798,17 @@ class _WifiScreenState extends State<WifiScreen> {
                 AnimatedSize(
                   duration: const Duration(milliseconds: 240),
                   curve: Curves.easeOutCubic,
-                  child: (dev?.isOffline == true || dev?.isRebooting == true)
+                  child: (dev?.isOffline == true ||
+                          dev?.isRebooting == true ||
+                          connState?.isOnline == false ||
+                          connState?.statusKey == 'power_high')
                       ? Container(
                           key: ValueKey(
                             dev?.isRebooting == true
                                 ? 'router_rebooting_alert'
-                                : 'router_offline_alert',
+                                : (connState?.statusKey == 'power_high' && connState?.isOnline == true
+                                    ? 'router_power_high_alert'
+                                    : 'router_offline_alert'),
                           ),
                           margin: const EdgeInsets.only(top: 12),
                           padding: const EdgeInsets.symmetric(
@@ -802,13 +816,13 @@ class _WifiScreenState extends State<WifiScreen> {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: (dev?.isRebooting == true
+                            color: (dev?.isRebooting == true || connState?.statusKey == 'power_high'
                                     ? AppTheme.amber
                                     : AppTheme.crimson)
                                 .withValues(alpha: 0.16),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: (dev?.isRebooting == true
+                              color: (dev?.isRebooting == true || connState?.statusKey == 'power_high'
                                       ? AppTheme.amber
                                       : AppTheme.crimson)
                                   .withValues(alpha: 0.5),
@@ -819,9 +833,13 @@ class _WifiScreenState extends State<WifiScreen> {
                               Icon(
                                 dev?.isRebooting == true
                                     ? Icons.restart_alt_rounded
-                                    : Icons.wifi_off_rounded,
+                                    : (connState?.statusKey == 'power_issue'
+                                        ? Icons.power_off_rounded
+                                        : (connState?.statusKey == 'power_high'
+                                            ? Icons.warning_amber_rounded
+                                            : Icons.wifi_off_rounded)),
                                 size: 18,
-                                color: dev?.isRebooting == true
+                                color: dev?.isRebooting == true || connState?.statusKey == 'power_high'
                                     ? AppTheme.amber
                                     : const Color(0xFFFCA5A5),
                               ),
@@ -830,7 +848,9 @@ class _WifiScreenState extends State<WifiScreen> {
                                 child: Text(
                                   dev?.isRebooting == true
                                       ? 'Router is REBOOTING — Wi-Fi & internet will reconnect in ~60 seconds.'
-                                      : 'Router is OFFLINE / unreachable. Please check fiber patch cord & power adapter.',
+                                      : (connState?.reasonDetail.isNotEmpty == true
+                                          ? '${connState!.reasonLabel}: ${connState.reasonDetail}'
+                                          : 'Router is OFFLINE / unreachable. Please check fiber patch cord & power adapter.'),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 11.5,

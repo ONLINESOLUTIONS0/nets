@@ -119,7 +119,11 @@ class LiveStatusBadge extends StatelessWidget {
     final norm = status.trim().toLowerCase();
     final isOnline = norm == 'online' || norm == 'available' || norm == 'connected';
     final isSyncing = norm == 'syncing';
-    final isAmber = norm == 'rebooting' || isSyncing || norm == 'retry' || norm == 'power_fail' || norm == 'dying_gasp';
+    final isAmber = norm == 'rebooting' ||
+        isSyncing ||
+        norm == 'retry' ||
+        norm == 'power_high' ||
+        norm == 'weak_signal';
     final darkMode = onDark || AppTheme.isDark(context);
     final baseColor = isOnline
         ? AppTheme.emerald
@@ -136,8 +140,10 @@ class LiveStatusBadge extends StatelessWidget {
       'rebooting' => 'REBOOTING',
       'syncing' => 'SYNCING',
       'retry' => 'RETRY',
-      'los' => 'FIBER LOS',
-      'power_fail' || 'dying_gasp' => 'POWER OFF',
+      'los' || 'fiber_los' => 'FIBER LOS',
+      'power_fail' || 'dying_gasp' || 'power_issue' => 'POWER ISSUE',
+      'power_high' || 'weak_signal' => 'POWER HIGH',
+      'ap_offline' => 'AP OFFLINE',
       'unlinked' => 'UNLINKED',
       _ => 'OFFLINE',
     };

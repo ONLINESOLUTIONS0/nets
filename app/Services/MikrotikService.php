@@ -1321,9 +1321,6 @@ class MikrotikService
                         if ($targetIpFound !== '') {
                             $resolvedIp = $targetIpFound;
                         }
-                        if ($currentDlBps > 0 || $currentUlBps > 0) {
-                            $isOnline = true;
-                        }
                     }
                 }
 
@@ -1331,6 +1328,13 @@ class MikrotikService
                 $connType = strtolower((string) ($subscriber->connection_type ?? 'pppoe'));
                 $pppUserRaw = trim((string) ($subscriber->pppoe_username ?: $subscriber->username));
                 $arpReachable = false;
+                $pingOk = false;
+                $nwStatusStr = null;
+                $nwSinceTs = null;
+                $hookState = \Illuminate\Support\Facades\Cache::get("mk_hook_state:{$subscriber->id}");
+                $hookOffline = is_array($hookState)
+                    && array_key_exists('online', $hookState)
+                    && $hookState['online'] === false;
 
                 if ($pppUserRaw !== '' && ($connType === 'pppoe' || !$foundQueue || ($currentDlBps === 0 && $currentUlBps === 0))) {
                     $active = $this->client->query((new Query('/ppp/active/print'))->where('name', $pppUserRaw))->read();
@@ -1369,9 +1373,36 @@ class MikrotikService
                     }
                 }
 
-                // --- 3. Hotspot / ARP reachability verification ---
+                // --- 3. Hotspot / ARP / Netwatch reachability verification ---
                 $needsPingVerify = false;
-                if ($resolvedIp !== '' && $connType !== 'pppoe' && (!$isOnline || $currentUlBps < 10000)) {
+                $hasStaticArpOnly = false;
+                if ($resolvedIp !== '' && $connType !== 'pppoe') {
+                    // Check Netwatch state (non-fatal if omitted) so lingering dynamic ARP after disconnect does not cause false-online flaps
+                    try {
+                        $nwRows = $this->client->query(
+                            (new Query('/tool/netwatch/print'))
+                                ->where('host', $resolvedIp)
+                        )->read();
+                        if (!empty($nwRows)) {
+                            $nwRaw = strtolower(trim((string) ($nwRows[0]['status'] ?? '')));
+                            if ($nwRaw === 'up' || $nwRaw === 'down') {
+                                $nwStatusStr = $nwRaw;
+                            }
+                            if (!empty($nwRows[0]['since'])) {
+                                $parsedSince = @strtotime((string) $nwRows[0]['since']);
+                                if ($parsedSince !== false) {
+                                    $nwSinceTs = $parsedSince;
+                                }
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        // Non-fatal if user lacks /tool/netwatch permissions
+                    }
+
+                    if ($hookOffline && $nwStatusStr === 'up' && $nwSinceTs !== null && $nwSinceTs > ((float) ($hookState['ts'] ?? 0) + 1)) {
+                        $hookOffline = false;
+                    }
+
                     $arps = $this->client->query((new Query('/ip/arp/print'))->where('address', $resolvedIp))->read();
                     foreach ($arps as $arp) {
                         $arpStatus = strtolower((string) ($arp['status'] ?? ''));
@@ -1382,16 +1413,18 @@ class MikrotikService
                         if (!$disabled && !$invalid && $isDynamic && (!$isComplete || in_array($arpStatus, ['failed', 'incomplete'], true))) {
                             $arpL2Dead = true;
                         }
-                        if (!$isOnline && !$disabled && !$invalid && $isComplete) {
+                        if (!$disabled && !$invalid && $isComplete) {
                             if ($isDynamic && $arpStatus !== 'failed' && $arpStatus !== 'incomplete' && $arpStatus !== 'stale' && $arpStatus !== 'probe') {
                                 $arpReachable = true;
-                                $isOnline = true;
-                                break;
                             } elseif (!$isDynamic) {
                                 // Permanent/Static ARP entries NEVER expire when router powers off: verify via fast ICMP ping
                                 $needsPingVerify = true;
+                                $hasStaticArpOnly = true;
                             }
                         }
+                    }
+                    if (!$arpReachable && empty($arps) && $currentUlBps < 2048) {
+                        $needsPingVerify = true;
                     }
                 } elseif (!$isOnline && $connType === 'hotspot' && $pppUserRaw !== '') {
                     $hs = $this->client->query((new Query('/ip/hotspot/active/print'))->where('user', $pppUserRaw))->read();
@@ -1399,18 +1432,17 @@ class MikrotikService
                         $isOnline = true;
                         $resolvedIp = (string) ($hs[0]['address'] ?? $resolvedIp);
                     }
-                } elseif ($resolvedIp !== '' && $connType !== 'pppoe') {
-                    $arpReachable = true;
                 }
 
-                // --- 4. Real Router-to-CPE ICMP RTT (both probes permanent-ARP routers and measures latency) ---
-                if ($resolvedIp !== '' && (($isOnline && ($arpReachable || $connType === 'pppoe')) || $needsPingVerify)) {
+                // --- 4. Real Router-to-CPE ICMP RTT (probes permanent-ARP / idle routers and measures latency) ---
+                if ($resolvedIp !== '' && (($arpReachable || $isOnline || $connType === 'pppoe') || $needsPingVerify)) {
                     $pingCacheKey = "mk_sub_ping:{$subscriber->id}";
                     $cachedPing = \Illuminate\Support\Facades\Cache::get($pingCacheKey);
-                    if (is_array($cachedPing)) {
+                    $ignoreStaleOkCache = is_array($cachedPing) && !empty($cachedPing['ok']) && ($hookOffline || $nwStatusStr === 'down' || $arpL2Dead);
+                    if (is_array($cachedPing) && !$ignoreStaleOkCache) {
                         $pingMs = (int) ($cachedPing['ms'] ?? 0);
-                        if ($needsPingVerify && !empty($cachedPing['ok'])) {
-                            $isOnline = true;
+                        $pingOk = !empty($cachedPing['ok']);
+                        if ($needsPingVerify && $pingOk) {
                             $arpReachable = true;
                         }
                     } else {
@@ -1423,6 +1455,7 @@ class MikrotikService
                             )->read();
                             $loss = (int) ($pingRes[0]['packet-loss'] ?? 100);
                             if ($loss === 0) {
+                                $pingOk = true;
                                 $rttRaw = (string) ($pingRes[0]['avg-rtt'] ?? $pingRes[0]['time'] ?? '');
                                 if (preg_match('/(\d+)\s*ms/i', $rttRaw, $m)) {
                                     $pingMs = max(1, (int) $m[1]);
@@ -1432,19 +1465,63 @@ class MikrotikService
                                     $pingMs = 1;
                                 }
                                 if ($needsPingVerify) {
-                                    $isOnline = true;
                                     $arpReachable = true;
                                 }
+                            } else {
+                                $pingMs = 0;
+                                $pingOk = false;
                             }
                             \Illuminate\Support\Facades\Cache::put(
                                 $pingCacheKey,
-                                ['ok' => $loss === 0, 'ms' => $pingMs],
-                                now()->addSeconds(15)
+                                ['ok' => $pingOk, 'ms' => $pingMs],
+                                now()->addSeconds(5)
                             );
                         } catch (\Throwable $e) {
                             $pingMs = 0;
                         }
                     }
+                }
+
+                // --- 5. Final anti-flap online determination for non-PPPoE (Static / DHCP / Wireless CPE) ---
+                if (!$isOnline && $connType !== 'pppoe') {
+                    $nowTs = microtime(true);
+                    $liveUlCacheKey = "mk_live_ul:{$subscriber->id}";
+                    $prevTr = \Illuminate\Support\Facades\Cache::get($liveUlCacheKey);
+                    $prevUlBytes = (is_array($prevTr) && isset($prevTr['bytes'])) ? (int) $prevTr['bytes'] : null;
+                    $prevUlTs = (is_array($prevTr) && isset($prevTr['ts'])) ? (float) $prevTr['ts'] : 0.0;
+                    \Illuminate\Support\Facades\Cache::put(
+                        $liveUlCacheKey,
+                        ['bytes' => $sessionUlBytes, 'ts' => $nowTs],
+                        now()->addSeconds(120)
+                    );
+
+                    $arpForNoise = [
+                        'dynamic' => !$hasStaticArpOnly,
+                        'complete' => !$arpL2Dead && $arpReachable,
+                        'status' => $arpL2Dead ? 'failed' : ($arpReachable ? 'reachable' : ''),
+                    ];
+                    $downBoundaryTs = $hookOffline ? (float) ($hookState['ts'] ?? 0) : 0.0;
+                    $cpeUploadActive = self::hasGenuineStaticCpeUpload(
+                        $arpForNoise,
+                        $nwStatusStr,
+                        $currentUlBps,
+                        $prevUlBytes,
+                        $sessionUlBytes,
+                        $prevUlTs,
+                        $downBoundaryTs,
+                        $nowTs
+                    );
+
+                    $isOnline = self::evaluateStaticLiveSpeedOnline(
+                        $arpReachable,
+                        $arpL2Dead,
+                        $pingOk,
+                        $nwStatusStr,
+                        $hookOffline,
+                        $currentDlBps,
+                        $currentUlBps,
+                        $cpeUploadActive
+                    );
                 }
 
             } catch (\Exception $e) {
@@ -1911,6 +1988,42 @@ class MikrotikService
         }
 
         return $uploadBps > 0 || $ulDelta > 64;
+    }
+
+    /**
+     * Decide whether a non-PPPoE (Static/DHCP/Wireless CPE) subscriber is online during
+     * live-speed polling without letting RouterOS ARP/probe noise flip offline routers online.
+     */
+    public static function evaluateStaticLiveSpeedOnline(
+        bool $arpReachable,
+        bool $arpL2Dead,
+        bool $pingOk,
+        ?string $nwStatus,
+        bool $hookOffline,
+        int $downloadBps,
+        int $uploadBps,
+        bool $cpeUploadActive = false
+    ): bool {
+        if ($pingOk) {
+            return true;
+        }
+        if ($arpL2Dead && $nwStatus !== 'up') {
+            return false;
+        }
+
+        $genuineTraffic = $cpeUploadActive
+            || $uploadBps >= 8192
+            || ($downloadBps >= 12000 && $uploadBps >= 2048);
+
+        if ($hookOffline || $nwStatus === 'down') {
+            return $genuineTraffic && !$arpL2Dead;
+        }
+
+        if ($arpReachable) {
+            return true;
+        }
+
+        return $genuineTraffic;
     }
 
     public static function isSubscriberOnlineFromBulk(Subscriber $sub, ?array $bulk, $openSession = null, bool $trackUploadBytes = false): bool

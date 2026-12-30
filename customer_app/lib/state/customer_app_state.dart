@@ -144,9 +144,72 @@ class CustomerAppState extends ChangeNotifier {
     }
   }
 
+  bool? _pendingOnlineTarget;
+  int _pendingOnlineStreak = 0;
+
+  bool _resolveStableOnlineState({
+    required bool currentOnline,
+    required bool incomingOnline,
+    ConnectionStateInfo? incomingState,
+    bool immediate = false,
+  }) {
+    if (incomingOnline == currentOnline) {
+      _pendingOnlineTarget = null;
+      _pendingOnlineStreak = 0;
+      return incomingOnline;
+    }
+
+    final statusKey = incomingState?.statusKey.toLowerCase() ?? '';
+    final explicitFault = statusKey == 'fiber_los' ||
+        statusKey == 'power_issue' ||
+        statusKey == 'ap_offline' ||
+        statusKey == 'rebooting';
+    if (immediate || explicitFault) {
+      _pendingOnlineTarget = null;
+      _pendingOnlineStreak = 0;
+      return incomingOnline;
+    }
+
+    if (_pendingOnlineTarget == incomingOnline) {
+      _pendingOnlineStreak++;
+    } else {
+      _pendingOnlineTarget = incomingOnline;
+      _pendingOnlineStreak = 1;
+    }
+    if (_pendingOnlineStreak >= 2) {
+      _pendingOnlineTarget = null;
+      _pendingOnlineStreak = 0;
+      return incomingOnline;
+    }
+    return currentOnline;
+  }
+
+  ConnectionStateInfo? _stabilizeConnectionState(
+    ConnectionStateInfo? existing,
+    ConnectionStateInfo? incoming,
+    bool stableOnline,
+  ) {
+    if (incoming == null) return existing;
+    if (incoming.isOnline == stableOnline) return incoming;
+    if (existing != null && existing.isOnline == stableOnline) {
+      return existing;
+    }
+    return ConnectionStateInfo(
+      isOnline: stableOnline,
+      statusKey: stableOnline ? 'online' : 'offline',
+      reasonCode: stableOnline ? 'online' : 'router_offline',
+      reasonLabel: stableOnline ? 'Online' : 'Offline',
+      badgeLabel: stableOnline ? 'ONLINE' : 'OFFLINE',
+      reasonDetail: incoming.reasonDetail,
+      severity: stableOnline ? 'healthy' : 'danger',
+    );
+  }
+
   Future<void> refreshDashboard() async {
     await _guardAuth(() async {
       final d = await api.fetchDashboard();
+      _pendingOnlineTarget = null;
+      _pendingOnlineStreak = 0;
       dashboard = d;
       customer = d.customer;
       _syncExpiryReminders(d);
@@ -173,9 +236,21 @@ class CustomerAppState extends ChangeNotifier {
     if (cur == null || !isLoggedIn || biometricLocked) return;
     try {
       final live = await api.fetchLiveSpeed();
+      final incomingOnline = live.connectionState?.isOnline ?? live.isOnline;
+      final stableOnline = _resolveStableOnlineState(
+        currentOnline: cur.isOnline,
+        incomingOnline: incomingOnline,
+        incomingState: live.connectionState,
+      );
+      final stableState = _stabilizeConnectionState(
+        cur.connectionState,
+        live.connectionState,
+        stableOnline,
+      );
       dashboard = DashboardPayload(
         customer: cur.customer,
-        isOnline: live.isOnline,
+        isOnline: stableOnline,
+        connectionState: stableState,
         router: cur.router,
         assignedOnt: cur.assignedOnt,
         wirelessAp: cur.wirelessAp,
@@ -191,18 +266,35 @@ class CustomerAppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void _applyWifiOverview(WifiOverview w) {
+  void _applyWifiOverview(WifiOverview w, {bool immediate = false}) {
     wifi = w;
     final cur = dashboard;
     if (cur != null) {
       final effectiveRouter = w.device ?? (w.hasRouter ? cur.router : null);
       final effectiveOnt = w.assignedOnt ?? (w.hasOnt ? cur.assignedOnt : null);
       final effectiveAp = w.wirelessAp ?? cur.wirelessAp;
+      final incomingOnline = w.connectionState?.isOnline ??
+          effectiveRouter?.isOnline ??
+          (effectiveOnt?.isOnline ?? cur.isOnline);
+      final stableOnline = _resolveStableOnlineState(
+        currentOnline: cur.isOnline,
+        incomingOnline: incomingOnline,
+        incomingState: w.connectionState,
+        immediate: immediate,
+      );
+      final stableState = _stabilizeConnectionState(
+        cur.connectionState,
+        w.connectionState,
+        stableOnline,
+      );
+      final keepCurrentRouterForBounce =
+          !immediate && stableOnline == cur.isOnline && incomingOnline != cur.isOnline;
       dashboard = DashboardPayload(
         customer: cur.customer,
-        isOnline: effectiveRouter?.isOnline ?? (effectiveOnt?.isOnline ?? cur.isOnline),
-        router: effectiveRouter,
-        assignedOnt: effectiveOnt,
+        isOnline: stableOnline,
+        connectionState: stableState,
+        router: keepCurrentRouterForBounce ? cur.router : effectiveRouter,
+        assignedOnt: keepCurrentRouterForBounce ? cur.assignedOnt : effectiveOnt,
         wirelessAp: effectiveAp,
         speed: cur.speed,
         usageMonth: cur.usageMonth,
@@ -241,7 +333,7 @@ class CustomerAppState extends ChangeNotifier {
   Future<void> refreshWifi() async {
     await _guardAuth(() async {
       final w = await api.fetchWifi();
-      _applyWifiOverview(w);
+      _applyWifiOverview(w, immediate: true);
       notifyListeners();
     });
   }

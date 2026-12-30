@@ -262,7 +262,11 @@ class CustomerApiClient {
 
   Future<CustomerSpeedData> fetchLiveSpeed() async {
     final map = await _get('/api/customer/speed/live');
-    return CustomerSpeedData.fromJson((map['speed'] as Map<String, dynamic>?) ?? const {});
+    final speedMap = Map<String, dynamic>.from((map['speed'] as Map<String, dynamic>?) ?? const {});
+    if (!speedMap.containsKey('connection_state') && map['connection_state'] is Map<String, dynamic>) {
+      speedMap['connection_state'] = map['connection_state'];
+    }
+    return CustomerSpeedData.fromJson(speedMap);
   }
 
   Uint8List _buildRandomChunk(int length) {

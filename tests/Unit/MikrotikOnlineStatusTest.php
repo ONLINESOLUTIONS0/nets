@@ -144,4 +144,32 @@ class MikrotikOnlineStatusTest extends TestCase
 
         $this->assertFalse(MikrotikService::isSubscriberOnlineFromBulk($sub, $snap, $openSession, false));
     }
+
+    public function test_static_live_speed_rejects_arp_failed_and_probe_noise_when_offline(): void
+    {
+        // Dead dynamic ARP + 400 bps broadcast/probe burst must remain offline
+        $this->assertFalse(
+            MikrotikService::evaluateStaticLiveSpeedOnline(false, true, false, null, false, 400, 0, false)
+        );
+
+        // Permanent ARP with failed ping and small queue noise must remain offline
+        $this->assertFalse(
+            MikrotikService::evaluateStaticLiveSpeedOnline(false, false, false, 'down', true, 1200, 936, false)
+        );
+
+        // Lingering reachable dynamic ARP right after Netwatch/hook down with noise must NOT bounce online
+        $this->assertFalse(
+            MikrotikService::evaluateStaticLiveSpeedOnline(true, false, false, 'down', true, 400, 400, false)
+        );
+
+        // Idle router that replies cleanly to ICMP ping IS online
+        $this->assertTrue(
+            MikrotikService::evaluateStaticLiveSpeedOnline(true, false, true, 'up', false, 0, 0, false)
+        );
+
+        // ICMP-blocked CPE passing genuine bidirectional upload/download traffic stays online
+        $this->assertTrue(
+            MikrotikService::evaluateStaticLiveSpeedOnline(true, false, false, 'down', false, 45000, 12000, true)
+        );
+    }
 }
