@@ -204,4 +204,48 @@ class OltFaultAndPromptTest extends TestCase
         $this->assertSame('B8:19:04:D9:9E:F6', $fdb['1/1/1/3/3'][0]['mac'] ?? null);
         $this->assertCount(2, $fdb);
     }
+
+    public function test_nokia_unprovisioned_parser_handles_spinner_prefix_and_whitespace_rows(): void
+    {
+        $driver = new NokiaIsamDriver();
+
+        $raw = implode("\n", [
+            'alarm-idx |gpon-index   |sernum      |subscriber-locid                                                                                 |actual-us-rate',
+            '----------|-------------|------------|-------------------------------------------------------------------------------------------------|--------------',
+            '-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\| 44         1/1/1/1       ALCLFBCDE554 DEFAULT                                                                                           1.25g         ',
+            '44         1/1/1/1       ALCLFBCDE554 DEFAULT                                                                                           1.25g         ',
+            'unprovision-onu count : 1',
+        ]);
+
+        $parsed = $driver->parseDiscoveredOnus($raw);
+        $this->assertCount(1, $parsed);
+        $this->assertSame('GPON 1/1/1/1', $parsed[0]['pon_port']);
+        $this->assertSame('ALCLFBCDE554', $parsed[0]['serial_number']);
+        $this->assertSame('ALCL', $parsed[0]['vendor']);
+
+        $pipeRaw = implode("\n", [
+            '44 | 1/1/1/2 | ALCL:B2D1DB1D | DEFAULT | 1.25g',
+            '1/1/1/3 | HWTC93220D3E | G-2425G-A',
+        ]);
+        $pipeParsed = $driver->parseDiscoveredOnus($pipeRaw);
+        $this->assertCount(2, $pipeParsed);
+        $this->assertSame('GPON 1/1/1/2', $pipeParsed[0]['pon_port']);
+        $this->assertSame('ALCLB2D1DB1D', $pipeParsed[0]['serial_number']);
+        $this->assertSame('ALCL', $pipeParsed[0]['vendor']);
+        $this->assertSame('GPON 1/1/1/3', $pipeParsed[1]['pon_port']);
+        $this->assertSame('HWTC93220D3E', $pipeParsed[1]['serial_number']);
+        $this->assertSame('HWTC', $pipeParsed[1]['vendor']);
+        $this->assertSame('N/A', $pipeParsed[1]['signal_strength']);
+
+        $cleanAnsi = new \ReflectionMethod($driver, 'cleanAnsi');
+        $cleanAnsi->setAccessible(true);
+        $cleaned = $cleanAnsi->invoke(
+            $driver,
+            "----------|-------------\n-\\|   ont-ploam-diff-reach : no\n-19.100 dBm"
+        );
+        $this->assertSame(
+            "----------|-------------\nont-ploam-diff-reach : no\n-19.100 dBm",
+            $cleaned
+        );
+    }
 }

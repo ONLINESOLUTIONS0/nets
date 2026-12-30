@@ -34,7 +34,9 @@ abstract class AbstractOltDriver implements OltDriverInterface
     {
         $raw = preg_replace('/\x1b\[[0-9;]*[a-zA-Z]/', '', $raw) ?? $raw;
         $raw = str_replace(["\r", "\x08"], '', $raw);
-        return preg_replace('/\[\d+D/', '', $raw) ?? $raw;
+        $raw = preg_replace('/\[\d+D/', '', $raw) ?? $raw;
+        // Strip Nokia ISAM CLI spinner sequences (e.g. "-\|/-\|/" or "-\|   ") without touching separator lines, path slashes, or negative dBm values
+        return preg_replace('/^(?=[\\\\|\/-]*[\\\\|\/])(?![\\\\|\/-]*--)(?!\/\/|\\\\\\\\|\|\|)[\\\\|\/-]{2,}[ \t]*/m', '', $raw) ?? $raw;
     }
 
     protected function parseCpuValue(string $raw): ?string

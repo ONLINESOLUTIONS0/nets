@@ -768,6 +768,19 @@ class OltService
                 ->where('olt_id', $olt->id)
                 ->whereNotIn('serial_number', $seenSerials)
                 ->delete();
+        } elseif (!empty($out['unprovisioned']) && (!empty($discovered) || preg_match('/unprovision-onu\s+count\s*:\s*0\b/i', (string) $out['unprovisioned']))) {
+            // Remove stale 'unauthorized' rows that were unplugged or moved elsewhere when live unprovisioned query succeeded
+            $liveUnprovSerials = array_values(array_unique(array_column($discovered, 'serial_number')));
+            $staleQuery = DB::table('olt_discovered_onus')
+                ->where('olt_id', $olt->id)
+                ->where('status', 'unauthorized')
+                ->where(function ($q) {
+                    $q->where('removal_pending', false)->orWhereNull('removal_pending');
+                });
+            if (!empty($liveUnprovSerials)) {
+                $staleQuery->whereNotIn('serial_number', $liveUnprovSerials);
+            }
+            $staleQuery->delete();
         }
 
         $this->recalculatePortCounts($olt->id);

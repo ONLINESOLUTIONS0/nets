@@ -162,27 +162,36 @@ class NokiaIsamDriver extends AbstractOltDriver
     public function parseDiscoveredOnus(string $raw): array
     {
         $onus = [];
+        $seen = [];
+        $pushOnu = static function (string $rawPort, string $rawSerial, string $sig = 'N/A') use (&$onus, &$seen): void {
+            $parts = explode('/', $rawPort);
+            $ponPort = count($parts) >= 5 ? implode('/', array_slice($parts, 0, 4)) : $rawPort;
+            $serial = str_replace(':', '', strtoupper(trim($rawSerial)));
+            if ($serial === '' || isset($seen[$ponPort . ':' . $serial])) {
+                return;
+            }
+            $seen[$ponPort . ':' . $serial] = true;
+            $onus[] = [
+                'pon_port'        => 'GPON ' . $ponPort,
+                'serial_number'   => $serial,
+                'vendor'          => substr($serial, 0, 4),
+                'signal_strength' => $sig,
+            ];
+        };
+
         foreach (explode("\n", $this->cleanAnsi($raw)) as $line) {
-            if (preg_match('/^\s*\d+\s*\|\s*(\d+\/\d+\/\d+\/\d+(?:\/\d+)?)\s*\|\s*([A-Z0-9:]{10,15})\s*\|/i', $line, $m)) {
-                $parts = explode('/', $m[1]);
-                $ponPort = count($parts) >= 5 ? implode('/', array_slice($parts, 0, 4)) : $m[1];
-                $serial = str_replace(':', '', strtoupper(trim($m[2])));
-                $onus[] = [
-                    'pon_port'        => 'GPON ' . $ponPort,
-                    'serial_number'   => $serial,
-                    'vendor'          => substr($serial, 0, 4),
-                    'signal_strength' => 'N/A',
-                ];
+            if (preg_match('/^\s*(?:\d+\s*\|\s*)?(\d+\/\d+\/\d+\/\d+(?:\/\d+)?)\s*\|\s*([A-Z0-9:]{10,15})\s*(?:\||$)/i', $line, $m)) {
+                $pushOnu($m[1], $m[2]);
+                continue;
+            }
+            // Real Nokia ISAM 7362 "show pon unprovision-onu" rows are whitespace-delimited after the pipe header:
+            // e.g. "44         1/1/1/1       ALCLFBCDE554 DEFAULT ... 1.25g"
+            if (preg_match('/^\s*\d+\s+(\d+\/\d+\/\d+\/\d+(?:\/\d+)?)\s+([A-Z0-9]{4}:?[A-Z0-9]{8})\b/i', $line, $m)) {
+                $pushOnu($m[1], $m[2]);
                 continue;
             }
             if (preg_match('/(\d+\/\d+\/\d+(?:\/\d+)?)\s+([A-Z0-9:]{10,15})\s+\w+\s+(-?\d+\.?\d*)\s*dBm/i', $line, $m)) {
-                $serial = str_replace(':', '', strtoupper(trim($m[2])));
-                $onus[] = [
-                    'pon_port'        => 'GPON ' . preg_replace('/\/\d+$/', '', $m[1]),
-                    'serial_number'   => $serial,
-                    'vendor'          => substr($serial, 0, 4),
-                    'signal_strength' => $m[3] . ' dBm',
-                ];
+                $pushOnu(preg_replace('/\/\d+$/', '', $m[1]), $m[2], $m[3] . ' dBm');
             }
         }
         return $onus;
