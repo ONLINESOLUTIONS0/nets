@@ -1978,14 +1978,25 @@ class EngineerApiController extends Controller
             'zone_id' => $onu->zone_id ?: $subscriber->zone_id,
             'removal_pending' => false,
         ]);
+
+        $provSvc = app(\App\Services\SubscriberRouterProvisioningService::class);
+        $provRes = $provSvc->assignSubscriberToOnu($onu->fresh(), (int) $subscriber->id, [
+            'skip_onu_update'   => true,
+            'preserve_onu_name' => true,
+        ]);
+        $note = $provSvc->formatResultNote($provRes);
+
         AuditLog::log('OLT', 'Link ONU Subscriber', "Linked ONU {$onu->serial_number} to {$subscriber->full_name} via Field App.");
 
         return response()->json([
             'status' => 'ok',
-            'message' => 'Customer linked to ONT/FAT port successfully.',
+            'message' => 'Customer linked to ONT/FAT port successfully.' . ($note !== '' ? " {$note}" : ''),
             'subscriber_id' => (int) $subscriber->id,
             'subscriber_name' => $subscriber->full_name ?: $subscriber->username,
             'subscriber_phone' => $subscriber->phone,
+            'router_replaced' => (bool) ($provRes['replaced'] ?? false),
+            'replaced_serials' => $provRes['replaced_serials'] ?? [],
+            'acs_provision_status' => $provRes['provision']['status'] ?? null,
         ]);
     }
 
@@ -2681,8 +2692,18 @@ class EngineerApiController extends Controller
                 if ($onu) {
                     $onu->update($onuAttrs);
                 } else {
-                    OltDiscoveredOnu::create($onuAttrs);
+                    $onu = OltDiscoveredOnu::create($onuAttrs);
                 }
+
+                app(\App\Services\SubscriberRouterProvisioningService::class)->assignSubscriberToOnu(
+                    $onu->fresh(),
+                    (int) $sub->id,
+                    [
+                        'skip_onu_update'   => true,
+                        'preserve_onu_name' => true,
+                        'sync_mikrotik_arp' => false,
+                    ]
+                );
 
                 $portKey = (string) ((int) $data['odb_port']);
                 $labels = $odb->port_labels ?: [];

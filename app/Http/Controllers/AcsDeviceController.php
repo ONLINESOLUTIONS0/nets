@@ -369,8 +369,17 @@ class AcsDeviceController extends Controller
             'subscriber_id' => 'nullable|exists:subscribers,id',
         ]);
 
-        $acs_device->update($validated);
-        return redirect()->route('acs-devices.index')->with('success', 'ACS Device updated successfully.');
+        $newSubId = !empty($validated['subscriber_id']) ? (int) $validated['subscriber_id'] : null;
+        $acs_device->update(collect($validated)->except('subscriber_id')->all());
+
+        $provSvc = app(\App\Services\SubscriberRouterProvisioningService::class);
+        $provRes = $provSvc->assignSubscriberToAcsDevice($acs_device->fresh(), $newSubId);
+        $note    = $provSvc->formatResultNote($provRes);
+
+        return redirect()->route('acs-devices.index')->with(
+            'success',
+            'ACS Device updated successfully.' . ($note !== '' ? " {$note}" : '')
+        );
     }
 
     public function destroy(AcsDevice $acs_device)
@@ -1188,10 +1197,17 @@ class AcsDeviceController extends Controller
             }
 
             $builtinAcs = app(\App\Services\BuiltinAcsService::class);
+            $provSvc    = app(\App\Services\SubscriberRouterProvisioningService::class);
             $unassigned = AcsDevice::whereNull('subscriber_id')->get();
             $linked = 0;
+            $provisioned = 0;
             foreach ($unassigned as $cpe) {
-                if ($builtinAcs->syncAndAutoLinkDevice($cpe)) {
+                $matchedSubId = $builtinAcs->syncAndAutoLinkDevice($cpe);
+                if ($matchedSubId) {
+                    $res = $provSvc->assignSubscriberToAcsDevice($cpe->fresh(), (int) $matchedSubId, false, true);
+                    if (!empty($res['provision']['queued'])) {
+                        $provisioned++;
+                    }
                     $linked++;
                     continue;
                 }
@@ -1202,12 +1218,19 @@ class AcsDeviceController extends Controller
                     $t['wan_ip'] ?? $cpe->ip_address
                 );
                 if ($subId) {
-                    $cpe->update(['subscriber_id' => $subId]);
+                    $sub = \App\Models\Subscriber::find($subId);
+                    if ($sub && $provSvc->shouldPreventStaleMacTakeover($sub, (string) $cpe->serial_number)) {
+                        continue;
+                    }
+                    $res = $provSvc->assignSubscriberToAcsDevice($cpe->fresh(), (int) $subId, false, true);
+                    if (!empty($res['provision']['queued'])) {
+                        $provisioned++;
+                    }
                     $linked++;
                 }
             }
 
-            return back()->with('success', "Auto-linking complete: matched {$linked} unassigned CPE(s) to subscribers.");
+            return back()->with('success', "Auto-linking complete: matched {$linked} unassigned CPE(s) to subscribers ({$provisioned} auto-provisioned).");
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }

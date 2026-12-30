@@ -897,10 +897,25 @@ class OltController extends Controller
             'authorized_at'     => now(),
         ]);
 
+        $assignNote = '';
+        if ($subscriberId) {
+            $provRes = app(\App\Services\SubscriberRouterProvisioningService::class)->assignSubscriberToOnu(
+                $onu->fresh(),
+                (int) $subscriberId,
+                ['skip_onu_update' => true, 'preserve_onu_name' => true]
+            );
+            $assignNote = app(\App\Services\SubscriberRouterProvisioningService::class)->formatResultNote($provRes);
+        }
+
         $this->oltService->recalculatePortCounts($olt->id);
         AuditLog::log('OLT', 'Authorize ONU', "Authorized {$onu->serial_number} on {$onu->pon_port} (ONT-ID {$nextOntId}, VLAN {$vlan}).");
 
-        return back()->with('success', $this->okMsg($cli, "ONU '{$onu->serial_number}' authorized on {$onu->pon_port} (ONT ID {$nextOntId}, VLAN {$vlan}) and confirmed on the OLT."));
+        $baseMsg = "ONU '{$onu->serial_number}' authorized on {$onu->pon_port} (ONT ID {$nextOntId}, VLAN {$vlan}) and confirmed on the OLT.";
+        if ($assignNote !== '') {
+            $baseMsg .= " {$assignNote}";
+        }
+
+        return back()->with('success', $this->okMsg($cli, $baseMsg));
     }
 
     public function updatePort(Request $request, Olt $olt, $portId)
@@ -1143,8 +1158,8 @@ class OltController extends Controller
         $oldTr069 = (bool) $onu->tr069_enabled;
         $newTr069 = $request->boolean('tr069_enabled');
         $onuType = !empty($data['onu_type_id']) ? OltOnuType::find($data['onu_type_id']) : null;
-        $down = $data['download_profile'] ?: $oldDown ?: '50M';
-        $up = $data['upload_profile'] ?: $down;
+        $down = ($data['download_profile'] ?? null) ?: $oldDown ?: '50M';
+        $up = ($data['upload_profile'] ?? null) ?: $down;
         $newVlan = !empty($data['vlan']) ? (int) $data['vlan'] : $oldVlan;
         $tr069Vlan = 100;
         if ($err = $this->odbPortError($data['odb_id'] ?? null, $data['odb_port'] ?? null, $onu->id)) {
@@ -1165,22 +1180,35 @@ class OltController extends Controller
         // Panel-only fields are always saved; TR-069 CLI toggle defers DB commit until OLT confirms.
         $onu->update([
             'name'            => $resolvedName !== '' ? $resolvedName : null,
-            'subscriber_id'   => $onu->removal_pending ? null : ($data['subscriber_id'] ?: null),
-            'zone_id'         => ($data['zone_id'] ?: null) ?? ($linkedSub?->zone_id ?: null),
-            'odb_id'          => $data['odb_id'] ?: null,
-            'odb_port'        => $data['odb_port'] ?: null,
-            'onu_type_id'     => $data['onu_type_id'] ?: null,
+            'subscriber_id'   => $onu->removal_pending ? null : ($data['subscriber_id'] ?? null ?: null),
+            'zone_id'         => (($data['zone_id'] ?? null) ?: null) ?? ($linkedSub?->zone_id ?: null),
+            'odb_id'          => ($data['odb_id'] ?? null) ?: null,
+            'odb_port'        => ($data['odb_port'] ?? null) ?: null,
+            'onu_type_id'     => ($data['onu_type_id'] ?? null) ?: null,
             'onu_model'       => $onuType ? $onuType->name : $onu->onu_model,
             'connection_mode' => $data['connection_mode'],
             'wan_mode'        => $data['wan_mode'],
             'catv_enabled'    => $request->boolean('catv_enabled'),
             'voip_enabled'    => $request->boolean('voip_enabled'),
             'tr069_enabled'   => empty($tr069Cmds) ? $newTr069 : $oldTr069,
-            'address_note'    => $data['address_note'],
+            'address_note'    => $data['address_note'] ?? null,
         ]);
+
         AuditLog::log('OLT', 'Update ONU Config', "Updated ONU {$onu->serial_number} service details.");
 
         $messages = [];
+
+        if (!empty($onu->subscriber_id)) {
+            $provSvc = app(\App\Services\SubscriberRouterProvisioningService::class);
+            $provRes = $provSvc->assignSubscriberToOnu($onu->fresh(), (int) $onu->subscriber_id, [
+                'skip_onu_update'   => true,
+                'preserve_onu_name' => true,
+            ]);
+            $note = $provSvc->formatResultNote($provRes);
+            if ($note !== '') {
+                $messages[] = rtrim($note, '.');
+            }
+        }
 
         // OLT-affecting fields: only saved once the OLT confirmed.
         if ($newVlan !== null && $newVlan !== $oldVlan && $onu->ont_id) {
@@ -1450,16 +1478,17 @@ class OltController extends Controller
         }
         $onu->update($updates);
 
-        if ($sub && \App\Services\BuiltinAcsService::normalizeMac($sub->mac_address) === null) {
-            $synthetic = $this->oltService->generateMacFromSerial((string) $onu->serial_number, $onu->vendor);
-            $realOnuMac = \App\Services\BuiltinAcsService::normalizeMac($onu->mac_address);
-            if ($realOnuMac && strcasecmp($realOnuMac, $synthetic) !== 0) {
-                $sub->update(['mac_address' => $realOnuMac]);
-            }
-        }
+        $provSvc = app(\App\Services\SubscriberRouterProvisioningService::class);
+        $provRes = $provSvc->assignSubscriberToOnu($onu->fresh(), $sub?->id, [
+            'skip_onu_update'   => true,
+            'preserve_onu_name' => true,
+        ]);
+        $note = $provSvc->formatResultNote($provRes);
 
         AuditLog::log('OLT', 'Link ONU', "ONU {$onu->serial_number} " . ($sub ? "linked to subscriber '{$sub->full_name}'." : 'unlinked from its subscriber.'));
-        return back()->with('success', $sub ? "ONU '{$onu->serial_number}' linked to {$sub->full_name}. If that subscriber is deleted, this ONT will be removed from the OLT." : "ONU '{$onu->serial_number}' unlinked.");
+        return back()->with('success', $sub
+            ? ("ONU '{$onu->serial_number}' linked to {$sub->full_name}." . ($note !== '' ? " {$note}" : '') . " If that subscriber is deleted, this ONT will be removed from the OLT.")
+            : "ONU '{$onu->serial_number}' unlinked.");
     }
 
     // Slot/card changes are intentionally NOT automated: cards are synced read-only from the OLT.

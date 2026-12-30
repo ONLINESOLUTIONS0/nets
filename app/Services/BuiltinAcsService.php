@@ -223,6 +223,7 @@ class BuiltinAcsService
         $this->maybeQueueDiagnosticsRefresh($device, $events, $root);
         $this->syncDeviceColumns($device, $flat);
         $this->autoLinkSubscriber($device, $flat);
+        app(SubscriberRouterProvisioningService::class)->provisionSubscriberWanIfLinked($device->fresh(), $flat);
 
         $sid = Str::random(40);
         Cache::put("cwmp_sess:{$sid}", ['device_id' => $device->id, 'rpcs' => 0], now()->addMinutes(10));
@@ -627,6 +628,7 @@ class BuiltinAcsService
             $flat = $this->flatParameters($device->id);
             $this->syncDeviceColumns($device, $flat);
             $this->autoLinkSubscriber($device, $flat);
+            app(SubscriberRouterProvisioningService::class)->provisionSubscriberWanIfLinked($device->fresh(), $flat);
             return;
         }
 
@@ -639,8 +641,46 @@ class BuiltinAcsService
             $value = json_decode((string) $task->value, true) ?: [];
             if (($value['tag'] ?? '') === 'provision' && !empty($value['hash'])) {
                 $this->storeParameters($device->id, ['_acs.provision_hash' => (string) $value['hash']]);
+            } elseif (($value['tag'] ?? '') === 'wan_auto_provision' && !empty($value['hash'])) {
+                $this->storeParameters($device->id, [
+                    '_acs.wan_provision_hash'        => (string) $value['hash'],
+                    '_acs.wan_provisioned_sub_id'    => (string) ($value['subscriber_id'] ?? $device->subscriber_id ?? ''),
+                    '_acs.wan_provision_failed_hash' => '',
+                ]);
             }
             $this->markTask($task->id, 'completed');
+            return;
+        }
+
+        if ($method === 'AddObjectResponse' && $task) {
+            $value = json_decode((string) $task->value, true) ?: [];
+            $inst  = (int) $this->firstText($msg['xp'], $msg['node'], 'InstanceNumber');
+            $this->markTask($task->id, 'completed', $inst > 0 ? "Instance {$inst}" : null);
+
+            if (($value['tag'] ?? '') === 'wan_add_ppp' && $inst > 0 && !empty($value['conn_dev_prefix'])) {
+                $connPre    = (string) $value['conn_dev_prefix'];
+                $fullParams = [];
+                foreach ((array) ($value['ppp_params'] ?? []) as $p) {
+                    if (is_array($p) && count($p) >= 2) {
+                        $fullParams[] = [
+                            "{$connPre}WANPPPConnection.{$inst}." . ltrim((string) $p[0], '.'),
+                            (string) $p[1],
+                            (string) ($p[2] ?? 'xsd:string'),
+                        ];
+                    }
+                }
+                foreach (array_keys((array) ($value['disable_ip_conns'] ?? [])) as $ipIdx) {
+                    $fullParams[] = ["{$connPre}WANIPConnection.{$ipIdx}.Enable", 'false', 'xsd:boolean'];
+                }
+                if ($fullParams) {
+                    $this->queueTask($device, 'SetParameterValues', [
+                        'tag'           => 'wan_auto_provision',
+                        'hash'          => (string) ($value['hash'] ?? ''),
+                        'subscriber_id' => (int) ($value['subscriber_id'] ?? $device->subscriber_id ?? 0),
+                        'params'        => $fullParams,
+                    ], [], false);
+                }
+            }
             return;
         }
 
@@ -691,18 +731,22 @@ class BuiltinAcsService
         }
         $this->markTask($task->id, 'failed', trim("{$code}|{$text}", '|'));
 
+        $value = json_decode((string) $task->value, true) ?: [];
+
         // Atomic SetParameterValues failed only because some names do not exist on this firmware: retry once without them.
-        if ($badNames) {
-            $value = json_decode((string) $task->value, true) ?: [];
-            if (empty($value['retry'])) {
-                $params = (array) $this->resolveTaskParams($device, $task);
-                $remaining = array_values(array_filter($params, fn ($p) => !in_array($p[0], $badNames, true)));
-                if ($remaining && count($remaining) < count($params)) {
-                    $value['params'] = $remaining;
-                    $value['retry'] = 1;
-                    $this->queueTask($device, 'SetParameterValues', $value, [], false);
-                }
+        if ($badNames && empty($value['retry'])) {
+            $params = (array) $this->resolveTaskParams($device, $task);
+            $remaining = array_values(array_filter($params, fn ($p) => !in_array($p[0], $badNames, true)));
+            if ($remaining && count($remaining) < count($params)) {
+                $value['params'] = $remaining;
+                $value['retry'] = 1;
+                $this->queueTask($device, 'SetParameterValues', $value, [], false);
+                return;
             }
+        }
+
+        if (in_array($value['tag'] ?? '', ['wan_auto_provision', 'wan_add_ppp'], true) && !empty($value['hash'])) {
+            $this->storeParameters($device->id, ['_acs.wan_provision_failed_hash' => (string) $value['hash']]);
         }
     }
 
@@ -1370,8 +1414,24 @@ class BuiltinAcsService
     private function autoLinkSubscriber(AcsDevice $device, array $flat): ?int
     {
         try {
-            $idInfo = $this->extractNetworkIdentity($flat);
-            $subId = $device->subscriber_id ? (int) $device->subscriber_id : null;
+            $idInfo         = $this->extractNetworkIdentity($flat);
+            $subId          = $device->subscriber_id ? (int) $device->subscriber_id : null;
+            $matchedFromOlt = false;
+
+            // Priority 1: Explicit OLT ONU serial link takes precedence over stale WAN/MAC heuristics.
+            if (!$subId && !empty($device->serial_number)) {
+                $onuSub = DB::table('olt_discovered_onus')
+                    ->whereRaw('UPPER(serial_number) = ?', [strtoupper(trim((string) $device->serial_number))])
+                    ->whereNotNull('subscriber_id')
+                    ->where('removal_pending', false)
+                    ->orderByRaw("CASE WHEN oper_status = 'online' THEN 0 ELSE 1 END")
+                    ->orderByDesc('id')
+                    ->value('subscriber_id');
+                if ($onuSub && Subscriber::where('id', $onuSub)->exists()) {
+                    $subId          = (int) $onuSub;
+                    $matchedFromOlt = true;
+                }
+            }
 
             if (!$subId) {
                 foreach ($idInfo['pppoe_users'] as $pppoe) {
@@ -1409,39 +1469,60 @@ class BuiltinAcsService
                 }
             }
 
-            if (!$subId && !empty($device->serial_number)) {
-                $onuSub = DB::table('olt_discovered_onus')
-                    ->where('serial_number', $device->serial_number)
-                    ->whereNotNull('subscriber_id')
-                    ->where('removal_pending', false)
-                    ->orderByRaw("CASE WHEN oper_status = 'online' THEN 0 ELSE 1 END")
-                    ->orderByDesc('id')
-                    ->value('subscriber_id');
-                if ($onuSub && Subscriber::where('id', $onuSub)->exists()) {
-                    $subId = (int) $onuSub;
-                }
-            }
-
             if (!$subId) {
                 return null;
             }
 
+            $sub = Subscriber::find($subId);
+            if (!$sub) {
+                return null;
+            }
+
             $wasUnassigned = empty($device->subscriber_id);
+            $provSvc       = app(SubscriberRouterProvisioningService::class);
+            if ($wasUnassigned && !$matchedFromOlt && $provSvc->shouldPreventStaleMacTakeover($sub, (string) $device->serial_number)) {
+                return null;
+            }
+
             if ($wasUnassigned) {
                 $device->update(['subscriber_id' => (int) $subId]);
             }
 
-            $sub = Subscriber::find($subId);
-            if ($sub) {
-                $subUpd = [];
-                if (empty($sub->acs_device_id)) {
+            if ($matchedFromOlt) {
+                AcsDevice::where('subscriber_id', $sub->id)
+                    ->where('id', '!=', $device->id)
+                    ->update(['subscriber_id' => null]);
+            }
+
+            $subUpd = [];
+            if ($matchedFromOlt || empty($sub->acs_device_id)) {
+                if ((int) ($sub->acs_device_id ?: 0) !== (int) $device->id) {
                     $subUpd['acs_device_id'] = $device->id;
                 }
-                if (empty($sub->mac_address) && $idInfo['best_mac']) {
-                    $subUpd['mac_address'] = $idInfo['best_mac'];
-                }
-                if ($subUpd) {
-                    $sub->update($subUpd);
+            }
+            $oltSvc      = app(OltService::class);
+            $synthAcsMac = !empty($device->serial_number)
+                ? $oltSvc->generateMacFromSerial((string) $device->serial_number, $device->manufacturer)
+                : null;
+            $realBestMac = ($idInfo['best_mac'] && (!$synthAcsMac || strcasecmp($idInfo['best_mac'], $synthAcsMac) !== 0))
+                ? $idInfo['best_mac']
+                : null;
+
+            if ($realBestMac && (empty($sub->mac_address) || ($matchedFromOlt && strcasecmp((string) $sub->mac_address, $realBestMac) !== 0))) {
+                $subUpd['mac_address'] = $realBestMac;
+            }
+
+            $macUpdated = array_key_exists('mac_address', $subUpd)
+                && strcasecmp((string) ($sub->mac_address ?? ''), (string) $subUpd['mac_address']) !== 0;
+
+            if ($subUpd) {
+                $sub->update($subUpd);
+            }
+            if ($macUpdated && !app()->runningUnitTests() && !empty($sub->router_id)) {
+                try {
+                    app(MikrotikService::class)->syncArpBinding($sub->fresh());
+                } catch (\Throwable $e) {
+                    Log::warning('Built-in ACS auto-link MikroTik ARP sync failed: ' . $e->getMessage());
                 }
             }
 
@@ -1457,8 +1538,8 @@ class BuiltinAcsService
                     if (empty($targetOnu->subscriber_id)) {
                         $onuUpd['subscriber_id'] = (int) $subId;
                     }
-                    if ($idInfo['best_mac'] && $targetOnu->mac_address !== $idInfo['best_mac']) {
-                        $onuUpd['mac_address'] = $idInfo['best_mac'];
+                    if ($realBestMac && $targetOnu->mac_address !== $realBestMac) {
+                        $onuUpd['mac_address'] = $realBestMac;
                     }
                     if ($onuUpd) {
                         DB::table('olt_discovered_onus')->where('id', $targetOnu->id)->update($onuUpd);
