@@ -1135,6 +1135,15 @@ class _WifiScreenState extends State<WifiScreen> {
                             badge: '${wifi.hosts.length}',
                           ),
                         ),
+                        if (wifi.hosts.any((h) => h.active && !h.blocked))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: StatusPill(
+                              label: '${wifi.hosts.where((h) => h.active && !h.blocked).length} Online',
+                              color: AppTheme.emerald,
+                              icon: Icons.circle,
+                            ),
+                          ),
                         if (wifi.hosts.any((h) => h.blocked))
                           StatusPill(
                             label: '${wifi.hosts.where((h) => h.blocked).length} Blocked',

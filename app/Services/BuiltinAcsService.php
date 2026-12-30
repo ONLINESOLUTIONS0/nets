@@ -286,12 +286,27 @@ class BuiltinAcsService
         $booted = (bool) array_intersect($events, ['0 BOOTSTRAP', '1 BOOT']);
         $last = (int) ($flat['_acs.last_refresh'] ?? 0);
         if (!$booted && $last > time() - 6 * 3600) {
+            // Keep connected Wi-Fi & LAN hosts fresh every 3 minutes without running a full parameter dump
+            $lastHosts = (int) ($flat['_acs.last_hosts_refresh'] ?? 0);
+            if ($lastHosts <= time() - 180 && !$this->hasOpenTaggedTask($device->id, 'hosts_refresh')) {
+                $this->storeParameters($device->id, ['_acs.last_hosts_refresh' => (string) time()]);
+                foreach ([
+                    'InternetGatewayDevice.LANDevice.1.WLANConfiguration.',
+                    'InternetGatewayDevice.LANDevice.1.Hosts.',
+                ] as $hName) {
+                    $this->queueTask($device, 'GetParameterValues', ['tag' => 'hosts_refresh', 'names' => [$hName]], [], false);
+                }
+            }
             return;
         }
         if ($this->hasOpenTaggedTask($device->id, 'auto_refresh')) {
             return;
         }
-        $this->storeParameters($device->id, ['_acs.last_refresh' => (string) time()]);
+        $nowStr = (string) time();
+        $this->storeParameters($device->id, [
+            '_acs.last_refresh' => $nowStr,
+            '_acs.last_hosts_refresh' => $nowStr,
+        ]);
         foreach ($this->fullRefreshNames($root) as $name) {
             $this->queueTask($device, 'GetParameterValues', ['tag' => 'auto_refresh', 'names' => [$name]], [], false);
         }
@@ -493,7 +508,10 @@ class BuiltinAcsService
             'GetParameterValues', 'getParameterValues' => (array) ($value['names'] ?? []),
             'refreshObject' => $this->objectNamesFor((string) ($value['objectName'] ?? ''), $root),
             'RefreshParams' => $this->fullRefreshNames($root),
-            'RefreshWiFi2G', 'RefreshWiFi5G' => ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.'],
+            'RefreshWiFi2G', 'RefreshWiFi5G' => [
+                'InternetGatewayDevice.LANDevice.1.WLANConfiguration.',
+                'InternetGatewayDevice.LANDevice.1.Hosts.',
+            ],
             'RefreshPing' => ['InternetGatewayDevice.IPPingDiagnostics.'],
             'RefreshTraceRoute' => ['InternetGatewayDevice.TraceRouteDiagnostics.'],
             'RefreshSpeedTest' => ['InternetGatewayDevice.DownloadDiagnostics.'],

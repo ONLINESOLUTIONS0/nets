@@ -151,21 +151,10 @@ class PortalWifiController extends Controller
                         }
                     }
 
-                    $hostsNode = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.Hosts.Host');
-                    if (is_array($hostsNode)) {
-                        foreach ($hostsNode as $key => $host) {
-                            if (is_array($host) && isset($host['MACAddress']) && !str_starts_with($key, '_')) {
-                                $extracted['hosts'][] = [
-                                    'mac' => data_get($host, 'MACAddress._value', 'N/A'),
-                                    'ip' => data_get($host, 'IPAddress._value', 'N/A'),
-                                    'name' => data_get($host, 'HostName._value', 'Unknown'),
-                                    'active' => data_get($host, 'Active._value', '0'),
-                                    'interface_type' => data_get($host, 'InterfaceType._value', ''),
-                                ];
-                            }
-                        }
-                    }
-                    $extracted['hosts'] = $this->enrichHostsWithBlockedState($acsDevice->id, $extracted['hosts']);
+                    $extracted['hosts'] = $this->enrichHostsWithBlockedState(
+                        $acsDevice->id,
+                        $this->extractLanHostsFromDeviceData($deviceData)
+                    );
                 }
             } catch (\Exception $e) {
                 // Ignore exceptions, $extracted stays empty
@@ -173,6 +162,126 @@ class PortalWifiController extends Controller
         }
 
         return $extracted;
+    }
+
+    /**
+     * Extract LAN/Wi-Fi hosts from BOTH Hosts.Host.* and WLANConfiguration.{i}.AssociatedDevice.*
+     * so Wi-Fi clients omitted from or marked inactive in Hosts.Host (e.g. Huawei FS-HGR2001VW-D) still appear live.
+     */
+    public function extractLanHostsFromDeviceData(array $deviceData): array
+    {
+        $hostsByMac = [];
+        $hostsWithoutMac = [];
+
+        $hostsNode = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.Hosts.Host');
+        if (is_array($hostsNode)) {
+            foreach ($hostsNode as $key => $host) {
+                if (!is_array($host) || str_starts_with((string) $key, '_')) {
+                    continue;
+                }
+                $rawMac = trim((string) data_get($host, 'MACAddress._value', ''));
+                $normMac = $this->normalizeMac($rawMac);
+                if ($normMac === '' && $rawMac === '') {
+                    continue;
+                }
+                $ip = trim((string) data_get($host, 'IPAddress._value', '')) ?: 'N/A';
+                $rawName = trim((string) data_get($host, 'HostName._value', ''));
+                $active = in_array(strtolower(trim((string) data_get($host, 'Active._value', '0'))), ['1', 'true', 'yes'], true) ? '1' : '0';
+                $ifType = trim((string) data_get($host, 'InterfaceType._value', ''));
+
+                $entry = [
+                    'mac' => $normMac !== '' ? $normMac : $rawMac,
+                    'ip' => $ip,
+                    'name' => $rawName !== '' ? $rawName : $this->friendlyFallbackDeviceName($normMac ?: $rawMac, $ifType),
+                    'active' => $active,
+                    'interface_type' => $ifType,
+                ];
+                if ($normMac !== '') {
+                    $hostsByMac[$normMac] = $entry;
+                } else {
+                    $hostsWithoutMac[] = $entry;
+                }
+            }
+        }
+
+        // Merge live associated wireless stations across all SSIDs (2.4 GHz & 5 GHz)
+        $wlanConfigs = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration');
+        if (is_array($wlanConfigs)) {
+            foreach ($wlanConfigs as $wKey => $wlan) {
+                if (!is_array($wlan) || str_starts_with((string) $wKey, '_')) {
+                    continue;
+                }
+                $assocNode = data_get($wlan, 'AssociatedDevice');
+                if (!is_array($assocNode)) {
+                    continue;
+                }
+                $band = strtolower((string) data_get($wlan, 'OperatingFrequencyBand._value', ''));
+                $std = strtolower((string) data_get($wlan, 'Standard._value', ''));
+                $channel = (int) data_get($wlan, 'Channel._value', 0);
+                $is5g = str_contains($band, '5g') || str_contains($std, 'ac') || str_contains($std, 'ax') || $channel >= 36;
+                $wlanIf = $is5g ? '802.11ac' : '802.11';
+
+                foreach ($assocNode as $aKey => $assoc) {
+                    if (!is_array($assoc) || str_starts_with((string) $aKey, '_')) {
+                        continue;
+                    }
+                    $rawAssocMac = trim((string) (
+                        data_get($assoc, 'AssociatedDeviceMACAddress._value')
+                        ?? data_get($assoc, 'MACAddress._value')
+                        ?? ''
+                    ));
+                    $normMac = $this->normalizeMac($rawAssocMac);
+                    if ($normMac === '') {
+                        continue;
+                    }
+                    $authState = data_get($assoc, 'AssociatedDeviceAuthenticationState._value');
+                    if ($authState !== null && in_array(strtolower(trim((string) $authState)), ['0', 'false'], true)) {
+                        continue;
+                    }
+                    $assocIp = trim((string) (
+                        data_get($assoc, 'AssociatedDeviceIPAddress._value')
+                        ?? data_get($assoc, 'IPAddress._value')
+                        ?? ''
+                    ));
+                    $assocName = trim((string) (
+                        data_get($assoc, 'AssociatedDeviceHostName._value')
+                        ?? data_get($assoc, 'HostName._value')
+                        ?? ''
+                    ));
+
+                    if (isset($hostsByMac[$normMac])) {
+                        $hostsByMac[$normMac]['active'] = '1';
+                        if (($hostsByMac[$normMac]['ip'] === 'N/A' || $hostsByMac[$normMac]['ip'] === '-' || $hostsByMac[$normMac]['ip'] === '') && $assocIp !== '') {
+                            $hostsByMac[$normMac]['ip'] = $assocIp;
+                        }
+                        if ($hostsByMac[$normMac]['interface_type'] === '') {
+                            $hostsByMac[$normMac]['interface_type'] = $wlanIf;
+                        }
+                        if ($assocName !== '' && str_starts_with($hostsByMac[$normMac]['name'], 'Connected ')) {
+                            $hostsByMac[$normMac]['name'] = $assocName;
+                        }
+                    } else {
+                        $hostsByMac[$normMac] = [
+                            'mac' => $normMac,
+                            'ip' => $assocIp !== '' ? $assocIp : 'N/A',
+                            'name' => $assocName !== '' ? $assocName : $this->friendlyFallbackDeviceName($normMac, $wlanIf),
+                            'active' => '1',
+                            'interface_type' => $wlanIf,
+                        ];
+                    }
+                }
+            }
+        }
+
+        return array_values(array_merge(array_values($hostsByMac), $hostsWithoutMac));
+    }
+
+    private function friendlyFallbackDeviceName(string $mac, string $interfaceType): string
+    {
+        $cleanHex = preg_replace('/[^0-9A-Fa-f]/', '', $mac) ?? '';
+        $suffix = strlen($cleanHex) >= 4 ? strtoupper(substr($cleanHex, -4)) : '';
+        $prefix = stripos($interfaceType, 'ethernet') !== false ? 'LAN Device' : 'Wi-Fi Device';
+        return $suffix !== '' ? "{$prefix} ({$suffix})" : $prefix;
     }
 
     public function enrichHostsWithBlockedState(int $deviceId, array $rawHosts): array
@@ -235,6 +344,13 @@ class PortalWifiController extends Controller
                 ];
             }
         }
+
+        usort($out, function (array $a, array $b) {
+            $rank = fn (array $row) => !empty($row['blocked'])
+                ? 2
+                : ((string) ($row['active'] ?? '0') === '1' ? 0 : 1);
+            return $rank($a) <=> $rank($b);
+        });
 
         return $out;
     }
@@ -615,19 +731,11 @@ class PortalWifiController extends Controller
             return $this->applyBlockHost($acsDevice, $values);
         }
 
-        \DB::table('acs_tasks')->insert([
-            'device_id' => $acsDevice->id,
-            'command' => $command,
-            'value' => $payload,
-            'status' => 'pending',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
         try {
             $acsService = app(\App\Services\GenieAcsService::class);
             if ($command === 'RefreshWiFi2G' || $command === 'RefreshWiFi5G') {
-                $acsService->refreshObject($acsDevice->serial_number, "InternetGatewayDevice.LANDevice.1.WLANConfiguration");
+                $acsService->refreshObject($acsDevice->serial_number, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration');
+                $acsService->refreshObject($acsDevice->serial_number, 'InternetGatewayDevice.LANDevice.1.Hosts');
             } elseif ($command === 'ChangeWiFi2G' || $command === 'ChangeWiFi5G') {
                 $values = json_decode((string) $payload, true) ?: [];
                 $idx = $values['idx'] ?? ($command === 'ChangeWiFi2G' ? '1' : '5');

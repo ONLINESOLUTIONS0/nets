@@ -343,4 +343,71 @@ class CustomerSpeedFastConfigTest extends TestCase
         $this->assertFalse($dashDownJson['wireless_ap']['available'] ?? true);
         $this->assertSame('Wireless AP Offline', $dashDownJson['wireless_ap']['status_label'] ?? null);
     }
+
+    public function test_wifi_host_extraction_merges_associated_devices_and_upgrades_stale_hosts(): void
+    {
+        $sub = new Subscriber();
+        $sub->username = 'shop_wifi_test';
+        $sub->full_name = 'SHOP WIFI';
+        $sub->password = bcrypt('secret123');
+        $sub->status = 'Active';
+        $sub->save();
+
+        $dev = \App\Models\AcsDevice::create([
+            'subscriber_id' => $sub->id,
+            'serial_number' => 'HWTC93220D2E',
+            'manufacturer' => 'Huawei',
+            'model_name' => 'FS-HGR2001VW-D',
+            'status' => 'online',
+            'last_inform' => now(),
+        ]);
+
+        // Blocked MAC from history + 1 wired host in Hosts.Host + 1 Wi-Fi client ONLY in AssociatedDevice + 1 stale active=0 host that IS associated on 5G
+        app(\App\Services\BuiltinAcsService::class)->storeParameters($dev->id, [
+            '_acs.blocked_macs' => json_encode(['AA:BB:CC:DD:EE:FF']),
+            '_acs.blocked_host_profiles' => json_encode(['AA:BB:CC:DD:EE:FF' => ['name' => 'Old Guest', 'ip' => '192.168.120.20']]),
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.1.MACAddress' => 'b8:85:84:a1:a9:83',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.1.IPAddress' => '192.168.120.129',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.1.HostName' => '',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.1.Active' => '1',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.1.InterfaceType' => 'Ethernet',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.2.MACAddress' => '11:22:33:44:55:66',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.2.IPAddress' => '192.168.120.33',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.2.HostName' => 'LivingRoom-TV',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.2.Active' => '0',
+            'InternetGatewayDevice.LANDevice.1.Hosts.Host.2.InterfaceType' => '802.11ac',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID' => 'SHOP_WIFI_2G',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.Channel' => '6',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.AssociatedDevice.1.AssociatedDeviceMACAddress' => '02:e3:df:8b:fd:08',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.AssociatedDevice.1.AssociatedDeviceIPAddress' => '192.168.120.2',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.SSID' => 'SHOP_WIFI_5G',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.Channel' => '36',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.AssociatedDevice.1.AssociatedDeviceMACAddress' => '11:22:33:44:55:66',
+            'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.AssociatedDevice.1.AssociatedDeviceIPAddress' => '192.168.120.33',
+        ]);
+
+        $extracted = app(\App\Http\Controllers\PortalWifiController::class)->loadWifiDetails($dev->fresh());
+        $hosts = $extracted['hosts'];
+
+        $this->assertCount(4, $hosts);
+        $activeMacs = array_values(array_map(
+            fn ($h) => $h['mac'],
+            array_filter($hosts, fn ($h) => ($h['active'] ?? '0') === '1' && empty($h['blocked']))
+        ));
+        $this->assertContains('B8:85:84:A1:A9:83', $activeMacs);
+        $this->assertContains('02:E3:DF:8B:FD:08', $activeMacs);
+        $this->assertContains('11:22:33:44:55:66', $activeMacs);
+        // Active hosts sorted before blocked host
+        $this->assertSame('AA:BB:CC:DD:EE:FF', $hosts[3]['mac']);
+        $this->assertTrue($hosts[3]['blocked']);
+
+        // RefreshWiFi2G refreshes BOTH WLANConfiguration and Hosts subtrees
+        $builtin = app(\App\Services\BuiltinAcsService::class);
+        $refl = new \ReflectionMethod($builtin, 'resolveTaskNames');
+        $refl->setAccessible(true);
+        $task = (object) ['command' => 'RefreshWiFi2G', 'value' => '{}'];
+        $resolved = $refl->invoke($builtin, $dev, $task);
+        $this->assertContains('InternetGatewayDevice.LANDevice.1.WLANConfiguration.', $resolved);
+        $this->assertContains('InternetGatewayDevice.LANDevice.1.Hosts.', $resolved);
+    }
 }

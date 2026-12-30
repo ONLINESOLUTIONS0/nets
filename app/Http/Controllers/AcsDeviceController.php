@@ -303,22 +303,12 @@ class AcsDeviceController extends Controller
                 // Optical & Diagnostics (shared with live diagnostics polling endpoint)
                 $extracted = array_merge($extracted, $this->extractDiagnosticsAndOptical($acs_device, $deviceData));
 
-                // Associated Hosts
-                $hostsNode = data_get($deviceData, 'InternetGatewayDevice.LANDevice.1.Hosts.Host');
-                if (is_array($hostsNode)) {
-                    foreach ($hostsNode as $key => $host) {
-                        if (is_array($host) && isset($host['MACAddress']) && !str_starts_with($key, '_')) {
-                            $extracted['hosts'][] = [
-                                'mac' => data_get($host, 'MACAddress._value', 'N/A'),
-                                'ip' => data_get($host, 'IPAddress._value', 'N/A'),
-                                'name' => data_get($host, 'HostName._value', 'Unknown'),
-                                'active' => data_get($host, 'Active._value', '0'),
-                            ];
-                        }
-                    }
-                }
-                $extracted['hosts'] = app(\App\Http\Controllers\PortalWifiController::class)
-                    ->enrichHostsWithBlockedState($acs_device->id, $extracted['hosts']);
+                // Associated LAN & Wi-Fi Hosts (Hosts.Host + WLANConfiguration AssociatedDevice)
+                $wifiCtrl = app(\App\Http\Controllers\PortalWifiController::class);
+                $extracted['hosts'] = $wifiCtrl->enrichHostsWithBlockedState(
+                    $acs_device->id,
+                    $wifiCtrl->extractLanHostsFromDeviceData($deviceData)
+                );
 
                 // Port Mapping (scan all WANConnectionDevice PPP & IP connections)
                 if (is_array($wanDeviceNode)) {
