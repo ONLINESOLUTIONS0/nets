@@ -88,7 +88,10 @@ class CustomerAppState extends ChangeNotifier {
       await AppConfig.setToken(api.token);
       biometricLocked = false;
       try {
-        await refreshDashboard();
+        await Future.wait([
+          refreshDashboard(),
+          refreshWifiSilently(),
+        ]);
         if (absTuneEnabled) {
           AbsTuneService.ensureNotificationPermission();
         }
@@ -174,36 +177,49 @@ class CustomerAppState extends ChangeNotifier {
         customer: cur.customer,
         isOnline: live.isOnline,
         router: cur.router,
+        assignedOnt: cur.assignedOnt,
+        wirelessAp: cur.wirelessAp,
         speed: live,
         usageMonth: cur.usageMonth,
         sparkline7d: cur.sparkline7d,
         billingSummary: cur.billingSummary,
         openTicketsCount: cur.openTicketsCount,
+        activeComplaints: cur.activeComplaints,
         advertisements: cur.advertisements,
       );
       notifyListeners();
     } catch (_) {}
   }
 
+  void _applyWifiOverview(WifiOverview w) {
+    wifi = w;
+    final cur = dashboard;
+    if (cur != null) {
+      final effectiveRouter = w.device ?? (w.hasRouter ? cur.router : null);
+      final effectiveOnt = w.assignedOnt ?? (w.hasOnt ? cur.assignedOnt : null);
+      final effectiveAp = w.wirelessAp ?? cur.wirelessAp;
+      dashboard = DashboardPayload(
+        customer: cur.customer,
+        isOnline: effectiveRouter?.isOnline ?? (effectiveOnt?.isOnline ?? cur.isOnline),
+        router: effectiveRouter,
+        assignedOnt: effectiveOnt,
+        wirelessAp: effectiveAp,
+        speed: cur.speed,
+        usageMonth: cur.usageMonth,
+        sparkline7d: cur.sparkline7d,
+        billingSummary: cur.billingSummary,
+        openTicketsCount: cur.openTicketsCount,
+        activeComplaints: cur.activeComplaints,
+        advertisements: cur.advertisements,
+      );
+    }
+  }
+
   Future<void> refreshWifiSilently() async {
     if (!isLoggedIn || biometricLocked) return;
     try {
       final w = await api.fetchWifi();
-      wifi = w;
-      final cur = dashboard;
-      if (cur != null && w.device != null) {
-        dashboard = DashboardPayload(
-          customer: cur.customer,
-          isOnline: w.device!.isOnline,
-          router: w.device,
-          speed: cur.speed,
-          usageMonth: cur.usageMonth,
-          sparkline7d: cur.sparkline7d,
-          billingSummary: cur.billingSummary,
-          openTicketsCount: cur.openTicketsCount,
-          advertisements: cur.advertisements,
-        );
-      }
+      _applyWifiOverview(w);
       notifyListeners();
     } catch (_) {}
   }
@@ -224,7 +240,8 @@ class CustomerAppState extends ChangeNotifier {
 
   Future<void> refreshWifi() async {
     await _guardAuth(() async {
-      wifi = await api.fetchWifi();
+      final w = await api.fetchWifi();
+      _applyWifiOverview(w);
       notifyListeners();
     });
   }

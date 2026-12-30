@@ -72,7 +72,7 @@ class CustomerApiController extends Controller
         $digits = preg_replace('/[^0-9]/', '', $raw) ?? '';
         $phone10 = (strlen($digits) >= 10) ? substr($digits, -10) : $digits;
 
-        return Subscriber::with(['plan', 'zone', 'kyc'])
+        $candidates = Subscriber::with(['plan', 'zone', 'kyc', 'oltOnus', 'acsDevice'])
             ->where(function ($q) use ($raw, $lower, $phone10) {
                 $q->where('username', $raw)
                     ->orWhereRaw('LOWER(username) = ?', [$lower])
@@ -84,7 +84,41 @@ class CustomerApiController extends Controller
                         ->orWhere('username', 'like', "%{$phone10}%");
                 }
             })
-            ->first();
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        // Prefer exact login ID, active account status, normalized 10-digit phone match, and linked ONT/ACS/AP hardware
+        return $candidates->sortByDesc(function (Subscriber $s) use ($raw, $lower, $phone10) {
+            $score = 0;
+            if (strtolower((string) $s->username) === $lower || (string) $s->pppoe_username === $raw) {
+                $score += 2000;
+            }
+            $subDigits = preg_replace('/[^0-9]/', '', (string) $s->phone) ?? '';
+            $subPhone10 = strlen($subDigits) >= 10 ? substr($subDigits, -10) : $subDigits;
+            if (
+                (!empty($phone10) && $subPhone10 === $phone10)
+                || (string) $s->phone === $raw
+                || strtolower((string) $s->email) === $lower
+            ) {
+                $score += 1000;
+            }
+            if (strtolower((string) ($s->status ?? '')) === 'active') {
+                $score += 1500;
+            }
+            if ($s->oltOnus->where('removal_pending', false)->isNotEmpty()) {
+                $score += 400;
+            }
+            if (!empty($s->acs_device_id) || $s->acsDevice !== null) {
+                $score += 300;
+            }
+            if (!empty($s->wireless_ap_id)) {
+                $score += 200;
+            }
+            return ($score * 1000000) + (int) $s->id;
+        })->first();
     }
 
     protected function paymentSettings(): array
@@ -168,6 +202,7 @@ class CustomerApiController extends Controller
         $ponDisplay = $onu?->pon_port
             ? ($onu->ont_id ? "{$onu->pon_port}/{$onu->ont_id}" : $onu->pon_port)
             : null;
+        $wirelessAp = $this->serializeWirelessAp($sub);
 
         return [
             'id' => (int) $sub->id,
@@ -177,6 +212,14 @@ class CustomerApiController extends Controller
             'email' => $sub->email,
             'status' => (string) ($sub->status ?: 'Active'),
             'connection_type' => (string) ($sub->connection_type ?: 'Optical Fiber'),
+            'wireless_ap_id' => $sub->wireless_ap_id ? (int) $sub->wireless_ap_id : null,
+            'wireless_ap_name' => $wirelessAp['name'] ?? null,
+            'wireless_ap_ssid' => $wirelessAp['ssid'] ?? null,
+            'wireless_ap_status' => $wirelessAp['status'] ?? null,
+            'wireless_ap_available' => $wirelessAp ? (bool) $wirelessAp['available'] : null,
+            'wireless_signal' => $sub->wireless_signal,
+            'wireless_cpe_ip' => $sub->wireless_cpe_ip,
+            'wireless_cpe_mac' => $sub->wireless_cpe_mac,
             'plan_id' => $sub->plan_id ? (int) $sub->plan_id : null,
             'plan_name' => $sub->plan?->plan_name ?: $sub->plan_name,
             'download_mbps' => (float) ($sub->plan?->download_mbps ?? 100),
@@ -257,6 +300,67 @@ class CustomerApiController extends Controller
             'mac_address' => $onu?->mac_address ?: $sub->mac_address,
             'ip_address' => $acsDevice?->ip_address ?: $sub->static_ip ?: $sub->public_ip,
             'tr069_linked' => $acsDevice !== null,
+        ];
+    }
+
+    protected function serializeWirelessAp(Subscriber $sub): ?array
+    {
+        $sub->loadMissing(['wirelessAp']);
+        $connLower = strtolower(trim((string) ($sub->connection_type ?? '')));
+        $isWireless = str_contains($connLower, 'wireless')
+            || str_contains($connLower, 'airfiber')
+            || str_contains($connLower, 'ptp')
+            || str_contains($connLower, 'wisp')
+            || !empty($sub->wireless_ap_id)
+            || !empty($sub->wireless_cpe_ip)
+            || !empty($sub->wireless_cpe_mac);
+
+        if (!$isWireless && !$sub->wirelessAp) {
+            return null;
+        }
+
+        $ap = $sub->wirelessAp;
+        if (!$ap) {
+            return [
+                'assigned' => false,
+                'available' => false,
+                'status' => 'unavailable',
+                'status_label' => 'Wireless AP Not Assigned',
+                'name' => null,
+                'ssid' => null,
+                'frequency' => null,
+                'signal_dbm' => $sub->wireless_signal ?: null,
+                'cpe_ip' => $sub->wireless_cpe_ip ?: null,
+                'cpe_mac' => $sub->wireless_cpe_mac ?: null,
+                'location' => null,
+                'last_seen_human' => null,
+            ];
+        }
+
+        $rawStatus = strtolower(trim((string) ($ap->status ?? '')));
+        $available = in_array($rawStatus, ['online', 'up', 'active', 'available'], true);
+        $lastSeen = null;
+        if (!empty($ap->last_seen)) {
+            try {
+                $lastSeen = Carbon::parse($ap->last_seen)->diffForHumans();
+            } catch (\Throwable $e) {
+                $lastSeen = (string) $ap->last_seen;
+            }
+        }
+
+        return [
+            'assigned' => true,
+            'available' => $available,
+            'status' => $available ? 'available' : ($rawStatus !== '' ? $rawStatus : 'offline'),
+            'status_label' => $available ? 'Wireless AP Available' : 'Wireless AP Offline',
+            'name' => $ap->name,
+            'ssid' => $ap->ssid,
+            'frequency' => $ap->frequency,
+            'signal_dbm' => $sub->wireless_signal ?: null,
+            'cpe_ip' => $sub->wireless_cpe_ip ?: null,
+            'cpe_mac' => $sub->wireless_cpe_mac ?: null,
+            'location' => $ap->location,
+            'last_seen_human' => $lastSeen,
         ];
     }
 
@@ -633,12 +737,13 @@ class CustomerApiController extends Controller
         $renewalWithGst = round($basePrice + ($basePrice * $gstPct / 100), 2);
         $pg = $this->paymentSettings();
 
-        $sub->loadMissing(['oltOnus.olt', 'oltOnus.odb']);
+        $sub->loadMissing(['oltOnus.olt', 'oltOnus.odb', 'wirelessAp']);
         $onu = $sub->oltOnus->where('removal_pending', false)->first();
         $wifiCtrl = app(PortalWifiController::class);
         $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
         $routerLive = $acsDevice ? $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub) : null;
         $assignedOnt = $this->serializeAssignedOnt($onu, $acsDevice, $sub, $routerLive);
+        $wirelessAp = $this->serializeWirelessAp($sub);
 
         return response()->json([
             'status' => 'ok',
@@ -655,6 +760,7 @@ class CustomerApiController extends Controller
                 'ip_address' => $acsDevice->ip_address,
             ] : null,
             'assigned_ont' => $assignedOnt,
+            'wireless_ap' => $wirelessAp,
             'speed' => $speedData,
             'usage_month' => [
                 'month' => $currentMonth,
@@ -1469,19 +1575,21 @@ class CustomerApiController extends Controller
         if (!$sub = $this->authenticate($request)) {
             return $this->unauthorized();
         }
-        $sub->loadMissing(['oltOnus.olt', 'oltOnus.odb']);
+        $sub->loadMissing(['oltOnus.olt', 'oltOnus.odb', 'wirelessAp']);
         $onu = $sub->oltOnus->where('removal_pending', false)->first();
         $wifiCtrl = app(PortalWifiController::class);
         $acsDevice = $wifiCtrl->getSubscriberAcsDevice($sub);
         $liveStatus = $wifiCtrl->resolveLiveRouterStatus($acsDevice, $sub);
         $extracted = $wifiCtrl->loadWifiDetails($acsDevice);
         $assignedOnt = $this->serializeAssignedOnt($onu, $acsDevice, $sub, $liveStatus);
+        $wirelessAp = $this->serializeWirelessAp($sub);
 
         return response()->json([
             'status' => 'ok',
             'has_router' => $acsDevice !== null,
             'has_ont' => $assignedOnt !== null,
             'assigned_ont' => $assignedOnt,
+            'wireless_ap' => $wirelessAp,
             'device' => $acsDevice ? [
                 'id' => (int) $acsDevice->id,
                 'serial_number' => $acsDevice->serial_number,

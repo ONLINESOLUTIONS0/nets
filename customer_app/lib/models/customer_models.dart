@@ -62,6 +62,13 @@ class CustomerProfile {
   final String? email;
   final String status;
   final String connectionType;
+  final int? wirelessApId;
+  final String? wirelessApName;
+  final String? wirelessApSsid;
+  final String? wirelessApStatus;
+  final bool? wirelessApAvailable;
+  final String? wirelessSignal;
+  final String? wirelessCpeIp;
   final int? planId;
   final String? planName;
   final double downloadMbps;
@@ -101,6 +108,13 @@ class CustomerProfile {
     this.email,
     required this.status,
     required this.connectionType,
+    this.wirelessApId,
+    this.wirelessApName,
+    this.wirelessApSsid,
+    this.wirelessApStatus,
+    this.wirelessApAvailable,
+    this.wirelessSignal,
+    this.wirelessCpeIp,
     this.planId,
     this.planName,
     required this.downloadMbps,
@@ -141,6 +155,13 @@ class CustomerProfile {
         email: _asNullableString(j['email']),
         status: _asString(j['status'], 'Active'),
         connectionType: _asString(j['connection_type'], 'Optical Fiber'),
+        wirelessApId: _asNullableInt(j['wireless_ap_id']),
+        wirelessApName: _asNullableString(j['wireless_ap_name']),
+        wirelessApSsid: _asNullableString(j['wireless_ap_ssid']),
+        wirelessApStatus: _asNullableString(j['wireless_ap_status']),
+        wirelessApAvailable: j['wireless_ap_available'] == null ? null : _asBool(j['wireless_ap_available']),
+        wirelessSignal: _asNullableString(j['wireless_signal']),
+        wirelessCpeIp: _asNullableString(j['wireless_cpe_ip']),
         planId: _asNullableInt(j['plan_id']),
         planName: _asNullableString(j['plan_name']),
         downloadMbps: _asDouble(j['download_mbps'], 100),
@@ -175,6 +196,17 @@ class CustomerProfile {
 
   bool get isExpired => daysRemaining != null && daysRemaining! < 0;
   bool get isExpiringSoon => daysRemaining != null && daysRemaining! >= 0 && daysRemaining! <= 3;
+  bool get isWireless {
+    final ct = connectionType.trim().toLowerCase();
+    return ct.contains('wireless') ||
+        ct.contains('airfiber') ||
+        ct.contains('ptp') ||
+        ct.contains('wisp') ||
+        wirelessApId != null ||
+        (wirelessApName != null && wirelessApName!.isNotEmpty) ||
+        (wirelessCpeIp != null && wirelessCpeIp!.isNotEmpty);
+  }
+  bool get isFiber => !isWireless;
 
   String get displayInitials {
     final parts = fullName.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
@@ -846,10 +878,76 @@ class AssignedOntInfo {
   }
 }
 
+class WirelessApInfo {
+  final bool assigned;
+  final bool available;
+  final String status;
+  final String statusLabel;
+  final String? name;
+  final String? ssid;
+  final String? frequency;
+  final String? signalDbm;
+  final String? cpeIp;
+  final String? cpeMac;
+  final String? location;
+  final String? lastSeenHuman;
+
+  const WirelessApInfo({
+    this.assigned = false,
+    this.available = false,
+    this.status = 'unavailable',
+    this.statusLabel = 'Wireless AP Not Assigned',
+    this.name,
+    this.ssid,
+    this.frequency,
+    this.signalDbm,
+    this.cpeIp,
+    this.cpeMac,
+    this.location,
+    this.lastSeenHuman,
+  });
+
+  factory WirelessApInfo.fromJson(Map<String, dynamic> j) => WirelessApInfo(
+        assigned: _asBool(j['assigned']),
+        available: _asBool(j['available']),
+        status: _asString(j['status'], 'unavailable'),
+        statusLabel: _asString(j['status_label'], 'Wireless AP'),
+        name: _asNullableString(j['name']),
+        ssid: _asNullableString(j['ssid']),
+        frequency: _asNullableString(j['frequency']),
+        signalDbm: _asNullableString(j['signal_dbm']),
+        cpeIp: _asNullableString(j['cpe_ip']),
+        cpeMac: _asNullableString(j['cpe_mac']),
+        location: _asNullableString(j['location']),
+        lastSeenHuman: _asNullableString(j['last_seen_human']),
+      );
+
+  static WirelessApInfo? fromProfileFallback(CustomerProfile? c) {
+    if (c == null || !c.isWireless) return null;
+    final rawStatus = (c.wirelessApStatus ?? '').trim().toLowerCase();
+    final hasAp = c.wirelessApId != null || (c.wirelessApName != null && c.wirelessApName!.isNotEmpty);
+    final isAvail = c.wirelessApAvailable ??
+        (hasAp && (rawStatus == 'online' || rawStatus == 'up' || rawStatus == 'active' || rawStatus == 'available'));
+    return WirelessApInfo(
+      assigned: hasAp,
+      available: isAvail,
+      status: hasAp ? (isAvail ? 'available' : (rawStatus.isNotEmpty ? rawStatus : 'offline')) : 'unavailable',
+      statusLabel: hasAp
+          ? (isAvail ? 'Wireless AP Available' : 'Wireless AP Offline')
+          : 'Wireless AP Not Assigned',
+      name: c.wirelessApName,
+      ssid: c.wirelessApSsid,
+      signalDbm: c.wirelessSignal,
+      cpeIp: c.wirelessCpeIp,
+    );
+  }
+}
+
 class WifiOverview {
   final bool hasRouter;
   final bool hasOnt;
   final AssignedOntInfo? assignedOnt;
+  final WirelessApInfo? wirelessAp;
   final AcsDeviceSummary? device;
   final WifiBandConfig? wifi2g;
   final WifiBandConfig? wifi5g;
@@ -859,6 +957,7 @@ class WifiOverview {
     required this.hasRouter,
     this.hasOnt = false,
     this.assignedOnt,
+    this.wirelessAp,
     this.device,
     this.wifi2g,
     this.wifi5g,
@@ -869,6 +968,9 @@ class WifiOverview {
     final ont = j['assigned_ont'] is Map<String, dynamic>
         ? AssignedOntInfo.fromJson(j['assigned_ont'] as Map<String, dynamic>)
         : null;
+    final ap = j['wireless_ap'] is Map<String, dynamic>
+        ? WirelessApInfo.fromJson(j['wireless_ap'] as Map<String, dynamic>)
+        : null;
     final dev = j['device'] is Map<String, dynamic>
         ? AcsDeviceSummary.fromJson(j['device'] as Map<String, dynamic>)
         : null;
@@ -876,6 +978,7 @@ class WifiOverview {
       hasRouter: _asBool(j['has_router']),
       hasOnt: j.containsKey('has_ont') ? _asBool(j['has_ont']) : (ont != null || dev != null),
       assignedOnt: ont,
+      wirelessAp: ap,
       device: dev,
       wifi2g: j['wifi_2g'] is Map<String, dynamic>
           ? WifiBandConfig.fromJson(j['wifi_2g'] as Map<String, dynamic>, defaultIdx: 1)
@@ -1052,6 +1155,7 @@ class DashboardPayload {
   final bool isOnline;
   final AcsDeviceSummary? router;
   final AssignedOntInfo? assignedOnt;
+  final WirelessApInfo? wirelessAp;
   final CustomerSpeedData speed;
   final UsageMonth usageMonth;
   final List<SparklinePoint> sparkline7d;
@@ -1065,6 +1169,7 @@ class DashboardPayload {
     required this.isOnline,
     this.router,
     this.assignedOnt,
+    this.wirelessAp,
     required this.speed,
     required this.usageMonth,
     required this.sparkline7d,
@@ -1082,6 +1187,9 @@ class DashboardPayload {
             : null,
         assignedOnt: j['assigned_ont'] is Map<String, dynamic>
             ? AssignedOntInfo.fromJson(j['assigned_ont'] as Map<String, dynamic>)
+            : null,
+        wirelessAp: j['wireless_ap'] is Map<String, dynamic>
+            ? WirelessApInfo.fromJson(j['wireless_ap'] as Map<String, dynamic>)
             : null,
         speed: CustomerSpeedData.fromJson((j['speed'] as Map<String, dynamic>?) ?? const {}),
         usageMonth: UsageMonth.fromJson((j['usage_month'] as Map<String, dynamic>?) ?? const {}),

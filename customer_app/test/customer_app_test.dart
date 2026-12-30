@@ -553,22 +553,33 @@ void main() {
 
     expect(captured.lastLoginUser, 'aarif_home');
     expect(state.isLoggedIn, isTrue);
-    expect(find.text('Fiber Super 100M'), findsOneWidget);
+    expect(find.text('Connection Online'), findsOneWidget);
+    expect(find.text('OPTICAL POWER'), findsNWidgets(2));
   });
 
-  testWidgets('Dashboard, Speed Test, Plans, Billing, Wi-Fi & Support Ticket flows work cleanly', (tester) async {
+  testWidgets('Dashboard, Speed Test, Plans tab, Billing, Wi-Fi & Support Ticket flows work cleanly', (tester) async {
     final captured = _CapturedApiCalls();
     final state = await _loggedInState(captured);
 
     await tester.pumpWidget(MaterialApp(home: CustomerShellScreen(state: state)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fiber Super 100M'), findsOneWidget);
+    expect(find.text('Connection Online'), findsOneWidget);
+    expect(find.text('OPTICAL POWER'), findsNWidgets(2));
     expect(find.text('Pending Bill: ₹825'), findsOneWidget);
     expect(find.text('ACCOUNT'), findsOneWidget);
-    expect(find.text('PLAN SPEED'), findsOneWidget);
     expect(find.text('MONTH USAGE'), findsOneWidget);
     expect(find.text('RENEWAL'), findsOneWidget);
+
+    // Tap dedicated Plan bottom tab to view current plan & upgrades
+    await tester.tap(find.text('Plan').last);
+    await tester.pumpAndSettle();
+    expect(find.text('CURRENT ACTIVE PLAN'), findsOneWidget);
+    expect(find.text('Fiber Super 100M'), findsWidgets);
+    expect(find.text('Fiber Ultra 300M'), findsOneWidget);
+
+    await tester.tap(find.text('Home').last);
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Live Speedometer'),
       200,
@@ -737,7 +748,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: PlansScreen(state: state)));
     await tester.pumpAndSettle();
     expect(find.text('Broadband Plans & Upgrades'), findsOneWidget);
-    expect(find.text('Fiber Super 100M'), findsOneWidget);
+    expect(find.text('CURRENT ACTIVE PLAN'), findsOneWidget);
+    expect(find.text('Fiber Super 100M'), findsWidgets);
     expect(find.text('Burst 450M'), findsOneWidget);
     expect(find.text('IP Pool: pool_ultra'), findsOneWidget);
   });
@@ -1687,5 +1699,209 @@ void main() {
     expect(find.textContaining('Optical RX: -17.67 dBm'), findsOneWidget);
     expect(find.text('ASSIGNED OPTICAL ONT'), findsOneWidget);
     expect(find.textContaining('ABSNET PULWAMA OLT'), findsWidgets);
+  });
+
+  test('Silent speed and wifi polls preserve assignedOnt and wirelessAp without unlinked flicker', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((http.Request req) async {
+      if (req.url.path == '/api/customer/dashboard') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'customer': {
+              'id': 640,
+              'username': '7006282930',
+              'full_name': 'Musabir Ahmad Bhat',
+              'phone': '7006282930',
+              'status': 'Active',
+              'connection_type': 'Optical Fiber',
+              'company_name': 'ABSNET Broadband',
+            },
+            'is_online': true,
+            'router': {
+              'id': 3,
+              'serial_number': 'ALCLB40CE781',
+              'model': 'G-2425G-A',
+              'manufacturer': 'Nokia',
+              'status': 'online',
+              'is_online': true,
+            },
+            'assigned_ont': {
+              'serial_number': 'ALCLB40CE781',
+              'vendor': 'Nokia',
+              'model': 'G-2425G-A',
+              'status': 'online',
+              'is_online': true,
+              'rx_power': '-18.5 dBm',
+            },
+            'speed': {'status': 'online', 'download_mbps': 100, 'upload_mbps': 100},
+            'usage_month': {'month': '2026-12', 'download_gb': 1, 'upload_gb': 0.5, 'total_gb': 1.5},
+            'sparkline_7d': [],
+            'billing_summary': {'unpaid_count': 0, 'unpaid_total': 0},
+            'open_tickets_count': 0,
+            'advertisements': [],
+          }),
+          200,
+        );
+      }
+      if (req.url.path == '/api/customer/speed/live') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'speed': {'status': 'online', 'current_download': 25.0, 'current_upload': 6.0},
+          }),
+          200,
+        );
+      }
+      if (req.url.path == '/api/customer/wifi') {
+        return http.Response(
+          jsonEncode({
+            'status': 'ok',
+            'has_router': false,
+            'has_ont': true,
+            'assigned_ont': {
+              'serial_number': 'ALCLB40CE781',
+              'vendor': 'Nokia',
+              'model': 'G-2425G-A',
+              'status': 'online',
+              'is_online': true,
+              'rx_power': '-18.5 dBm',
+            },
+            'device': null,
+            'wifi_2g': null,
+            'wifi_5g': null,
+            'hosts': [],
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.api.token = 'tok_keep_ont';
+    await state.refreshDashboard();
+    expect(state.dashboard?.assignedOnt?.serialNumber, 'ALCLB40CE781');
+
+    await state.refreshLiveSpeedSilently();
+    expect(state.dashboard?.assignedOnt?.serialNumber, 'ALCLB40CE781');
+
+    await state.refreshWifiSilently();
+    expect(state.dashboard?.assignedOnt?.serialNumber, 'ALCLB40CE781');
+    expect(state.wifi?.hasOnt, isTrue);
+  });
+
+  testWidgets('Home Hero shows Wireless AP availability when wireless and 6-tab bottom bar fits without Plan clutter', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((http.Request req) async {
+      return http.Response(jsonEncode({'status': 'ok'}), 200);
+    });
+
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'tok_wireless';
+    final profile = CustomerProfile.fromJson({
+      'id': 77,
+      'username': 'wisp_77',
+      'full_name': 'Tariq Wireless',
+      'phone': '9906778899',
+      'status': 'Active',
+      'connection_type': 'Wireless',
+      'plan_name': 'AirFiber HiddenFromHero 100M',
+      'download_mbps': 100,
+      'upload_mbps': 50,
+      'monthly_price': 799,
+      'wireless_ap_id': 4,
+      'wireless_ap_name': 'Pampore-Tower-AP2',
+      'wireless_ap_ssid': 'ABSNET-AIR-2',
+      'wireless_ap_status': 'Online',
+      'wireless_ap_available': true,
+      'wireless_signal': '-55 dBm',
+      'company_name': 'ABSNET Broadband',
+    });
+    state.customer = profile;
+    state.dashboard = DashboardPayload(
+      customer: profile,
+      isOnline: true,
+      wirelessAp: WirelessApInfo(
+        assigned: true,
+        available: true,
+        status: 'available',
+        statusLabel: 'Wireless AP Available',
+        name: 'Pampore-Tower-AP2',
+        ssid: 'ABSNET-AIR-2',
+        signalDbm: '-55 dBm',
+      ),
+      speed: CustomerSpeedData.fromJson({
+        'status': 'online',
+        'download_mbps': 100,
+        'upload_mbps': 50,
+        'current_download': 18,
+        'current_upload': 4,
+        'ping_ms': 8,
+        'utilization_percent': 18,
+      }),
+      usageMonth: UsageMonth.fromJson({
+        'month': '2026-12',
+        'download_gb': 40,
+        'upload_gb': 10,
+        'total_gb': 50,
+      }),
+      sparkline7d: const [],
+      billingSummary: BillingSummary.fromJson({
+        'unpaid_count': 0,
+        'unpaid_total': 0,
+        'monthly_base': 799,
+        'gst_percent': 18,
+        'tax_amount': 143.82,
+        'renewal_total': 942.82,
+      }),
+      openTicketsCount: 0,
+      advertisements: const [],
+    );
+
+    await tester.pumpWidget(MaterialApp(home: CustomerShellScreen(state: state, enableLivePolling: false)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connection Online'), findsOneWidget);
+    expect(find.text('AirFiber HiddenFromHero 100M'), findsNothing);
+    expect(find.text('WIRELESS AP'), findsNWidgets(2));
+    expect(find.textContaining('Pampore-Tower-AP2'), findsWidgets);
+    expect(find.text('Plan'), findsOneWidget);
+  });
+
+  testWidgets('WifiScreen does not flash UNLINKED on initial load failure and allows retry', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final client = MockClient((http.Request req) async {
+      return http.Response(jsonEncode({'status': 'error', 'message': 'Temporary timeout'}), 503);
+    });
+    final state = CustomerAppState(
+      apiClient: CustomerApiClient(baseUrl: 'https://example.invalid', httpClient: client),
+    );
+    state.initialized = true;
+    state.api.token = 'tok_retry';
+    state.customer = CustomerProfile.fromJson({
+      'id': 88,
+      'username': 'tr069_user',
+      'full_name': 'Firdous Check',
+      'phone': '7006706169',
+      'status': 'Active',
+      'company_name': 'ABSNET Broadband',
+    });
+
+    await tester.pumpWidget(MaterialApp(home: WifiScreen(state: state)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('UNLINKED'), findsNothing);
+    expect(find.text('RETRY'), findsOneWidget);
   });
 }

@@ -25,15 +25,18 @@ class PortalWifiController extends Controller
             $acsDevice = AcsDevice::where('subscriber_id', $subscriber->id)->first();
         }
 
-        // 3. By MAC address
-        if (!$acsDevice && !empty($subscriber->mac_address)) {
-            $cleanMac = strtolower(str_replace([':', '-'], '', $subscriber->mac_address));
-            $acsDevice = AcsDevice::whereRaw("LOWER(REPLACE(REPLACE(mac_address, ':', ''), '-', '')) = ?", [$cleanMac])->first();
+        // 3. By MAC address (Ethernet/ONT or Wireless CPE MAC)
+        if (!$acsDevice && (!empty($subscriber->mac_address) || !empty($subscriber->wireless_cpe_mac))) {
+            $macCandidate = $subscriber->mac_address ?: $subscriber->wireless_cpe_mac;
+            $cleanMac = strtolower(str_replace([':', '-'], '', (string) $macCandidate));
+            if ($cleanMac !== '') {
+                $acsDevice = AcsDevice::whereRaw("LOWER(REPLACE(REPLACE(mac_address, ':', ''), '-', '')) = ?", [$cleanMac])->first();
+            }
         }
 
-        // 4. By IP address
-        if (!$acsDevice && (!empty($subscriber->static_ip) || !empty($subscriber->public_ip))) {
-            $ip = $subscriber->static_ip ?: $subscriber->public_ip;
+        // 4. By IP address (Static, Public, or Wireless CPE IP)
+        if (!$acsDevice && (!empty($subscriber->static_ip) || !empty($subscriber->public_ip) || !empty($subscriber->wireless_cpe_ip))) {
+            $ip = $subscriber->static_ip ?: ($subscriber->public_ip ?: $subscriber->wireless_cpe_ip);
             $acsDevice = AcsDevice::where('ip_address', $ip)->first();
         }
 
@@ -47,6 +50,7 @@ class PortalWifiController extends Controller
         if (!$acsDevice) {
             $onus = \App\Models\OltDiscoveredOnu::where('subscriber_id', $subscriber->id)
                 ->where('removal_pending', false)
+                ->orderByDesc('updated_at')
                 ->get(['serial_number', 'mac_address']);
             foreach ($onus as $onuRow) {
                 $sn = strtoupper(trim((string) ($onuRow->serial_number ?? '')));

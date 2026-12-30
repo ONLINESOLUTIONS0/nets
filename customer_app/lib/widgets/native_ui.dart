@@ -105,27 +105,45 @@ class SectionEyebrow extends StatelessWidget {
 class LiveStatusBadge extends StatelessWidget {
   final String status;
   final bool onDark;
+  final String? prefix;
 
-  const LiveStatusBadge({super.key, required this.status, this.onDark = false});
+  const LiveStatusBadge({
+    super.key,
+    required this.status,
+    this.onDark = false,
+    this.prefix,
+  });
 
   @override
   Widget build(BuildContext context) {
     final norm = status.trim().toLowerCase();
-    final isOnline = norm == 'online';
-    final isRebooting = norm == 'rebooting';
+    final isOnline = norm == 'online' || norm == 'available' || norm == 'connected';
+    final isSyncing = norm == 'syncing';
+    final isAmber = norm == 'rebooting' || isSyncing || norm == 'retry' || norm == 'power_fail' || norm == 'dying_gasp';
     final darkMode = onDark || AppTheme.isDark(context);
     final baseColor = isOnline
         ? AppTheme.emerald
-        : (isRebooting ? AppTheme.amber : AppTheme.crimson);
+        : (isAmber ? AppTheme.amber : AppTheme.crimson);
     final fgColor = darkMode
-        ? (isOnline ? const Color(0xFF6EE7B7) : (isRebooting ? const Color(0xFFFCD34D) : const Color(0xFFFCA5A5)))
+        ? (isOnline ? const Color(0xFF6EE7B7) : (isAmber ? const Color(0xFFFCD34D) : const Color(0xFFFCA5A5)))
         : (Color.lerp(baseColor, Colors.black, 0.28) ?? baseColor);
     final bgColor = darkMode
         ? baseColor.withValues(alpha: 0.22)
         : (Color.lerp(baseColor, Colors.white, 0.87) ?? baseColor.withValues(alpha: 0.14));
-    final label = isOnline
-        ? 'ONLINE'
-        : (isRebooting ? 'REBOOTING' : (norm == 'unlinked' ? 'UNLINKED' : 'OFFLINE'));
+    final coreLabel = switch (norm) {
+      'online' || 'connected' => 'ONLINE',
+      'available' => 'AVAILABLE',
+      'rebooting' => 'REBOOTING',
+      'syncing' => 'SYNCING',
+      'retry' => 'RETRY',
+      'los' => 'FIBER LOS',
+      'power_fail' || 'dying_gasp' => 'POWER OFF',
+      'unlinked' => 'UNLINKED',
+      _ => 'OFFLINE',
+    };
+    final label = (prefix != null && prefix!.trim().isNotEmpty)
+        ? '${prefix!.trim().toUpperCase()}: $coreLabel'
+        : coreLabel;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 260),

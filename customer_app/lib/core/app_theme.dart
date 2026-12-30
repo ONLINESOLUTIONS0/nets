@@ -253,6 +253,18 @@ class AppTheme {
     return crimson;
   }
 
+  /// Parses "-18.4 dBm" and returns Good / Fair / Weak quality label.
+  static String opticalLabel(String? rxPower) {
+    if (rxPower == null || rxPower.isEmpty) return 'N/A';
+    final match = RegExp(r'-?\d+(\.\d+)?').firstMatch(rxPower);
+    if (match == null) return 'N/A';
+    final val = double.tryParse(match.group(0)!);
+    if (val == null) return 'N/A';
+    if (val >= -24.0) return 'Good';
+    if (val >= -27.5) return 'Fair';
+    return 'Weak';
+  }
+
   static Color statusColor(String? status) {
     final s = (status ?? '').toLowerCase();
     if (s == 'active' || s == 'online' || s == 'resolved' || s == 'closed' || s == 'paid') {

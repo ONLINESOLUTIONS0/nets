@@ -7,8 +7,13 @@ import 'checkout_screen.dart';
 
 class PlansScreen extends StatefulWidget {
   final CustomerAppState state;
+  final bool embedded;
 
-  const PlansScreen({super.key, required this.state});
+  const PlansScreen({
+    super.key,
+    required this.state,
+    this.embedded = false,
+  });
 
   @override
   State<PlansScreen> createState() => _PlansScreenState();
@@ -134,14 +139,90 @@ class _PlansScreenState extends State<PlansScreen> {
         ? allPlans
         : allPlans.where((p) => p.category == _selectedCategory).toList();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Broadband Plans & Upgrades')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-          children: [
-            if (categories.length > 1) ...[
+    final body = RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+        children: [
+          Builder(
+            builder: (context) {
+              final c = widget.state.customer;
+              if (c == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TactileCard(
+                  gradient: AppTheme.heroGradient,
+                  borderColor: const Color(0xFF1E3A8A),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'CURRENT ACTIVE PLAN',
+                                  style: TextStyle(
+                                    color: Color(0xFFBAE6FD),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  c.planName ?? 'ABSNET Broadband Plan',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${c.connectionType} • ↓ ${c.downloadMbps.toStringAsFixed(0)} / ↑ ${c.uploadMbps.toStringAsFixed(0)} Mbps',
+                                  style: const TextStyle(
+                                    color: Color(0xFFDBEAFE),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '₹${c.monthlyPrice.toStringAsFixed(0)}/mo',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              if (c.expiryDate != null) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Valid till ${c.expiryDate}',
+                                  style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 11),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          if (categories.length > 1) ...[
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -306,8 +387,16 @@ class _PlansScreenState extends State<PlansScreen> {
                   ),
                 ),
           ],
-        ),
       ),
+    );
+
+    if (widget.embedded) {
+      return body;
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Broadband Plans & Upgrades')),
+      body: body,
     );
   }
 }

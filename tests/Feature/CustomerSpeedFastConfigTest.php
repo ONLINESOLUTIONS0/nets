@@ -241,4 +241,106 @@ class CustomerSpeedFastConfigTest extends TestCase
         $this->assertNotNull($resolvedAcs);
         $this->assertSame($acsForOnt->id, $resolvedAcs->id);
     }
+
+    public function test_login_deterministically_prefers_active_ont_linked_subscriber_and_exposes_wireless_ap_status(): void
+    {
+        $olt = \App\Models\Olt::create([
+            'name' => 'Pulwama-OLT',
+            'ip_address' => '192.168.77.250',
+            'vendor' => 'Nokia',
+            'status' => 'Online',
+        ]);
+
+        // Unlinked suspended/older row sharing same mobile phone
+        $oldUnlinked = new Subscriber();
+        $oldUnlinked->username = 'legacy_7006123456';
+        $oldUnlinked->full_name = 'Legacy Account';
+        $oldUnlinked->phone = '7006123456';
+        $oldUnlinked->password = bcrypt('secret123');
+        $oldUnlinked->status = 'Inactive';
+        $oldUnlinked->save();
+
+        // Active OLT-linked row sharing same mobile phone
+        $activeLinked = new Subscriber();
+        $activeLinked->username = 'primary_user';
+        $activeLinked->full_name = 'Primary Customer';
+        $activeLinked->phone = '+917006123456';
+        $activeLinked->password = bcrypt('secret123');
+        $activeLinked->status = 'Active';
+        $activeLinked->save();
+
+        \App\Models\OltDiscoveredOnu::create([
+            'olt_id' => $olt->id,
+            'pon_port' => '1/1/1/1',
+            'ont_id' => '5',
+            'serial_number' => 'ALCLPRIMARY01',
+            'vendor' => 'Nokia',
+            'subscriber_id' => $activeLinked->id,
+            'los_alarm' => false,
+            'oper_status' => 'online',
+            'rx_power' => '-19.1',
+            'removal_pending' => false,
+        ]);
+
+        $loginResp = $this->postJson('/api/customer/login', [
+            'username' => '7006123456',
+            'password' => 'secret123',
+        ])->assertOk()->json();
+
+        $this->assertSame($activeLinked->id, $loginResp['customer']['id'] ?? null);
+        $this->assertSame('ALCLPRIMARY01', $loginResp['customer']['ont_serial'] ?? null);
+
+        // Wireless subscriber with sector AP Online -> dashboard & wifi report wireless_ap available
+        $ap = \App\Models\Device::create([
+            'name' => 'Pulwama-North-Sector-1',
+            'connection_type' => 'Wireless',
+            'device_type' => 'Access Point',
+            'ssid' => 'ABSNET-AIR-N1',
+            'frequency' => '5 GHz',
+            'ip_address' => '10.20.30.10',
+            'status' => 'Online',
+        ]);
+
+        $wToken = 'cust_wireless_' . Str::random(16);
+        $wSub = new Subscriber();
+        $wSub->username = 'wisp_user_1';
+        $wSub->full_name = 'Aarif Wireless';
+        $wSub->phone = '9906001122';
+        $wSub->password = bcrypt('secret123');
+        $wSub->api_token = hash('sha256', $wToken);
+        $wSub->status = 'Active';
+        $wSub->connection_type = 'Wireless';
+        $wSub->wireless_ap_id = $ap->id;
+        $wSub->wireless_signal = '-56 dBm';
+        $wSub->wireless_cpe_ip = '10.20.30.115';
+        $wSub->save();
+
+        $mockMk = \Mockery::mock(\App\Services\MikrotikService::class);
+        $mockMk->shouldReceive('getSubscriberLiveSpeed')->andReturn([
+            'status' => 'online',
+            'download_mbps' => 50,
+            'upload_mbps' => 50,
+            'current_download' => 12.0,
+            'current_upload' => 3.5,
+            'ping_ms' => 4,
+            'utilization_percent' => 24.0,
+        ]);
+        $this->app->instance(\App\Services\MikrotikService::class, $mockMk);
+
+        $wHdr = ['Authorization' => 'Bearer ' . $wToken];
+        $dashJson = $this->withHeaders($wHdr)->getJson('/api/customer/dashboard')->assertOk()->json();
+        $this->assertTrue($dashJson['customer']['wireless_ap_available'] ?? false);
+        $this->assertSame('Pulwama-North-Sector-1', $dashJson['wireless_ap']['name'] ?? null);
+        $this->assertTrue($dashJson['wireless_ap']['available'] ?? false);
+
+        $wifiJson = $this->withHeaders($wHdr)->getJson('/api/customer/wifi')->assertOk()->json();
+        $this->assertTrue($wifiJson['wireless_ap']['available'] ?? false);
+        $this->assertSame('ABSNET-AIR-N1', $wifiJson['wireless_ap']['ssid'] ?? null);
+
+        // When Wireless AP goes Offline, API reports available=false
+        $ap->update(['status' => 'Offline']);
+        $dashDownJson = $this->withHeaders($wHdr)->getJson('/api/customer/dashboard')->assertOk()->json();
+        $this->assertFalse($dashDownJson['wireless_ap']['available'] ?? true);
+        $this->assertSame('Wireless AP Offline', $dashDownJson['wireless_ap']['status_label'] ?? null);
+    }
 }

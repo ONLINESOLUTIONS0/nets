@@ -629,20 +629,40 @@ class _WifiScreenState extends State<WifiScreen> {
   @override
   Widget build(BuildContext context) {
     final wifi = widget.state.wifi;
-    final dev = wifi?.device;
-    final ont = wifi?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(widget.state.customer);
+    final c = widget.state.customer;
+    final dash = widget.state.dashboard;
+    final dev = wifi?.device ?? dash?.router;
+    final ont = wifi?.assignedOnt ?? dash?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
+    final ap = wifi?.wirelessAp ?? dash?.wirelessAp ?? WirelessApInfo.fromProfileFallback(c);
     final hasAnyDevice = dev != null || ont != null || (wifi?.hasRouter == true);
+    final isSyncingInitial = _loading && wifi == null && !hasAnyDevice && ap == null;
+    final hasTransientErrorOnly = _error != null && wifi == null && !hasAnyDevice && ap == null;
     final effectiveStatus = dev != null
         ? dev.status
-        : (ont != null ? ont.badgeStatus : 'unlinked');
+        : (ont != null
+            ? ont.badgeStatus
+            : (ap != null
+                ? (ap.available ? 'available' : 'offline')
+                : 'unlinked'));
+    final badgeStatus = hasAnyDevice || ap != null
+        ? effectiveStatus
+        : (isSyncingInitial ? 'syncing' : (hasTransientErrorOnly ? 'retry' : 'unlinked'));
     final displayTitle = (dev?.model?.isNotEmpty == true)
         ? dev!.model!
-        : (ont?.model?.isNotEmpty == true ? ont!.model! : 'Customer ONT / Wi-Fi Router');
+        : (ont?.model?.isNotEmpty == true
+            ? ont!.model!
+            : (ap != null ? (ap.name ?? 'Wireless Sector AP') : 'Customer ONT / Wi-Fi Router'));
     final displaySub = dev != null
         ? 'SN: ${dev.serialNumber}${ont?.ponPort != null ? ' • Port ${ont!.ponPort}' : ''} • ${dev.ipAddress ?? 'Auto IP'}'
         : (ont != null
             ? 'SN: ${ont.serialNumber ?? '-'}${ont.oltName != null ? ' • ${ont.oltName}' : ''}${ont.ponPort != null ? ' (${ont.ponPort})' : ''}'
-            : 'No ONT / Router linked to account yet');
+            : (ap != null
+                ? '${ap.statusLabel}${ap.ssid != null ? ' • SSID: ${ap.ssid}' : ''}${ap.signalDbm != null ? ' • ${ap.signalDbm}' : ''}'
+                : (isSyncingInitial
+                    ? 'Syncing router & ONT status...'
+                    : (hasTransientErrorOnly
+                        ? 'Unable to reach server — pull to retry'
+                        : 'No ONT / Router linked to account yet'))));
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -715,7 +735,7 @@ class _WifiScreenState extends State<WifiScreen> {
                             children: [
                               LiveStatusBadge(
                                 key: const ValueKey('router_live_status_badge'),
-                                status: hasAnyDevice ? effectiveStatus : 'unlinked',
+                                status: badgeStatus,
                                 onDark: true,
                               ),
                               if (dev?.isOnline == true && dev?.latencyMs != null) ...[
@@ -1033,6 +1053,32 @@ class _WifiScreenState extends State<WifiScreen> {
                     ),
                   ),
                 ],
+              )
+            else if (ap != null)
+              TactileCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SectionEyebrow(
+                            title: 'Wireless AP Link Status',
+                            badge: ap.available ? 'AP AVAILABLE' : 'AP OFFLINE',
+                            badgeColor: ap.available ? AppTheme.emerald : AppTheme.amber,
+                          ),
+                        ),
+                        LiveStatusBadge(status: ap.available ? 'available' : 'offline'),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _OntDetailRow(label: 'AP Status', value: ap.statusLabel),
+                    if (ap.name != null) _OntDetailRow(label: 'Access Point', value: ap.name!),
+                    if (ap.ssid != null) _OntDetailRow(label: 'Sector SSID', value: ap.ssid!),
+                    if (ap.signalDbm != null) _OntDetailRow(label: 'Signal', value: ap.signalDbm!),
+                    if (ap.cpeIp != null) _OntDetailRow(label: 'CPE IP', value: ap.cpeIp!),
+                  ],
+                ),
               )
             else
               const TactileCard(

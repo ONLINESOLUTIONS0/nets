@@ -1145,15 +1145,19 @@ class _SupportBotSheetState extends State<_SupportBotSheet> {
         return;
       case 'billing':
         Navigator.of(context).pop();
-        widget.onNavigateTab?.call(2);
+        widget.onNavigateTab?.call(3);
         return;
       case 'wifi':
         Navigator.of(context).pop();
-        widget.onNavigateTab?.call(3);
+        widget.onNavigateTab?.call(4);
         return;
       case 'plans':
         Navigator.of(context).pop();
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)));
+        if (widget.onNavigateTab != null) {
+          widget.onNavigateTab!.call(2);
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)));
+        }
         return;
       case 'create_ticket':
         final subj = (act.payload['subject'] ?? 'Broadband Support Request').toString();

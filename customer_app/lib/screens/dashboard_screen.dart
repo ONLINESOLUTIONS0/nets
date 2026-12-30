@@ -44,9 +44,12 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   @override
   void initState() {
     super.initState();
-    _tabIndex = widget.initialTab.clamp(0, 4);
+    _tabIndex = widget.initialTab.clamp(0, 5);
     if (widget.state.dashboard == null && widget.state.isLoggedIn) {
       widget.state.refreshDashboard().catchError((_) {});
+    }
+    if (widget.enableLivePolling && widget.state.wifi == null && widget.state.isLoggedIn) {
+      unawaited(widget.state.refreshWifiSilently());
     }
     if (widget.enableLivePolling) {
       _liveTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -55,7 +58,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
         if (_tabIndex == 0 || _tabIndex == 1) {
           _pollLiveSpeed();
         }
-        if (_tabIndex == 3 || (_tabIndex == 0 && _pollTick % 2 == 0)) {
+        if (_tabIndex == 4 || (_tabIndex == 0 && _pollTick % 2 == 0)) {
           _pollLiveWifi();
         }
       });
@@ -100,12 +103,12 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
   }
 
   void _selectTab(int idx) {
-    if (idx < 0 || idx > 4) return;
+    if (idx < 0 || idx > 5) return;
     setState(() => _tabIndex = idx);
     if ((idx == 0 || idx == 1) && widget.enableLivePolling && widget.state.isLoggedIn) {
       unawaited(_pollLiveSpeed());
     }
-    if ((idx == 3 || idx == 0) && widget.enableLivePolling && widget.state.isLoggedIn) {
+    if ((idx == 4 || idx == 0) && widget.enableLivePolling && widget.state.isLoggedIn) {
       unawaited(_pollLiveWifi());
     }
   }
@@ -141,7 +144,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   subtitle: const Text('Tap Billing to pay securely via UPI/Card.'),
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    _selectTab(2);
+                    _selectTab(3);
                   },
                 ),
               if (days != null && days <= 7)
@@ -164,7 +167,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   ),
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    _selectTab(2);
+                    _selectTab(3);
                   },
                 ),
               if (tickets > 0)
@@ -202,6 +205,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
     final tabTitles = const [
       'Home',
       'Usage & Speed',
+      'Plans & Upgrades',
       'Billing & Bills',
       'Wi-Fi Controls',
       'Support Helpdesk',
@@ -316,6 +320,7 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   children: [
                     _HomeDashboardBody(state: widget.state, onNavigateTab: _selectTab),
                     UsageScreen(state: widget.state),
+                    PlansScreen(state: widget.state, embedded: true),
                     BillingScreen(state: widget.state),
                     WifiScreen(state: widget.state),
                     SupportScreen(state: widget.state, onNavigateTab: _selectTab),
@@ -336,44 +341,57 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: AppTheme.borderOf(context))),
           ),
-          child: NavigationBar(
-            selectedIndex: _tabIndex,
-            onDestinationSelected: _selectTab,
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded, color: AppTheme.indigo),
-                label: 'Home',
+          child: NavigationBarTheme(
+            data: const NavigationBarThemeData(
+              labelTextStyle: WidgetStatePropertyAll(
+                TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, overflow: TextOverflow.ellipsis),
               ),
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded, color: AppTheme.indigo),
-                label: 'Usage',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long_rounded, color: AppTheme.indigo),
-                label: 'Billing',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.wifi_outlined),
-                selectedIcon: Icon(Icons.wifi_rounded, color: AppTheme.indigo),
-                label: 'Wi-Fi',
-              ),
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: openTickets > 0,
-                  label: Text('$openTickets'),
-                  child: const Icon(Icons.support_agent_outlined),
+            ),
+            child: NavigationBar(
+              selectedIndex: _tabIndex,
+              onDestinationSelected: _selectTab,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded, color: AppTheme.indigo),
+                  label: 'Home',
                 ),
-                selectedIcon: Badge(
-                  isLabelVisible: openTickets > 0,
-                  label: Text('$openTickets'),
-                  child: const Icon(Icons.support_agent_rounded, color: AppTheme.indigo),
+                const NavigationDestination(
+                  icon: Icon(Icons.bar_chart_outlined),
+                  selectedIcon: Icon(Icons.bar_chart_rounded, color: AppTheme.indigo),
+                  label: 'Usage',
                 ),
-                label: 'Support',
-              ),
-            ],
+                const NavigationDestination(
+                  icon: Icon(Icons.layers_outlined),
+                  selectedIcon: Icon(Icons.layers_rounded, color: AppTheme.indigo),
+                  label: 'Plan',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long_rounded, color: AppTheme.indigo),
+                  label: 'Billing',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.wifi_outlined),
+                  selectedIcon: Icon(Icons.wifi_rounded, color: AppTheme.indigo),
+                  label: 'Wi-Fi',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    isLabelVisible: openTickets > 0,
+                    label: Text('$openTickets'),
+                    child: const Icon(Icons.support_agent_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: openTickets > 0,
+                    label: Text('$openTickets'),
+                    child: const Icon(Icons.support_agent_rounded, color: AppTheme.indigo),
+                  ),
+                  label: 'Support',
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -401,12 +419,29 @@ class _HomeDashboardBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dash = state.dashboard;
+    final wifi = state.wifi;
     final c = dash?.customer ?? state.customer;
     final speed = dash?.speed;
     final usage = dash?.usageMonth;
     final billing = dash?.billingSummary;
     final spark = dash?.sparkline7d ?? const <SparklinePoint>[];
     final ads = dash?.advertisements ?? const <PromoAd>[];
+    final ont = dash?.assignedOnt ?? wifi?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
+    final ap = dash?.wirelessAp ?? wifi?.wirelessAp ?? WirelessApInfo.fromProfileFallback(c);
+    final routerDev = dash?.router ?? wifi?.device;
+    final isWireless = (c?.isWireless ?? false) || ap != null;
+    final isOnline = dash?.isOnline ?? false;
+    final rxPower = ont?.rxPower ?? c?.ontRxPower;
+    final routerBadgeStatus = routerDev?.status ?? ont?.badgeStatus ?? 'unlinked';
+    final routerSubtitle = routerDev != null
+        ? (routerDev.isOnline
+            ? 'Router Online${routerDev.model != null ? ' • ${routerDev.model}' : ''}'
+            : 'Router Offline${routerDev.model != null ? ' • ${routerDev.model}' : ''}')
+        : (ont != null
+            ? (ont.isOnline
+                ? 'ONT Online • ${ont.serialNumber ?? 'Fiber ONT'}'
+                : 'ONT ${ont.status.toUpperCase()} • ${ont.serialNumber ?? 'Fiber ONT'}')
+            : 'No Router / ONT Linked');
 
     final daysLeft = c?.daysRemaining;
     final validityColor = daysLeft == null
@@ -434,30 +469,25 @@ class _HomeDashboardBody extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Builder(
-                      builder: (context) {
-                        final ont = dash?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
-                        final badgeStatus = dash?.router?.status ?? ont?.badgeStatus;
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            StatusPill(
-                              label: (dash?.isOnline ?? false) ? 'ONLINE' : 'STANDBY',
-                              color: (dash?.isOnline ?? false) ? AppTheme.emerald : AppTheme.amber,
-                              icon: Icons.circle,
-                              onDark: true,
-                            ),
-                            if (badgeStatus != null) ...[
-                              const SizedBox(width: 6),
-                              LiveStatusBadge(
-                                key: const ValueKey('home_router_status_badge'),
-                                status: badgeStatus,
-                                onDark: true,
-                              ),
-                            ],
-                          ],
-                        );
-                      },
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusPill(
+                          key: const ValueKey('home_connection_status_badge'),
+                          label: isOnline ? 'ONLINE' : 'OFFLINE',
+                          color: isOnline ? AppTheme.emerald : AppTheme.crimson,
+                          icon: Icons.circle,
+                          onDark: true,
+                        ),
+                        LiveStatusBadge(
+                          key: const ValueKey('home_router_status_badge'),
+                          prefix: 'Router',
+                          status: routerBadgeStatus,
+                          onDark: true,
+                        ),
+                      ],
                     ),
                     StatusPill(
                       label: _validityBadge(c),
@@ -466,9 +496,9 @@ class _HomeDashboardBody extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 Text(
-                  c?.planName ?? 'ABSNET Broadband Plan',
+                  isOnline ? 'Connection Online' : 'Connection Offline',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 21,
@@ -476,12 +506,95 @@ class _HomeDashboardBody extends StatelessWidget {
                     letterSpacing: -0.4,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
-                  '${c?.connectionType ?? 'Optical Fiber'} • ${(c?.pppoeUsername?.isNotEmpty == true ? c!.pppoeUsername! : (c?.username ?? ''))} • ↓ ${(c?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
+                  '${c?.connectionType ?? 'Optical Fiber'} • ${(c?.pppoeUsername?.isNotEmpty == true ? c!.pppoeUsername! : (c?.username ?? ''))} • $routerSubtitle',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Color(0xFFDBEAFE), fontSize: 12.5, fontWeight: FontWeight.w500),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.11),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'ROUTER STATUS',
+                              style: TextStyle(
+                                color: Color(0xFFBAE6FD),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              routerBadgeStatus == 'unlinked'
+                                  ? 'Not Linked'
+                                  : (routerDev?.isOnline == true || ont?.isOnline == true ? 'Online & Active' : 'Offline'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 28,
+                        margin: const EdgeInsets.symmetric(horizontal: 10),
+                        color: Colors.white.withValues(alpha: 0.2),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isWireless ? 'WIRELESS AP' : 'OPTICAL POWER',
+                              style: const TextStyle(
+                                color: Color(0xFFBAE6FD),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              isWireless
+                                  ? (ap?.available == true
+                                      ? 'Available${ap?.name != null ? ' • ${ap!.name}' : ''}'
+                                      : (ap?.assigned == true ? 'Unavailable (${ap!.status})' : 'AP Not Assigned'))
+                                  : (rxPower != null && rxPower.isNotEmpty
+                                      ? '$rxPower (${AppTheme.opticalLabel(rxPower)})'
+                                      : 'Not Available'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
@@ -490,12 +603,10 @@ class _HomeDashboardBody extends StatelessWidget {
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFF0F172A),
                         ),
-                        onPressed: () => onNavigateTab(2),
-                        icon: const Icon(Icons.bolt_rounded, size: 18),
+                        onPressed: () => onNavigateTab(unpaid > 0 ? 3 : 4),
+                        icon: Icon(unpaid > 0 ? Icons.bolt_rounded : Icons.router_rounded, size: 18),
                         label: Text(
-                          unpaid > 0
-                              ? 'Pay ₹${unpaid.toStringAsFixed(0)}'
-                              : 'Recharge ₹${(billing?.renewalTotal ?? c?.monthlyPrice ?? 0).toStringAsFixed(0)}',
+                          unpaid > 0 ? 'Pay ₹${unpaid.toStringAsFixed(0)}' : 'Router & Wi-Fi',
                         ),
                       ),
                     ),
@@ -507,11 +618,9 @@ class _HomeDashboardBody extends StatelessWidget {
                           side: const BorderSide(color: Color(0x55FFFFFF)),
                           backgroundColor: Colors.white.withValues(alpha: 0.1),
                         ),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
-                        ),
-                        icon: const Icon(Icons.upgrade_rounded, size: 18),
-                        label: const Text('Upgrade Plan'),
+                        onPressed: () => onNavigateTab(1),
+                        icon: const Icon(Icons.speed_rounded, size: 18),
+                        label: const Text('Speed Test'),
                       ),
                     ),
                   ],
@@ -536,32 +645,30 @@ class _HomeDashboardBody extends StatelessWidget {
                 onTap: () => onNavigateTab(1),
               ),
               SectionOptionItem(
+                label: 'All Plans',
+                icon: Icons.layers_rounded,
+                color: AppTheme.cyan,
+                onTap: () => onNavigateTab(2),
+              ),
+              SectionOptionItem(
                 label: 'Pay & Bills',
                 icon: Icons.receipt_long_rounded,
                 color: AppTheme.amber,
                 badge: unpaid > 0 ? '₹${unpaid.toStringAsFixed(0)}' : null,
-                onTap: () => onNavigateTab(2),
+                onTap: () => onNavigateTab(3),
               ),
               SectionOptionItem(
                 label: 'ONT & Wi-Fi',
                 icon: Icons.router_rounded,
                 color: AppTheme.violet,
-                onTap: () => onNavigateTab(3),
+                onTap: () => onNavigateTab(4),
               ),
               SectionOptionItem(
                 label: 'Care Desk',
                 icon: Icons.support_agent_rounded,
                 color: AppTheme.emerald,
                 badge: (dash?.openTicketsCount ?? 0) > 0 ? '${dash!.openTicketsCount}' : null,
-                onTap: () => onNavigateTab(4),
-              ),
-              SectionOptionItem(
-                label: 'All Plans',
-                icon: Icons.layers_rounded,
-                color: AppTheme.cyan,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
-                ),
+                onTap: () => onNavigateTab(5),
               ),
               SectionOptionItem(
                 label: 'Settings',
@@ -578,7 +685,7 @@ class _HomeDashboardBody extends StatelessWidget {
             TactileCard(
               borderColor: AppTheme.amber.withValues(alpha: 0.6),
               backgroundColor: AppTheme.amber.withValues(alpha: 0.1),
-              onTap: () => onNavigateTab(2),
+              onTap: () => onNavigateTab(3),
               child: Row(
                 children: [
                   const Icon(Icons.warning_amber_rounded, color: AppTheme.amber, size: 26),
@@ -611,7 +718,7 @@ class _HomeDashboardBody extends StatelessWidget {
               TactileCard(
                 borderColor: AppTheme.crimson.withValues(alpha: 0.55),
                 backgroundColor: AppTheme.crimson.withValues(alpha: 0.08),
-                onTap: () => onNavigateTab(4),
+                onTap: () => onNavigateTab(5),
                 child: Row(
                   children: [
                     const Icon(Icons.report_problem_rounded, color: AppTheme.crimson, size: 26),
@@ -655,7 +762,7 @@ class _HomeDashboardBody extends StatelessWidget {
             ],
           ],
           const SizedBox(height: 14),
-          // 2x2 PWA KPI Grid (Account, Plan Speed, Month Usage, Renewal)
+          // 2x2 Status & Telemetry KPI Grid (Account, Optical Power / Wireless AP, Month Usage, Renewal)
           SmoothReveal(
             child: Column(
               children: [
@@ -668,21 +775,33 @@ class _HomeDashboardBody extends StatelessWidget {
                         valueColor: (c?.status.toLowerCase() ?? 'active') == 'active'
                             ? AppTheme.emerald
                             : AppTheme.crimson,
-                        subtitle: (dash?.isOnline ?? false) ? 'Session Live' : 'Standby',
-                        onTap: () => onNavigateTab(4),
+                        subtitle: isOnline ? 'Online Now' : 'Offline',
+                        onTap: () => onNavigateTab(5),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: _HomeKpiCard(
-                        title: 'Plan Speed',
-                        value: '${(c?.downloadMbps ?? 100).toStringAsFixed(0)} Mbps',
-                        valueColor: AppTheme.cyan,
-                        subtitle: 'Up: ${(c?.uploadMbps ?? 100).toStringAsFixed(0)} Mbps',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
-                        ),
-                      ),
+                      child: isWireless
+                          ? _HomeKpiCard(
+                              title: 'Wireless AP',
+                              value: ap?.available == true
+                                  ? 'Available'
+                                  : (ap?.assigned == true ? 'Offline' : 'Not Assigned'),
+                              valueColor: ap?.available == true ? AppTheme.emerald : AppTheme.amber,
+                              subtitle: ap?.name ?? ap?.ssid ?? (ap?.signalDbm ?? 'Sector Link Check'),
+                              onTap: () => onNavigateTab(4),
+                            )
+                          : _HomeKpiCard(
+                              title: 'Optical Power',
+                              value: rxPower != null && rxPower.isNotEmpty ? rxPower : 'N/A',
+                              valueColor: rxPower != null && rxPower.isNotEmpty
+                                  ? AppTheme.opticalColor(rxPower)
+                                  : AppTheme.mutedOf(context),
+                              subtitle: ont?.ponPort != null
+                                  ? '${ont!.oltName ?? 'OLT'} • ${ont.ponPort}'
+                                  : (ont?.serialNumber ?? 'Fiber ONT Telemetry'),
+                              onTap: () => onNavigateTab(4),
+                            ),
                     ),
                   ],
                 ),
@@ -709,12 +828,11 @@ class _HomeDashboardBody extends StatelessWidget {
                         valueColor: (c?.isExpired ?? false)
                             ? AppTheme.crimson
                             : AppTheme.textOf(context),
-                        subtitle:
-                            '${_validityBadge(c)} • ₹${(c?.monthlyPrice ?? 0).toStringAsFixed(0)}',
+                        subtitle: '${_validityBadge(c)} • ${(billing?.unpaidTotal ?? 0) > 0 ? 'Due ₹${billing!.unpaidTotal.toStringAsFixed(0)}' : 'Up to date'}',
                         subtitleColor: (c?.isExpired ?? false)
                             ? AppTheme.crimson
                             : AppTheme.amber,
-                        onTap: () => onNavigateTab(2),
+                        onTap: () => onNavigateTab(3),
                       ),
                     ),
                   ],
@@ -867,7 +985,7 @@ class _HomeDashboardBody extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             side: BorderSide(color: AppTheme.indigo.withValues(alpha: 0.45)),
                           ),
-                          onPressed: () => onNavigateTab(3),
+                          onPressed: () => onNavigateTab(4),
                           icon: const Icon(Icons.wifi_rounded, size: 16),
                           label: const Text('Router Setup', style: TextStyle(fontSize: 12)),
                         ),
@@ -919,9 +1037,7 @@ class _HomeDashboardBody extends StatelessWidget {
                       icon: Icons.layers_rounded,
                       label: 'Our Plans',
                       color: AppTheme.cyan,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => PlansScreen(state: state)),
-                      ),
+                      onTap: () => onNavigateTab(2),
                     ),
                     _QuickTile(
                       icon: Icons.speed_rounded,
@@ -933,19 +1049,19 @@ class _HomeDashboardBody extends StatelessWidget {
                       icon: Icons.router_rounded,
                       label: 'Wi-Fi Setup',
                       color: AppTheme.indigo,
-                      onTap: () => onNavigateTab(3),
+                      onTap: () => onNavigateTab(4),
                     ),
                     _QuickTile(
                       icon: Icons.receipt_rounded,
                       label: 'Bills & Pay',
                       color: AppTheme.amber,
-                      onTap: () => onNavigateTab(2),
+                      onTap: () => onNavigateTab(3),
                     ),
                     _QuickTile(
                       icon: Icons.headset_mic_rounded,
                       label: 'Helpdesk',
                       color: AppTheme.crimson,
-                      onTap: () => onNavigateTab(4),
+                      onTap: () => onNavigateTab(5),
                     ),
                     _QuickTile(
                       icon: Icons.chat_rounded,
@@ -971,46 +1087,53 @@ class _HomeDashboardBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SectionEyebrow(title: 'Connection & Assigned ONT'),
+                SectionEyebrow(title: isWireless ? 'Connection & Wireless AP' : 'Connection & Assigned ONT'),
                 const SizedBox(height: 10),
-                Builder(
-                  builder: (context) {
-                    final ont = dash?.assignedOnt ?? AssignedOntInfo.fromProfileFallback(c);
-                    final rx = ont?.rxPower ?? c?.ontRxPower;
-                    final fat = ont?.fatCode ?? c?.fatCode;
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (ont?.serialNumber != null && ont!.serialNumber!.isNotEmpty)
-                          StatusPill(
-                            label: 'ONT: ${ont.serialNumber}',
-                            color: ont.isOnline ? AppTheme.emerald : AppTheme.amber,
-                            icon: Icons.router_rounded,
-                          ),
-                        if (ont?.oltName != null && ont!.oltName!.isNotEmpty)
-                          StatusPill(
-                            label: ont.ponPort != null ? '${ont.oltName} (${ont.ponPort})' : ont.oltName!,
-                            color: AppTheme.violet,
-                          ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (isWireless) ...[
+                      StatusPill(
+                        label: ap?.available == true ? 'Wireless AP: Available' : 'Wireless AP: Offline',
+                        color: ap?.available == true ? AppTheme.emerald : AppTheme.amber,
+                        icon: Icons.cell_tower_rounded,
+                      ),
+                      if (ap?.name != null && ap!.name!.isNotEmpty)
+                        StatusPill(label: 'AP: ${ap.name}', color: AppTheme.violet),
+                      if (ap?.ssid != null && ap!.ssid!.isNotEmpty)
+                        StatusPill(label: 'SSID: ${ap.ssid}', color: AppTheme.cyan),
+                      if (ap?.signalDbm != null && ap!.signalDbm!.isNotEmpty)
+                        StatusPill(label: 'Signal: ${ap.signalDbm}', color: AppTheme.emerald),
+                    ] else ...[
+                      if (ont?.serialNumber != null && ont!.serialNumber!.isNotEmpty)
                         StatusPill(
-                          label: 'IP: ${c?.staticIp ?? c?.publicIp ?? ont?.ipAddress ?? 'Dynamic'}',
-                          color: AppTheme.cyan,
+                          label: 'ONT: ${ont.serialNumber}',
+                          color: ont.isOnline ? AppTheme.emerald : AppTheme.amber,
+                          icon: Icons.router_rounded,
                         ),
+                      if (ont?.oltName != null && ont!.oltName!.isNotEmpty)
                         StatusPill(
-                          label: 'Gateway: ${c?.routerName ?? 'Core Gateway'}',
-                          color: AppTheme.indigo,
+                          label: ont.ponPort != null ? '${ont.oltName} (${ont.ponPort})' : ont.oltName!,
+                          color: AppTheme.violet,
                         ),
-                        if (fat != null && fat.isNotEmpty)
-                          StatusPill(label: 'FAT: $fat', color: AppTheme.emerald),
-                        if (rx != null && rx.isNotEmpty)
-                          StatusPill(
-                            label: 'RX: $rx',
-                            color: AppTheme.opticalColor(rx),
-                          ),
-                      ],
-                    );
-                  },
+                      if (rxPower != null && rxPower.isNotEmpty)
+                        StatusPill(
+                          label: 'RX: $rxPower',
+                          color: AppTheme.opticalColor(rxPower),
+                        ),
+                    ],
+                    StatusPill(
+                      label: 'IP: ${c?.staticIp ?? c?.publicIp ?? ont?.ipAddress ?? ap?.cpeIp ?? 'Dynamic'}',
+                      color: AppTheme.cyan,
+                    ),
+                    StatusPill(
+                      label: 'Gateway: ${c?.routerName ?? 'Core Gateway'}',
+                      color: AppTheme.indigo,
+                    ),
+                    if (!isWireless && (ont?.fatCode ?? c?.fatCode) != null && (ont?.fatCode ?? c?.fatCode)!.isNotEmpty)
+                      StatusPill(label: 'FAT: ${ont?.fatCode ?? c?.fatCode}', color: AppTheme.emerald),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -1018,16 +1141,16 @@ class _HomeDashboardBody extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
-                        onPressed: () => onNavigateTab(3),
+                        onPressed: () => onNavigateTab(4),
                         icon: const Icon(Icons.router_rounded, size: 16),
-                        label: const Text('ONT & Wi-Fi', style: TextStyle(fontSize: 12)),
+                        label: Text(isWireless ? 'AP & Wi-Fi' : 'ONT & Wi-Fi', style: const TextStyle(fontSize: 12)),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
-                        onPressed: () => onNavigateTab(4),
+                        onPressed: () => onNavigateTab(5),
                         icon: const Icon(Icons.support_agent_rounded, size: 16),
                         label: const Text('Care Desk', style: TextStyle(fontSize: 12)),
                       ),
