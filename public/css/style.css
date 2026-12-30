@@ -873,6 +873,8 @@ button:active, .btn:active, .action-btn:active {
 
 .toast i { font-size: 1.15rem; }
 .toast.success { border-left: 4px solid var(--accent-green); border-bottom: 1px solid var(--border-strong, var(--border-color)); }
+.toast.warning { border-left: 4px solid var(--accent-amber, #f59e0b); border-bottom: 1px solid var(--border-strong, var(--border-color)); }
+.toast.warning i { color: var(--accent-amber, #f59e0b); }
 .toast.error { border-left: 4px solid var(--accent-red); border-bottom: 1px solid var(--border-strong, var(--border-color)); }
 
 @keyframes slideIn {

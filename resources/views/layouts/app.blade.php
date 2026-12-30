@@ -665,20 +665,23 @@
             toast('Colors reset to default');
         }
 
-        function toast(msg, isError = false) {
+        function toast(msg, level = false) {
             const container = document.getElementById('toast-container');
+            if (!container) return;
+            const kind = level === 'warning' ? 'warning' : (level ? 'error' : 'success');
+            const icon = kind === 'warning'
+                ? 'fa-exclamation-triangle'
+                : (kind === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle');
             const t = document.createElement('div');
-            t.className = `toast ${isError ? 'error' : 'success'}`;
-            t.innerHTML = `
-                <i class="fas ${isError ? 'fa-exclamation-circle' : 'fa-check-circle'}"></i>
-                <span>${msg}</span>
-            `;
+            t.className = `toast ${kind}`;
+            t.innerHTML = `<i class="fas ${icon}"></i><span></span>`;
+            t.querySelector('span').textContent = msg;
             container.appendChild(t);
             
             setTimeout(() => {
                 t.style.animation = 'fadeOut 0.3s ease-in forwards';
                 setTimeout(() => t.remove(), 300);
-            }, 4000);
+            }, kind === 'warning' ? 6500 : 4000);
         }
 
         function showModal(id) {
@@ -865,6 +868,12 @@
         document.addEventListener('DOMContentLoaded', () => {
             @if(session('success'))
                 toast(@json(session('success')));
+            @endif
+            @if(session('warning'))
+                toast(@json(session('warning')), 'warning');
+            @endif
+            @if(session('dry_run'))
+                toast(@json(session('dry_run')), 'warning');
             @endif
             @if(session('error'))
                 toast(@json(session('error')), true);

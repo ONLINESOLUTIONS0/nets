@@ -133,15 +133,28 @@
                 </div>
             </div>
 
-            <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:18px;font-size:12.5px;color:var(--text-primary);">
+            <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px;font-size:12.5px;color:var(--text-primary);">
                 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" name="tr069_enabled" id="wiz-tr069" value="1" checked> TR-069 / ACS Mgmt</label>
                 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" name="voip_enabled" value="1"> VoIP Service</label>
                 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" name="catv_enabled" value="1"> CATV RF Port</label>
             </div>
 
+            @if(!\App\Services\OltSettings::isLive())
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:10px 12px;border-radius:8px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35);font-size:12px;color:var(--accent-amber);">
+                <span><i class="fas fa-shield-alt"></i> <strong>SAFE MODE (Dry-Run) is ON:</strong> clicking Authorize will only preview commands and will not configure the OLT.</span>
+                <a href="{{ route('olts.settings', ['tab' => 'automation']) }}" style="color:var(--accent-amber);font-weight:700;white-space:nowrap;">Enable Live Mode →</a>
+            </div>
+            @endif
+
             <div style="display:flex;gap:10px;justify-content:flex-end;">
                 <button type="button" onclick="closeSmartAuthWizard()" class="solt-btn gr">Cancel</button>
-                <button type="submit" class="solt-btn primary" style="padding:10px 20px;"><i class="fas fa-check-circle"></i> Authorize & Provision on OLT</button>
+                <button type="submit" class="solt-btn primary" style="padding:10px 20px;">
+                    @if(\App\Services\OltSettings::isLive())
+                        <i class="fas fa-check-circle"></i> Authorize &amp; Provision on OLT
+                    @else
+                        <i class="fas fa-vial"></i> Preview Authorize (Dry-Run)
+                    @endif
+                </button>
             </div>
         </form>
     </div>

@@ -74,10 +74,13 @@
 @endif
 
 @if(session('dry_run'))
-<div style="margin-bottom:14px;padding:12px 16px;border-radius:10px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.3);">
-    <div style="color:var(--accent-blue);font-weight:700;font-size:13px;"><i class="fas fa-vial"></i> {{ session('dry_run') }}</div>
+<div style="margin-bottom:14px;padding:12px 16px;border-radius:10px;background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.38);">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="color:var(--accent-amber);font-weight:700;font-size:13px;"><i class="fas fa-vial"></i> {{ session('dry_run') }}</div>
+        <a href="{{ route('olts.settings', ['tab' => 'automation']) }}" class="solt-btn yl" style="text-decoration:none;"><i class="fas fa-bolt"></i> Enable Live Mode →</a>
+    </div>
     @if(!empty(session('dry_run_cmds')))
-        <div style="font-size:11.5px;color:var(--text-secondary);margin:6px 0 4px;">Commands that WOULD have been sent:</div>
+        <div style="font-size:11.5px;color:var(--text-secondary);margin:6px 0 4px;">Commands that WOULD have been sent (enable Live Mode in Safety &amp; Automation to apply them to the OLT):</div>
         <pre style="margin:0;max-height:220px;overflow:auto;padding:10px;border-radius:8px;background:#06090f;color:#34d399;font-size:11.5px;">@foreach(session('dry_run_cmds') as $__c){{ $__c }}
 @endforeach</pre>
     @endif
