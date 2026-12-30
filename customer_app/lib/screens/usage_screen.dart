@@ -13,8 +13,9 @@ import '../widgets/usage_bar_chart.dart';
 
 class UsageScreen extends StatefulWidget {
   final CustomerAppState state;
+  final VoidCallback? onOpenPlans;
 
-  const UsageScreen({super.key, required this.state});
+  const UsageScreen({super.key, required this.state, this.onOpenPlans});
 
   @override
   State<UsageScreen> createState() => _UsageScreenState();
@@ -545,9 +546,15 @@ class _UsageScreenState extends State<UsageScreen> {
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
-                    ),
+                    onPressed: () {
+                      if (widget.onOpenPlans != null) {
+                        widget.onOpenPlans!();
+                      } else {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                        );
+                      }
+                    },
                     child: const Text('Plans →', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ),
                 ),

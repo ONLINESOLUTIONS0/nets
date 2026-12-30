@@ -346,13 +346,23 @@ class _PlansScreenState extends State<PlansScreen> {
                             ],
                           ],
                         ),
-                        if (p.addressPool != null && p.addressPool!.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            'IP Pool: ${p.addressPool}',
-                            style: TextStyle(fontSize: 11.5, color: AppTheme.mutedOf(context)),
-                          ),
-                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            StatusPill(
+                              label: p.dataLimit != null
+                                  ? '${p.dataLimit!.toStringAsFixed(0)} GB Data'
+                                  : 'True Unlimited Data',
+                              color: AppTheme.emerald,
+                            ),
+                            StatusPill(
+                              label: '24x7 Priority Care',
+                              color: AppTheme.indigo,
+                            ),
+                          ],
+                        ),
                         if (p.description != null && p.description!.isNotEmpty) ...[
                           const SizedBox(height: 10),
                           Text(

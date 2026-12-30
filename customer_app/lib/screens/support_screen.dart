@@ -132,7 +132,7 @@ class _SupportScreenState extends State<SupportScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'ABSNET Care & Quick Help',
+                              'ABSNET 24x7 Care & Quick Help',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
@@ -141,7 +141,7 @@ class _SupportScreenState extends State<SupportScreen> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Choose an issue category or connect directly with our NOC team.',
+                              'Run an instant connection check, view requests, or chat with Care.',
                               style: TextStyle(color: Colors.white70, fontSize: 11.5),
                             ),
                           ],
@@ -229,7 +229,7 @@ class _SupportScreenState extends State<SupportScreen> {
                             await launchUrl(uri, mode: LaunchMode.externalApplication);
                           },
                           icon: const Icon(Icons.chat_rounded, size: 15),
-                          label: const Text('WhatsApp NOC', style: TextStyle(fontSize: 12)),
+                          label: const Text('WhatsApp Care', style: TextStyle(fontSize: 12)),
                         ),
                       ),
                     ],

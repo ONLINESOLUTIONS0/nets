@@ -554,7 +554,16 @@ void main() {
     expect(captured.lastLoginUser, 'aarif_home');
     expect(state.isLoggedIn, isTrue);
     expect(find.text('Connection Online'), findsOneWidget);
-    expect(find.text('OPTICAL POWER'), findsNWidgets(2));
+    expect(find.text('OPTICAL POWER'), findsOneWidget);
+    expect(find.text('FIBER HEALTH'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('MY WI-FI & DEVICE HEALTH'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('MY WI-FI & DEVICE HEALTH'), findsOneWidget);
+    expect(find.textContaining('Pulwama-CCR-01'), findsNothing);
+    expect(find.textContaining('ABS010101'), findsNothing);
   });
 
   testWidgets('Dashboard, Speed Test, Plans tab, Billing, Wi-Fi & Support Ticket flows work cleanly', (tester) async {
@@ -565,7 +574,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Connection Online'), findsOneWidget);
-    expect(find.text('OPTICAL POWER'), findsNWidgets(2));
+    expect(find.text('OPTICAL POWER'), findsOneWidget);
+    expect(find.text('FIBER HEALTH'), findsOneWidget);
     expect(find.text('Pending Bill: ₹825'), findsOneWidget);
     expect(find.text('ACCOUNT'), findsOneWidget);
     expect(find.text('MONTH USAGE'), findsOneWidget);
@@ -615,14 +625,12 @@ void main() {
     );
     expect(find.text('ABS/26-27/0501'), findsOneWidget);
 
-    // Open Plans from Billing ("Change Plan")
+    // Open Plans from Billing ("Change Plan") switches directly to Plan tab
     await tester.ensureVisible(find.text('Change Plan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Change Plan'));
     await tester.pumpAndSettle();
     expect(find.text('Fiber Ultra 300M'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
 
     // Navigate to Wi-Fi tab and execute Ping Diagnostic
     await tester.tap(find.text('Wi-Fi').last);
@@ -751,7 +759,8 @@ void main() {
     expect(find.text('CURRENT ACTIVE PLAN'), findsOneWidget);
     expect(find.text('Fiber Super 100M'), findsWidgets);
     expect(find.text('Burst 450M'), findsOneWidget);
-    expect(find.text('IP Pool: pool_ultra'), findsOneWidget);
+    expect(find.text('True Unlimited Data'), findsWidgets);
+    expect(find.textContaining('IP Pool:'), findsNothing);
   });
 
   testWidgets('HTTP 401 from protected endpoint clears session cleanly', (tester) async {
@@ -1695,10 +1704,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ONT / Router Not Linked for Cloud Control'), findsNothing);
-    expect(find.textContaining('ALCLFBC5FA76'), findsWidgets);
-    expect(find.textContaining('Optical RX: -17.67 dBm'), findsOneWidget);
-    expect(find.text('ASSIGNED OPTICAL ONT'), findsOneWidget);
-    expect(find.textContaining('ABSNET PULWAMA OLT'), findsWidgets);
+    expect(find.text('HOME FIBER GATEWAY'), findsOneWidget);
+    expect(find.text('FIBER ACTIVE'), findsOneWidget);
+    expect(find.textContaining('Fiber Signal: Good'), findsOneWidget);
+    expect(find.textContaining('ABSNET PULWAMA OLT'), findsNothing);
+    expect(find.textContaining('1/1/1/2/4'), findsNothing);
+    expect(find.textContaining('192.168.66.44'), findsNothing);
+    expect(find.textContaining('Optical RX:'), findsNothing);
   });
 
   test('Silent speed and wifi polls preserve assignedOnt and wirelessAp without unlinked flicker', () async {

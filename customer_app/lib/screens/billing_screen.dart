@@ -9,8 +9,9 @@ import 'plans_screen.dart';
 
 class BillingScreen extends StatefulWidget {
   final CustomerAppState state;
+  final VoidCallback? onOpenPlans;
 
-  const BillingScreen({super.key, required this.state});
+  const BillingScreen({super.key, required this.state, this.onOpenPlans});
 
   @override
   State<BillingScreen> createState() => _BillingScreenState();
@@ -175,9 +176,15 @@ class _BillingScreenState extends State<BillingScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
-                        ),
+                        onPressed: () {
+                          if (widget.onOpenPlans != null) {
+                            widget.onOpenPlans!();
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                            );
+                          }
+                        },
                         child: const Text('Change Plan'),
                       ),
                     ],
@@ -219,9 +226,15 @@ class _BillingScreenState extends State<BillingScreen> {
                         ),
                         onPressed: (summary?.monthlyBase ?? 0) > 0
                             ? () => _startPayment(mode: 'recharge')
-                            : () => Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
-                                ),
+                            : () {
+                                if (widget.onOpenPlans != null) {
+                                  widget.onOpenPlans!();
+                                } else {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                                  );
+                                }
+                              },
                         icon: const Icon(Icons.autorenew_rounded, size: 18),
                         label: Text((summary?.monthlyBase ?? 0) > 0 ? 'Recharge Plan' : 'Select Plan'),
                       ),
@@ -255,9 +268,15 @@ class _BillingScreenState extends State<BillingScreen> {
                 label: 'Browse Plans',
                 icon: Icons.layers_rounded,
                 color: AppTheme.cyan,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
-                ),
+                onTap: () {
+                  if (widget.onOpenPlans != null) {
+                    widget.onOpenPlans!();
+                  } else {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => PlansScreen(state: widget.state)),
+                    );
+                  }
+                },
               ),
               if ((summary?.unpaidTotal ?? 0) > 0)
                 SectionOptionItem(

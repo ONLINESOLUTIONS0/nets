@@ -651,18 +651,18 @@ class _WifiScreenState extends State<WifiScreen> {
         ? dev!.model!
         : (ont?.model?.isNotEmpty == true
             ? ont!.model!
-            : (ap != null ? (ap.name ?? 'Wireless Sector AP') : 'Customer ONT / Wi-Fi Router'));
+            : (ap != null ? (ap.name ?? 'Wireless Broadband Hub') : 'Home Wi-Fi Gateway'));
     final displaySub = dev != null
-        ? 'SN: ${dev.serialNumber}${ont?.ponPort != null ? ' • Port ${ont!.ponPort}' : ''} • ${dev.ipAddress ?? 'Auto IP'}'
+        ? 'Home Wi-Fi Router • ${dev.isOnline ? 'Connected & Ready' : 'Currently Offline'}'
         : (ont != null
-            ? 'SN: ${ont.serialNumber ?? '-'}${ont.oltName != null ? ' • ${ont.oltName}' : ''}${ont.ponPort != null ? ' (${ont.ponPort})' : ''}'
+            ? 'Home Fiber Gateway • ${ont.isOnline ? 'Connected & Healthy' : 'Line Attention Needed'}'
             : (ap != null
-                ? '${ap.statusLabel}${ap.ssid != null ? ' • SSID: ${ap.ssid}' : ''}${ap.signalDbm != null ? ' • ${ap.signalDbm}' : ''}'
+                ? '${ap.statusLabel}${ap.ssid != null ? ' • ${ap.ssid}' : ''}'
                 : (isSyncingInitial
-                    ? 'Syncing router & ONT status...'
+                    ? 'Checking your home router...'
                     : (hasTransientErrorOnly
                         ? 'Unable to reach server — pull to retry'
-                        : 'No ONT / Router linked to account yet'))));
+                        : 'Cloud Wi-Fi control pending router sync'))));
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -715,7 +715,7 @@ class _WifiScreenState extends State<WifiScreen> {
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  'Optical RX: ${ont.rxPower}',
+                                  'Fiber Signal: ${AppTheme.opticalLabel(ont.rxPower)}',
                                   style: const TextStyle(
                                     color: Color(0xFF7DD3FC),
                                     fontSize: 10.5,
@@ -1005,8 +1005,8 @@ class _WifiScreenState extends State<WifiScreen> {
                           children: [
                             const Expanded(
                               child: SectionEyebrow(
-                                title: 'Assigned Optical ONT',
-                                badge: 'OLT LINKED',
+                                title: 'Home Fiber Gateway',
+                                badge: 'FIBER ACTIVE',
                                 badgeColor: AppTheme.emerald,
                               ),
                             ),
@@ -1014,23 +1014,18 @@ class _WifiScreenState extends State<WifiScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        _OntDetailRow(label: 'Serial Number', value: ont.serialNumber ?? '-'),
-                        _OntDetailRow(label: 'Vendor / Model', value: '${ont.vendor ?? 'Optical'} • ${ont.model ?? 'ONT'}'),
-                        if (ont.oltName != null)
+                        _OntDetailRow(label: 'Gateway Model', value: '${ont.vendor ?? 'ABSNET'} • ${ont.model ?? 'Wi-Fi Router'}'),
+                        _OntDetailRow(
+                          label: 'Connection Health',
+                          value: ont.isOnline ? 'Connected & Online' : 'Offline — Check Power / Fiber Cord',
+                          valueColor: ont.isOnline ? AppTheme.emerald : AppTheme.crimson,
+                        ),
+                        if (ont.rxPower != null && ont.rxPower!.isNotEmpty)
                           _OntDetailRow(
-                            label: 'OLT & Port',
-                            value: ont.ponPort != null ? '${ont.oltName} (${ont.ponPort})' : ont.oltName!,
-                          ),
-                        if (ont.fatCode != null) _OntDetailRow(label: 'FAT Box', value: ont.fatCode!),
-                        if (ont.rxPower != null)
-                          _OntDetailRow(
-                            label: 'Optical RX Power',
-                            value: ont.rxPower!,
+                            label: 'Fiber Signal Quality',
+                            value: AppTheme.opticalLabel(ont.rxPower),
                             valueColor: AppTheme.opticalColor(ont.rxPower),
                           ),
-                        if (ont.txPower != null) _OntDetailRow(label: 'Optical TX Power', value: ont.txPower!),
-                        if (ont.macAddress != null) _OntDetailRow(label: 'MAC Address', value: ont.macAddress!),
-                        if (ont.ipAddress != null) _OntDetailRow(label: 'Assigned IP', value: ont.ipAddress!),
                       ],
                     ),
                   ),
@@ -1045,7 +1040,7 @@ class _WifiScreenState extends State<WifiScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Your ONT hardware is actively linked on our fiber OLT. Remote cloud Wi-Fi password sync (TR-069) is not active on this ONT model — Wi-Fi settings can be changed from your router admin page or via Care Desk.',
+                            'Your fiber connection is active & monitored by ABSNET. Need help updating your Wi-Fi password? Reach out via Care Desk anytime.',
                             style: TextStyle(fontSize: 12, height: 1.4, color: AppTheme.mutedOf(context)),
                           ),
                         ),
@@ -1074,9 +1069,8 @@ class _WifiScreenState extends State<WifiScreen> {
                     const SizedBox(height: 12),
                     _OntDetailRow(label: 'AP Status', value: ap.statusLabel),
                     if (ap.name != null) _OntDetailRow(label: 'Access Point', value: ap.name!),
-                    if (ap.ssid != null) _OntDetailRow(label: 'Sector SSID', value: ap.ssid!),
-                    if (ap.signalDbm != null) _OntDetailRow(label: 'Signal', value: ap.signalDbm!),
-                    if (ap.cpeIp != null) _OntDetailRow(label: 'CPE IP', value: ap.cpeIp!),
+                    if (ap.ssid != null) _OntDetailRow(label: 'Network SSID', value: ap.ssid!),
+                    if (ap.signalDbm != null) _OntDetailRow(label: 'Link Quality', value: 'Connected (${ap.signalDbm})'),
                   ],
                 ),
               )
@@ -1089,13 +1083,13 @@ class _WifiScreenState extends State<WifiScreen> {
                       Icon(Icons.router_outlined, size: 42, color: AppTheme.amber),
                       SizedBox(height: 10),
                       Text(
-                        'No ONT / Router Assigned Yet',
+                        'Router Control Pending Activation',
                         style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                         textAlign: TextAlign.center,
                       ),
                       SizedBox(height: 6),
                       Text(
-                        'No OLT ONT or cloud router is currently mapped to your account. Message ABSNET Care Desk to link your ONT serial number.',
+                        'Your broadband line is managed directly by ABSNET. App-based Wi-Fi & device controls unlock automatically once cloud router sync is enabled.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12.5),
                       ),
@@ -1578,30 +1572,41 @@ class _EditWifiBandSheetState extends State<_EditWifiBandSheet> {
                   return null;
                 },
               ),
-              const SizedBox(height: 12),
-              Row(
+              const SizedBox(height: 8),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text(
+                  'Advanced Wi-Fi Settings',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
                 children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: channels.contains(_channel) ? _channel : '0',
-                      decoration: const InputDecoration(labelText: 'Channel'),
-                      items: channels
-                          .map((c) => DropdownMenuItem(value: c, child: Text(c == '0' ? 'Auto' : c)))
-                          .toList(),
-                      onChanged: (v) => setState(() => _channel = v ?? '0'),
-                    ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: channels.contains(_channel) ? _channel : '0',
+                          decoration: const InputDecoration(labelText: 'Channel'),
+                          items: channels
+                              .map((c) => DropdownMenuItem(value: c, child: Text(c == '0' ? 'Auto' : c)))
+                              .toList(),
+                          onChanged: (v) => setState(() => _channel = v ?? '0'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _power,
+                          decoration: const InputDecoration(labelText: 'Signal Range'),
+                          items: const ['100', '70', '50', '35', '15']
+                              .map((p) => DropdownMenuItem(value: p, child: Text('$p%')))
+                              .toList(),
+                          onChanged: (v) => setState(() => _power = v ?? '100'),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _power,
-                      decoration: const InputDecoration(labelText: 'TX Power'),
-                      items: const ['100', '70', '50', '35', '15']
-                          .map((p) => DropdownMenuItem(value: p, child: Text('$p%')))
-                          .toList(),
-                      onChanged: (v) => setState(() => _power = v ?? '100'),
-                    ),
-                  ),
+                  const SizedBox(height: 10),
                 ],
               ),
               const SizedBox(height: 12),

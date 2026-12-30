@@ -150,16 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: 14),
                       _InfoLine('Connection Type', c.connectionType),
                       if (c.area != null) _InfoLine('Service Area', c.area!),
-                      if (c.pppoeUsername != null) _InfoLine('PPPoE User', c.pppoeUsername!),
-                      if (c.cafNumber != null) _InfoLine('CAF Number', c.cafNumber!),
-                      if (c.ontSerial != null) _InfoLine('ONT Serial', c.ontSerial!),
-                      if (c.fatCode != null) _InfoLine('FAT Box', c.fatCode!),
-                      if (c.ontRxPower != null)
-                        _InfoLine(
-                          'Optical Signal',
-                          c.ontRxPower!,
-                          valueColor: AppTheme.opticalColor(c.ontRxPower),
-                        ),
+                      if (c.cafNumber != null) _InfoLine('Customer ID / CAF', c.cafNumber!),
                       if (c.address != null) _InfoLine('Address', c.address!),
                     ],
                   ),
@@ -371,9 +362,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 class _InfoLine extends StatelessWidget {
   final String label;
   final String value;
-  final Color? valueColor;
 
-  const _InfoLine(this.label, this.value, {this.valueColor});
+  const _InfoLine(this.label, this.value);
 
   @override
   Widget build(BuildContext context) {
@@ -389,8 +379,8 @@ class _InfoLine extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: TextStyle(
-                color: valueColor ?? Colors.white,
+              style: const TextStyle(
+                color: Colors.white,
                 fontWeight: FontWeight.w700,
                 fontSize: 12.5,
               ),

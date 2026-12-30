@@ -319,9 +319,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
                   index: _tabIndex,
                   children: [
                     _HomeDashboardBody(state: widget.state, onNavigateTab: _selectTab),
-                    UsageScreen(state: widget.state),
+                    UsageScreen(state: widget.state, onOpenPlans: () => _selectTab(2)),
                     PlansScreen(state: widget.state, embedded: true),
-                    BillingScreen(state: widget.state),
+                    BillingScreen(state: widget.state, onOpenPlans: () => _selectTab(2)),
                     WifiScreen(state: widget.state),
                     SupportScreen(state: widget.state, onNavigateTab: _selectTab),
                   ],
@@ -433,15 +433,20 @@ class _HomeDashboardBody extends StatelessWidget {
     final isOnline = dash?.isOnline ?? false;
     final rxPower = ont?.rxPower ?? c?.ontRxPower;
     final routerBadgeStatus = routerDev?.status ?? ont?.badgeStatus ?? 'unlinked';
+    final friendlyRouterName = (routerDev?.model?.isNotEmpty == true)
+        ? routerDev!.model!
+        : (ont?.model?.isNotEmpty == true
+            ? ont!.model!
+            : (isWireless ? (ap?.name ?? 'Wireless CPE') : 'ABSNET Wi-Fi Router'));
     final routerSubtitle = routerDev != null
-        ? (routerDev.isOnline
-            ? 'Router Online${routerDev.model != null ? ' • ${routerDev.model}' : ''}'
-            : 'Router Offline${routerDev.model != null ? ' • ${routerDev.model}' : ''}')
+        ? (routerDev.isOnline ? '$friendlyRouterName Online' : '$friendlyRouterName Offline')
         : (ont != null
-            ? (ont.isOnline
-                ? 'ONT Online • ${ont.serialNumber ?? 'Fiber ONT'}'
-                : 'ONT ${ont.status.toUpperCase()} • ${ont.serialNumber ?? 'Fiber ONT'}')
-            : 'No Router / ONT Linked');
+            ? (ont.isOnline ? '$friendlyRouterName Connected' : '$friendlyRouterName Offline')
+            : 'Router Setup Pending');
+    final activeHostCount = wifi?.hosts.where((h) => h.active && !h.blocked).length ?? 0;
+    final fiberHealthLabel = (rxPower != null && rxPower.isNotEmpty)
+        ? '${AppTheme.opticalLabel(rxPower)} Signal'
+        : (isOnline ? 'Good Signal' : 'Checking');
 
     final daysLeft = c?.daysRemaining;
     final validityColor = daysLeft == null
@@ -508,7 +513,7 @@ class _HomeDashboardBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${c?.connectionType ?? 'Optical Fiber'} • ${(c?.pppoeUsername?.isNotEmpty == true ? c!.pppoeUsername! : (c?.username ?? ''))} • $routerSubtitle',
+                  '${c?.connectionType ?? 'Optical Fiber'} • $routerSubtitle',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Color(0xFFDBEAFE), fontSize: 12.5, fontWeight: FontWeight.w500),
@@ -576,10 +581,8 @@ class _HomeDashboardBody extends StatelessWidget {
                               isWireless
                                   ? (ap?.available == true
                                       ? 'Available${ap?.name != null ? ' • ${ap!.name}' : ''}'
-                                      : (ap?.assigned == true ? 'Unavailable (${ap!.status})' : 'AP Not Assigned'))
-                                  : (rxPower != null && rxPower.isNotEmpty
-                                      ? '$rxPower (${AppTheme.opticalLabel(rxPower)})'
-                                      : 'Not Available'),
+                                      : (ap?.assigned == true ? 'Offline' : 'AP Not Assigned'))
+                                  : fiberHealthLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -788,18 +791,20 @@ class _HomeDashboardBody extends StatelessWidget {
                                   ? 'Available'
                                   : (ap?.assigned == true ? 'Offline' : 'Not Assigned'),
                               valueColor: ap?.available == true ? AppTheme.emerald : AppTheme.amber,
-                              subtitle: ap?.name ?? ap?.ssid ?? (ap?.signalDbm ?? 'Sector Link Check'),
+                              subtitle: ap?.name ?? ap?.ssid ?? 'Sector Link Check',
                               onTap: () => onNavigateTab(4),
                             )
                           : _HomeKpiCard(
-                              title: 'Optical Power',
-                              value: rxPower != null && rxPower.isNotEmpty ? rxPower : 'N/A',
-                              valueColor: rxPower != null && rxPower.isNotEmpty
+                              title: 'Fiber Health',
+                              value: (rxPower != null && rxPower.isNotEmpty)
+                                  ? AppTheme.opticalLabel(rxPower)
+                                  : (isOnline ? 'Optimal' : 'Standby'),
+                              valueColor: (rxPower != null && rxPower.isNotEmpty)
                                   ? AppTheme.opticalColor(rxPower)
-                                  : AppTheme.mutedOf(context),
-                              subtitle: ont?.ponPort != null
-                                  ? '${ont!.oltName ?? 'OLT'} • ${ont.ponPort}'
-                                  : (ont?.serialNumber ?? 'Fiber ONT Telemetry'),
+                                  : (isOnline ? AppTheme.emerald : AppTheme.amber),
+                              subtitle: (rxPower != null && AppTheme.opticalLabel(rxPower) == 'Weak')
+                                  ? 'Check fiber patch cord'
+                                  : 'Home Fiber Line Status',
                               onTap: () => onNavigateTab(4),
                             ),
                     ),
@@ -937,7 +942,7 @@ class _HomeDashboardBody extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          c?.routerName ?? 'ABSNET Core',
+                          'Live Line Activity',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1087,72 +1092,93 @@ class _HomeDashboardBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SectionEyebrow(title: isWireless ? 'Connection & Wireless AP' : 'Connection & Assigned ONT'),
+                SectionEyebrow(
+                  title: isWireless ? 'My Wireless Hub' : 'My Wi-Fi & Device Health',
+                  badge: (routerDev?.isOnline == true || ont?.isOnline == true || ap?.available == true)
+                      ? 'HEALTHY'
+                      : null,
+                  badgeColor: AppTheme.emerald,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  friendlyRouterName,
+                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  isWireless
+                      ? (ap?.available == true
+                          ? 'Connected to ${ap?.name ?? 'Wireless AP'} • Internet Ready'
+                          : 'Sector connection offline — run self-help or contact care.')
+                      : (routerBadgeStatus == 'unlinked'
+                          ? 'Manage Wi-Fi name, password, and connected devices from Wi-Fi Hub.'
+                          : (routerDev?.isOnline == true || ont?.isOnline == true
+                              ? 'Your home broadband router is active and serving Wi-Fi.'
+                              : 'Router is offline — check power adapter or fiber patch cord.')),
+                  style: TextStyle(fontSize: 12.5, color: AppTheme.mutedOf(context)),
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (isWireless) ...[
+                    StatusPill(
+                      label: routerBadgeStatus == 'unlinked'
+                          ? 'Router: Sync Pending'
+                          : ((routerDev?.isOnline == true || ont?.isOnline == true)
+                              ? 'Router: Online'
+                              : 'Router: Offline'),
+                      color: (routerDev?.isOnline == true || ont?.isOnline == true)
+                          ? AppTheme.emerald
+                          : (routerBadgeStatus == 'unlinked' ? AppTheme.amber : AppTheme.crimson),
+                      icon: Icons.router_rounded,
+                    ),
+                    if (isWireless)
                       StatusPill(
                         label: ap?.available == true ? 'Wireless AP: Available' : 'Wireless AP: Offline',
                         color: ap?.available == true ? AppTheme.emerald : AppTheme.amber,
                         icon: Icons.cell_tower_rounded,
+                      )
+                    else
+                      StatusPill(
+                        label: 'Line: $fiberHealthLabel',
+                        color: (rxPower != null && rxPower.isNotEmpty)
+                            ? AppTheme.opticalColor(rxPower)
+                            : AppTheme.emerald,
+                        icon: Icons.verified_rounded,
                       ),
-                      if (ap?.name != null && ap!.name!.isNotEmpty)
-                        StatusPill(label: 'AP: ${ap.name}', color: AppTheme.violet),
-                      if (ap?.ssid != null && ap!.ssid!.isNotEmpty)
-                        StatusPill(label: 'SSID: ${ap.ssid}', color: AppTheme.cyan),
-                      if (ap?.signalDbm != null && ap!.signalDbm!.isNotEmpty)
-                        StatusPill(label: 'Signal: ${ap.signalDbm}', color: AppTheme.emerald),
-                    ] else ...[
-                      if (ont?.serialNumber != null && ont!.serialNumber!.isNotEmpty)
-                        StatusPill(
-                          label: 'ONT: ${ont.serialNumber}',
-                          color: ont.isOnline ? AppTheme.emerald : AppTheme.amber,
-                          icon: Icons.router_rounded,
-                        ),
-                      if (ont?.oltName != null && ont!.oltName!.isNotEmpty)
-                        StatusPill(
-                          label: ont.ponPort != null ? '${ont.oltName} (${ont.ponPort})' : ont.oltName!,
-                          color: AppTheme.violet,
-                        ),
-                      if (rxPower != null && rxPower.isNotEmpty)
-                        StatusPill(
-                          label: 'RX: $rxPower',
-                          color: AppTheme.opticalColor(rxPower),
-                        ),
-                    ],
-                    StatusPill(
-                      label: 'IP: ${c?.staticIp ?? c?.publicIp ?? ont?.ipAddress ?? ap?.cpeIp ?? 'Dynamic'}',
-                      color: AppTheme.cyan,
-                    ),
-                    StatusPill(
-                      label: 'Gateway: ${c?.routerName ?? 'Core Gateway'}',
-                      color: AppTheme.indigo,
-                    ),
-                    if (!isWireless && (ont?.fatCode ?? c?.fatCode) != null && (ont?.fatCode ?? c?.fatCode)!.isNotEmpty)
-                      StatusPill(label: 'FAT: ${ont?.fatCode ?? c?.fatCode}', color: AppTheme.emerald),
+                    if (wifi?.wifi2g?.ssid.isNotEmpty == true)
+                      StatusPill(
+                        label: 'Wi-Fi: ${wifi!.wifi2g!.ssid}',
+                        color: AppTheme.indigo,
+                        icon: Icons.wifi_rounded,
+                      ),
+                    if ((wifi?.hosts.length ?? 0) > 0)
+                      StatusPill(
+                        label: '$activeHostCount Devices Active',
+                        color: AppTheme.cyan,
+                        icon: Icons.devices_rounded,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
                         onPressed: () => onNavigateTab(4),
-                        icon: const Icon(Icons.router_rounded, size: 16),
-                        label: Text(isWireless ? 'AP & Wi-Fi' : 'ONT & Wi-Fi', style: const TextStyle(fontSize: 12)),
+                        icon: const Icon(Icons.wifi_rounded, size: 16),
+                        label: const Text('Manage Wi-Fi', style: TextStyle(fontSize: 12.5)),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 10)),
                         onPressed: () => onNavigateTab(5),
                         icon: const Icon(Icons.support_agent_rounded, size: 16),
-                        label: const Text('Care Desk', style: TextStyle(fontSize: 12)),
+                        label: const Text('Troubleshoot', style: TextStyle(fontSize: 12.5)),
                       ),
                     ),
                   ],
