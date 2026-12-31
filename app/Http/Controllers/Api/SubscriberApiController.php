@@ -915,6 +915,8 @@ class SubscriberApiController extends Controller
 
             $dlBytes = (int) ($result['total_download_bytes'] ?? 0);
             $ulBytes = (int) ($result['total_upload_bytes'] ?? 0);
+            $counterSource = !empty($result['counter_source']) ? (string) $result['counter_source'] : null;
+            $maxPlanMbps = \App\Models\SubscriberDataUsage::subscriberPlanMaxMbps($sub);
             if ($openSession && ($dlBytes > 0 || $ulBytes > 0)) {
                 $isPerSess = !empty($result['per_session_counter']);
                 $baseline = (!$isPerSess && $openSession->last_counter_dl === null)
@@ -927,7 +929,9 @@ class SubscriberApiController extends Controller
                     $isPerSess,
                     true,
                     $baseline['dl'] ?? null,
-                    $baseline['ul'] ?? null
+                    $baseline['ul'] ?? null,
+                    $counterSource,
+                    $maxPlanMbps
                 );
             }
 
@@ -938,7 +942,9 @@ class SubscriberApiController extends Controller
                     now()->toDateString(),
                     $dlBytes,
                     $ulBytes,
-                    15
+                    15,
+                    $counterSource,
+                    $maxPlanMbps
                 );
             }
 

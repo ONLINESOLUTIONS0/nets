@@ -45,7 +45,7 @@ class PollMikrotikSessions extends Command
             $this->line("Closed {$orphanClosed} orphan session(s) on non-Active subscribers.");
         }
 
-        $subscribers = Subscriber::where('status', 'Active')->get();
+        $subscribers = Subscriber::with('plan')->where('status', 'Active')->get();
         if ($subscribers->isEmpty()) {
             $this->info('No active subscribers found.');
             return;
@@ -319,6 +319,8 @@ class PollMikrotikSessions extends Command
             $isOnline = (bool) ($dec['online'] ?? false);
             $authoritativeStart = $dec['start_at'] ?? null;
             $tr = $dec['tr'] ?? null;
+            $counterSource = ($tr && !empty($tr['counter_source'])) ? (string) $tr['counter_source'] : null;
+            $maxPlanMbps = SubscriberDataUsage::subscriberPlanMaxMbps($sub);
 
             $openSessions = SubscriberSession::where('subscriber_id', $sub->id)
                 ->whereNull('end_time')
@@ -375,7 +377,9 @@ class PollMikrotikSessions extends Command
                             $isPerSess,
                             true,
                             $baseline['dl'] ?? null,
-                            $baseline['ul'] ?? null
+                            $baseline['ul'] ?? null,
+                            $counterSource,
+                            $maxPlanMbps
                         );
                     }
                 } else {
@@ -411,7 +415,11 @@ class PollMikrotikSessions extends Command
                                 (int) $tr['total_download_bytes'],
                                 (int) $tr['total_upload_bytes'],
                                 !empty($tr['per_session_counter']),
-                                true
+                                true,
+                                null,
+                                null,
+                                $counterSource,
+                                $maxPlanMbps
                             );
                         }
                     } else {
@@ -428,7 +436,9 @@ class PollMikrotikSessions extends Command
                                 $isPerSess,
                                 true,
                                 $baseline['dl'] ?? null,
-                                $baseline['ul'] ?? null
+                                $baseline['ul'] ?? null,
+                                $counterSource,
+                                $maxPlanMbps
                             );
                         } else {
                             $openSession->touch();
@@ -463,7 +473,11 @@ class PollMikrotikSessions extends Command
                             (int) $tr['total_download_bytes'],
                             (int) $tr['total_upload_bytes'],
                             $isPerSess,
-                            false
+                            false,
+                            null,
+                            null,
+                            $counterSource,
+                            $maxPlanMbps
                         );
                     }
                 }
@@ -485,7 +499,10 @@ class PollMikrotikSessions extends Command
                     $sub->id,
                     $todayStr,
                     (int) $tr['total_download_bytes'],
-                    (int) $tr['total_upload_bytes']
+                    (int) $tr['total_upload_bytes'],
+                    0,
+                    $counterSource,
+                    $maxPlanMbps
                 );
             }
         }

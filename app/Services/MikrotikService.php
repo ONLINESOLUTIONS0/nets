@@ -1247,6 +1247,7 @@ class MikrotikService
                 )->read();
 
                 $bestScore = -1;
+                $sessionCounterSource = null;
                 foreach ($queues as $q) {
                     if (($q['disabled'] ?? 'false') === 'true' || ($q['invalid'] ?? 'false') === 'true') {
                         continue;
@@ -1318,6 +1319,7 @@ class MikrotikService
                         $currentDl = round($currentDlBps / 1000000, 3);
                         $sessionUlBytes = $qUlBytes;
                         $sessionDlBytes = $qDlBytes;
+                        $sessionCounterSource = 'queue:' . (string) ($q['name'] ?? '');
                         if ($targetIpFound !== '') {
                             $resolvedIp = $targetIpFound;
                         }
@@ -1349,6 +1351,7 @@ class MikrotikService
                         if (!$foundQueue) {
                             $sessionUlBytes = max($sessionUlBytes, (int) ($active[0]['bytes-in'] ?? 0));
                             $sessionDlBytes = max($sessionDlBytes, (int) ($active[0]['bytes-out'] ?? 0));
+                            $sessionCounterSource = 'ppp_active:' . (string) ($active[0]['name'] ?? $pppUserRaw);
                         }
                         if ($currentDlBps === 0 && $currentUlBps === 0) {
                             $pppName = (string) ($active[0]['name'] ?? $pppUserRaw);
@@ -1542,6 +1545,7 @@ class MikrotikService
             'session_download_bytes' => $sessionDlBytes,
             'session_upload_bytes'   => $sessionUlBytes,
             'per_session_counter'    => (!$foundQueue && ($connType === 'pppoe' || $connType === 'hotspot')),
+            'counter_source'         => $sessionCounterSource,
             'arp_l2_dead'            => $arpL2Dead,
             'mikrotik_connected'     => $mkConnected,
             'found_queue'            => $foundQueue,
@@ -1649,15 +1653,20 @@ class MikrotikService
                     $rxByte = (int)($iface['rx-byte'] ?? 0);
                     $txByte = (int)($iface['tx-byte'] ?? 0);
                     $ifaceBytes[$name] = ['rx' => $rxByte, 'tx' => $txByte];
-                    $traffic[$name] = [
-                        'rx' => 0,
-                        'tx' => 0,
-                        'total_upload_bytes' => $rxByte,
-                        'total_download_bytes' => $txByte,
-                        'per_session_counter' => (($iface['type'] ?? '') === 'pppoe-in'),
-                    ];
-                    if (($iface['type'] ?? '') === 'pppoe-in' && ($iface['running'] ?? 'false') === 'true') {
-                        $runningPppoe[] = $name;
+                    $isPppoeIface = (($iface['type'] ?? '') === 'pppoe-in');
+                    if ($isPppoeIface) {
+                        $traffic[$name] = [
+                            'rx' => 0,
+                            'tx' => 0,
+                            'total_upload_bytes' => $rxByte,
+                            'total_download_bytes' => $txByte,
+                            'per_session_counter' => true,
+                            'is_dynamic' => true,
+                            'counter_source' => 'iface:' . $name,
+                        ];
+                        if (($iface['running'] ?? 'false') === 'true') {
+                            $runningPppoe[] = $name;
+                        }
                     }
                 }
             }
@@ -1686,53 +1695,7 @@ class MikrotikService
             $queueQuery = (new Query('/queue/simple/print'))
                 ->equal('.proplist', 'name,rate,bytes,target,dynamic,disabled,invalid');
             $queues = $client->query($queueQuery)->read();
-            foreach ($queues as $q) {
-                if (($q['disabled'] ?? 'false') === 'true' || ($q['invalid'] ?? 'false') === 'true') {
-                    continue;
-                }
-                if (isset($q['name']) && isset($q['rate']) && isset($q['bytes'])) {
-                    $rateParts = explode('/', $q['rate']);
-                    $byteParts = explode('/', $q['bytes']);
-                    if (count($rateParts) === 2 && count($byteParts) === 2) {
-                        // Router RX (Client Upload) = rateParts[0]
-                        // Router TX (Client Download) = rateParts[1]
-                        $clientUpload = (int)$rateParts[0];
-                        $clientDownload = (int)$rateParts[1];
-                        $clientUploadBytes = (int)$byteParts[0];
-                        $clientDownloadBytes = (int)$byteParts[1];
-                        
-                        $isDynamicQueue = ($q['dynamic'] ?? 'false') === 'true'
-                            && str_starts_with(strtolower((string) $q['name']), '<pppoe-');
-                        $queueData = [
-                            'rx' => $clientUpload, 
-                            'tx' => $clientDownload,
-                            'total_upload_bytes' => $clientUploadBytes,
-                            'total_download_bytes' => $clientDownloadBytes,
-                            'per_session_counter' => $isDynamicQueue,
-                        ];
-                        
-                        if (!isset($traffic[$q['name']]) || ($clientUpload + $clientDownload) > ($traffic[$q['name']]['rx'] + $traffic[$q['name']]['tx'])) {
-                            $traffic[$q['name']] = $queueData;
-                        }
-                        
-                        // Also associate with target IP if possible (never clobber an active non-zero queue with a 0/0 queue)
-                        if (isset($q['target'])) {
-                            $targetIps = explode(',', $q['target']);
-                            foreach($targetIps as $tip) {
-                                $ip = trim(explode('/', trim($tip))[0]);
-                                if ($ip === '') {
-                                    continue;
-                                }
-                                if (!isset($traffic[$ip]) || ($clientUpload + $clientDownload) > ($traffic[$ip]['rx'] + $traffic[$ip]['tx'])) {
-                                    $traffic[$ip] = $queueData;
-                                } elseif (($clientUpload + $clientDownload) === 0 && ($traffic[$ip]['rx'] + $traffic[$ip]['tx']) === 0 && ($clientUploadBytes + $clientDownloadBytes) > ($traffic[$ip]['total_upload_bytes'] + $traffic[$ip]['total_download_bytes'])) {
-                                    $traffic[$ip] = $queueData;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            $traffic = self::indexSimpleQueuesIntoTraffic($queues, $traffic, true);
             
             $online = [];
             $pppSessions = [];
@@ -1908,18 +1871,135 @@ class MikrotikService
         return is_array($snap) && !empty($snap['success']) ? $snap : null;
     }
 
+    /**
+     * Index enabled Simple Queues by queue name and target IP without 0 Mbps oscillation.
+     */
+    public static function indexSimpleQueuesIntoTraffic(array $queues, array $traffic = [], bool $preserveIface = false): array
+    {
+        foreach ($queues as $q) {
+            $queueData = self::parseSimpleQueueTrafficEntry($q);
+            if ($queueData === null) {
+                continue;
+            }
+            $qName = (string) $q['name'];
+
+            if (!isset($traffic[$qName])) {
+                $traffic[$qName] = $queueData;
+            } elseif (!$preserveIface || !str_starts_with((string) ($traffic[$qName]['counter_source'] ?? ''), 'iface:')) {
+                if (self::shouldPreferIpQueueEntry($traffic[$qName], $queueData)) {
+                    $traffic[$qName] = $queueData;
+                }
+            }
+
+            if (isset($q['target'])) {
+                foreach (explode(',', (string) $q['target']) as $tip) {
+                    $ip = trim(explode('/', trim($tip))[0]);
+                    if ($ip === '') {
+                        continue;
+                    }
+                    if (self::shouldPreferIpQueueEntry($traffic[$ip] ?? null, $queueData)) {
+                        $traffic[$ip] = $queueData;
+                    }
+                }
+            }
+        }
+
+        return $traffic;
+    }
+
+    /**
+     * Normalize an enabled/valid RouterOS Simple Queue row into a traffic entry.
+     */
+    public static function parseSimpleQueueTrafficEntry(array $q): ?array
+    {
+        if (($q['disabled'] ?? 'false') === 'true' || ($q['invalid'] ?? 'false') === 'true') {
+            return null;
+        }
+        if (!isset($q['name'], $q['rate'], $q['bytes'])) {
+            return null;
+        }
+        $rateParts = explode('/', (string) $q['rate']);
+        $byteParts = explode('/', (string) $q['bytes']);
+        if (count($rateParts) !== 2 || count($byteParts) !== 2) {
+            return null;
+        }
+
+        $qName = (string) $q['name'];
+        $qLower = strtolower($qName);
+        $isDynamic = ($q['dynamic'] ?? 'false') === 'true';
+        $isPerSessionDynamic = $isDynamic && (
+            str_starts_with($qLower, '<pppoe-')
+            || str_starts_with($qLower, '<hs-')
+            || str_starts_with($qLower, '<hotspot-')
+        );
+
+        return [
+            'rx' => max(0, (int) $rateParts[0]),
+            'tx' => max(0, (int) $rateParts[1]),
+            'total_upload_bytes' => max(0, (int) $byteParts[0]),
+            'total_download_bytes' => max(0, (int) $byteParts[1]),
+            'per_session_counter' => $isPerSessionDynamic,
+            'is_dynamic' => $isDynamic,
+            'counter_source' => 'queue:' . $qName,
+        ];
+    }
+
+    /**
+     * Deterministic IP-keyed Simple Queue preference so idle 0 Mbps transitions never flip queues.
+     */
+    public static function shouldPreferIpQueueEntry(?array $existing, array $candidate): bool
+    {
+        if ($existing === null) {
+            return true;
+        }
+
+        $existingDynamic = !empty($existing['is_dynamic']);
+        $candidateDynamic = !empty($candidate['is_dynamic']);
+        $existingActive = (($existing['total_upload_bytes'] ?? 0) + ($existing['total_download_bytes'] ?? 0) + ($existing['rx'] ?? 0) + ($existing['tx'] ?? 0)) > 0;
+        $candidateActive = (($candidate['total_upload_bytes'] ?? 0) + ($candidate['total_download_bytes'] ?? 0) + ($candidate['rx'] ?? 0) + ($candidate['tx'] ?? 0)) > 0;
+
+        // Replace an unused 0/0 placeholder queue with an active queue
+        if (!$existingActive && $candidateActive) {
+            return true;
+        }
+        if ($existingActive && !$candidateActive) {
+            return false;
+        }
+
+        // Prefer static queue over dynamic PPPoE queue for IP-keyed fallback (PPPoE matches <pppoe-user> by name first)
+        if ($existingDynamic && !$candidateDynamic) {
+            return true;
+        }
+        if (!$existingDynamic && $candidateDynamic) {
+            return false;
+        }
+
+        // Keep the first matching queue in RouterOS order to prevent 0 Mbps <-> active oscillation
+        return false;
+    }
+
     public static function resolveSubscriberTrafficEntry(Subscriber $sub, array $trafficData): ?array
     {
         if (empty($trafficData)) {
             return null;
         }
 
+        $connType = strtolower(trim((string) ($sub->connection_type ?? '')));
         $queueName = trim((string) ($sub->mikrotik_queue ?? ''));
         $username = trim((string) ($sub->pppoe_username ?: $sub->username));
+        $rawLogin = trim((string) ($sub->username ?? ''));
         $staticIp = trim((string) ($sub->static_ip ?? ''));
         $publicIp = trim((string) ($sub->public_ip ?? ''));
 
         $candidates = [];
+        // For PPPoE subscribers, prefer the per-session <pppoe-*> counter first so cron & live UI never clash with static queues
+        if ($connType === 'pppoe' && $username !== '') {
+            $candidates[] = '<pppoe-' . $username . '>';
+            if ($rawLogin !== '' && $rawLogin !== $username) {
+                $candidates[] = '<pppoe-' . $rawLogin . '>';
+            }
+            $candidates[] = '<' . $username . '>';
+        }
         if ($queueName !== '') {
             $candidates[] = $queueName;
         }
@@ -1936,7 +2016,7 @@ class MikrotikService
             $candidates[] = $publicIp;
         }
 
-        foreach ($candidates as $key) {
+        foreach (array_values(array_unique($candidates)) as $key) {
             if (isset($trafficData[$key]) && is_array($trafficData[$key])) {
                 return $trafficData[$key];
             }
@@ -2359,6 +2439,7 @@ class MikrotikService
                             'total_download_bytes' => (int) ($interfaces[0]['tx-byte'] ?? 0),
                             'total_upload_bytes' => (int) ($interfaces[0]['rx-byte'] ?? 0),
                             'per_session_counter' => true,
+                            'counter_source' => 'iface:' . $ifaceName,
                             'uptime' => $sessionUptime,
                             'caller_id' => $sessionCallerId
                         ];
@@ -2366,52 +2447,38 @@ class MikrotikService
                 }
                 return ['success' => false, 'message' => 'Not online'];
             } else {
-                // For Hotspot / Static, we check Simple Queues by target IP or username
-                $queueName = !empty($subscriber->mikrotik_queue) ? $subscriber->mikrotik_queue : $username;
-                $query = (new Query('/queue/simple/print'))->where('name', $queueName);
-                $queues = $this->client->query($query)->read();
-                
-                if (empty($queues)) {
-                    $ipTarget = !empty($subscriber->static_ip) ? $subscriber->static_ip : $subscriber->public_ip;
-                    if (!empty($ipTarget)) {
-                        $query = (new Query('/queue/simple/print'))->where('target', $ipTarget . '/32');
-                        $queues = $this->client->query($query)->read();
-                    }
-                }
-                
-                if (!empty($queues)) {
-                    $q = $queues[0];
-                    if (isset($q['rate'])) {
-                        $rateParts = explode('/', $q['rate']);
-                        if (count($rateParts) === 2) {
-                            $clientUpload = (int)$rateParts[0];
-                            $clientDownload = (int)$rateParts[1];
-                            
-                            $sessionUptime = null;
-                            $sessionCallerId = null;
-                            if ($connType === 'hotspot') {
-                                $activeQuery = (new Query('/ip/hotspot/active/print'))->where('user', $username);
-                                $activeSession = $this->client->query($activeQuery)->read();
-                                if (!empty($activeSession)) {
-                                    $sessionUptime = $activeSession[0]['uptime'] ?? null;
-                                    $sessionCallerId = $activeSession[0]['mac-address'] ?? null;
-                                }
-                            }
-                            
-                            $totalUploadBytes = 0;
-                            $totalDownloadBytes = 0;
-                            if (!empty($q['bytes'])) {
-                                $byteParts = explode('/', $q['bytes']);
-                                if (count($byteParts) === 2) {
-                                    $totalUploadBytes = (int) $byteParts[0];
-                                    $totalDownloadBytes = (int) $byteParts[1];
-                                }
-                            }
+                // Use the exact same enabled/valid queue selection & target IP scoring as getTrafficBulk()
+                $allQueues = $this->client->query(
+                    (new Query('/queue/simple/print'))
+                        ->equal('.proplist', 'name,rate,bytes,target,dynamic,disabled,invalid')
+                )->read();
 
-                            $netwatchUp = null;
-                            $netwatchSinceTs = null;
-                            $arpSingle = null;
-                            if ($connType !== 'hotspot') {
+                $queueTraffic = self::indexSimpleQueuesIntoTraffic($allQueues);
+                $matched = self::resolveSubscriberTrafficEntry($subscriber, $queueTraffic);
+                if ($matched !== null) {
+                    $clientUpload = (int) ($matched['rx'] ?? 0);
+                    $clientDownload = (int) ($matched['tx'] ?? 0);
+                    $totalUploadBytes = (int) ($matched['total_upload_bytes'] ?? 0);
+                    $totalDownloadBytes = (int) ($matched['total_download_bytes'] ?? 0);
+                    $isPerSessionQueue = !empty($matched['per_session_counter']);
+                    $counterSource = (string) ($matched['counter_source'] ?? '');
+
+                    $sessionUptime = null;
+                    $sessionCallerId = null;
+                    if ($connType === 'hotspot') {
+                        $activeQuery = (new Query('/ip/hotspot/active/print'))->where('user', $username);
+                        $activeSession = $this->client->query($activeQuery)->read();
+                        if (!empty($activeSession)) {
+                            $sessionUptime = $activeSession[0]['uptime'] ?? null;
+                            $sessionCallerId = $activeSession[0]['mac-address'] ?? null;
+                        }
+                    }
+
+                    $netwatchUp = null;
+                    $netwatchSinceTs = null;
+                    $arpSingle = null;
+                    $cpeUploadActive = false;
+                    if ($connType !== 'hotspot') {
                                 $nowTs = (float) now()->format('U.u');
                                 $trUlKey = "mk_tr_ul:{$subscriber->id}";
                                 $prevTrRaw = Cache::get($trUlKey);
@@ -2510,15 +2577,14 @@ class MikrotikService
                                 'tx' => $clientUpload,
                                 'total_download_bytes' => $totalDownloadBytes,
                                 'total_upload_bytes' => $totalUploadBytes,
-                                'per_session_counter' => ($connType === 'hotspot' || (($q['dynamic'] ?? 'false') === 'true' && str_starts_with(strtolower((string) ($q['name'] ?? '')), '<pppoe-'))),
+                                'per_session_counter' => $isPerSessionQueue,
+                                'counter_source' => $counterSource,
                                 'uptime' => $sessionUptime,
                                 'caller_id' => $sessionCallerId,
                                 'cpe_upload_active' => $cpeUploadActive,
                                 'netwatch_up' => $netwatchUp,
                                 'netwatch_since_ts' => $netwatchSinceTs,
                             ];
-                        }
-                    }
                 }
                 return ['success' => false, 'message' => 'Queue not found'];
             }

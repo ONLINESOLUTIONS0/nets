@@ -172,4 +172,47 @@ class MikrotikOnlineStatusTest extends TestCase
             MikrotikService::evaluateStaticLiveSpeedOnline(true, false, false, 'down', false, 45000, 12000, true)
         );
     }
+
+    public function test_pppoe_prefers_per_session_counter_and_queue_indexing_does_not_oscillate_at_zero_mbps(): void
+    {
+        $pppSub = new Subscriber([
+            'username' => 'user_pppoe',
+            'pppoe_username' => 'user_pppoe',
+            'connection_type' => 'PPPoE',
+            'static_ip' => '192.168.66.44',
+        ]);
+
+        // Even if a static Simple Queue exists under username or IP, PPPoE prefers <pppoe-user>
+        $traffic = [
+            'user_pppoe' => ['rx' => 0, 'tx' => 0, 'total_download_bytes' => 49360000000, 'total_upload_bytes' => 1790000000, 'per_session_counter' => false, 'counter_source' => 'queue:user_pppoe'],
+            '<pppoe-user_pppoe>' => ['rx' => 1000, 'tx' => 5000, 'total_download_bytes' => 5000000, 'total_upload_bytes' => 1000000, 'per_session_counter' => true, 'counter_source' => 'iface:<pppoe-user_pppoe>'],
+        ];
+        $resolved = MikrotikService::resolveSubscriberTrafficEntry($pppSub, $traffic);
+        $this->assertSame('iface:<pppoe-user_pppoe>', $resolved['counter_source']);
+
+        // Two static queues targeting the same IP (with a disabled 0-byte shadow queue first & multi-target IP):
+        // Disabled queue must be skipped, and active Queue #1 must stay pinned whether rate is >0 or drops to 0/0!
+        $queuesWhenActive = [
+            ['name' => 'q_disabled', 'target' => '192.168.66.88/32', 'rate' => '0/0', 'bytes' => '999999/99999999', 'dynamic' => 'false', 'disabled' => 'true', 'invalid' => 'false'],
+            ['name' => 'q_active', 'target' => '10.0.0.2/32,192.168.66.88/32', 'rate' => '10000/50000', 'bytes' => '1000000/50000000', 'dynamic' => 'false', 'disabled' => 'false', 'invalid' => 'false'],
+            ['name' => 'q_stale', 'target' => '192.168.66.88/32', 'rate' => '0/0', 'bytes' => '3575000000/49360000000', 'dynamic' => 'false', 'disabled' => 'false', 'invalid' => 'false'],
+        ];
+        $queuesWhenIdle = [
+            ['name' => 'q_disabled', 'target' => '192.168.66.88/32', 'rate' => '0/0', 'bytes' => '999999/99999999', 'dynamic' => 'false', 'disabled' => 'true', 'invalid' => 'false'],
+            ['name' => 'q_active', 'target' => '10.0.0.2/32,192.168.66.88/32', 'rate' => '0/0', 'bytes' => '1000000/50000000', 'dynamic' => 'false', 'disabled' => 'false', 'invalid' => 'false'],
+            ['name' => 'q_stale', 'target' => '192.168.66.88/32', 'rate' => '0/0', 'bytes' => '3575000000/49360000000', 'dynamic' => 'false', 'disabled' => 'false', 'invalid' => 'false'],
+        ];
+
+        $indexedActive = MikrotikService::indexSimpleQueuesIntoTraffic($queuesWhenActive);
+        $indexedIdle = MikrotikService::indexSimpleQueuesIntoTraffic($queuesWhenIdle);
+        $this->assertArrayNotHasKey('q_disabled', $indexedActive);
+        $this->assertSame('queue:q_active', $indexedActive['192.168.66.88']['counter_source']);
+        $this->assertSame('queue:q_active', $indexedIdle['192.168.66.88']['counter_source']);
+
+        // Static Hotspot queue must NOT be flagged per_session_counter = true
+        $hotspotStatic = MikrotikService::parseSimpleQueueTrafficEntry([
+            'name' => 'hs_user1', 'target' => '192.168.66.90/32', 'rate' => '0/0', 'bytes' => '1000/5000', 'dynamic' => 'false', 'disabled' => 'false', 'invalid' => 'false',
+        ]);
+        $this->assertFalse($hotspotStatic['per_session_counter']);
+    }
 }

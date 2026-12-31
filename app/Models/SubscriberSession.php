@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 class SubscriberSession extends Model
@@ -131,37 +133,93 @@ class SubscriberSession extends Model
         bool $isPerSessionCounter = false,
         bool $save = true,
         ?int $seedBaselineDl = null,
-        ?int $seedBaselineUl = null
+        ?int $seedBaselineUl = null,
+        ?string $counterSource = null,
+        ?float $maxSpeedMbps = null
     ): self {
         $counterDl = max(0, $counterDl);
         $counterUl = max(0, $counterUl);
+        $scopeKey = 'ss:' . ($session->id ?: ('obj_' . spl_object_id($session)));
+        $srcNorm = ($counterSource !== null && $counterSource !== '') ? $counterSource : null;
+        $now = now();
+
+        if ($maxSpeedMbps === null) {
+            $maxSpeedMbps = SubscriberDataUsage::subscriberPlanMaxMbps(
+                $session->relationLoaded('subscriber') ? $session->subscriber : null
+            );
+        }
 
         if ($session->last_counter_dl === null || $session->last_counter_ul === null) {
+            $elapsedFromStart = $session->start_time
+                ? max(0, Carbon::parse($session->start_time)->diffInSeconds($now, false))
+                : 0;
+            $capBytes = SubscriberDataUsage::plausibleByteCap($elapsedFromStart, $maxSpeedMbps);
+
             if ($isPerSessionCounter) {
-                $session->download_bytes = $counterDl;
-                $session->upload_bytes = $counterUl;
+                if ($counterDl <= $capBytes && $counterUl <= $capBytes) {
+                    $session->download_bytes = $counterDl;
+                    $session->upload_bytes = $counterUl;
+                } else {
+                    Log::warning("Blocked implausible initial per-session bytes on {$scopeKey}: dl={$counterDl}, ul={$counterUl}, cap={$capBytes}");
+                    $session->download_bytes = (int) ($session->download_bytes ?? 0);
+                    $session->upload_bytes = (int) ($session->upload_bytes ?? 0);
+                }
             } elseif ($seedBaselineDl !== null && $seedBaselineUl !== null) {
-                $deltaDl = ($counterDl >= $seedBaselineDl) ? ($counterDl - $seedBaselineDl) : $counterDl;
-                $deltaUl = ($counterUl >= $seedBaselineUl) ? ($counterUl - $seedBaselineUl) : $counterUl;
-                $session->download_bytes = (int) ($session->download_bytes ?? 0) + $deltaDl;
-                $session->upload_bytes = (int) ($session->upload_bytes ?? 0) + $deltaUl;
+                $sduSrc = Cache::get("cnt_src:sdu:{$session->subscriber_id}");
+                $sourceMatches = ($srcNorm === null || $sduSrc === null || $sduSrc === $srcNorm);
+
+                if ($sourceMatches && $counterDl >= $seedBaselineDl && $counterUl >= $seedBaselineUl) {
+                    $deltaDl = $counterDl - $seedBaselineDl;
+                    $deltaUl = $counterUl - $seedBaselineUl;
+                    if ($deltaDl <= $capBytes && $deltaUl <= $capBytes) {
+                        $session->download_bytes = (int) ($session->download_bytes ?? 0) + $deltaDl;
+                        $session->upload_bytes = (int) ($session->upload_bytes ?? 0) + $deltaUl;
+                    } else {
+                        Log::warning("Blocked implausible seeded session delta on {$scopeKey}: dl={$deltaDl}, ul={$deltaUl}, cap={$capBytes}");
+                        $session->download_bytes = (int) ($session->download_bytes ?? 0);
+                        $session->upload_bytes = (int) ($session->upload_bytes ?? 0);
+                    }
+                } else {
+                    $session->download_bytes = (int) ($session->download_bytes ?? 0);
+                    $session->upload_bytes = (int) ($session->upload_bytes ?? 0);
+                }
             } else {
                 $session->download_bytes = (int) ($session->download_bytes ?? 0);
                 $session->upload_bytes = (int) ($session->upload_bytes ?? 0);
             }
+
+            $session->last_counter_dl = $counterDl;
+            $session->last_counter_ul = $counterUl;
+            if ($srcNorm !== null) {
+                Cache::put("cnt_src:{$scopeKey}", $srcNorm, now()->addHours(24));
+            }
+            Cache::put("cnt_hw:{$scopeKey}", ['dl' => $counterDl, 'ul' => $counterUl], now()->addHours(24));
+            Cache::forget("cnt_drop:{$scopeKey}");
         } else {
             $prevDl = (int) $session->last_counter_dl;
             $prevUl = (int) $session->last_counter_ul;
-            $deltaDl = ($counterDl >= $prevDl) ? ($counterDl - $prevDl) : $counterDl;
-            $deltaUl = ($counterUl >= $prevUl) ? ($counterUl - $prevUl) : $counterUl;
+            $elapsed = $session->updated_at
+                ? max(0, Carbon::parse($session->updated_at)->diffInSeconds($now, false))
+                : 60;
 
-            $session->download_bytes = (int) ($session->download_bytes ?? 0) + $deltaDl;
-            $session->upload_bytes = (int) ($session->upload_bytes ?? 0) + $deltaUl;
+            $step = SubscriberDataUsage::resolveSafeCounterStep(
+                $scopeKey,
+                $prevDl,
+                $prevUl,
+                $counterDl,
+                $counterUl,
+                $elapsed,
+                $maxSpeedMbps,
+                $srcNorm
+            );
+
+            $session->download_bytes = (int) ($session->download_bytes ?? 0) + $step['delta_dl'];
+            $session->upload_bytes = (int) ($session->upload_bytes ?? 0) + $step['delta_ul'];
+            $session->last_counter_dl = $step['next_dl'];
+            $session->last_counter_ul = $step['next_ul'];
         }
 
         $session->total_bytes = (int) $session->download_bytes + (int) $session->upload_bytes;
-        $session->last_counter_dl = $counterDl;
-        $session->last_counter_ul = $counterUl;
 
         if ($save) {
             if ($session->isDirty()) {

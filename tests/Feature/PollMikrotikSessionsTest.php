@@ -886,4 +886,93 @@ class PollMikrotikSessionsTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_counter_source_switch_transient_drop_and_impossible_spike_never_double_count_usage(): void
+    {
+        Cache::flush();
+        $t0 = Carbon::parse('2026-12-31 06:36:04', 'UTC');
+        Carbon::setTestNow($t0);
+
+        try {
+            $plan = \App\Models\Plan::create([
+                'plan_name' => 'Fiber 100M Test',
+                'download_mbps' => 100,
+                'upload_mbps' => 100,
+                'monthly_price' => 699,
+            ]);
+            $sub = $this->createSubscriber([
+                'username' => 'sub_47gb_bug',
+                'phone' => '9906778899',
+                'plan_id' => $plan->id,
+                'mikrotik_id' => 1,
+                'connection_type' => 'Static',
+                'static_ip' => '192.168.66.120',
+            ]);
+            $sess = SubscriberSession::create([
+                'subscriber_id' => $sub->id,
+                'start_time' => $t0->copy(),
+                'ip_address' => '192.168.66.120',
+            ]);
+
+            $cumDl = 49360000000; // ~45.97 GB cumulative queue
+            $cumUl = 1790000000;  // ~1.67 GB cumulative queue
+
+            // Initial anchor at 47.64 GB cumulative (0 session bytes)
+            SubscriberSession::recordSessionCounter($sess, $cumDl, $cumUl, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            \App\Models\SubscriberDataUsage::recordRouterCounter($sub->id, '2026-12-31', $cumDl, $cumUl, 0, 'queue:sub_47gb_bug', 100.0);
+            $this->assertSame(0, (int) $sess->total_bytes);
+
+            // Legitimate +2 MB DL, +1 MB UL over next 10 minutes
+            $t1 = $t0->copy()->addMinutes(10);
+            Carbon::setTestNow($t1);
+            SubscriberSession::recordSessionCounter($sess, $cumDl + 2097152, $cumUl + 1048576, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            $this->assertSame(3145728, (int) $sess->total_bytes);
+
+            // 1) Transient source switch to a smaller counter (<pppoe-*> = 5 MB) and back to queue (47.64 GB)
+            $t2 = $t1->copy()->addSeconds(30);
+            Carbon::setTestNow($t2);
+            SubscriberSession::recordSessionCounter($sess, 5000000, 1000000, true, true, null, null, 'iface:<pppoe-sub_47gb_bug>', 100.0);
+
+            $t3 = $t2->copy()->addSeconds(30);
+            Carbon::setTestNow($t3);
+            SubscriberSession::recordSessionCounter($sess, $cumDl + 2097152, $cumUl + 1048576, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            $this->assertSame(3145728, (int) $sess->total_bytes);
+
+            // 2) Same-source transient drop (shadow queue returning 5 MB repeatedly for 20s) then bounce-back to 47.64 GB
+            $t4 = $t3->copy()->addSeconds(5);
+            Carbon::setTestNow($t4);
+            SubscriberSession::recordSessionCounter($sess, 5000000, 1000000, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            $t5 = $t4->copy()->addSeconds(5);
+            Carbon::setTestNow($t5);
+            SubscriberSession::recordSessionCounter($sess, 5000000, 1000000, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            $t6 = $t5->copy()->addSeconds(30);
+            Carbon::setTestNow($t6);
+            SubscriberSession::recordSessionCounter($sess, $cumDl + 2097152, $cumUl + 1048576, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            $this->assertSame(3145728, (int) $sess->total_bytes);
+
+            // 3) Genuine router reboot (counter drops to 1 MB then grows monotonically to 6 MB)
+            $t7 = $t6->copy()->addMinutes(1);
+            Carbon::setTestNow($t7);
+            SubscriberSession::recordSessionCounter($sess, 1048576, 524288, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            $t8 = $t7->copy()->addMinutes(1);
+            Carbon::setTestNow($t8);
+            SubscriberSession::recordSessionCounter($sess, 6291456, 1572864, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            // Only the confirmed +5 MB DL / +1 MB UL post-reboot delta is credited (never the old 47.64 GB!)
+            $this->assertSame(3145728 + 5242880 + 1048576, (int) $sess->total_bytes);
+
+            // 4) Impossible +47.64 GB jump in 43s from low post-reboot counter is blocked!
+            $t9 = $t8->copy()->addSeconds(43);
+            Carbon::setTestNow($t9);
+            SubscriberSession::recordSessionCounter($sess, $cumDl + 2097152, $cumUl + 1048576, false, true, null, null, 'queue:sub_47gb_bug', 100.0);
+            $this->assertSame(3145728 + 5242880 + 1048576, (int) $sess->total_bytes);
+
+            // 5) Daily SubscriberDataUsage also ignores source switches and transient drops
+            $daily1 = \App\Models\SubscriberDataUsage::recordRouterCounter($sub->id, '2026-12-31', 5000000, 1000000, 0, 'iface:<pppoe-sub_47gb_bug>', 100.0);
+            $daily2 = \App\Models\SubscriberDataUsage::recordRouterCounter($sub->id, '2026-12-31', $cumDl, $cumUl, 0, 'queue:sub_47gb_bug', 100.0);
+            $this->assertSame($cumDl + $cumUl, (int) $daily1->total_bytes);
+            $this->assertSame($cumDl + $cumUl, (int) $daily2->total_bytes);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

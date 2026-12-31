@@ -245,18 +245,8 @@ class PortalDashboardController extends Controller
                 );
                 if (!empty($bulkData['success'])) {
                     $trafficData = $bulkData['traffic'] ?? [];
-                    $username = $subscriber->pppoe_username ?? $subscriber->username;
-                    $staticIp  = $subscriber->static_ip;
-                    $publicIp  = $subscriber->public_ip;
-
-                    $tr = null;
-                    if ($subscriber->mikrotik_queue && isset($trafficData[$subscriber->mikrotik_queue])) $tr = $trafficData[$subscriber->mikrotik_queue];
-                    elseif ($username && isset($trafficData[$username])) $tr = $trafficData[$username];
-                    elseif ($username && isset($trafficData['queue_' . $username])) $tr = $trafficData['queue_' . $username];
-                    elseif ($username && isset($trafficData['<' . $username . '>'])) $tr = $trafficData['<' . $username . '>'];
-                    elseif ($username && isset($trafficData['<pppoe-' . $username . '>'])) $tr = $trafficData['<pppoe-' . $username . '>'];
-                    elseif ($staticIp && isset($trafficData[$staticIp])) $tr = $trafficData[$staticIp];
-                    elseif ($publicIp && isset($trafficData[$publicIp])) $tr = $trafficData[$publicIp];
+                    $tr = \App\Services\MikrotikService::resolveSubscriberTrafficEntry($subscriber, $trafficData);
+                    $maxPlanMbps = \App\Models\SubscriberDataUsage::subscriberPlanMaxMbps($subscriber);
 
                     if ($tr && isset($tr['total_download_bytes']) && isset($tr['total_upload_bytes'])) {
                         $dl = max(0, (int) $tr['total_download_bytes']);
@@ -267,7 +257,10 @@ class PortalDashboardController extends Controller
                                 (int) $subscriber->id,
                                 $today,
                                 $dl,
-                                $ul
+                                $ul,
+                                0,
+                                !empty($tr['counter_source']) ? (string) $tr['counter_source'] : null,
+                                $maxPlanMbps
                             );
                             return;
                         }
@@ -281,11 +274,15 @@ class PortalDashboardController extends Controller
                     $sessionUl = max(0, (int) ($sessionBytes['upload_bytes'] ?? 0));
 
                     if ($sessionDl > 0 || $sessionUl > 0) {
+                        $pppName = trim((string) ($subscriber->pppoe_username ?: $subscriber->username));
                         \App\Models\SubscriberDataUsage::recordRouterCounter(
                             (int) $subscriber->id,
                             $today,
                             $sessionDl,
-                            $sessionUl
+                            $sessionUl,
+                            0,
+                            $pppName !== '' ? 'iface:<pppoe-' . $pppName . '>' : null,
+                            \App\Models\SubscriberDataUsage::subscriberPlanMaxMbps($subscriber)
                         );
                     }
                 }

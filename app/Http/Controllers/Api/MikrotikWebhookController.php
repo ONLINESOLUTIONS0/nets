@@ -81,10 +81,12 @@ class MikrotikWebhookController extends Controller
                     $finalDl = $liveSpeed ? (int) ($liveSpeed['session_download_bytes'] ?? 0) : 0;
                     $finalUl = $liveSpeed ? (int) ($liveSpeed['session_upload_bytes'] ?? 0) : 0;
                     $finalPerSess = $liveSpeed && !empty($liveSpeed['per_session_counter']);
+                    $finalSource = ($liveSpeed && !empty($liveSpeed['counter_source'])) ? (string) $liveSpeed['counter_source'] : null;
+                    $maxPlanMbps = \App\Models\SubscriberDataUsage::subscriberPlanMaxMbps($sub);
 
                     foreach ($openRows as $idx => $open) {
                         if ($idx === 0 && $liveSpeed && ($finalDl > 0 || $finalUl > 0) && ($finalPerSess || $open->last_counter_dl !== null)) {
-                            SubscriberSession::recordSessionCounter($open, $finalDl, $finalUl, $finalPerSess, false);
+                            SubscriberSession::recordSessionCounter($open, $finalDl, $finalUl, $finalPerSess, false, null, null, $finalSource, $maxPlanMbps);
                         }
                         if ($idx === 0 && !$finalPerSess && $open->last_counter_ul !== null) {
                             $snapUlBytes = (int) $open->last_counter_ul;
@@ -140,7 +142,7 @@ class MikrotikWebhookController extends Controller
                     $open->end_time = $closeAt;
                     $open->save();
 
-                    SubscriberSession::create([
+                    $created = SubscriberSession::create([
                         'subscriber_id' => $sub->id,
                         'start_time' => $now,
                         'ip_address' => $resolvedIp,
@@ -148,11 +150,15 @@ class MikrotikWebhookController extends Controller
                         'last_counter_dl' => $newBaseline['dl'] ?? null,
                         'last_counter_ul' => $newBaseline['ul'] ?? null,
                     ]);
+                    if ($newBaseline !== null && ($sduSrc = Cache::get("cnt_src:sdu:{$sub->id}"))) {
+                        Cache::put("cnt_src:ss:{$created->id}", $sduSrc, now()->addHours(24));
+                        Cache::put("cnt_hw:ss:{$created->id}", ['dl' => $newBaseline['dl'], 'ul' => $newBaseline['ul']], now()->addHours(24));
+                    }
                 } else {
                     $open->touch();
                 }
             } else {
-                SubscriberSession::create([
+                $created = SubscriberSession::create([
                     'subscriber_id' => $sub->id,
                     'start_time' => $now,
                     'ip_address' => $resolvedIp,
@@ -160,6 +166,10 @@ class MikrotikWebhookController extends Controller
                     'last_counter_dl' => $newBaseline['dl'] ?? null,
                     'last_counter_ul' => $newBaseline['ul'] ?? null,
                 ]);
+                if ($newBaseline !== null && ($sduSrc = Cache::get("cnt_src:sdu:{$sub->id}"))) {
+                    Cache::put("cnt_src:ss:{$created->id}", $sduSrc, now()->addHours(24));
+                    Cache::put("cnt_hw:ss:{$created->id}", ['dl' => $newBaseline['dl'], 'ul' => $newBaseline['ul']], now()->addHours(24));
+                }
             }
 
             Cache::forget("mk_poll_miss:{$sub->id}");
